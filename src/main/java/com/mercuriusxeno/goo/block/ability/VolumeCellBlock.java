@@ -5,8 +5,10 @@ import com.mercuriusxeno.goo.ability.AbilityDefinition;
 import com.mercuriusxeno.goo.ability.AbilityRegistry;
 import com.mercuriusxeno.goo.ability.GooHitCredit;
 import com.mercuriusxeno.goo.ability.LoadedAbilityCost;
+import com.mercuriusxeno.goo.ability.dire.DoomMark;
 import com.mercuriusxeno.goo.ability.program.BlockCooking;
 import com.mercuriusxeno.goo.ability.program.ChannelHost;
+import com.mercuriusxeno.goo.ability.program.DregsStep;
 import com.mercuriusxeno.goo.ability.program.LeechGooStep;
 import com.mercuriusxeno.goo.ability.program.MoltenStep;
 import com.mercuriusxeno.goo.ability.program.OozeStep;
@@ -35,6 +37,7 @@ import com.mercuriusxeno.goo.type.GooColors;
 import com.mercuriusxeno.goo.type.GooTypeDefinition;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -42,6 +45,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.InsideBlockEffectApplier;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.cubemob.Slime;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -123,6 +127,10 @@ public class VolumeCellBlock extends Block {
     public static final int MAX_LAYERS = 15;
     /** Half a block, the middle of a cell across. */
     private static final double HALF = 0.5;
+    /** One display tick in this many drifts an omen mote off a Dregs cell. */
+    private static final int OMEN_MOTE_ONE_IN = 3;
+    /** How fast an omen mote rises off a Dregs cell, in blocks a tick. */
+    private static final double OMEN_MOTE_RISE = 0.02;
     /** How far a wall run's drip stands off its wall, as the runny streak stands: a tenth of a model pixel. */
     static final double WALL_DRIP_OFF = 0.1 / 16;
     /**
@@ -2086,6 +2094,7 @@ public class VolumeCellBlock extends Block {
         entangle(level, pos, state, entity);
         tangle(level, pos, state, entity);
         turnSlime(level, pos, state, entity);
+        doom(level, entity);
         super.stepOn(level, pos, state, entity);
     }
 
@@ -2108,7 +2117,41 @@ public class VolumeCellBlock extends Block {
         entangle(level, pos, state, entity);
         tangle(level, pos, state, entity);
         turnSlime(level, pos, state, entity);
+        doom(level, entity);
         super.entityInside(state, level, pos, entity, effects, pastEdges);
+    }
+
+    /**
+     * Drifts vanilla's trial omen motes, the ominous spawner's, up off a Dregs cell's top, so a pool Dire's near-black
+     * tint leaves faint reads at a glance. The operator picked the omen motes from the drafts.
+     * dregs-is-dires-residual-a-passive-doom
+     * dire-looks-are-picked-from-drafts-in-an-artifact
+     */
+    @Override
+    public void animateTick(@NonNull BlockState state, @NonNull Level level, @NonNull BlockPos pos,
+                            @NonNull RandomSource random) {
+        super.animateTick(state, level, pos, random);
+        if (binding != CellBinding.DREGS || state.getValue(CEILING) || random.nextInt(OMEN_MOTE_ONE_IN) != 0) {
+            return;
+        }
+        double top = pos.getY() + state.getValue(LAYERS) / (double) MAX_LAYERS;
+        level.addParticle(ParticleTypes.TRIAL_OMEN, pos.getX() + random.nextDouble(), top,
+                pos.getZ() + random.nextDouble(), 0.0, OMEN_MOTE_RISE, 0.0);
+    }
+
+    /**
+     * Dooms a mob in a Dregs cell or standing on it, by its laying ability's dregs step: a mob carrying no doom takes
+     * Doom's mark from this tick, so every tick it stands there counts toward its next hit's bonus.
+     * dregs-is-dires-residual-a-passive-doom
+     *
+     * @param level  the level the cell stands in
+     * @param entity the entity in or on the cell
+     */
+    private void doom(Level level, Entity entity) {
+        if (entity instanceof Mob && level instanceof ServerLevel server) {
+            DregsStep.in(layingProgram(server)).ifPresent(dregs -> DoomMark.layIfAbsent(entity, dregs.perSecond(),
+                    dregs.cap()));
+        }
     }
 
     /**

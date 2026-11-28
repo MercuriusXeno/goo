@@ -228,6 +228,14 @@ public class GooParticles {
         PARTICLE_TYPES.register("ooze_spray_drip", () -> new SimpleParticleType(false));
 
     /**
+     * Dregs' spray drip: the mod's blocky goo drip in Dire's colours, flying its arc until it strikes, where it
+     * splats and the Dregs goo lands.
+     * dregs-is-dires-residual-a-passive-doom
+     */
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> DREGS_SPRAY_DRIP =
+        PARTICLE_TYPES.register("dregs_spray_drip", () -> new SimpleParticleType(false));
+
+    /**
      * A snowflake crystal flitting weightlessly along Cold's wind (decision
      * cold-streams-wind-lines-and-snowflakes).
      */

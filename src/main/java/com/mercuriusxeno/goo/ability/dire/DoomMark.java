@@ -1,11 +1,13 @@
 package com.mercuriusxeno.goo.ability.dire;
 
+import com.mercuriusxeno.goo.registry.GooAttachments;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.world.entity.Entity;
 
 /**
  * The doom a mob carries: the game tick it was laid, and the rate and cap of the bonus its next hit deals. Doom
@@ -35,6 +37,21 @@ public record DoomMark(long laidAt, float perSecond, float cap) {
             ByteBufCodecs.FLOAT, DoomMark::perSecond,
             ByteBufCodecs.FLOAT, DoomMark::cap,
             DoomMark::new);
+
+    /**
+     * Lays doom on a mob that carries none, from the current tick; a mob already doomed keeps its first mark.
+     * Doom's step and Dregs' cell both lay it here.
+     * dregs-is-dires-residual-a-passive-doom
+     *
+     * @param target    the mob
+     * @param perSecond the bonus each second doomed adds
+     * @param cap       the most bonus doom can grow to
+     */
+    public static void layIfAbsent(Entity target, float perSecond, float cap) {
+        if (!target.hasData(GooAttachments.DOOMED)) {
+            target.setData(GooAttachments.DOOMED, new DoomMark(target.level().getGameTime(), perSecond, cap));
+        }
+    }
 
     /**
      * The bonus the mark pays on a hit at a game tick.

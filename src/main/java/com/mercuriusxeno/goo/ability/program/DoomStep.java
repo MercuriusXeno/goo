@@ -1,7 +1,6 @@
 package com.mercuriusxeno.goo.ability.program;
 
 import com.mercuriusxeno.goo.ability.dire.DoomMark;
-import com.mercuriusxeno.goo.registry.GooAttachments;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.world.entity.Entity;
@@ -42,10 +41,7 @@ public record DoomStep(Expr perSecond, Expr cap) implements Step {
     @Override
     public boolean tick(StepContext context) {
         Entity target = context.hostAs(TargetHost.class).target();
-        if (!target.hasData(GooAttachments.DOOMED)) {
-            target.setData(GooAttachments.DOOMED, new DoomMark(target.level().getGameTime(),
-                    (float) perSecond.evaluate(context), (float) cap.evaluate(context)));
-        }
+        DoomMark.layIfAbsent(target, (float) perSecond.evaluate(context), (float) cap.evaluate(context));
         return true;
     }
 
