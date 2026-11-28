@@ -37,7 +37,8 @@ import java.util.Optional;
  * and barkskin-bark-hearts-thorn-and-burn), and while Stoneskin stands each
  * missing heart it fills reads stone (decision
  * stoneskin-stone-hearts-block-regeneration), and while Undead stands each real heart reads zombie under the nether
- * filling the missing ones (decision undead-normal-hearts-become-the-zombie-heart).
+ * filling the missing ones (decision undead-normal-hearts-become-the-zombie-heart), and while Undying stands the
+ * leftmost heart reads undying (decision undying-spends-dire-to-survive-a-killing-blow).
  * While Reserve stands, its banked
  * hearts draw in their own sprite as a row behind vanilla's, before
  * vanilla draws, and each half heart the drain takes travels from the bar to
@@ -66,6 +67,8 @@ public final class HeartOverlayHud {
     private static final Identifier CRYSTAL_HALF = sprite("crystal_half");
     private static final Identifier ZOMBIE_FULL = sprite("zombie_full");
     private static final Identifier ZOMBIE_HALF = sprite("zombie_half");
+    private static final Identifier UNDYING_FULL = sprite("undying_full");
+    private static final Identifier UNDYING_HALF = sprite("undying_half");
     private static final Identifier RESERVE_FULL = sprite("reserve_full");
     private static final Identifier RESERVE_HALF = sprite("reserve_half");
     /** Vanilla's red half heart, the health a travelling half leaves the bar as. */
@@ -293,19 +296,24 @@ public final class HeartOverlayHud {
     }
 
     /**
-     * The whole sprites a heart slot draws, bottom first: Undead's zombie
-     * heart over the real halves with nether over the missing ones, and every
-     * other kind's sprites alike in every slot. A filled half beside a half
-     * heart draws as columns instead (stoneBesideHalfHeart), so it lays no
-     * whole sprite here.
+     * The whole sprites a heart slot draws, bottom first: Undying's undying
+     * heart over the leftmost slot alone, Undead's zombie heart over the real
+     * halves with nether over the missing ones, and every other kind's sprites
+     * alike in every slot. A filled half beside a half heart draws as columns
+     * instead (stoneBesideHalfHeart), so it lays no whole sprite here.
      *
      * @param kind         the overlay's kind
+     * @param slot         the heart slot, from the left
      * @param shieldHalves the half hearts of shield over the slot
      * @param realHalves   the half hearts of real health in the slot, zero to two
      * @return the sprites, bottom first
      */
-    static List<Identifier> slotSprites(HeartKind kind, int shieldHalves, int realHalves) {
+    static List<Identifier> slotSprites(HeartKind kind, int slot, int shieldHalves, int realHalves) {
         List<Identifier> sprites = new ArrayList<>();
+        if (kind == HeartKind.UNDYING) {
+            addUndying(sprites, slot, realHalves);
+            return sprites;
+        }
         if (kind == HeartKind.UNDEAD) {
             // undead-normal-hearts-become-the-zombie-heart: the real hearts read zombie under the nether fill
             addHalves(sprites, realHalves, ZOMBIE_HALF, ZOMBIE_FULL);
@@ -314,6 +322,13 @@ public final class HeartOverlayHud {
             sprites.addAll(heartSprites(kind, shieldHalves, realHalves));
         }
         return sprites;
+    }
+
+    private static void addUndying(List<Identifier> sprites, int slot, int realHalves) {
+        if (slot == 0) {
+            // undying-spends-dire-to-survive-a-killing-blow: the last heart lost reads undying
+            addHalves(sprites, realHalves, UNDYING_HALF, UNDYING_FULL);
+        }
     }
 
     /**
@@ -563,7 +578,7 @@ public final class HeartOverlayHud {
                                Optional<RegrowCrawl.Crawl> crawl, float alpha, float fade) {
 
         void paint(int slot, int x, int y, int realHalves) {
-            for (Identifier sprite : slotSprites(overlay.kind(), overlay.shieldAt(slot), realHalves)) {
+            for (Identifier sprite : slotSprites(overlay.kind(), slot, overlay.shieldAt(slot), realHalves)) {
                 graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, x, y, HEART_SIZE, HEART_SIZE, alpha);
             }
             if (stoneBesideHalfHeart(overlay.kind(), overlay.shieldAt(slot), realHalves)) {

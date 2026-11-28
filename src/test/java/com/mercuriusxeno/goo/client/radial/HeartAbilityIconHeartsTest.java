@@ -104,7 +104,8 @@ class HeartAbilityIconHeartsTest {
                 Arguments.of("zombie_undead", List.of(whole(sprite("zombie_full")), whole(sprite("nether_full")),
                         halfOver(sprite("nether_half"), empty()))),
                 Arguments.of("rock_stoneskin", List.of(whole(red()), whole(sprite("stone_full")),
-                        halfOver(sprite("stone_half"), empty()))));
+                        halfOver(sprite("stone_half"), empty()))),
+                Arguments.of("dire_undying", List.of(whole(sprite("undying_full")), whole(red()), whole(empty()))));
     }
 
     @ParameterizedTest

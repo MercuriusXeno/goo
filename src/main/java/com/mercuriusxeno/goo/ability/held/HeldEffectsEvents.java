@@ -268,6 +268,21 @@ public final class HeldEffectsEvents {
             // undead-nether-hearts-burn-in-sunlight: the player counts as undead no longer
             player.setData(GooAttachments.UNDEAD, Undead.NONE);
         }
+        clearOverlays(player, lays);
+    }
+
+    /**
+     * Clears the overlays an ended effect laid on the player's model: its
+     * undying overlay.
+     *
+     * @param player the player
+     * @param lays   the states the ended effect laid
+     */
+    private static void clearOverlays(ServerPlayer player, Set<LaidState> lays) {
+        if (lays.contains(LaidState.UNDYING)) {
+            // undying-spends-dire-to-survive-a-killing-blow: Undying's overlay ends with the held effect
+            Undying.clear(player);
+        }
     }
 
     /**

@@ -12,6 +12,7 @@ import com.mercuriusxeno.goo.ability.program.RemoteStep;
 import com.mercuriusxeno.goo.ability.program.SculkerStep;
 import com.mercuriusxeno.goo.ability.program.Step;
 import com.mercuriusxeno.goo.ability.program.UndeadStep;
+import com.mercuriusxeno.goo.ability.program.UndyingStep;
 import com.mercuriusxeno.goo.ability.program.UnveilStep;
 import com.mojang.serialization.Codec;
 import io.netty.buffer.ByteBuf;
@@ -55,11 +56,8 @@ public enum LaidState {
     REMOTE,
     /** The eldritch state (decision eldritch-sight-reveals-the-out-of-phase). */
     UNVEIL,
-    /**
-     * Laid by no step, Ancient having left the mod (decision yore-leaves-and-rewind-moves-to-xeno-as-revert);
-     * it stands so a saved held effect naming it still loads.
-     */
-    ANCIENT,
+    /** Undying's floor of half a heart and its overlay (decision undying-spends-dire-to-survive-a-killing-blow). */
+    UNDYING,
     /**
      * Standing out of phase, laid by no step, Phase goo phasing what stands in
      * it (decision phase-goo-puts-what-stands-in-it-out-of-phase); it stands so
@@ -117,7 +115,8 @@ public enum LaidState {
             Map.entry(UnveilStep.class, UNVEIL),
             Map.entry(SculkerStep.class, SCULKER),
             Map.entry(HerdStep.class, HERD),
-            Map.entry(InvertStep.class, INVERT));
+            Map.entry(InvertStep.class, INVERT),
+            Map.entry(UndyingStep.class, UNDYING));
 
     private static Stream<Step> withDescendants(Step step) {
         return Stream.concat(Stream.of(step), step.children().flatMap(LaidState::withDescendants));

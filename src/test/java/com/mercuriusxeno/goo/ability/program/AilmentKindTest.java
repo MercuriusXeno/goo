@@ -46,6 +46,15 @@ class AilmentKindTest {
         assertTrue((rgb & 0xFF) > (rgb >> 16), "scales is not blue over red");
     }
 
+    /**
+     * Undying wears the shimmer whose specks travel, so its light moves over the body rather than swelling in place.
+     * decision undying-spends-dire-to-survive-a-killing-blow
+     */
+    @Test
+    void undyingWearsTheDriftingShimmer() {
+        assertEquals(AilmentPattern.DRIFTING_SHIMMER, AilmentKind.UNDYING.pattern());
+    }
+
     @Test
     void eachRemainingAilmentWearsItsOwnLook() {
         assertEquals(AilmentPattern.SHIMMER, AilmentKind.SEAL.pattern());
@@ -65,7 +74,7 @@ class AilmentKindTest {
     @Test
     void everyKindDrawingAFieldNamesARemainingPattern() {
         Set<AilmentPattern> remaining = EnumSet.of(AilmentPattern.FACETS, AilmentPattern.SHIMMER,
-                AilmentPattern.STONE, AilmentPattern.FROST, AilmentPattern.WOBBLE);
+                AilmentPattern.STONE, AilmentPattern.FROST, AilmentPattern.WOBBLE, AilmentPattern.DRIFTING_SHIMMER);
 
         assertEquals(remaining, EnumSet.allOf(AilmentPattern.class));
         for (AilmentKind kind : AilmentKind.values()) {

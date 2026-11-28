@@ -29,6 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * decision spire-is-renamed-build
  * decision kin-becomes-herd-and-rally-becomes-lead-on-yarn
  * decision yore-leaves-and-rewind-moves-to-xeno-as-revert
+ * decision undying-spends-dire-to-survive-a-killing-blow
  */
 class InventoryRenamedAbilitiesTest {
 
@@ -67,12 +68,13 @@ class InventoryRenamedAbilitiesTest {
                 Arguments.of("yarn_lead", "Lead"),
                 Arguments.of("rock_build", "Build"),
                 Arguments.of("unstable_nitro", "Nitro"),
-                Arguments.of("xeno_revert", "Revert"));
+                Arguments.of("xeno_revert", "Revert"),
+                Arguments.of("dire_undying", "Undying"));
     }
 
     // quantum_phase names the Phase goo (decision phase-goo-puts-what-stands-in-it-out-of-phase).
     @ParameterizedTest
-    @ValueSource(strings = {"ender_zone", "quantum_phase_shift", "rock_spire"})
+    @ValueSource(strings = {"ender_zone", "quantum_phase_shift", "rock_spire", "yore_ancient"})
     void oldKeyShipsNoAbility(String oldId) {
         assertNull(InventoryRenamedAbilitiesTest.class.getResource(ABILITY_JSON.formatted(oldId)), oldId + " json");
         assertNull(InventoryRenamedAbilitiesTest.class.getResource(ABILITY_ICON.formatted(oldId)), oldId + " icon");
