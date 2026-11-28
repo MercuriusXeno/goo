@@ -417,7 +417,7 @@ public final class LiftedPalmBlob {
         }
         HeldJavelins.Stack stack = HeldJavelins.stackOf(casterId);
         return stack == null ? 1f
-                : easedShare(stack.previous(), stack.count(), StackHover.JAVELINS, now - stack.changedAt());
+                : easedShare(stack.previous(), stack.count(), stack.size(), now - stack.changedAt());
     }
 
     /**
@@ -442,7 +442,7 @@ public final class LiftedPalmBlob {
         if (stack == null) {
             return 0;
         }
-        return Math.max(0, stack.count() - stack.previous()) * StackHover.shareOf(StackHover.JAVELINS)
+        return Math.max(0, stack.count() - stack.previous()) * StackHover.shareOf(stack.size())
                 * (1 - HeldJavelins.formedAt(now - stack.changedAt()));
     }
 
@@ -461,7 +461,8 @@ public final class LiftedPalmBlob {
         StackReturn.Released knives = HoveringKnives.returnOf(casterId);
         StackReturn.Released javelins = HeldJavelins.returnOf(casterId);
         return (knives == null ? 0 : StackReturn.outstandingShareOf(knives, StackHover.KNIVES, now))
-                + (javelins == null ? 0 : StackReturn.outstandingShareOf(javelins, StackHover.JAVELINS, now));
+                + (javelins == null ? 0 : StackReturn.outstandingShareOf(javelins,
+                        HeldJavelins.stackSizeOf(casterId), now));
     }
 
     /**

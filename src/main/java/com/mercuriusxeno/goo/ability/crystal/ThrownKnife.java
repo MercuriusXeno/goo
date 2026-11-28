@@ -37,12 +37,13 @@ public final class ThrownKnife {
      * @param yRot       the thrower's view yaw in degrees
      * @param gloveRight whether the glove is in the right hand
      * @param held       the count held as the throw leaves, at least 1
-     * @param javelins   whether the stack is Dart's javelins rather than Knives' knives
+     * @param javelins   whether the stack is javelins, Dart's or Spear's, rather than Knives' knives
+     * @param stack      the most the hold stacks
      * @return the point
      */
     public static Vec3 launchPointOf(Vec3 eye, float xRot, float yRot, boolean gloveRight, int held,
-                                     boolean javelins) {
-        return launchPointOf(eye, xRot, yRot, gloveRight, held - 1, held, javelins);
+                                     boolean javelins, int stack) {
+        return launchPointOf(eye, xRot, yRot, gloveRight, held - 1, held, javelins, stack);
     }
 
     /**
@@ -54,13 +55,14 @@ public final class ThrownKnife {
      * @param gloveRight whether the glove is in the right hand
      * @param index      the index of the one leaving, 0 the first formed
      * @param held       the count held as the throw leaves, at least 1
-     * @param javelins   whether the stack is Dart's javelins rather than Knives' knives
+     * @param javelins   whether the stack is javelins, Dart's or Spear's, rather than Knives' knives
+     * @param stack      the most the hold stacks
      * @return the point
      */
     public static Vec3 launchPointOf(Vec3 eye, float xRot, float yRot, boolean gloveRight, int index, int held,
-                                     boolean javelins) {
+                                     boolean javelins, int stack) {
         return StackHover.pointOf(StackHover.cubeCenterInView(eye, xRot, yRot, gloveRight), xRot, yRot,
-                StackHover.slotOf(index, held, javelins));
+                StackHover.slotOf(index, held, javelins, stack));
     }
 
     /**
