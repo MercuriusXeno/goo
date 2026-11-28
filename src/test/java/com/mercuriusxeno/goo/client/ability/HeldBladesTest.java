@@ -1,11 +1,13 @@
 package com.mercuriusxeno.goo.client.ability;
 
+import com.mercuriusxeno.goo.ability.Delivery;
 import com.mercuriusxeno.goo.item.GooGloveItem;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
@@ -21,6 +23,8 @@ class HeldBladesTest {
 
     private static final int CASTER = 41;
     private static final int OTHER = 42;
+    /** Blade's charge in ticks, osseous_blade.json's max_ticks. */
+    private static final int BLADE_CHARGE_TICKS = 20;
 
     private final Player caster = mock(Player.class);
     private final Player other = mock(Player.class);
@@ -74,5 +78,19 @@ class HeldBladesTest {
     @Test
     void aStackWithNoHolderGripsNothing() {
         assertFalse(HeldBlades.bladedIn(null, glove));
+    }
+
+    @Test
+    void theShotelFormsAsTheHoldFillsBladesCharge() {
+        Delivery delivery = mock(Delivery.class);
+        when(delivery.chargeShare(BLADE_CHARGE_TICKS / 2)).thenReturn(0.5f);
+        when(delivery.chargeShare(BLADE_CHARGE_TICKS)).thenReturn(1f);
+        when(delivery.chargeShare(1)).thenReturn(0f);
+
+        assertEquals(0.5f, HeldBlades.formingShare(true, delivery, BLADE_CHARGE_TICKS / 2), "half the hold");
+        assertEquals(1f, HeldBlades.formingShare(true, delivery, BLADE_CHARGE_TICKS), "the whole hold");
+        assertTrue(HeldBlades.formingShare(true, delivery, 1) > 0f, "the first held tick should show the hilt");
+        assertEquals(0f, HeldBlades.formingShare(true, delivery, 0), "no hold");
+        assertEquals(0f, HeldBlades.formingShare(false, delivery, BLADE_CHARGE_TICKS), "another selection");
     }
 }

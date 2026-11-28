@@ -2,9 +2,7 @@ package com.mercuriusxeno.goo.client.model;
 
 import com.mercuriusxeno.goo.client.GlowQueue;
 import com.mercuriusxeno.goo.client.GooRenderTypes;
-import com.mercuriusxeno.goo.client.GooRenderUtil;
 import com.mercuriusxeno.goo.client.GooSubmitter;
-import com.mercuriusxeno.goo.client.RenderContext;
 import com.mercuriusxeno.goo.client.TranslucentVisual.LevelFrame;
 import com.mercuriusxeno.goo.client.TranslucentVisual.SortedDraw;
 import com.mercuriusxeno.goo.client.TranslucentVisualPath;
@@ -20,7 +18,6 @@ import com.mercuriusxeno.goo.client.ability.StackInHand;
 import com.mercuriusxeno.goo.client.throwing.BlobShape;
 import com.mercuriusxeno.goo.client.throwing.GloveUseTracker;
 import com.mercuriusxeno.goo.client.throwing.GooFlightRenderer;
-import com.mercuriusxeno.goo.client.throwing.ShotelGeometry;
 import com.mercuriusxeno.goo.client.zone.RoomBodyCopyRenderer;
 import com.mercuriusxeno.goo.item.GooCasters;
 import com.mercuriusxeno.goo.item.GooGloveItem;
@@ -788,8 +785,8 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
 
     /**
      * Submits the hand gripping Blade's shotel, under a held sword's transforms: the glove, or the bare arm under
-     * raw goo, turned from its palm-up casting pose to close round the shotel's grip, and the shotel in bone, solid
-     * in the hand. The goo the palm held is the shotel now, so no palm blob draws.
+     * raw goo, turned from its palm-up casting pose to close round the grip of the shotel's sprite, which the item
+     * model draws beside it. The goo the palm held is the shotel now, so no palm blob draws.
      * decision blade-forms-a-bone-shotel-in-hand
      *
      * @param data          the held caster's render data
@@ -799,13 +796,8 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
      */
     private static void submitGripping(@Nullable GloveData data, PoseStack poseStack,
                                        SubmitNodeCollector nodeCollector, int packedLight) {
-        poseStack.pushPose();
         ShotelGrip.turnTheHandOntoTheGrip(poseStack);
         submitHand(data, poseStack, nodeCollector, packedLight);
-        poseStack.popPose();
-        GooRenderUtil.UvRect bone = GooSubmitter.spriteUv(GooSubmitter.blockSprite(ShotelGrip.BONE));
-        nodeCollector.submitCustomGeometry(poseStack, bodyType(),
-                (pose, c) -> ShotelGeometry.emit(new RenderContext(pose, c, packedLight), bone));
     }
 
     /**

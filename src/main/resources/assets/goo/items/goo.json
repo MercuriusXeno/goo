@@ -9,12 +9,48 @@
           "type": "minecraft:condition",
           "property": "goo:grips_the_shotel",
           "on_true": {
-            "type": "minecraft:special",
-            "base": "goo:item/goo_glove_bladed",
-            "model": {
-              "type": "goo:glove_goo",
-              "bladed": true
-            }
+            "type": "minecraft:composite",
+            "models": [
+              {
+                "type": "minecraft:special",
+                "base": "goo:item/goo_glove_bladed",
+                "model": {
+                  "type": "goo:glove_goo",
+                  "bladed": true
+                }
+              },
+              {
+                "type": "minecraft:range_dispatch",
+                "property": "goo:shotel_formed",
+                "entries": [
+                  {
+                    "threshold": 0.34,
+                    "model": {
+                      "type": "minecraft:model",
+                      "model": "goo:item/bone_shotel_forming_1"
+                    }
+                  },
+                  {
+                    "threshold": 0.67,
+                    "model": {
+                      "type": "minecraft:model",
+                      "model": "goo:item/bone_shotel_forming_2"
+                    }
+                  },
+                  {
+                    "threshold": 1.0,
+                    "model": {
+                      "type": "minecraft:model",
+                      "model": "goo:item/bone_shotel"
+                    }
+                  }
+                ],
+                "fallback": {
+                  "type": "minecraft:model",
+                  "model": "goo:item/bone_shotel_forming_0"
+                }
+              }
+            ]
           },
           "on_false": {
             "type": "minecraft:special",

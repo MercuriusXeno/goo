@@ -1,7 +1,6 @@
 package com.mercuriusxeno.goo.client.model;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.resources.Identifier;
 import org.joml.Matrix3f;
 import org.joml.Quaternionf;
 import org.joml.Quaternionfc;
@@ -9,7 +8,7 @@ import org.joml.Vector3f;
 import org.joml.Vector3fc;
 
 /**
- * Where the hand stands round Blade's shotel, in the shotel's item model, which the held sword's transforms carry
+ * Where the hand stands round Blade's shotel, in the shotel sprite's item model, which the held sword's transforms carry
  * as they carry a sword: the glove's fist on the shotel's grip, the grip running across the palm from the little
  * finger to the thumb toward the blade, the forearm running back from the fist toward the elbow, square to the grip
  * and in the blade's plane, and the palm facing the blade's flat, so the hand holds it as a hand holds a sword in
@@ -18,14 +17,15 @@ import org.joml.Vector3fc;
  */
 public final class ShotelGrip {
 
-    /** The bone the shotel solidifies into: the bone block's side. */
-    public static final Identifier BONE = Identifier.withDefaultNamespace("block/bone_block_side");
     /** Pixels in a block. */
     private static final float PIXELS = 16f;
     /** The point of the glove's model the grip passes through: just in front of its fingers, in pixels. */
     static final Vector3fc FIST = new Vector3f(8f, 0.5f, 3.25f);
-    /** The shotel's grip's middle in its item model, in pixels: where the fist closes. */
-    static final Vector3fc GRIP = new Vector3f(4.5f, 4.5f, 8f);
+    /**
+     * The middle of the grip in the shotel's sprite, in the item model's pixels, where the fist closes: the middle
+     * grip texel, column 3 and row 12 of the bone_shotel sprite, at the sprite's depth.
+     */
+    static final Vector3fc GRIP = new Vector3f(3.5f, 3.5f, 8f);
     /** The glove's size in the grip against the shotel's, so the hand stands as large as it does casting. */
     static final float GLOVE_SCALE = 0.8f;
     /**

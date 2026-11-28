@@ -57,14 +57,21 @@ class GooItemModelTest {
     @ValueSource(strings = {"firstperson_lefthand", "firstperson_righthand", "thirdperson_lefthand",
             "thirdperson_righthand"})
     void aHeldContextGripsTheShotelOnASwordsPlacement(String context) throws IOException {
-        JsonObject model = modelFor(context).getAsJsonObject("on_true");
+        JsonArray layers = modelFor(context).getAsJsonObject("on_true").getAsJsonArray("models");
+        JsonObject hand = layers.get(0).getAsJsonObject();
+        JsonObject sprite = layers.get(1).getAsJsonObject();
 
-        assertEquals("goo:glove_goo", model.getAsJsonObject("model").get("type").getAsString(),
+        assertEquals("goo:glove_goo", hand.getAsJsonObject("model").get("type").getAsString(),
                 context + " should grip the shotel through the glove's renderer");
-        assertEquals(true, model.getAsJsonObject("model").get("bladed").getAsBoolean(),
+        assertEquals(true, hand.getAsJsonObject("model").get("bladed").getAsBoolean(),
                 context + " should draw the hand gripping the shotel");
-        assertEquals("goo:item/goo_glove_bladed", model.get("base").getAsString(),
+        assertEquals("goo:item/goo_glove_bladed", hand.get("base").getAsString(),
                 context + " should stand where a held sword stands");
+        assertEquals("goo:shotel_formed", sprite.get("property").getAsString(),
+                context + " should draw the shotel's sprite as far as it has formed");
+        assertEquals("goo:item/bone_shotel", sprite.getAsJsonArray("entries").get(SPRITE_TIERS - 2)
+                .getAsJsonObject().getAsJsonObject("model").get("model").getAsString(),
+                context + " should draw the whole shotel once it has formed");
     }
 
     @ParameterizedTest
