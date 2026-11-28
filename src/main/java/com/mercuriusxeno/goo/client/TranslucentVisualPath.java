@@ -7,6 +7,7 @@ import com.mercuriusxeno.goo.client.ability.AfterimageRenderer;
 import com.mercuriusxeno.goo.client.ability.AirbornWind;
 import com.mercuriusxeno.goo.client.ability.BlockMingleRenderer;
 import com.mercuriusxeno.goo.client.ability.BoreDrill;
+import com.mercuriusxeno.goo.client.ability.CarriedMortarRenderer;
 import com.mercuriusxeno.goo.client.ability.ChainBurnoutRenderer;
 import com.mercuriusxeno.goo.client.ability.ClickRings;
 import com.mercuriusxeno.goo.client.ability.CrystalShatterVisual;
@@ -18,6 +19,7 @@ import com.mercuriusxeno.goo.client.ability.GroundShake;
 import com.mercuriusxeno.goo.client.ability.GrowthBreeze;
 import com.mercuriusxeno.goo.client.ability.HeadMarks;
 import com.mercuriusxeno.goo.client.ability.HeatWaveEffect;
+import com.mercuriusxeno.goo.client.ability.HeldBlades;
 import com.mercuriusxeno.goo.client.ability.HeldJavelins;
 import com.mercuriusxeno.goo.client.ability.HeldSweepVisual;
 import com.mercuriusxeno.goo.client.ability.HoveringKnives;
@@ -133,6 +135,8 @@ public final class TranslucentVisualPath {
                     Drawing.IN_THE_OIT_PHASE),
             new Registration(HeldJavelins.class, SortRoute.FAR_TO_NEAR, HeldJavelins::collect,
                     Drawing.IN_THE_OIT_PHASE),
+            new Registration(HeldBlades.class, SortRoute.FAR_TO_NEAR, HeldBlades::collect,
+                    Drawing.IN_THE_OIT_PHASE),
             new Registration(WindLines.class, SortRoute.FAR_TO_NEAR, WindLines::collect,
                     Drawing.IN_THE_OIT_PHASE),
             new Registration(AirbornWind.class, SortRoute.FAR_TO_NEAR, AirbornWind::collect,
@@ -186,6 +190,9 @@ public final class TranslucentVisualPath {
             new Registration(AfterimageRenderer.class, SortRoute.FAR_TO_NEAR, AfterimageRenderer::collect),
             new Registration(BlockMingleRenderer.class, SortRoute.ON_OPAQUE_FACES, BlockMingleRenderer::collectCoat),
             new Registration(BlockMingleRenderer.class, SortRoute.FAR_TO_NEAR, BlockMingleRenderer::collect,
+                    Drawing.IN_THE_OIT_PHASE),
+            new Registration(CarriedMortarRenderer.class, SortRoute.OPAQUE_SHAPE, CarriedMortarRenderer::collectSolid),
+            new Registration(CarriedMortarRenderer.class, SortRoute.FAR_TO_NEAR, CarriedMortarRenderer::collect,
                     Drawing.IN_THE_OIT_PHASE),
             new Registration(LiftedPalmBlob.class, SortRoute.FAR_TO_NEAR, LiftedPalmBlob::collect,
                     Drawing.IN_THE_OIT_PHASE),

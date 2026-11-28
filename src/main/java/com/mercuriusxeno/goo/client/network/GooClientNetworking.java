@@ -3,6 +3,7 @@ package com.mercuriusxeno.goo.client.network;
 import com.mercuriusxeno.goo.Goo;
 import com.mercuriusxeno.goo.client.ability.AbilityPoses;
 import com.mercuriusxeno.goo.client.ability.BlastShards;
+import com.mercuriusxeno.goo.client.ability.CarriedMortarRenderer;
 import com.mercuriusxeno.goo.client.ability.ClientGateCarry;
 import com.mercuriusxeno.goo.client.ability.ClientPalmBuffers;
 import com.mercuriusxeno.goo.client.ability.ClientPortals;
@@ -12,6 +13,7 @@ import com.mercuriusxeno.goo.client.ability.GlassKnives;
 import com.mercuriusxeno.goo.client.ability.GnatSeek;
 import com.mercuriusxeno.goo.client.ability.GrudgeRings;
 import com.mercuriusxeno.goo.client.ability.HealVisual;
+import com.mercuriusxeno.goo.client.ability.HeldBlades;
 import com.mercuriusxeno.goo.client.ability.HeldJavelins;
 import com.mercuriusxeno.goo.client.ability.HeldSweepVisual;
 import com.mercuriusxeno.goo.client.ability.HoveringKnives;
@@ -39,6 +41,7 @@ import com.mercuriusxeno.goo.network.BlastShardsPayload;
 import com.mercuriusxeno.goo.network.BlockAfterimagePayload;
 import com.mercuriusxeno.goo.network.BlockExposurePayload;
 import com.mercuriusxeno.goo.network.BlockTransformPayload;
+import com.mercuriusxeno.goo.network.BoneBladePayload;
 import com.mercuriusxeno.goo.network.ChainBurnoutPayload;
 import com.mercuriusxeno.goo.network.ConjuredDoorPayload;
 import com.mercuriusxeno.goo.network.FallingDripPayload;
@@ -60,6 +63,7 @@ import com.mercuriusxeno.goo.network.LunarCrossingPayload;
 import com.mercuriusxeno.goo.network.MeteorScorchPayload;
 import com.mercuriusxeno.goo.network.MobHitPayload;
 import com.mercuriusxeno.goo.network.ModelShrinkPayload;
+import com.mercuriusxeno.goo.network.MortarCarryPayload;
 import com.mercuriusxeno.goo.network.NovaRingPayload;
 import com.mercuriusxeno.goo.network.OpenNamingScreenPayload;
 import com.mercuriusxeno.goo.network.OpenValuesManagerPayload;
@@ -167,6 +171,7 @@ public final class GooClientNetworking {
         event.register(StreamMotesPayload.TYPE, StreamMotes::handle);
         event.register(SprayMistPayload.TYPE, SprayMist::handle);
         event.register(BlockAfterimagePayload.TYPE, AfterimageHandler::handleBlock);
+        event.register(MortarCarryPayload.TYPE, CarriedMortarRenderer::onPayload);
     }
 
     /**
@@ -191,6 +196,8 @@ public final class GooClientNetworking {
         event.register(GlassKnifePayload.TYPE, GlassKnives::onPayload);
         // dart-stacks-three-javelins-one-per-ten-ticks: a stack of javelins draws no knives
         event.register(PalmBufferPayload.TYPE, ClientPalmBuffers::onPayload);
+        // blade-forms-a-bone-shotel-in-hand
+        event.register(BoneBladePayload.TYPE, HeldBlades::onPayload);
         event.register(StackFormedPayload.TYPE, (payload, context) -> {
             if (payload.javelins()) {
                 HeldJavelins.onPayload(payload, context);
