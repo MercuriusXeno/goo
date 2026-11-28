@@ -2,7 +2,9 @@ package com.mercuriusxeno.goo.client.model;
 
 import com.mercuriusxeno.goo.client.GlowQueue;
 import com.mercuriusxeno.goo.client.GooRenderTypes;
+import com.mercuriusxeno.goo.client.GooRenderUtil;
 import com.mercuriusxeno.goo.client.GooSubmitter;
+import com.mercuriusxeno.goo.client.RenderContext;
 import com.mercuriusxeno.goo.client.TranslucentVisual.LevelFrame;
 import com.mercuriusxeno.goo.client.TranslucentVisual.SortedDraw;
 import com.mercuriusxeno.goo.client.TranslucentVisualPath;
@@ -18,6 +20,7 @@ import com.mercuriusxeno.goo.client.ability.StackInHand;
 import com.mercuriusxeno.goo.client.throwing.BlobShape;
 import com.mercuriusxeno.goo.client.throwing.GloveUseTracker;
 import com.mercuriusxeno.goo.client.throwing.GooFlightRenderer;
+import com.mercuriusxeno.goo.client.throwing.ShotelGeometry;
 import com.mercuriusxeno.goo.client.zone.RoomBodyCopyRenderer;
 import com.mercuriusxeno.goo.item.GooCasters;
 import com.mercuriusxeno.goo.item.GooGloveItem;
@@ -28,7 +31,9 @@ import com.mercuriusxeno.goo.type.GooTypeDefinition;
 import com.mercuriusxeno.goo.type.GooTypes;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.QuadInstance;
+import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -168,10 +173,23 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
      *
      * @return camera-relative goo center, or null if never captured
      */
+    /** Whether this renderer draws the hand gripping Blade's shotel, under a held sword's transforms. */
+    private final boolean bladed;
+
     /**
      * Creates a glove special renderer.
      */
     public GloveSpecialRenderer() {
+        this(false);
+    }
+
+    /**
+     * Creates a glove special renderer, drawing the hand gripping Blade's shotel or casting.
+     *
+     * @param bladed whether the hand grips the shotel
+     */
+    public GloveSpecialRenderer(boolean bladed) {
+        this.bladed = bladed;
     }
 
     /**
@@ -742,19 +760,52 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
                        PoseStack poseStack, SubmitNodeCollector nodeCollector,
                        int packedLight, int packedOverlay, boolean hasFoil, int outlineColor) {
         poseStack.pushPose();
-
-        Item gloveItem = data != null ? data.item() : GooItems.GOO_GLOVE.get();
-        if (gloveItem instanceof GooItem) {
-            submitBareArm(data, poseStack, nodeCollector, packedLight);
-        } else {
-            submitGloveBody(poseStack, nodeCollector, packedLight, gloveItem);
+        if (bladed) {
+            submitGripping(data, poseStack, nodeCollector, packedLight);
+            poseStack.popPose();
+            return;
         }
+
+        submitHand(data, poseStack, nodeCollector, packedLight);
 
         if (data != null && data.selectedType() != null) {
             submitPalm(data, poseStack, nodeCollector);
         }
 
         poseStack.popPose();
+    }
+
+    // The glove body, or the bare arm under held raw goo.
+    private static void submitHand(@Nullable GloveData data, PoseStack poseStack, SubmitNodeCollector nodeCollector,
+                                   int packedLight) {
+        Item gloveItem = data != null ? data.item() : GooItems.GOO_GLOVE.get();
+        if (gloveItem instanceof GooItem) {
+            submitBareArm(data, poseStack, nodeCollector, packedLight);
+        } else {
+            submitGloveBody(poseStack, nodeCollector, packedLight, gloveItem);
+        }
+    }
+
+    /**
+     * Submits the hand gripping Blade's shotel, under a held sword's transforms: the glove, or the bare arm under
+     * raw goo, turned from its palm-up casting pose to close round the shotel's grip, and the shotel in bone, solid
+     * in the hand. The goo the palm held is the shotel now, so no palm blob draws.
+     * decision blade-forms-a-bone-shotel-in-hand
+     *
+     * @param data          the held caster's render data
+     * @param poseStack     the pose stack, at the item's model under the held sword's transforms
+     * @param nodeCollector the render node collector
+     * @param packedLight   packed light value
+     */
+    private static void submitGripping(@Nullable GloveData data, PoseStack poseStack,
+                                       SubmitNodeCollector nodeCollector, int packedLight) {
+        poseStack.pushPose();
+        ShotelGrip.turnTheHandOntoTheGrip(poseStack);
+        submitHand(data, poseStack, nodeCollector, packedLight);
+        poseStack.popPose();
+        GooRenderUtil.UvRect bone = GooSubmitter.spriteUv(GooSubmitter.blockSprite(ShotelGrip.BONE));
+        nodeCollector.submitCustomGeometry(poseStack, bodyType(),
+                (pose, c) -> ShotelGeometry.emit(new RenderContext(pose, c, packedLight), bone));
     }
 
     /**
@@ -834,15 +885,20 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
 
     /**
      * Unbaked factory for the glove special renderer. Registered as
-     * "goo:glove_goo" in the special model renderer registry.
+     * "goo:glove_goo" in the special model renderer registry; "bladed" true
+     * draws the hand gripping Blade's shotel.
+     *
+     * @param bladed whether the hand grips Blade's shotel
      */
-    public record Unbaked() implements SpecialModelRenderer.Unbaked<GloveData> {
+    public record Unbaked(boolean bladed) implements SpecialModelRenderer.Unbaked<GloveData> {
 
         /**
          * Codec for data-driven item model deserialization.
          */
-        public static final MapCodec<GloveSpecialRenderer.Unbaked> MAP_CODEC =
-                MapCodec.unit(new GloveSpecialRenderer.Unbaked());
+        public static final MapCodec<GloveSpecialRenderer.Unbaked> MAP_CODEC = RecordCodecBuilder.mapCodec(
+                instance -> instance.group(Codec.BOOL.optionalFieldOf("bladed", false)
+                        .forGetter(GloveSpecialRenderer.Unbaked::bladed)).apply(instance,
+                        GloveSpecialRenderer.Unbaked::new));
 
         @Override
         public MapCodec<GloveSpecialRenderer.Unbaked> type() {
@@ -851,7 +907,7 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
 
         @Override
         public SpecialModelRenderer<GloveData> bake(SpecialModelRenderer.BakingContext context) {
-            return new GloveSpecialRenderer();
+            return new GloveSpecialRenderer(bladed);
         }
     }
 }
