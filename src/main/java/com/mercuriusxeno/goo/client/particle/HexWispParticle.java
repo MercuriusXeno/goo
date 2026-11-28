@@ -16,10 +16,15 @@ import java.util.function.Supplier;
  * A wisp of drawn life in hex purple: after its delay it scatters from where
  * it spawned, darting and slowing as the nether's gnats do, then curls toward
  * a target it reads again every tick along a bent path, swaying across it,
- * its sway dying out as it lands. Each wisp draws its own shade, size, pace
- * and sway, so a cloud of them never moves as one.
+ * its sway dying out as it lands. A drained-life orb grows as it bursts out
+ * of the mob to its hover spot, hangs there fixed, then is pulled straight
+ * home by a pull that grows each tick. Each
+ * wisp draws its own shade, size, pace and sway, so a cloud of them never
+ * moves as one.
  * lifetap-trades-regen-for-leech
  * drain-field-heals-with-the-lifetap-visuals
+ * drained-mobs-show-stream-burst-and-tether
+ * drained-life-arcs-home-speeding-up
  */
 public final class HexWispParticle extends SingleQuadParticle {
 
@@ -57,11 +62,11 @@ public final class HexWispParticle extends SingleQuadParticle {
     /** Below this squared length a heading has no direction to sway across. */
     private static final double NO_HEADING = 1e-6;
     /**
-     * How much larger a streamed wisp draws, so its sprite's purple rim and
-     * pink core read, and the dimmest it shades its sprite's own colors.
+     * How much larger a drained-life wisp draws, so its sprite's purple rim
+     * and pink core read, and the dimmest it shades its sprite's own colors.
      */
-    private static final float STREAM_SIZE = 1.8f;
-    private static final float STREAM_DIMMEST = 0.8f;
+    private static final float DRAINED_SIZE = 1.5f;
+    private static final float DRAINED_DIMMEST = 0.8f;
 
     private final RandomSource random;
     private final SpriteSet sprites;
@@ -70,12 +75,17 @@ public final class HexWispParticle extends SingleQuadParticle {
     private final double sways;
     private int delayTicks;
     private int scatterTicks;
+    private int hoverTicks;
     private int flightTicks;
     private Supplier<Vec3> target;
     private @Nullable HomingPath path;
     private int flightAge;
     private boolean fadesWhereItScatters;
-    private boolean streamed;
+    private boolean homesByPull;
+    private double homeGap = Double.MAX_VALUE;
+    private Vec3 emergesFrom = Vec3.ZERO;
+    private Vec3 hoverSpot = Vec3.ZERO;
+    private float fadeInTicks = FADE_IN_TICKS;
 
     private HexWispParticle(ClientLevel level, double x, double y, double z, SpriteSet sprites) {
         super(level, x, y, z, sprites.get(0, 1));
@@ -121,31 +131,35 @@ public final class HexWispParticle extends SingleQuadParticle {
     }
 
     /**
-     * Streams the wisp as Decay's gnats fly: after its delay it bursts off
-     * with the velocity given, then darts, swirls and is pulled in by the
-     * target every tick as {@link WispStream} steps it, until it lands there.
-     * It wears the stream's own sprite, a pink core in a purple rim after
-     * Drain's icon, in its own colors, shaded a little.
-     * drain-casts-a-filled-tornadic-miasma-vortex-along-the-look
+     * Sends the wisp off as a drained-life orb: it bursts out from where it
+     * spawned, on the mob's surface, to its hover spot over its emerge
+     * ticks, growing from a speck to its full size and slowing as it
+     * arrives; it hangs there fixed in space for its hover ticks; then it is
+     * pulled straight home from rest by a pull that grows every tick, until
+     * it lands. It wears the sprite after Drain's icon, a pink core in a
+     * purple rim, shaded a little.
+     * drained-mobs-show-stream-burst-and-tether
+     * drained-life-arcs-home-speeding-up
      *
-     * @param delay  ticks it waits unseen before it shows
-     * @param launch the velocity it bursts off with, blocks per tick
-     * @param home   where it lands, read every tick
+     * @param spot      where it bursts out to and hangs
+     * @param emergeFor ticks it takes to burst out to its spot
+     * @param hoverFor  ticks it hangs at its spot before it is pulled home
+     * @param home      where it lands, read every tick
      */
-    public void stream(int delay, Vec3 launch, Supplier<Vec3> home) {
-        this.delayTicks = delay;
-        this.target = home;
-        this.streamed = true;
+    public void drainHome(Vec3 spot, int emergeFor, int hoverFor, Supplier<Vec3> home) {
+        launch(0, Vec3.ZERO, emergeFor + hoverFor, DrainedLifeHoming.MOST_TICKS, home);
+        this.scatterTicks = Math.max(1, emergeFor);
+        this.hoverTicks = hoverFor;
+        this.homesByPull = true;
+        this.emergesFrom = new Vec3(this.x, this.y, this.z);
+        this.hoverSpot = spot;
+        this.fadeInTicks = this.scatterTicks;
         this.setSprite(sprites.get(1, 1));
-        this.quadSize *= STREAM_SIZE;
-        float shade = Mth.lerp(random.nextFloat(), STREAM_DIMMEST, 1f);
+        this.quadSize *= DRAINED_SIZE;
+        float shade = Mth.lerp(random.nextFloat(), DRAINED_DIMMEST, 1f);
         this.rCol = shade;
         this.gCol = shade;
         this.bCol = shade;
-        this.xd = launch.x;
-        this.yd = launch.y;
-        this.zd = launch.z;
-        this.lifetime = delay + WispStream.MOST_TICKS;
     }
 
     /**
@@ -178,16 +192,13 @@ public final class HexWispParticle extends SingleQuadParticle {
             return;
         }
         int shown = this.age - delayTicks;
-        if (streamed) {
-            streamTick(shown);
-            return;
-        }
+        // Between its scatter and its flight a drained-life orb hangs fixed at its spot.
         if (shown <= scatterTicks) {
-            scatterTick();
-        } else {
-            flyHomeTick();
+            outwardTick(shown);
+        } else if (shown > scatterTicks + hoverTicks) {
+            homewardTick();
         }
-        this.alpha = ALPHA * Math.min(1f, shown / FADE_IN_TICKS) * fadeOut();
+        this.alpha = ALPHA * Math.min(1f, shown / fadeInTicks) * fadeOut();
     }
 
     private void scatterTick() {
@@ -197,26 +208,71 @@ public final class HexWispParticle extends SingleQuadParticle {
         this.setPos(this.x + this.xd, this.y + this.yd, this.z + this.zd);
     }
 
+    private void outwardTick(int shown) {
+        if (homesByPull) {
+            emergeTick(shown);
+        } else {
+            scatterTick();
+        }
+    }
+
+    private void homewardTick() {
+        if (homesByPull) {
+            homeTick();
+        } else {
+            flyHomeTick();
+        }
+    }
+
     /**
-     * Steps a streamed wisp, fading it in as it shows and out as it nears its
-     * landing, and gone once it lands.
+     * Steps a drained-life orb out from the mob's surface toward its hover
+     * spot, fast at first and slowing as it arrives, landing on the spot on
+     * its last emerge tick.
+     * drained-mobs-show-stream-burst-and-tether
      *
      * @param shown ticks since it showed
      */
-    private void streamTick(int shown) {
+    private void emergeTick(int shown) {
+        double left = 1 - (double) shown / scatterTicks;
+        Vec3 at = emergesFrom.lerp(hoverSpot, 1 - left * left);
+        this.setPos(at.x, at.y, at.z);
+    }
+
+    /**
+     * Steps a drained-life orb home by the caster's pull, from rest at its
+     * hover spot, and gone once it lands.
+     * drained-life-arcs-home-speeding-up
+     */
+    private void homeTick() {
+        Vec3 here = new Vec3(this.x, this.y, this.z);
         Vec3 home = target.get();
-        Vec3 velocity = WispStream.step(new Vec3(this.xd, this.yd, this.zd), new Vec3(this.x, this.y, this.z),
-                home, shown, random, swayPhase);
+        Vec3 velocity = new Vec3(this.xd, this.yd, this.zd);
+        flightAge++;
+        velocity = DrainedLifeHoming.step(velocity, here, home, flightAge);
         this.xd = velocity.x;
         this.yd = velocity.y;
         this.zd = velocity.z;
         this.setPos(this.x + this.xd, this.y + this.yd, this.z + this.zd);
-        double gap = home.distanceTo(new Vec3(this.x, this.y, this.z));
-        if (gap <= WispStream.LANDS_WITHIN) {
+        homeGap = home.distanceTo(new Vec3(this.x, this.y, this.z));
+        if (homeGap <= DrainedLifeHoming.LANDS_WITHIN) {
             this.remove();
-            return;
         }
-        this.alpha = ALPHA * Math.min(1f, shown / FADE_IN_TICKS) * (float) Math.min(1, gap / WispStream.FADES_WITHIN);
+    }
+
+    /**
+     * Draws a drained-life wisp growing from a speck to its full size as it
+     * erupts out of the mob, so it emerges rather than appears.
+     * drained-mobs-show-stream-burst-and-tether
+     *
+     * @param partialTick the partial tick
+     * @return the quad's size this frame
+     */
+    @Override
+    public float getQuadSize(float partialTick) {
+        if (!homesByPull || this.age >= scatterTicks) {
+            return this.quadSize;
+        }
+        return this.quadSize * Mth.clamp((this.age + partialTick) / scatterTicks, 0f, 1f);
     }
 
     private double dart() {
@@ -232,9 +288,10 @@ public final class HexWispParticle extends SingleQuadParticle {
         flightAge++;
         double progress = Math.min(1.0, (double) flightAge / flightTicks);
         Vec3 along = path.at(home, progress);
-        Vec3 across = acrossOf(home.subtract(path.start()));
-        double sway = Math.sin(progress * Math.PI * sways + swayPhase) * swayReach * (1 - progress);
-        Vec3 at = along.add(across.scale(sway)).add(dart(), dart(), dart());
+        Vec3 heading = home.subtract(path.start());
+        Vec3 across = acrossOf(heading);
+        Vec3 off = across.scale(Math.sin(progress * Math.PI * sways + swayPhase) * swayReach * (1 - progress));
+        Vec3 at = along.add(off).add(dart(), dart(), dart());
         this.setPos(at.x, at.y, at.z);
     }
 
@@ -261,6 +318,9 @@ public final class HexWispParticle extends SingleQuadParticle {
         if (fadesWhereItScatters) {
             float progress = (float) (this.age - delayTicks) / scatterTicks;
             return Mth.clamp((1f - progress) / BURST_FADE_SHARE, 0f, 1f);
+        }
+        if (homesByPull) {
+            return (float) Math.min(1, homeGap / DrainedLifeHoming.FADES_WITHIN);
         }
         if (path == null) {
             return 1f;
