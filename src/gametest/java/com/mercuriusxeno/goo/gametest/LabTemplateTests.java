@@ -67,7 +67,7 @@ public final class LabTemplateTests {
     private static final String GOO_DIMENSIONS = "The bake's goo dimensions should be goo:lunar and goo:pocket, holds %s";
     private static final List<Identifier> GOO_DIMENSIONS_BAKED = List.of(
             Identifier.fromNamespaceAndPath(Goo.MODID, "lunar"), Identifier.fromNamespaceAndPath(Goo.MODID, "pocket"));
-    private static final String STRUCTURES = "Template should generate no structures";
+    private static final String STRUCTURES = "Template should generate structures, so lunar's landmarks stand in the lab";
     private static final String RULES_UNREADABLE = "Game rules should parse: ";
     private static final String TIME_ADVANCES = "Template should lock daylight";
     private static final String MOBS_SPAWN = "Template should hold natural mob spawning off";
@@ -136,7 +136,7 @@ public final class LabTemplateTests {
                 .filter(id -> Goo.MODID.equals(id.getNamespace())).sorted().toList();
         helper.assertTrue(gooDimensions.equals(GOO_DIMENSIONS_BAKED), String.format(GOO_DIMENSIONS, gooDimensions));
         helper.assertTrue(baked.lifecycle().equals(Lifecycle.stable()), UNSTABLE);
-        helper.assertFalse(settings.options().generateStructures(), STRUCTURES);
+        helper.assertTrue(settings.options().generateStructures(), STRUCTURES);
     }
 
     /**
