@@ -122,6 +122,7 @@ class StepCodecTest {
             Map.entry("afterimage", new AfterimageStep(GooTypes.HEX, Expr.literal(20))),
             Map.entry("ghost_trail", new GhostTrailStep(GooTypes.ENDER, Expr.literal(30))),
             Map.entry("heart_overlay", new HeartOverlayStep(HeartKind.KINDLE)),
+            Map.entry("blade", new BladeStep(7f, 50)),
             Map.entry("spore_host", new SporeHostStep(Identifier.parse("goo:sculk_mycosis"), Expr.literal(3),
                     Expr.literal(600))),
             Map.entry("floors", new FloorsStep(Expr.literal(2), List.of())),
@@ -204,6 +205,7 @@ class StepCodecTest {
             Map.entry("signal", new SignalStep()),
             Map.entry("spikes", new SpikesStep(List.of(EntityFilter.LIVING), 10, 0.25, List.of(),
                     SoundCue.of(Identifier.parse("minecraft:item.axe.scrape")), 3)),
+            Map.entry("spurs", new SpursStep(List.of(EntityFilter.LIVING), 20, 0.25, 0.6, List.of())),
             Map.entry("mortar", new MortarStep(Identifier.fromNamespaceAndPath("goo", "calcify"), 10, Expr.literal(2),
                     20)),
             Map.entry("infest", new InfestStep(Identifier.fromNamespaceAndPath("goo", "decay"), 20, 2f)),
@@ -216,7 +218,9 @@ class StepCodecTest {
                     Expr.literal(0.4), Expr.literal(0.5), Expr.literal(1.2), Expr.literal(0.05))),
             Map.entry("pneuma", new PneumaStep(Expr.literal(30), Expr.literal(300), Expr.literal(60))),
             Map.entry("leech", new LeechStep(Expr.literal(0.5),
-                    List.of(new DamageStep(Expr.literal(2), DamageKind.ATTACK))))
+                    List.of(new DamageStep(Expr.literal(2), DamageKind.ATTACK)),
+                    List.of(new SoundStep(Identifier.parse("minecraft:particle.soul_escape"), FxAnchor.TARGET,
+                            SoundKind.PLAYERS, Expr.literal(0.7), Expr.literal(1)))))
     );
 
     private static Step roundTrip(Step step) {

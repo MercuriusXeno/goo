@@ -16,6 +16,7 @@ import com.mercuriusxeno.goo.client.ability.BlockTransforms;
 import com.mercuriusxeno.goo.client.ability.ChainBurnouts;
 import com.mercuriusxeno.goo.client.ability.ClientPalmBuffers;
 import com.mercuriusxeno.goo.client.ability.DownedPose;
+import com.mercuriusxeno.goo.client.ability.DrainedLifeLayer;
 import com.mercuriusxeno.goo.client.ability.EncasedBodies;
 import com.mercuriusxeno.goo.client.ability.EncasementLayer;
 import com.mercuriusxeno.goo.client.ability.ExitTiltLook;
@@ -23,6 +24,7 @@ import com.mercuriusxeno.goo.client.ability.FrozenPoses;
 import com.mercuriusxeno.goo.client.ability.GhostTrails;
 import com.mercuriusxeno.goo.client.ability.GlassKnives;
 import com.mercuriusxeno.goo.client.ability.GrabFlail;
+import com.mercuriusxeno.goo.client.ability.HeldBlades;
 import com.mercuriusxeno.goo.client.ability.HeldJavelins;
 import com.mercuriusxeno.goo.client.ability.HeldSweepVisual;
 import com.mercuriusxeno.goo.client.ability.HerdOutline;
@@ -44,6 +46,7 @@ import com.mercuriusxeno.goo.client.ability.Transformations;
 import com.mercuriusxeno.goo.client.ability.UpdraftWind;
 import com.mercuriusxeno.goo.client.ability.ViewportRipples;
 import com.mercuriusxeno.goo.client.ability.WindLines;
+import com.mercuriusxeno.goo.client.ability.WirelessBeams;
 import com.mercuriusxeno.goo.client.ability.ZapBolts;
 import com.mercuriusxeno.goo.client.ber.*;
 import com.mercuriusxeno.goo.client.entity.BlockHunkRenderer;
@@ -284,7 +287,8 @@ public final class GooClientSetup {
                 GooBlocks.BLAZE_MOLTEN.get(), GooBlocks.CRYSTAL_SHATTER.get(), GooBlocks.SCULK_CREEP.get(),
                 GooBlocks.FROST_RIME.get(), GooBlocks.GLOW_WISPS.get(), GooBlocks.HEX_LEECH.get(),
                 GooBlocks.TYPHOON_UPDRAFT.get(), GooBlocks.JELLY_NECTAR.get(), GooBlocks.PULSE_SIGNAL.get(),
-                GooBlocks.METAL_SPIKES.get(), GooBlocks.ZOMBIE_INFEST.get(), GooBlocks.LEAF_VINES.get(),
+                GooBlocks.METAL_SPIKES.get(), GooBlocks.OSSEOUS_SPURS.get(), GooBlocks.ZOMBIE_INFEST.get(),
+                GooBlocks.LEAF_VINES.get(),
                 GooBlocks.UNSTABLE_NITRO.get(), GooBlocks.QUANTUM_PHASE.get(),
                 GooBlocks.NETHER_GLOOM.get(),
                 GooBlocks.ROCK_MORTAR.get(), GooBlocks.YARN_STITCH.get(), GooBlocks.ASTRAL_DOWSING.get(),
@@ -406,6 +410,7 @@ public final class GooClientSetup {
         registerSprayDrip(event, GooParticles.NECTAR_SPRAY_DRIP.get(), BlendPalette.NECTAR_JELLY_ORANGES);
         registerSprayDrip(event, GooParticles.SIGNAL_SPRAY_DRIP.get(), BlendPalette.SIGNAL_PULSE_REDS);
         registerSprayDrip(event, GooParticles.SPIKES_SPRAY_DRIP.get(), BlendPalette.SPIKES_METAL_SILVERS);
+        registerSprayDrip(event, GooParticles.SPURS_SPRAY_DRIP.get(), BlendPalette.SPURS_OSSEOUS_IVORIES);
         registerSprayDrip(event, GooParticles.INFEST_SPRAY_DRIP.get(), BlendPalette.ZOMBIE_ROT);
         registerSprayDrip(event, GooParticles.VINES_SPRAY_DRIP.get(), BlendPalette.VINES_LEAF_GREENS);
         registerSprayDrip(event, GooParticles.NITRO_SPRAY_DRIP.get(), BlendPalette.NITRO_UNSTABLE_GREENS);
@@ -465,7 +470,8 @@ public final class GooClientSetup {
                 TangleLayer::stampTangle,
                 TransformationRenderer::stampTransformation,
                 PhasedSight::stampPhase,
-                ExitTiltLook::stampTilt);
+                ExitTiltLook::stampTilt,
+                DrainedLifeLayer::stampVictim);
         for (BiConsumer<Entity, EntityRenderState> stamp : stamps) {
             event.registerEntityModifier(new TypeToken<EntityRenderer<Entity, EntityRenderState>>() {
             }, stamp);
@@ -492,6 +498,7 @@ public final class GooClientSetup {
                 EncasementLayer.addTo(renderer, MobShells.of(type, event.getEntityModels()),
                         EncasedBodies.of(type, event.getEntityModels()));
                 TangleLayer.addTo(renderer, MobShells.of(type, event.getEntityModels()));
+                DrainedLifeLayer.addTo(renderer);
             }
         }
         for (PlayerModelType skin : event.getSkins()) {
@@ -501,6 +508,8 @@ public final class GooClientSetup {
             AilmentOverlayLayer.addTo(event.getMannequinRenderer(skin), MobShells.NONE);
             EncasementLayer.addTo(event.getPlayerRenderer(skin), MobShells.NONE, null);
             TangleLayer.addTo(event.getPlayerRenderer(skin), MobShells.NONE);
+            DrainedLifeLayer.addTo(event.getPlayerRenderer(skin));
+            DrainedLifeLayer.addTo(event.getMannequinRenderer(skin));
         }
         GloveArmLayer.addToSkins(event);
     }
@@ -630,6 +639,7 @@ public final class GooClientSetup {
         ZapBolts.clear();
         SignalRings.clear();
         RelayLasers.clear();
+        WirelessBeams.clear();
         ChainBurnouts.CLIENT.clear();
         MobCoats.CLIENT.clear();
         MobAilments.CLIENT.clear();
@@ -655,6 +665,7 @@ public final class GooClientSetup {
         HoveringKnives.clear();
         ClientPalmBuffers.clear();
         HeldJavelins.clear();
+        HeldBlades.clear();
         AbilityPoses.clear();
     }
 
