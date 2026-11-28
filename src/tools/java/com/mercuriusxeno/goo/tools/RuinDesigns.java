@@ -33,7 +33,84 @@ final class RuinDesigns {
      * @return the designs
      */
     static List<RuinDesign> all() {
-        return List.of(sunkenVault(), brokenHall(), toppledTower());
+        return List.of(sunkenVault(), brokenHall(), toppledTower(), crystalSplit());
+    }
+
+    /** The split ruin's side along x and z, and its height. */
+    private static final int SPLIT_SIDE = 13;
+    private static final int SPLIT_HEIGHT = 9;
+    /** Its tile floor's layer, over the obsidian footing, and the layer its rune band runs at. */
+    private static final int SPLIT_FLOOR = 1;
+    private static final int SPLIT_BAND = 3;
+    /** The top layer each wall cell reaches, one digit a cell along its wall. */
+    private static final String SPLIT_NORTH = "8665456776568";
+    private static final String SPLIT_SOUTH = "8576654456678";
+    private static final String SPLIT_WEST = "8775666516568";
+    private static final String SPLIT_EAST = "8656166776778";
+    /** The crack running through the floor from the west wall to the east, its branches, each cell x then z. */
+    private static final int[][] SPLIT_CRACK = {
+        {1, 8}, {2, 8}, {3, 7}, {4, 7}, {5, 6}, {6, 6}, {7, 6}, {8, 5}, {9, 5}, {10, 4}, {11, 4},
+        {6, 7}, {6, 8}, {5, 9}, {8, 4}, {8, 3},
+    };
+
+    /**
+     * The crystal-split ruin: a square alien building on an obsidian footing, its smooth moon-carved stone walls
+     * banded with smooth glyphs and hex celled runed pillars at its corners, broken to uneven heights and split
+     * through where a crack runs across its inlaid tile floor from wall to wall; the crack cells are the floor's only
+     * open cells, so the void crystals its own processor list places burst up through them, rubble and the chest on
+     * the tiles beside.
+     *
+     * @return the design
+     */
+    static RuinDesign crystalSplit() {
+        Map<Character, Cell> legend = Map.ofEntries(
+                Map.entry('.', AIR),
+                Map.entry('P', Cell.of("goo:alien_pillar", AXIS, "y", MATERIAL, "hex_cells", STYLE, "runed")),
+                Map.entry('S', Cell.of("goo:alien_stone", MATERIAL, "smooth")),
+                Map.entry('G', Cell.of("goo:alien_glyph", MATERIAL, "smooth")),
+                Map.entry('T', Cell.of("goo:alien_tile", MATERIAL, "inlaid")),
+                Map.entry('A', ANORTHOSITE), Map.entry('O', OBSIDIAN), Map.entry('E', END_STONE),
+                Map.entry('D', DIORITE), Map.entry('C', Cell.chest("east", RUIN_LOOT)));
+        int last = SPLIT_SIDE - 1;
+        char[][][] split = filled(SPLIT_SIDE, SPLIT_HEIGHT, SPLIT_SIDE, '.');
+        for (int x = 0; x <= last; x++) {
+            for (int z = 0; z <= last; z++) {
+                split[0][z][x] = 'O';
+                boolean corner = (x == 0 || x == last) && (z == 0 || z == last);
+                boolean wall = x == 0 || z == 0 || x == last || z == last;
+                if (!wall) {
+                    split[SPLIT_FLOOR][z][x] = 'T';
+                    continue;
+                }
+                int top = splitWallTop(x, z, last);
+                for (int y = SPLIT_FLOOR; y <= top; y++) {
+                    split[y][z][x] = corner ? 'P' : y == SPLIT_BAND ? 'G' : 'S';
+                }
+            }
+        }
+        for (int[] crack : SPLIT_CRACK) {
+            split[SPLIT_FLOOR][crack[1]][crack[0]] = '.';
+        }
+        split[2][3][3] = 'D';
+        split[2][10][9] = 'A';
+        split[2][9][10] = 'E';
+        split[2][10][3] = 'C';
+        return new RuinDesign("lunar_ruin/split", legend, layers(split));
+    }
+
+    /** The top layer a split wall cell reaches, read from the wall it stands in. */
+    private static int splitWallTop(int x, int z, int last) {
+        char digit;
+        if (z == 0) {
+            digit = SPLIT_NORTH.charAt(x);
+        } else if (z == last) {
+            digit = SPLIT_SOUTH.charAt(x);
+        } else if (x == 0) {
+            digit = SPLIT_WEST.charAt(z);
+        } else {
+            digit = SPLIT_EAST.charAt(z);
+        }
+        return digit - '0';
     }
 
     /** The fallen tower's length along x, and the side of its square shaft across y and z. */

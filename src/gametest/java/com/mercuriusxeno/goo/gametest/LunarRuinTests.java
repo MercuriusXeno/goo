@@ -6,6 +6,7 @@ import com.mercuriusxeno.goo.registry.GooBlocks;
 import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
@@ -46,6 +47,16 @@ public final class LunarRuinTests {
     private static final String RUIN_OPENS_ONTO_THE_SKY = "ruin_opens_onto_the_sky";
     private static final String RUIN_HALL_HOLDS_ITS_LOOT_AND_TRACE = "ruin_hall_holds_its_loot_and_trace";
     private static final String RUIN_TOWER_HOLDS_ITS_LOOT_AND_TRACE = "ruin_tower_holds_its_loot_and_trace";
+    private static final String CRYSTALS_BURST_THROUGH_THE_SPLIT_FLOOR = "crystals_burst_through_the_split_floor";
+    private static final ResourceKey<StructureProcessorList> RUIN_CRYSTAL_SPLIT = ResourceKey.create(
+            Registries.PROCESSOR_LIST, Identifier.fromNamespaceAndPath(Goo.MODID, "lunar_ruin_crystal_split"));
+    /** The split's tile floor lies on its template's second layer, over its footing. */
+    private static final int SPLIT_FLOOR_LAYER = 1;
+    /** The fewest void crystals burst through the split's floor, where the other ruins hold one. */
+    private static final int LEAST_SPLIT_CRYSTALS = 3;
+    private static final String CRYSTAL_IN_A_CRACK = "The void crystal at %s should stand in a crack of the split's "
+            + "tile floor at y %d, alien tile beside it";
+    private static final String SPLIT_CRYSTALS = "The split at %s should hold %d to %d void crystals, holds %d";
     private static final ResourceKey<Structure> RUIN = ResourceKey.create(Registries.STRUCTURE,
             Identifier.fromNamespaceAndPath(Goo.MODID, "lunar_ruin"));
     private static final ResourceKey<StructureSet> RUINS = ResourceKey.create(Registries.STRUCTURE_SET,
@@ -59,6 +70,7 @@ public final class LunarRuinTests {
     static final Identifier SUNKEN_VAULT = Identifier.fromNamespaceAndPath(Goo.MODID, "lunar_ruin/vault");
     static final Identifier BROKEN_HALL = Identifier.fromNamespaceAndPath(Goo.MODID, "lunar_ruin/hall");
     static final Identifier TOPPLED_TOWER = Identifier.fromNamespaceAndPath(Goo.MODID, "lunar_ruin/tower");
+    static final Identifier CRYSTAL_SPLIT = Identifier.fromNamespaceAndPath(Goo.MODID, "lunar_ruin/split");
     /** How far the ruin's start sinks its piece under the surface: lunar_ruin.json's start_height. */
     private static final int SUNK = -4;
     /** Each test's ruin is placed at its own spot, far from the other lunar tests' ground. */
@@ -67,6 +79,7 @@ public final class LunarRuinTests {
     private static final BlockPos SKY_SPOT = new BlockPos(1600, 0, 1000);
     private static final BlockPos HALL_SPOT = new BlockPos(1800, 0, 1200);
     private static final BlockPos TOWER_SPOT = new BlockPos(1800, 0, 1400);
+    private static final BlockPos SPLIT_SPOT = new BlockPos(1800, 0, 1000);
     /** The surrounding surface is read this far outside the ruin's box. */
     private static final int OUTSIDE = 3;
     private static final String LIMIT = "limit";
@@ -97,6 +110,39 @@ public final class LunarRuinTests {
                 LunarRuinTests::ruinHallHoldsItsLootAndTrace);
         GooTestFunctions.registerTest(registrar, RUIN_TOWER_HOLDS_ITS_LOOT_AND_TRACE,
                 LunarRuinTests::ruinTowerHoldsItsLootAndTrace);
+        GooTestFunctions.registerTest(registrar, CRYSTALS_BURST_THROUGH_THE_SPLIT_FLOOR,
+                LunarRuinTests::crystalsBurstThroughTheSplitFloor);
+    }
+
+    /**
+     * The crystal-split ruin placed at a spot in goo:lunar holds three to the limit its crystal split processor list
+     * names of void crystals, each standing in a crack of its tile floor with alien tile beside it, and a chest
+     * reading the lunar ruin loot table.
+     *
+     * @param helper the gametest helper
+     */
+    public static void crystalsBurstThroughTheSplitFloor(GameTestHelper helper) {
+        ServerLevel lunar = lunar(helper);
+        BoundingBox box = placeRuin(helper, lunar, CRYSTAL_SPLIT, SPLIT_SPOT);
+        int floorY = box.minY() + SPLIT_FLOOR_LAYER;
+        int crystals = 0;
+        for (BlockPos at : blocksIn(box)) {
+            if (!lunar.getBlockState(at).is(GooBlocks.VOID_CRYSTAL.get())) {
+                continue;
+            }
+            crystals++;
+            boolean tileBeside = false;
+            for (Direction side : Direction.Plane.HORIZONTAL) {
+                tileBeside |= lunar.getBlockState(at.relative(side)).is(GooBlocks.ALIEN_TILE.get());
+            }
+            helper.assertTrue(at.getY() == floorY && tileBeside, String.format(CRYSTAL_IN_A_CRACK, at.immutable(),
+                    floorY));
+        }
+        int most = processorListLimit(lunar, RUIN_CRYSTAL_SPLIT);
+        helper.assertTrue(crystals >= LEAST_SPLIT_CRYSTALS && crystals <= most,
+                String.format(SPLIT_CRYSTALS, box.getCenter(), LEAST_SPLIT_CRYSTALS, most, crystals));
+        assertHoldsTheRuinLoot(helper, lunar, box);
+        helper.succeed();
     }
 
     /**

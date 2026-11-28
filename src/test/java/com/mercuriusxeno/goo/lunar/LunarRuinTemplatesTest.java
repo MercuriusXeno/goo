@@ -35,6 +35,7 @@ class LunarRuinTemplatesTest {
     private static final String VAULT = "goo:lunar_ruin/vault";
     private static final String HALL = "goo:lunar_ruin/hall";
     private static final String TOWER = "goo:lunar_ruin/tower";
+    private static final String SPLIT = "goo:lunar_ruin/split";
     private static final String GLYPH = "goo:alien_glyph";
     private static final String PILLAR = "goo:alien_pillar";
     private static final String TILE = "goo:alien_tile";
@@ -257,6 +258,54 @@ class LunarRuinTemplatesTest {
         void weighsAsEveryRuinAndRollsNoAlienBlock() throws IOException {
             assertWeighsAsEveryElement(TOWER);
             assertRollsNoAlienBlock(TOWER);
+        }
+    }
+
+    @Nested
+    class CrystalSplit {
+
+        @Test
+        void isBuiltFromTheAlienBlocksOverFoundationAndRubble() throws IOException {
+            assertBuiltFromAlienBlocks(SPLIT);
+        }
+
+        /** Its floor is the lowest layer laying alien tile; inside its walls each cell is tile or an open crack. */
+        @Test
+        void laysACrackedTileFloor() throws IOException {
+            int[] size = size(SPLIT);
+            Map<List<Integer>, String> cells = cells(SPLIT);
+            int floor = cells.entrySet().stream().filter(cell -> TILE.equals(cell.getValue()))
+                    .mapToInt(cell -> cell.getKey().get(1)).min().orElse(-1);
+            assertTrue(floor >= 0, SPLIT + " should lay an " + TILE + " floor");
+            List<String> neither = new ArrayList<>();
+            int cracks = 0;
+            for (int x = 1; x < size[0] - 1; x++) {
+                for (int z = 1; z < size[2] - 1; z++) {
+                    String cell = cells.get(List.of(x, floor, z));
+                    cracks += OPEN.contains(cell) ? 1 : 0;
+                    if (!TILE.equals(cell) && !OPEN.contains(cell)) {
+                        neither.add(x + "," + floor + "," + z + "=" + cell);
+                    }
+                }
+            }
+            assertTrue(neither.isEmpty(), SPLIT + "'s floor inside its walls should be tile or open cracks, holds "
+                    + neither);
+            assertTrue(cracks > 0, SPLIT + "'s tile floor should be cracked open");
+        }
+    }
+
+    @Test
+    void theFourBasinRuinsGenerateAQuarterEachAndRollNoAlienBlock() throws IOException {
+        List<String> locations = new ArrayList<>();
+        for (JsonElement element : resourceJson(POOL).getAsJsonArray("elements")) {
+            locations.add(element.getAsJsonObject().getAsJsonObject("element").get("location").getAsString());
+        }
+        assertTrue(locations.size() == 4 && locations.containsAll(List.of(VAULT, HALL, TOWER, SPLIT)),
+                POOL + " should name the sunken vault, the broken hall, the toppled tower and the crystal-split ruin "
+                        + "alone, names " + locations);
+        for (String location : locations) {
+            assertWeighsAsEveryElement(location);
+            assertRollsNoAlienBlock(location);
         }
     }
 }
