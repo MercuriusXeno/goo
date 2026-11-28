@@ -5,7 +5,6 @@ import com.mercuriusxeno.goo.lunar.Lunar;
 import com.mercuriusxeno.goo.registry.GooBlocks;
 import com.mercuriusxeno.goo.registry.GooEntities;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import com.mojang.serialization.JsonOps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
@@ -17,7 +16,6 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.commands.PlaceCommand;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.random.Weighted;
-import net.minecraft.util.valueproviders.IntProviders;
 import net.minecraft.util.random.WeightedList;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.entity.MobCategory;
@@ -35,8 +33,6 @@ import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureSet;
 import net.minecraft.world.level.levelgen.structure.StructureSpawnOverride;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
-import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorList;
-import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorType;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import java.util.function.Consumer;
@@ -44,8 +40,8 @@ import java.util.function.Consumer;
 /**
  * Gametests for lunar's landmarks, each generated at a spot in goo:lunar the way the place command generates a
  * structure, and each placed in goo:lunar by its structure set: the fallen meteorite in its scorched crater, and the
- * eldritch nest where the monstrosities gather, the monolith standing over open ground, and the ruin half buried in
- * the regolith.
+ * eldritch nest where the monstrosities gather and the monolith standing over open ground; the ruins stand in
+ * LunarRuinTests.
  * decision lunar-holds-meteorites-eldritch-nests-monoliths-and-ruins
  */
 @RegistersGameTests
@@ -53,19 +49,6 @@ public final class LunarLandmarkTests {
     private static final String METEORITE_SITS_IN_A_SCORCHED_CRATER = "meteorite_sits_in_a_scorched_crater";
     private static final String NEST_GATHERS_THE_ELDRITCH = "nest_gathers_the_eldritch";
     private static final String MONOLITH_STANDS_OVER_THE_SURFACE = "monolith_stands_over_the_surface";
-    private static final String RUIN_LIES_HALF_BURIED = "ruin_lies_half_buried";
-    private static final ResourceKey<Structure> RUIN = ResourceKey.create(Registries.STRUCTURE,
-            Identifier.fromNamespaceAndPath(Goo.MODID, "lunar_ruin"));
-    private static final ResourceKey<StructureSet> RUINS = ResourceKey.create(Registries.STRUCTURE_SET,
-            Identifier.fromNamespaceAndPath(Goo.MODID, "lunar_ruins"));
-    private static final ResourceKey<LootTable> RUIN_LOOT = ResourceKey.create(Registries.LOOT_TABLE,
-            Identifier.fromNamespaceAndPath(Goo.MODID, "chests/lunar_ruin"));
-    private static final BlockPos RUIN_SPOT = new BlockPos(1200, 0, 1200);
-    /** The surrounding surface is read this far outside the ruin's box. */
-    private static final int OUTSIDE = 3;
-    private static final String RUIN_WALLS = "The ruin at %s should stand end stone brick walls both over and under "
-            + "the surrounding surface at y %d, stands %d over and %d under";
-    private static final String RUIN_CHEST = "The ruin at %s should hold a chest reading %s, holds %s";
     private static final ResourceKey<Structure> MONOLITH = ResourceKey.create(Registries.STRUCTURE,
             Identifier.fromNamespaceAndPath(Goo.MODID, "monolith"));
     private static final ResourceKey<StructureSet> MONOLITHS = ResourceKey.create(Registries.STRUCTURE_SET,
@@ -129,20 +112,6 @@ public final class LunarLandmarkTests {
             + "course at y %d, grows none";
     private static final String GOO_BESIDE = "The monolith at %s should pool astral goo within %d blocks, pools none";
     private static final String LODE_ENCLOSED = "The meteorite's native iron at %s should be enclosed, touches air at %s";
-    private static final String RUIN_HOLDS_A_TRACE_OF_VOID = "ruin_holds_a_trace_of_void";
-    /** The trace's ruin generates here, apart from the half buried test's. */
-    private static final BlockPos TRACE_SPOT = new BlockPos(1600, 0, 1400);
-    private static final ResourceKey<StructureProcessorList> RUIN_VOID_TRACE = ResourceKey.create(
-            Registries.PROCESSOR_LIST, Identifier.fromNamespaceAndPath(Goo.MODID, "lunar_ruin_void_trace"));
-    private static final String LIMIT = "limit";
-    private static final String RUIN_OPENS_ONTO_THE_SKY = "ruin_opens_onto_the_sky";
-    /** The open ruin generates here, apart from the other ruin tests'. */
-    private static final BlockPos SKY_SPOT = new BlockPos(1600, 0, 1000);
-    private static final String RUIN_TOP_COURSE = "The ruin's top course at y %d should read its walls' end stone "
-            + "bricks, meteoric iron and impact glass or the air over them, reads %s at %s";
-    private static final String RUIN_HOLDS_VOID = "The ruin at %s should hold at least one void crystal, holds %d";
-    private static final String RUIN_VOID_CAPPED = "The ruin at %s should hold at most the %d void crystals %s names, "
-            + "holds %d";
 
     private LunarLandmarkTests() {
     }
@@ -158,73 +127,11 @@ public final class LunarLandmarkTests {
         GooTestFunctions.registerTest(registrar, NEST_GATHERS_THE_ELDRITCH, LunarLandmarkTests::nestGathersTheEldritch);
         GooTestFunctions.registerTest(registrar, MONOLITH_STANDS_OVER_THE_SURFACE,
                 LunarLandmarkTests::monolithStandsOverTheSurface);
-        GooTestFunctions.registerTest(registrar, RUIN_LIES_HALF_BURIED, LunarLandmarkTests::ruinLiesHalfBuried);
         GooTestFunctions.registerTest(registrar, METEORITE_HOLDS_A_NATIVE_IRON_LODE,
                 LunarLandmarkTests::meteoriteHoldsANativeIronLode);
         GooTestFunctions.registerTest(registrar, NEST_HOLDS_A_GUARDED_CACHE, LunarLandmarkTests::nestHoldsAGuardedCache);
         GooTestFunctions.registerTest(registrar, MONOLITH_GROWS_ASTRAL_CRYSTAL_AND_POOLS_ASTRAL_GOO,
                 LunarLandmarkTests::monolithGrowsAstralCrystalAndPoolsAstralGoo);
-        GooTestFunctions.registerTest(registrar, RUIN_HOLDS_A_TRACE_OF_VOID, LunarLandmarkTests::ruinHoldsATraceOfVoid);
-        GooTestFunctions.registerTest(registrar, RUIN_OPENS_ONTO_THE_SKY, LunarLandmarkTests::ruinOpensOntoTheSky);
-    }
-
-    /**
-     * The ruin generated at a spot in goo:lunar opens onto the sky over its broken walls: its box's top course reads
-     * the walls' own blocks where a wall stands that high and air everywhere else, the template's empty cells placing
-     * nothing.
-     *
-     * @param helper the gametest helper
-     */
-    public static void ruinOpensOntoTheSky(GameTestHelper helper) {
-        ServerLevel lunar = helper.getLevel().getServer().getLevel(Lunar.LEVEL);
-        helper.assertTrue(lunar != null, LUNAR_REQUIRED);
-        StructureStart start = generate(lunar, RUIN, SKY_SPOT);
-        helper.assertTrue(start.isValid(), String.format(PLACED, RUIN.identifier(), SKY_SPOT, "no start"));
-        BoundingBox box = start.getBoundingBox();
-        for (BlockPos at : BlockPos.betweenClosed(box.minX(), box.maxY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())) {
-            BlockState block = lunar.getBlockState(at);
-            helper.assertTrue(block.isAir() || block.is(Blocks.END_STONE_BRICKS) || block.is(GooBlocks.METEORIC_IRON.get())
-                    || block.is(GooBlocks.IMPACT_GLASS.get()),
-                    String.format(RUIN_TOP_COURSE, box.maxY(), block, at.immutable()));
-        }
-        helper.succeed();
-    }
-
-    /**
-     * The ruin generated at a spot in goo:lunar holds void crystals inside its box, at least one and at most the limit
-     * its void trace processor list names.
-     * decision light-side-holds-eldritch-everywhere-and-basin-ruins-with-a-trace-of-void
-     *
-     * @param helper the gametest helper
-     */
-    public static void ruinHoldsATraceOfVoid(GameTestHelper helper) {
-        ServerLevel lunar = helper.getLevel().getServer().getLevel(Lunar.LEVEL);
-        helper.assertTrue(lunar != null, LUNAR_REQUIRED);
-        StructureStart start = generate(lunar, RUIN, TRACE_SPOT);
-        helper.assertTrue(start.isValid(), String.format(PLACED, RUIN.identifier(), TRACE_SPOT, "no start"));
-        BoundingBox box = start.getBoundingBox();
-        int crystals = 0;
-        for (BlockPos at : BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())) {
-            crystals += lunar.getBlockState(at).is(GooBlocks.VOID_CRYSTAL.get()) ? 1 : 0;
-        }
-        helper.assertTrue(crystals >= 1, String.format(RUIN_HOLDS_VOID, box.getCenter(), crystals));
-        int most = voidTraceLimit(lunar);
-        helper.assertTrue(crystals <= most, String.format(RUIN_VOID_CAPPED, box.getCenter(), most,
-                RUIN_VOID_TRACE.identifier(), crystals));
-        helper.succeed();
-    }
-
-    /** Answers the most void crystals the ruin's void trace processor list names, read from its capped processor. */
-    private static int voidTraceLimit(ServerLevel lunar) {
-        StructureProcessorList trace = lunar.registryAccess().lookupOrThrow(Registries.PROCESSOR_LIST)
-                .getOrThrow(RUIN_VOID_TRACE).value();
-        return trace.list().stream()
-                .map(processor -> StructureProcessorType.SINGLE_CODEC.encodeStart(JsonOps.INSTANCE, processor)
-                        .getOrThrow().getAsJsonObject())
-                .filter(processor -> processor.has(LIMIT))
-                .mapToInt(processor -> IntProviders.POSITIVE_CODEC.parse(JsonOps.INSTANCE, processor.get(LIMIT))
-                        .getOrThrow().maxInclusive())
-                .sum();
     }
 
     /**
@@ -401,42 +308,6 @@ public final class LunarLandmarkTests {
         helper.assertTrue(slab >= LEAST_RISE && top - beside >= LEAST_RISE,
                 String.format(MONOLITH_RISES, column, LEAST_RISE, beside, top, slab));
         assertSetPlacesInLunar(helper, lunar, MONOLITHS, MONOLITH);
-        helper.succeed();
-    }
-
-    /**
-     * The ruin generated at a spot in goo:lunar stands end stone brick walls both over and under the surface outside
-     * its box, and holds a chest reading the lunar ruin loot table; and its structure set places it in goo:lunar's
-     * biome.
-     *
-     * @param helper the gametest helper
-     */
-    public static void ruinLiesHalfBuried(GameTestHelper helper) {
-        ServerLevel lunar = helper.getLevel().getServer().getLevel(Lunar.LEVEL);
-        helper.assertTrue(lunar != null, LUNAR_REQUIRED);
-        StructureStart start = generate(lunar, RUIN, RUIN_SPOT);
-        helper.assertTrue(start.isValid(), String.format(PLACED, RUIN.identifier(), RUIN_SPOT, "no start"));
-        BoundingBox box = start.getBoundingBox();
-        BlockPos outside = new BlockPos(box.minX() - OUTSIDE, 0, box.getCenter().getZ());
-        lunar.getChunk(outside.getX() >> 4, outside.getZ() >> 4);
-        int surfaceY = lunar.getHeight(Heightmap.Types.WORLD_SURFACE, outside.getX(), outside.getZ()) - 1;
-        int over = 0;
-        int under = 0;
-        String chestLoot = "no chest";
-        for (BlockPos at : BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())) {
-            BlockState block = lunar.getBlockState(at);
-            if (block.is(Blocks.END_STONE_BRICKS)) {
-                over += at.getY() > surfaceY ? 1 : 0;
-                under += at.getY() < surfaceY ? 1 : 0;
-            }
-            if (lunar.getBlockEntity(at) instanceof RandomizableContainerBlockEntity chest && chest.getLootTable() != null) {
-                chestLoot = chest.getLootTable().identifier().toString();
-            }
-        }
-        helper.assertTrue(over > 0 && under > 0, String.format(RUIN_WALLS, box.getCenter(), surfaceY, over, under));
-        helper.assertTrue(chestLoot.equals(RUIN_LOOT.identifier().toString()),
-                String.format(RUIN_CHEST, box.getCenter(), RUIN_LOOT.identifier(), chestLoot));
-        assertSetPlacesInLunar(helper, lunar, RUINS, RUIN);
         helper.succeed();
     }
 

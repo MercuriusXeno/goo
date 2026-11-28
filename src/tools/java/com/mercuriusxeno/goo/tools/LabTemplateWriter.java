@@ -132,7 +132,7 @@ public final class LabTemplateWriter {
      * @return the parsed version object
      * @throws IOException when the resource is missing or unreadable
      */
-    private static JsonObject readGameVersion() throws IOException {
+    static JsonObject readGameVersion() throws IOException {
         try (InputStream in = LabTemplateWriter.class.getResourceAsStream(VERSION_RESOURCE)) {
             if (in == null) {
                 throw new IOException(VERSION_RESOURCE);
