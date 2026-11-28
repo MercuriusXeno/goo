@@ -115,7 +115,8 @@ public final class AilmentOverlayLayer<S extends LivingEntityRenderState, M exte
         long tick = entity.level().getGameTime();
         float partialTick = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
         List<StampedAilment> worn = drawn(MobAilments.CLIENT.ailmentsOf(entity.getId(), tick), partialTick);
-        List<StampedAilment> stamped = withCharmOutline(worn, entity.hasData(GooAttachments.CHARMED));
+        List<StampedAilment> stamped = withOminousOutline(withCharmOutline(worn, entity.hasData(GooAttachments.CHARMED)),
+                entity.hasData(GooAttachments.OMINOUS));
         state.setRenderData(AILMENTS, stamped);
         outlineOf(stamped, tick + partialTick, ClientGooTypes::highlight)
                 .ifPresent(color -> state.outlineColor = color);
@@ -154,6 +155,22 @@ public final class AilmentOverlayLayer<S extends LivingEntityRenderState, M exte
         }
         return Stream.concat(worn.stream().filter(ailment -> ailment.kind() != AilmentKind.HEX),
                 Stream.of(new StampedAilment(AilmentKind.HEX, FULL_STRENGTH))).toList();
+    }
+
+    /**
+     * The ailments a frame draws once the omen is counted: an ominous mob wears the pale ominous outline whole for
+     * good, beside what else it wears.
+     * ominous-turns-nearby-mobs-ominous-for-better-loot
+     *
+     * @param worn    the ailments the entity wears
+     * @param ominous whether the entity is ominous
+     * @return the ailments to draw
+     */
+    static List<StampedAilment> withOminousOutline(List<StampedAilment> worn, boolean ominous) {
+        if (!ominous) {
+            return worn;
+        }
+        return Stream.concat(worn.stream(), Stream.of(new StampedAilment(AilmentKind.OMINOUS, FULL_STRENGTH))).toList();
     }
 
     /**

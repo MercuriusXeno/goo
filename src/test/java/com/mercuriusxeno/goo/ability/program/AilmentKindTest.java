@@ -21,7 +21,7 @@ class AilmentKindTest {
 
     private static final int RGB_MASK = 0xFFFFFF;
     private static final Set<AilmentKind> OUTLINED =
-            EnumSet.of(AilmentKind.STASIS, AilmentKind.HEX, AilmentKind.GLOW, AilmentKind.ASTRAL);
+            EnumSet.of(AilmentKind.STASIS, AilmentKind.HEX, AilmentKind.GLOW, AilmentKind.ASTRAL, AilmentKind.OMINOUS);
 
     @Test
     void eachAilmentTheListsNameCarriesItsColor() {

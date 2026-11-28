@@ -6,6 +6,7 @@ import com.mercuriusxeno.goo.ability.astral.LunarArrival;
 import com.mercuriusxeno.goo.ability.astral.LunarFixation;
 import com.mercuriusxeno.goo.ability.astral.WayHome;
 import com.mercuriusxeno.goo.ability.dire.DoomMark;
+import com.mercuriusxeno.goo.ability.dire.Ominous;
 import com.mercuriusxeno.goo.ability.end.EndWayBack;
 import com.mercuriusxeno.goo.ability.frost.Frozen;
 import com.mercuriusxeno.goo.ability.gluttony.Gluttony;
@@ -483,6 +484,18 @@ public final class GooAttachments {
                     () -> AttachmentType.builder(() -> DoomMark.NONE)
                             .serialize(DoomMark.CODEC)
                             .sync(GooAttachments::syncsToWatcher, DoomMark.STREAM_CODEC)
+                            .build());
+
+    /**
+     * The omen a mob carries for good, saved with the mob and synced to every client drawing it, which shows the
+     * mob ominous.
+     * ominous-turns-nearby-mobs-ominous-for-better-loot
+     */
+    public static final Supplier<AttachmentType<Ominous>> OMINOUS =
+            ATTACHMENT_TYPES.register("ominous",
+                    () -> AttachmentType.builder(() -> Ominous.NONE)
+                            .serialize(Ominous.CODEC)
+                            .sync(GooAttachments::syncsToWatcher, Ominous.STREAM_CODEC)
                             .build());
 
     /**

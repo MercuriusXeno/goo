@@ -152,6 +152,7 @@ public final class StepTypes {
         register(CharmStep.TYPE);
         register(DoomStep.TYPE);
         register(DregsStep.TYPE);
+        register(OminousStep.TYPE);
         register(PortalStep.TYPE);
         register(LeafSteps.ENCHANT_BOOK.type());
         register(FuseBooksStep.TYPE);

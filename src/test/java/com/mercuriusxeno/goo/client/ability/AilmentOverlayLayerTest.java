@@ -320,6 +320,35 @@ class AilmentOverlayLayerTest {
         }
     }
 
+    /**
+     * An ominous mob wears a pale outline in Dire's pale core for good (decision
+     * ominous-turns-nearby-mobs-ominous-for-better-loot).
+     */
+    @Nested
+    class OminousOutline {
+
+        private static final AilmentOverlayLayer.StampedAilment SCALES =
+                new AilmentOverlayLayer.StampedAilment(AilmentKind.SCALES, 1f);
+        private static final AilmentOverlayLayer.StampedAilment WHOLE_OMINOUS =
+                new AilmentOverlayLayer.StampedAilment(AilmentKind.OMINOUS, 1f);
+
+        @Test
+        void ominousMobWearsThePaleOutline() {
+            List<AilmentOverlayLayer.StampedAilment> stamped =
+                    AilmentOverlayLayer.withOminousOutline(List.of(SCALES), true);
+
+            assertEquals(List.of(SCALES, WHOLE_OMINOUS), stamped);
+            assertEquals(0x8AEEDD, AilmentKind.OMINOUS.rgb());
+            assertEquals(OptionalInt.of(ARGB.opaque(AilmentKind.OMINOUS.rgb())),
+                    AilmentOverlayLayer.outlineOf(stamped, 0f, TYPE_COLOR));
+        }
+
+        @Test
+        void unmarkedMobWearsOnlyItsTimedAilments() {
+            assertEquals(List.of(SCALES), AilmentOverlayLayer.withOminousOutline(List.of(SCALES), false));
+        }
+    }
+
     @Test
     void vertexShaderEncasesTheModelAlongItsNormals() throws IOException {
         assertTrue(holds(vertexSource(), "Position\\s*\\+\\s*normalize\\(Normal\\)\\s*\\*\\s*OVERLAY_INFLATE"),

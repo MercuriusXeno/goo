@@ -46,7 +46,12 @@ public enum AilmentKind {
      */
     GRABBED(0xFFFFFF, AilmentPattern.SHIMMER, 0f),
     /** Undying: an omen-teal shimmer whose specks travel (decision undying-spends-dire-to-survive-a-killing-blow). */
-    UNDYING(0x3CC0B0, AilmentPattern.DRIFTING_SHIMMER, 0.6f);
+    UNDYING(0x3CC0B0, AilmentPattern.DRIFTING_SHIMMER, 0.6f),
+    /**
+     * Ominous: a pulsing outline in Dire's pale core, held for good on an ominous mob
+     * (decision ominous-turns-nearby-mobs-ominous-for-better-loot).
+     */
+    OMINOUS(0x8AEEDD);
 
     /** Codec for the kind as an ability JSON writes it, in lower case. */
     public static final Codec<AilmentKind> CODEC = LowerCaseEnumCodec.of(AilmentKind.class, "ailment kind");
