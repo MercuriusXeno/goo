@@ -117,9 +117,10 @@ class AilmentOverlayLayerTest {
 
             assertTrue(holds(fragment, "pattern\\s*==\\s*PATTERN_STONE"), "stone draws no field of its own");
             assertTrue(holds(fragment, "pattern\\s*==\\s*PATTERN_FROST"), "frost draws no field of its own");
-            assertTrue(holds(fragment, "pattern\\s*==\\s*PATTERN_FACETS\\)\\s*\\{\\s*shine\\s*=\\s*facetField"),
-                    "facets draw no field of their own");
-            assertTrue(holds(fragment, "else\\s*if\\s*\\(pattern\\s*==\\s*PATTERN_SHIMMER\\)\\s*\\{\\s*shine\\s*=\\s*shimmerField"),
+            // chitin-is-scales-moved-from-crystal: Chitin's bone plates encase the model and take its light
+            assertTrue(holds(fragment, "pattern\\s*==\\s*PATTERN_PLATES\\)\\s*\\{\\s*vec4\\s+plates\\s*=\\s*plateField"),
+                    "the bone plates draw no field of their own");
+            assertTrue(holds(fragment, "pattern\\s*==\\s*PATTERN_SHIMMER\\)\\s*\\{\\s*shine\\s*=\\s*shimmerField"),
                     "the shimmer draws no field of its own");
             assertTrue(holds(fragment, "pattern\\s*==\\s*PATTERN_WOBBLE"), "the wobble draws no field of its own");
         }
@@ -201,7 +202,7 @@ class AilmentOverlayLayerTest {
             assertTrue(fragment.contains(AilmentOverlayModel.CELL_ASPECT), "the fragment shader defines the aspect");
             for (String call : new String[] {"skinTexel * cellAspect * STONE_CELLS", "skinTexel * cellAspect * FROST_CELLS",
                 "skinTexel * cellAspect * GEL_CELLS", "shimmerField(skinTexel * cellAspect, GameTime)",
-                "facetField(skinCoord * cellAspect, GameTime)"}) {
+                "plateField(skinTexel * cellAspect, tint)"}) {
                 assertTrue(fragment.contains(call), "a pattern lays its cells off the aspect: " + call);
             }
         }

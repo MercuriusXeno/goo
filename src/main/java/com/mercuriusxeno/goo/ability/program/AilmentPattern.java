@@ -7,8 +7,8 @@ package com.mercuriusxeno.goo.ability.program;
  * Decision ailment-overlay-shader-per-ailment.
  */
 public enum AilmentPattern {
-    /** Crisp diamond facets catching the light in turn. */
-    FACETS,
+    /** Overlapping bone plates in staggered courses, Chitin's plating (decision chitin-is-scales-moved-from-crystal). */
+    PLATES,
     /** A swirling speckled shimmer, the ender warp's look. */
     SHIMMER,
     /** A rough opaque stone crust over the whole model. */
