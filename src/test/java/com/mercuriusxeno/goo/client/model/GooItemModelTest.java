@@ -33,13 +33,38 @@ class GooItemModelTest {
     @ValueSource(strings = {"firstperson_lefthand", "firstperson_righthand", "thirdperson_lefthand",
             "thirdperson_righthand"})
     void aHeldContextDrawsThroughTheGlovesRendererOnTheGlovesPlacement(String context) throws IOException {
-        JsonObject model = modelFor(context);
+        JsonObject held = modelFor(context);
+        assertEquals("minecraft:condition", held.get("type").getAsString(), context + " should ask the shotel");
+        assertEquals("goo:grips_the_shotel", held.get("property").getAsString(), context + " should ask the shotel");
+        JsonObject model = held.getAsJsonObject("on_false");
 
         assertEquals("minecraft:special", model.get("type").getAsString(), context + " should draw a special model");
         assertEquals("goo:glove_goo", model.getAsJsonObject("model").get("type").getAsString(),
                 context + " should draw through the glove's renderer");
         assertEquals("goo:item/goo_glove", model.get("base").getAsString(),
                 context + " should stand where the glove stands");
+    }
+
+    /**
+     * Raw goo held bare handed while Blade's shotel stands in it draws the hand gripping the shotel, through the
+     * glove's renderer on a held sword's placement.
+     * decision blade-forms-a-bone-shotel-in-hand
+     *
+     * @param context the display context
+     * @throws IOException where the model cannot be read
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"firstperson_lefthand", "firstperson_righthand", "thirdperson_lefthand",
+            "thirdperson_righthand"})
+    void aHeldContextGripsTheShotelOnASwordsPlacement(String context) throws IOException {
+        JsonObject model = modelFor(context).getAsJsonObject("on_true");
+
+        assertEquals("goo:glove_goo", model.getAsJsonObject("model").get("type").getAsString(),
+                context + " should grip the shotel through the glove's renderer");
+        assertEquals(true, model.getAsJsonObject("model").get("bladed").getAsBoolean(),
+                context + " should draw the hand gripping the shotel");
+        assertEquals("goo:item/goo_glove_bladed", model.get("base").getAsString(),
+                context + " should stand where a held sword stands");
     }
 
     @ParameterizedTest
