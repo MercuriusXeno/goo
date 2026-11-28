@@ -233,6 +233,31 @@ public final class AilmentOverlayLayer<S extends LivingEntityRenderState, M exte
         }
     }
 
+    /**
+     * Draws the overlay of each ailment the entity wears over one posed part drawn apart from the model, such as the
+     * cut arm a goo glove draws in the arm's place, so that part wears what the rest of the body wears.
+     *
+     * @param collector   the node collector
+     * @param part        the posed part
+     * @param root        the root of the model the part belongs to, which gives the skin's size
+     * @param poseStack   the pose stack, at the part
+     * @param lightCoords the packed light
+     * @param state       the entity's render state, carrying its stamped ailments
+     */
+    public static void submitPartOverlays(SubmitNodeCollector collector, ModelPart part, ModelPart root,
+                                          PoseStack poseStack, int lightCoords, LivingEntityRenderState state) {
+        if (state.isInvisible) {
+            return;
+        }
+        for (StampedAilment ailment : state.getRenderDataOrDefault(AILMENTS, List.<StampedAilment>of())) {
+            if (ailment.kind().drawsOverlay()) {
+                collector.order(OVERLAY_ORDER).submitModelPart(part, poseStack, GooRenderTypes.GOO_AILMENT_OVERLAY_TYPE,
+                        lightCoords, patternCoords(ailment.kind().pattern(), root), null,
+                        overlayColor(ailment.kind(), ailment.strength()), NO_OUTLINE);
+            }
+        }
+    }
+
     @SuppressWarnings("unchecked")
     private void submitShellOverlay(SubmitNodeCollector collector, EntityModel<?> shown, S state,
                                     PoseStack poseStack, int lightCoords, StampedAilment ailment) {
