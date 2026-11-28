@@ -72,9 +72,10 @@ public final class HeadMarks {
      * The head mark a mob wears, leading its life mark's row.
      *
      * @param living the mob
-     * @return the charm heart or the lead fist, empty for a mob neither charmed nor led
+     * @return the charm heart, the lead fist or the doom mark, empty for a mob holding none
      */
     static Optional<HeadMark> headMarkOf(LivingEntity living) {
-        return HeadMark.of(living.hasData(GooAttachments.CHARMED), living.hasData(GooAttachments.LED));
+        return HeadMark.of(living.hasData(GooAttachments.CHARMED), living.hasData(GooAttachments.LED),
+                living.hasData(GooAttachments.DOOMED));
     }
 }

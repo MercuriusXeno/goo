@@ -35,6 +35,7 @@ class StepCodecTest {
     private static final Map<String, Step> SAMPLES = Map.ofEntries(
             Map.entry("wait", LeafSteps.WAIT.step(Expr.parse("4 + stacks").getOrThrow())),
             Map.entry("undying", new UndyingStep()),
+            Map.entry("doom", new DoomStep(Expr.literal(0.5), Expr.literal(20))),
             Map.entry("explode", new ExplodeStep(Expr.parse("2.5 + 1.0 * (stacks - 1)").getOrThrow(),
                     ExplosionMode.NONE)),
             Map.entry("damage", new DamageStep(Expr.parse("health / 2").getOrThrow(), DamageKind.CACTUS)),

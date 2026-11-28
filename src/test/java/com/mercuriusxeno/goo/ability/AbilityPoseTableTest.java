@@ -31,6 +31,7 @@ class AbilityPoseTableTest {
             Map.entry("crystal_scales", ArmPose.HELD_UP),
             Map.entry("crystal_knives", ArmPose.RESTING),
             Map.entry("dire_undying", ArmPose.HELD_UP),
+            Map.entry("dire_doom", ArmPose.RESTING),
             Map.entry("pulse_click", ArmPose.RESTING),
             Map.entry("sculk_creep", ArmPose.HELD_OUT),
             Map.entry("frost_rime", ArmPose.HELD_OUT),

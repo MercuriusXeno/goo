@@ -30,6 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * decision kin-becomes-herd-and-rally-becomes-lead-on-yarn
  * decision yore-leaves-and-rewind-moves-to-xeno-as-revert
  * decision undying-spends-dire-to-survive-a-killing-blow
+ * decision doom-makes-the-next-hit-deal-bonus-by-time-doomed
  */
 class InventoryRenamedAbilitiesTest {
 
@@ -69,7 +70,8 @@ class InventoryRenamedAbilitiesTest {
                 Arguments.of("rock_build", "Build"),
                 Arguments.of("unstable_nitro", "Nitro"),
                 Arguments.of("xeno_revert", "Revert"),
-                Arguments.of("dire_undying", "Undying"));
+                Arguments.of("dire_undying", "Undying"),
+                Arguments.of("dire_doom", "Doom"));
     }
 
     // quantum_phase names the Phase goo (decision phase-goo-puts-what-stands-in-it-out-of-phase).

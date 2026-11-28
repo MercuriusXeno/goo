@@ -202,6 +202,8 @@
   "goo.ability.crystal.scales.description": "Crystal shells on your hearts block damage before it reaches your life.",
   "goo.ability.dire.undying": "Undying",
   "goo.ability.dire.undying.description": "No damage can take you below half a heart.",
+  "goo.ability.dire.doom": "Doom",
+  "goo.ability.dire.doom.description": "Marks a mob with doom; its next hit deals bonus damage that grows the longer it stays doomed.",
   "goo.ability.astral.dowsing": "Dowsing",
   "goo.ability.astral.dowsing.cost_mechanics": "Costs %s per block of Dowsing goo laid, a fifteenth of it per layer.",
   "goo.ability.astral.dowsing.description": "Held stream lays a starry film; looking through it shows the gem and metal ores behind it, a block deeper per layer.",

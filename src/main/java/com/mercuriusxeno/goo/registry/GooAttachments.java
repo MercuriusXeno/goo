@@ -5,6 +5,7 @@ import com.mercuriusxeno.goo.ability.LingeringAppliers;
 import com.mercuriusxeno.goo.ability.astral.LunarArrival;
 import com.mercuriusxeno.goo.ability.astral.LunarFixation;
 import com.mercuriusxeno.goo.ability.astral.WayHome;
+import com.mercuriusxeno.goo.ability.dire.DoomMark;
 import com.mercuriusxeno.goo.ability.end.EndWayBack;
 import com.mercuriusxeno.goo.ability.frost.Frozen;
 import com.mercuriusxeno.goo.ability.gluttony.Gluttony;
@@ -470,6 +471,18 @@ public final class GooAttachments {
                     () -> AttachmentType.builder(() -> Charmed.NONE)
                             .serialize(Charmed.CODEC)
                             .sync(GooAttachments::syncsToWatcher, Charmed.STREAM_CODEC)
+                            .build());
+
+    /**
+     * The doom a mob carries until it is struck, saved with the mob and synced to every client drawing it, which
+     * floats Doom's mark over its head.
+     * doom-makes-the-next-hit-deal-bonus-by-time-doomed
+     */
+    public static final Supplier<AttachmentType<DoomMark>> DOOMED =
+            ATTACHMENT_TYPES.register("doomed",
+                    () -> AttachmentType.builder(() -> DoomMark.NONE)
+                            .serialize(DoomMark.CODEC)
+                            .sync(GooAttachments::syncsToWatcher, DoomMark.STREAM_CODEC)
                             .build());
 
     /**
