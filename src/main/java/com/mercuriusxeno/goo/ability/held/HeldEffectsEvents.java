@@ -3,6 +3,7 @@ package com.mercuriusxeno.goo.ability.held;
 import com.mercuriusxeno.goo.Goo;
 import com.mercuriusxeno.goo.ability.AbilityDefinition;
 import com.mercuriusxeno.goo.ability.AbilityRegistry;
+import com.mercuriusxeno.goo.ability.dire.Dreading;
 import com.mercuriusxeno.goo.ability.gluttony.GluttonyEvents;
 import com.mercuriusxeno.goo.ability.hearts.HeartOverlay;
 import com.mercuriusxeno.goo.ability.nether.Invert;
@@ -287,7 +288,7 @@ public final class HeldEffectsEvents {
 
     /**
      * Clears the state an ended effect laid on how the player moves and on
-     * the mobs around it: its turned gravity, its flight and its Herd.
+     * the mobs around it: its turned gravity, its flight, its Herd and its Dread.
      *
      * @param player the player
      * @param lays   the states the ended effect laid
@@ -304,6 +305,10 @@ public final class HeldEffectsEvents {
         if (lays.contains(LaidState.HERD)) {
             // leader-is-zoos-brew-ability: Herd stops sensing and leading with its held effect
             player.setData(GooAttachments.HERD, Herd.NONE);
+        }
+        if (lays.contains(LaidState.DREAD)) {
+            // dread-makes-the-mobs-around-you-run: the mobs around stop running with Dread's held effect
+            player.setData(GooAttachments.DREADING, Dreading.NONE);
         }
     }
 

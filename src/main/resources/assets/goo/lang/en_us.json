@@ -210,6 +210,8 @@
   "goo.ability.dire.dregs.description": "Held stream sprays Dregs, a dire goo that dooms: a mob standing in it gathers doom, and its next hit deals the bonus.",
   "goo.ability.dire.ominous": "Ominous",
   "goo.ability.dire.ominous.description": "Turns every mob around you ominous for good: stronger and harder, but richer in loot.",
+  "goo.ability.dire.dread": "Dread",
+  "goo.ability.dire.dread.description": "Mobs that come near you are filled with dread, drop their target and run.",
   "goo.ability.astral.dowsing": "Dowsing",
   "goo.ability.astral.dowsing.cost_mechanics": "Costs %s per block of Dowsing goo laid, a fifteenth of it per layer.",
   "goo.ability.astral.dowsing.description": "Held stream lays a starry film; looking through it shows the gem and metal ores behind it, a block deeper per layer.",

@@ -1,0 +1,14 @@
+{
+  "gooType": "dire",
+  "displayName": "goo.ability.dire.dread",
+  "cost_mechanics": "goo.ability.cost_mechanics.upkeep",
+  "badge": "durative",
+  "order": 40,
+  "upkeep": 2,
+  "delivery": { "kind": "self" },
+  "behaviors": [
+    { "type": "dread", "range": 8, "flee": 16, "speed": 1.4 },
+    { "type": "sound", "id": "minecraft:event.mob_effect.raid_omen", "at": "target", "source": "players", "volume": 0.8, "pitch": 1.0 }
+  ],
+  "tags": ["self"]
+}

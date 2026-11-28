@@ -6,6 +6,7 @@ import com.mercuriusxeno.goo.ability.astral.LunarArrival;
 import com.mercuriusxeno.goo.ability.astral.LunarFixation;
 import com.mercuriusxeno.goo.ability.astral.WayHome;
 import com.mercuriusxeno.goo.ability.dire.DoomMark;
+import com.mercuriusxeno.goo.ability.dire.Dreading;
 import com.mercuriusxeno.goo.ability.dire.Ominous;
 import com.mercuriusxeno.goo.ability.end.EndWayBack;
 import com.mercuriusxeno.goo.ability.frost.Frozen;
@@ -583,6 +584,16 @@ public final class GooAttachments {
                     () -> AttachmentType.builder(() -> Herd.NONE)
                             .serialize(Herd.CODEC, Herd::stands)
                             .sync(GooAttachments::syncsToOwner, Herd.STREAM_CODEC)
+                            .build());
+
+    /**
+     * The Dread a player holds, saved while it stands; the tick subscriber reading it runs the mobs around off.
+     * dread-makes-the-mobs-around-you-run
+     */
+    public static final Supplier<AttachmentType<Dreading>> DREADING =
+            ATTACHMENT_TYPES.register("dreading",
+                    () -> AttachmentType.builder(() -> Dreading.NONE)
+                            .serialize(Dreading.CODEC, Dreading::stands)
                             .build());
 
     /**

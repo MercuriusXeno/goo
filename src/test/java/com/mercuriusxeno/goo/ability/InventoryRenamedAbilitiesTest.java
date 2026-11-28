@@ -32,6 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * decision undying-spends-dire-to-survive-a-killing-blow
  * decision doom-makes-the-next-hit-deal-bonus-by-time-doomed
  * decision ominous-turns-nearby-mobs-ominous-for-better-loot
+ * decision dread-makes-the-mobs-around-you-run
  */
 class InventoryRenamedAbilitiesTest {
 
@@ -73,7 +74,8 @@ class InventoryRenamedAbilitiesTest {
                 Arguments.of("xeno_revert", "Revert"),
                 Arguments.of("dire_undying", "Undying"),
                 Arguments.of("dire_doom", "Doom"),
-                Arguments.of("dire_ominous", "Ominous"));
+                Arguments.of("dire_ominous", "Ominous"),
+                Arguments.of("dire_dread", "Dread"));
     }
 
     // quantum_phase names the Phase goo (decision phase-goo-puts-what-stands-in-it-out-of-phase).

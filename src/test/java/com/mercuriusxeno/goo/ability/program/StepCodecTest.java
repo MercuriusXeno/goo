@@ -37,6 +37,7 @@ class StepCodecTest {
             Map.entry("undying", new UndyingStep()),
             Map.entry("doom", new DoomStep(Expr.literal(0.5), Expr.literal(20))),
             Map.entry("dregs", new DregsStep(0.5f, 20f)),
+            Map.entry("dread", new DreadStep(8, 16, 1.4)),
             Map.entry("ominous", new OminousStep(Expr.literal(0.5), Expr.literal(0.5), Expr.literal(4),
                     Expr.literal(2))),
             Map.entry("explode", new ExplodeStep(Expr.parse("2.5 + 1.0 * (stacks - 1)").getOrThrow(),

@@ -1,6 +1,7 @@
 package com.mercuriusxeno.goo.ability.held;
 
 import com.mercuriusxeno.goo.ability.program.AirbornStep;
+import com.mercuriusxeno.goo.ability.program.DreadStep;
 import com.mercuriusxeno.goo.ability.program.EludeStep;
 import com.mercuriusxeno.goo.ability.program.GluttonyStep;
 import com.mercuriusxeno.goo.ability.program.HeartOverlayStep;
@@ -74,10 +75,14 @@ public enum LaidState {
     /** Yarn's Herd (decision leader-is-zoos-brew-ability). */
     HERD,
     /**
-     * Nether's turned gravity, last since the client sync numbers states by order
-     * (decision invert-flips-your-gravity-and-lets-you-walk-on-ceilings).
+     * Nether's turned gravity (decision invert-flips-your-gravity-and-lets-you-walk-on-ceilings).
      */
-    INVERT;
+    INVERT,
+    /**
+     * Dire's Dread, running the mobs around off, last since the client sync numbers states by order
+     * (decision dread-makes-the-mobs-around-you-run).
+     */
+    DREAD;
 
     /** Codec for the saved state. */
     public static final Codec<LaidState> CODEC = LowerCaseEnumCodec.of(LaidState.class, "laid state");
@@ -116,7 +121,8 @@ public enum LaidState {
             Map.entry(SculkerStep.class, SCULKER),
             Map.entry(HerdStep.class, HERD),
             Map.entry(InvertStep.class, INVERT),
-            Map.entry(UndyingStep.class, UNDYING));
+            Map.entry(UndyingStep.class, UNDYING),
+            Map.entry(DreadStep.class, DREAD));
 
     private static Stream<Step> withDescendants(Step step) {
         return Stream.concat(Stream.of(step), step.children().flatMap(LaidState::withDescendants));
