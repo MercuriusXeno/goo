@@ -5,7 +5,7 @@
       "element": {
         "element_type": "minecraft:single_pool_element",
         "location": "goo:lunar_ruin/vault",
-        "processors": "minecraft:empty",
+        "processors": "goo:lunar_ruin_void_trace",
         "projection": "rigid"
       },
       "weight": 1

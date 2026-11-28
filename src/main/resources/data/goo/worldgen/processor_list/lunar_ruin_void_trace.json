@@ -1,0 +1,41 @@
+{
+  "processors": [
+    {
+      "processor_type": "minecraft:capped",
+      "limit": {
+        "type": "minecraft:uniform",
+        "min_inclusive": 1,
+        "max_inclusive": 3
+      },
+      "delegate": {
+        "processor_type": "minecraft:rule",
+        "rules": [
+          {
+            "input_predicate": {
+              "predicate_type": "minecraft:block_match",
+              "block": "minecraft:air"
+            },
+            "location_predicate": {
+              "predicate_type": "minecraft:always_true"
+            },
+            "position_predicate": {
+              "predicate_type": "minecraft:axis_aligned_linear_pos",
+              "axis": "y",
+              "min_dist": 1,
+              "max_dist": 2,
+              "min_chance": 1.0,
+              "max_chance": 0.0
+            },
+            "output_state": {
+              "id": "goo:void_crystal",
+              "properties": {
+                "facing": "up",
+                "waterlogged": "false"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

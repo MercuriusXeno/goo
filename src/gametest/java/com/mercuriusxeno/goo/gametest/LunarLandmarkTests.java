@@ -5,6 +5,7 @@ import com.mercuriusxeno.goo.lunar.Lunar;
 import com.mercuriusxeno.goo.registry.GooBlocks;
 import com.mercuriusxeno.goo.registry.GooEntities;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.serialization.JsonOps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
@@ -16,6 +17,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.commands.PlaceCommand;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.random.Weighted;
+import net.minecraft.util.valueproviders.IntProviders;
 import net.minecraft.util.random.WeightedList;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.entity.MobCategory;
@@ -33,6 +35,8 @@ import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureSet;
 import net.minecraft.world.level.levelgen.structure.StructureSpawnOverride;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorList;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorType;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import java.util.function.Consumer;
@@ -125,6 +129,15 @@ public final class LunarLandmarkTests {
             + "course at y %d, grows none";
     private static final String GOO_BESIDE = "The monolith at %s should pool astral goo within %d blocks, pools none";
     private static final String LODE_ENCLOSED = "The meteorite's native iron at %s should be enclosed, touches air at %s";
+    private static final String RUIN_HOLDS_A_TRACE_OF_VOID = "ruin_holds_a_trace_of_void";
+    /** The trace's ruin generates here, apart from the half buried test's. */
+    private static final BlockPos TRACE_SPOT = new BlockPos(1600, 0, 1400);
+    private static final ResourceKey<StructureProcessorList> RUIN_VOID_TRACE = ResourceKey.create(
+            Registries.PROCESSOR_LIST, Identifier.fromNamespaceAndPath(Goo.MODID, "lunar_ruin_void_trace"));
+    private static final String LIMIT = "limit";
+    private static final String RUIN_HOLDS_VOID = "The ruin at %s should hold at least one void crystal, holds %d";
+    private static final String RUIN_VOID_CAPPED = "The ruin at %s should hold at most the %d void crystals %s names, "
+            + "holds %d";
 
     private LunarLandmarkTests() {
     }
@@ -146,6 +159,44 @@ public final class LunarLandmarkTests {
         GooTestFunctions.registerTest(registrar, NEST_HOLDS_A_GUARDED_CACHE, LunarLandmarkTests::nestHoldsAGuardedCache);
         GooTestFunctions.registerTest(registrar, MONOLITH_GROWS_ASTRAL_CRYSTAL_AND_POOLS_ASTRAL_GOO,
                 LunarLandmarkTests::monolithGrowsAstralCrystalAndPoolsAstralGoo);
+        GooTestFunctions.registerTest(registrar, RUIN_HOLDS_A_TRACE_OF_VOID, LunarLandmarkTests::ruinHoldsATraceOfVoid);
+    }
+
+    /**
+     * The ruin generated at a spot in goo:lunar holds void crystals inside its box, at least one and at most the limit
+     * its void trace processor list names.
+     * decision light-side-holds-eldritch-everywhere-and-basin-ruins-with-a-trace-of-void
+     *
+     * @param helper the gametest helper
+     */
+    public static void ruinHoldsATraceOfVoid(GameTestHelper helper) {
+        ServerLevel lunar = helper.getLevel().getServer().getLevel(Lunar.LEVEL);
+        helper.assertTrue(lunar != null, LUNAR_REQUIRED);
+        StructureStart start = generate(lunar, RUIN, TRACE_SPOT);
+        helper.assertTrue(start.isValid(), String.format(PLACED, RUIN.identifier(), TRACE_SPOT, "no start"));
+        BoundingBox box = start.getBoundingBox();
+        int crystals = 0;
+        for (BlockPos at : BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())) {
+            crystals += lunar.getBlockState(at).is(GooBlocks.VOID_CRYSTAL.get()) ? 1 : 0;
+        }
+        helper.assertTrue(crystals >= 1, String.format(RUIN_HOLDS_VOID, box.getCenter(), crystals));
+        int most = voidTraceLimit(lunar);
+        helper.assertTrue(crystals <= most, String.format(RUIN_VOID_CAPPED, box.getCenter(), most,
+                RUIN_VOID_TRACE.identifier(), crystals));
+        helper.succeed();
+    }
+
+    /** Answers the most void crystals the ruin's void trace processor list names, read from its capped processor. */
+    private static int voidTraceLimit(ServerLevel lunar) {
+        StructureProcessorList trace = lunar.registryAccess().lookupOrThrow(Registries.PROCESSOR_LIST)
+                .getOrThrow(RUIN_VOID_TRACE).value();
+        return trace.list().stream()
+                .map(processor -> StructureProcessorType.SINGLE_CODEC.encodeStart(JsonOps.INSTANCE, processor)
+                        .getOrThrow().getAsJsonObject())
+                .filter(processor -> processor.has(LIMIT))
+                .mapToInt(processor -> IntProviders.POSITIVE_CODEC.parse(JsonOps.INSTANCE, processor.get(LIMIT))
+                        .getOrThrow().maxInclusive())
+                .sum();
     }
 
     /**
