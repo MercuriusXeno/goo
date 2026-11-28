@@ -22,11 +22,32 @@
         "type": "minecraft:composite",
         "models": [
           {
-            "type": "minecraft:special",
-            "base": "goo:item/goo_glove_bladed",
-            "model": {
-              "type": "goo:glove_goo",
-              "bladed": true
+            "type": "minecraft:select",
+            "property": "minecraft:display_context",
+            "cases": [
+              {
+                "when": [
+                  "firstperson_lefthand",
+                  "firstperson_righthand"
+                ],
+                "model": {
+                  "type": "minecraft:special",
+                  "base": "goo:item/goo_glove_bladed",
+                  "model": {
+                    "type": "goo:glove_goo",
+                    "bladed": true,
+                    "first_person": true
+                  }
+                }
+              }
+            ],
+            "fallback": {
+              "type": "minecraft:special",
+              "base": "goo:item/goo_glove_bladed",
+              "model": {
+                "type": "goo:glove_goo",
+                "bladed": true
+              }
             }
           },
           {

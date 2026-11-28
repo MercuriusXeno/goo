@@ -172,21 +172,25 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
      */
     /** Whether this renderer draws the hand gripping Blade's shotel, under a held sword's transforms. */
     private final boolean bladed;
+    /** Whether the gripping hand draws in first person, its forearm leaving the frame. */
+    private final boolean firstPerson;
 
     /**
      * Creates a glove special renderer.
      */
     public GloveSpecialRenderer() {
-        this(false);
+        this(false, false);
     }
 
     /**
      * Creates a glove special renderer, drawing the hand gripping Blade's shotel or casting.
      *
-     * @param bladed whether the hand grips the shotel
+     * @param bladed      whether the hand grips the shotel
+     * @param firstPerson whether the gripping hand draws in first person
      */
-    public GloveSpecialRenderer(boolean bladed) {
+    public GloveSpecialRenderer(boolean bladed, boolean firstPerson) {
         this.bladed = bladed;
+        this.firstPerson = firstPerson;
     }
 
     /**
@@ -758,7 +762,7 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
                        int packedLight, int packedOverlay, boolean hasFoil, int outlineColor) {
         poseStack.pushPose();
         if (bladed) {
-            submitGripping(data, poseStack, nodeCollector, packedLight);
+            submitGripping(data, poseStack, nodeCollector, packedLight, firstPerson);
             poseStack.popPose();
             return;
         }
@@ -793,10 +797,11 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
      * @param poseStack     the pose stack, at the item's model under the held sword's transforms
      * @param nodeCollector the render node collector
      * @param packedLight   packed light value
+     * @param firstPerson   whether the hand draws in first person
      */
     private static void submitGripping(@Nullable GloveData data, PoseStack poseStack,
-                                       SubmitNodeCollector nodeCollector, int packedLight) {
-        ShotelGrip.turnTheHandOntoTheGrip(poseStack);
+                                       SubmitNodeCollector nodeCollector, int packedLight, boolean firstPerson) {
+        ShotelGrip.turnTheHandOntoTheGrip(poseStack, firstPerson);
         submitHand(data, poseStack, nodeCollector, packedLight);
     }
 
@@ -878,18 +883,21 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
     /**
      * Unbaked factory for the glove special renderer. Registered as
      * "goo:glove_goo" in the special model renderer registry; "bladed" true
-     * draws the hand gripping Blade's shotel.
+     * draws the hand gripping Blade's shotel, and "first_person" true grips it
+     * with the forearm leaving the frame.
      *
-     * @param bladed whether the hand grips Blade's shotel
+     * @param bladed      whether the hand grips Blade's shotel
+     * @param firstPerson whether the gripping hand draws in first person
      */
-    public record Unbaked(boolean bladed) implements SpecialModelRenderer.Unbaked<GloveData> {
+    public record Unbaked(boolean bladed, boolean firstPerson) implements SpecialModelRenderer.Unbaked<GloveData> {
 
         /**
          * Codec for data-driven item model deserialization.
          */
         public static final MapCodec<GloveSpecialRenderer.Unbaked> MAP_CODEC = RecordCodecBuilder.mapCodec(
                 instance -> instance.group(Codec.BOOL.optionalFieldOf("bladed", false)
-                        .forGetter(GloveSpecialRenderer.Unbaked::bladed)).apply(instance,
+                        .forGetter(GloveSpecialRenderer.Unbaked::bladed), Codec.BOOL.optionalFieldOf("first_person",
+                        false).forGetter(GloveSpecialRenderer.Unbaked::firstPerson)).apply(instance,
                         GloveSpecialRenderer.Unbaked::new));
 
         @Override
@@ -899,7 +907,7 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
 
         @Override
         public SpecialModelRenderer<GloveData> bake(SpecialModelRenderer.BakingContext context) {
-            return new GloveSpecialRenderer(bladed);
+            return new GloveSpecialRenderer(bladed, firstPerson);
         }
     }
 }

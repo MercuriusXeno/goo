@@ -58,8 +58,10 @@ class GooItemModelTest {
             "thirdperson_righthand"})
     void aHeldContextGripsTheShotelOnASwordsPlacement(String context) throws IOException {
         JsonArray layers = modelFor(context).getAsJsonObject("on_true").getAsJsonArray("models");
-        JsonObject hand = layers.get(0).getAsJsonObject();
+        JsonObject hand = byContext(layers.get(0).getAsJsonObject(), context);
         JsonObject sprite = layers.get(1).getAsJsonObject();
+        assertEquals(context.startsWith("firstperson"), hand.getAsJsonObject("model").has("first_person"),
+                context + " should grip with its own view's placement");
 
         assertEquals("goo:glove_goo", hand.getAsJsonObject("model").get("type").getAsString(),
                 context + " should grip the shotel through the glove's renderer");
@@ -96,7 +98,11 @@ class GooItemModelTest {
 
     /** The model the item's display-context select answers for a context. */
     private static JsonObject modelFor(String context) throws IOException {
-        JsonObject select = itemModel();
+        return byContext(itemModel(), context);
+    }
+
+    /** The model a display-context select answers for a context. */
+    private static JsonObject byContext(JsonObject select, String context) {
         assertEquals("minecraft:display_context", select.get("property").getAsString(),
                 "the goo item's model should select on the display context");
         for (JsonElement entry : select.getAsJsonArray("cases")) {

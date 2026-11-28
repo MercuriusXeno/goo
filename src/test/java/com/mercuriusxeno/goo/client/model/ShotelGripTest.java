@@ -33,6 +33,15 @@ class ShotelGripTest {
     }
 
     @Test
+    void inFirstPersonTheForearmRunsDownTheSpriteOutOfTheFrame() {
+        Vector3f forearm = ShotelGrip.GLOVE_ONTO_THE_GRIP_IN_FIRST_PERSON.transform(new Vector3f(0f, 1f, 0f));
+        assertTrue(forearm.y < -0.9f, "the first-person forearm should run down the sprite, runs " + forearm);
+        assertEquals(0f, forearm.z, DELTA, "the first-person forearm should lie in the sprite's plane");
+        Vector3f palm = ShotelGrip.GLOVE_ONTO_THE_GRIP_IN_FIRST_PERSON.transform(new Vector3f(0f, 0f, -1f));
+        assertEquals(1f, palm.z, DELTA, "the first-person palm should face the blade's flat, faces " + palm);
+    }
+
+    @Test
     void thePalmFacesTheBladesFlat() {
         Vector3f palm = ShotelGrip.GLOVE_ONTO_THE_GRIP.transform(new Vector3f(0f, 0f, -1f));
         assertEquals(1f, palm.z, DELTA, "the palm should face the blade's near flat, faces " + palm);

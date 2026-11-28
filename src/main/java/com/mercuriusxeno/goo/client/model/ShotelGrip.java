@@ -22,10 +22,10 @@ public final class ShotelGrip {
     /** The point of the glove's model the grip passes through: just in front of its fingers, in pixels. */
     static final Vector3fc FIST = new Vector3f(8f, 0.5f, 3.25f);
     /**
-     * The middle of the grip in the shotel's sprite, in the item model's pixels, where the fist closes: the middle
-     * grip texel, column 3 and row 12 of the bone_shotel sprite, at the sprite's depth.
+     * The grip in the shotel's sprite, in the item model's pixels, where the fist closes: the grip's middle texel,
+     * column 1 and row 14 of the bone_shotel sprite the operator drew, at the sprite's depth.
      */
-    static final Vector3fc GRIP = new Vector3f(3.5f, 3.5f, 8f);
+    static final Vector3fc GRIP = new Vector3f(1.5f, 1.5f, 8f);
     /** The glove's size in the grip against the shotel's, so the hand stands as large as it does casting. */
     static final float GLOVE_SCALE = 0.8f;
     /**
@@ -35,6 +35,17 @@ public final class ShotelGrip {
      */
     static final Quaternionfc GLOVE_ONTO_THE_GRIP = new Quaternionf().setFromNormalized(new Matrix3f(
             new Vector3f(1f, 1f, 0f).normalize(), new Vector3f(1f, -1f, 0f).normalize(), new Vector3f(0f, 0f, -1f)));
+    /**
+     * The way the forearm runs from the fist in first person, in the sprite: the direction the held sword's
+     * first-person transform carries down the screen and out past its right edge, a little toward the eye, so the
+     * glove leaves the frame as a vanilla arm does rather than running back at the camera (operator UAT 2026-11-28:
+     * the forearm filled the corner of the screen).
+     */
+    static final Vector3fc FIRST_PERSON_FOREARM = new Vector3f(-0.19f, -0.982f, 0f).normalize();
+    /** The turn carrying the glove's model onto the grip in first person: the forearm as above, the palm unchanged. */
+    static final Quaternionfc GLOVE_ONTO_THE_GRIP_IN_FIRST_PERSON = new Quaternionf().setFromNormalized(new Matrix3f(
+            new Vector3f(FIRST_PERSON_FOREARM).cross(new Vector3f(0f, 0f, -1f)), FIRST_PERSON_FOREARM,
+            new Vector3f(0f, 0f, -1f)));
 
     private ShotelGrip() {
     }
@@ -42,11 +53,12 @@ public final class ShotelGrip {
     /**
      * Turns a pose at the shotel's item model onto the glove's model standing round the grip.
      *
-     * @param poseStack the pose stack, at the shotel's item model
+     * @param poseStack   the pose stack, at the shotel's item model
+     * @param firstPerson whether the hand draws in first person, its forearm leaving the frame
      */
-    public static void turnTheHandOntoTheGrip(PoseStack poseStack) {
+    public static void turnTheHandOntoTheGrip(PoseStack poseStack, boolean firstPerson) {
         poseStack.translate(GRIP.x() / PIXELS, GRIP.y() / PIXELS, GRIP.z() / PIXELS);
-        poseStack.rotate(GLOVE_ONTO_THE_GRIP);
+        poseStack.rotate(firstPerson ? GLOVE_ONTO_THE_GRIP_IN_FIRST_PERSON : GLOVE_ONTO_THE_GRIP);
         poseStack.scale(GLOVE_SCALE, GLOVE_SCALE, GLOVE_SCALE);
         poseStack.translate(-FIST.x() / PIXELS, -FIST.y() / PIXELS, -FIST.z() / PIXELS);
     }
