@@ -43,15 +43,15 @@ const int PATTERN_WOBBLE = 4;
 const float GEL_CELLS = 14.0;
 const float GEL_CYCLES_PER_DAY = 300.0;
 
-// Chitin's bone plates (decision chitin-is-scales-moved-from-crystal): courses of plates across the skin's
-// coordinates, each plate three skin texels tall and five wide on a 64-texel skin, every other course set over by
-// half a plate as bricks lie; the seam between plates and the shadow where a plate tucks under the course below it,
-// as shares of a plate; and how far each plate's nacre sheen strays from the ivory.
-const float PLATE_COURSES = 21.0;
-const float PLATE_COLUMNS = 13.0;
-const float PLATE_SEAM = 0.12;
-const float PLATE_TUCK = 0.35;
-const float PLATE_NACRE = 0.22;
+// Chitin's bone plates (decision chitin-is-scales-moved-from-crystal): a few large plates on each face of a body
+// part, each a square four skin texels on a side laid on the skin's own four-texel grid, so a plate sits whole on a
+// face and an arm's face carries three; each plate domed, brightest at its middle and shading toward its rim, with
+// its own faint nacre sheen. No plate is set over its neighbour (operator UAT 2026-11-28: staggered courses read as
+// bricks).
+const float PLATE_TEXELS = 4.0;
+const float PLATE_MIDDLE = 1.12;
+const float PLATE_RIM = 0.84;
+const float PLATE_NACRE = 0.2;
 const vec3 NACRE = vec3(0.86, 0.9, 1.0);
 // Noise cells of the ender speckle across the skin's coordinates, and how fast it swirls;
 // a cell spans four skin texels (decision mingle-noise-snaps-to-texels).
@@ -61,19 +61,15 @@ const float SHIMMER_CYCLES_PER_DAY = 900.0;
 const float STONE_CELLS = 12.0;
 const float FROST_CELLS = 16.0;
 
-// Overlapping bone plates in staggered courses: ivory with its own faint nacre sheen per plate, brightest along the
-// plate's top and shadowed toward its lower edge where it tucks under the course below, dark along every seam.
+// Large domed bone plates on the skin's four-texel grid: ivory with a faint nacre sheen of the plate's own, brightest
+// at the plate's middle and shading to its rim, where it meets the next plate.
 vec4 plateField(vec2 uv, vec3 tint) {
-    vec2 grid = vec2(uv.x * PLATE_COLUMNS, uv.y * PLATE_COURSES);
-    float course = floor(grid.y);
-    grid.x += 0.5 * mod(course, 2.0);
-    vec2 plate = floor(grid);
-    vec2 inPlate = fract(grid);
-    float toSeam = min(min(inPlate.x, 1.0 - inPlate.x), 1.0 - inPlate.y);
-    float seam = 1.0 - smoothstep(0.0, PLATE_SEAM, toSeam);
-    float tuck = 1.0 - PLATE_TUCK * smoothstep(0.5, 1.0, inPlate.y);
-    vec3 bone = mix(tint, NACRE, PLATE_NACRE * mingleHash(ivec3(plate, 1)));
-    return vec4(bone * tuck * (1.0 - 0.6 * seam), 0.95);
+    vec2 grid = uv * (skinTexels.x / PLATE_TEXELS);
+    vec2 fromMiddle = abs(fract(grid) - 0.5) * 2.0;
+    float rim = max(fromMiddle.x, fromMiddle.y);
+    float dome = mix(PLATE_MIDDLE, PLATE_RIM, smoothstep(0.3, 0.8, rim));
+    vec3 bone = mix(tint, NACRE, PLATE_NACRE * mingleHash(ivec3(floor(grid), 1)));
+    return vec4(bone * dome, 0.93);
 }
 
 // Speckle swirling in place, the ender warp's glitter.
