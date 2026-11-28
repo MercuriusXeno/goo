@@ -1,6 +1,12 @@
 {
   "processors": [
     {
+      "processor_type": "minecraft:block_ignore",
+      "blocks": [
+        "minecraft:structure_void"
+      ]
+    },
+    {
       "processor_type": "minecraft:capped",
       "limit": {
         "type": "minecraft:uniform",

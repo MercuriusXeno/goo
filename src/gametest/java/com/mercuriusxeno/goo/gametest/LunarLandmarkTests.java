@@ -135,6 +135,11 @@ public final class LunarLandmarkTests {
     private static final ResourceKey<StructureProcessorList> RUIN_VOID_TRACE = ResourceKey.create(
             Registries.PROCESSOR_LIST, Identifier.fromNamespaceAndPath(Goo.MODID, "lunar_ruin_void_trace"));
     private static final String LIMIT = "limit";
+    private static final String RUIN_OPENS_ONTO_THE_SKY = "ruin_opens_onto_the_sky";
+    /** The open ruin generates here, apart from the other ruin tests'. */
+    private static final BlockPos SKY_SPOT = new BlockPos(1600, 0, 1000);
+    private static final String RUIN_TOP_COURSE = "The ruin's top course at y %d should read its walls' end stone "
+            + "bricks, meteoric iron and impact glass or the air over them, reads %s at %s";
     private static final String RUIN_HOLDS_VOID = "The ruin at %s should hold at least one void crystal, holds %d";
     private static final String RUIN_VOID_CAPPED = "The ruin at %s should hold at most the %d void crystals %s names, "
             + "holds %d";
@@ -160,6 +165,29 @@ public final class LunarLandmarkTests {
         GooTestFunctions.registerTest(registrar, MONOLITH_GROWS_ASTRAL_CRYSTAL_AND_POOLS_ASTRAL_GOO,
                 LunarLandmarkTests::monolithGrowsAstralCrystalAndPoolsAstralGoo);
         GooTestFunctions.registerTest(registrar, RUIN_HOLDS_A_TRACE_OF_VOID, LunarLandmarkTests::ruinHoldsATraceOfVoid);
+        GooTestFunctions.registerTest(registrar, RUIN_OPENS_ONTO_THE_SKY, LunarLandmarkTests::ruinOpensOntoTheSky);
+    }
+
+    /**
+     * The ruin generated at a spot in goo:lunar opens onto the sky over its broken walls: its box's top course reads
+     * the walls' own blocks where a wall stands that high and air everywhere else, the template's empty cells placing
+     * nothing.
+     *
+     * @param helper the gametest helper
+     */
+    public static void ruinOpensOntoTheSky(GameTestHelper helper) {
+        ServerLevel lunar = helper.getLevel().getServer().getLevel(Lunar.LEVEL);
+        helper.assertTrue(lunar != null, LUNAR_REQUIRED);
+        StructureStart start = generate(lunar, RUIN, SKY_SPOT);
+        helper.assertTrue(start.isValid(), String.format(PLACED, RUIN.identifier(), SKY_SPOT, "no start"));
+        BoundingBox box = start.getBoundingBox();
+        for (BlockPos at : BlockPos.betweenClosed(box.minX(), box.maxY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())) {
+            BlockState block = lunar.getBlockState(at);
+            helper.assertTrue(block.isAir() || block.is(Blocks.END_STONE_BRICKS) || block.is(GooBlocks.METEORIC_IRON.get())
+                    || block.is(GooBlocks.IMPACT_GLASS.get()),
+                    String.format(RUIN_TOP_COURSE, box.maxY(), block, at.immutable()));
+        }
+        helper.succeed();
     }
 
     /**
