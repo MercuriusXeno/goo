@@ -33,7 +33,90 @@ final class RuinDesigns {
      * @return the designs
      */
     static List<RuinDesign> all() {
-        return List.of(sunkenVault(), brokenHall());
+        return List.of(sunkenVault(), brokenHall(), toppledTower());
+    }
+
+    /** The fallen tower's length along x, and the side of its square shaft across y and z. */
+    private static final int TOWER_LENGTH = 25;
+    private static final int TOWER_SIDE = 9;
+    /** Its old floors, now standing across the shaft between its rooms, and the hatch cut through each. */
+    private static final int[] TOWER_FLOORS = {8, 16};
+    private static final int HATCH_LOW = 3;
+    private static final int HATCH_HIGH = 5;
+    /** Every fourth course along its length is a rune band. */
+    private static final int TOWER_BAND_EVERY = 4;
+
+    /**
+     * The toppled tower: a square alien tower fallen along the basin floor and half sunk in it, its iridescent
+     * stone walls banded with iridescent runes every few courses, fluted pillars lying along its four edges, its old
+     * framed panel floors now standing across the shaft between three rooms, each cut through by a hatch; its upper
+     * side and one flank are broken open over the ground so a player walks into its rooms, its base end lies open
+     * with rubble spilling out, and a rune cap closes its crown, the chest in the crown's room.
+     *
+     * @return the design
+     */
+    static RuinDesign toppledTower() {
+        Map<Character, Cell> legend = Map.ofEntries(
+                Map.entry('.', AIR),
+                Map.entry('H', Cell.of("goo:alien_pillar", AXIS, "x", MATERIAL, "iridescent", STYLE, "fluted")),
+                Map.entry('S', Cell.of("goo:alien_stone", MATERIAL, "iridescent")),
+                Map.entry('G', Cell.of("goo:alien_glyph", MATERIAL, "iridescent")),
+                Map.entry('T', Cell.of("goo:alien_tile", MATERIAL, "framed_panels")),
+                Map.entry('A', ANORTHOSITE), Map.entry('O', OBSIDIAN), Map.entry('E', END_STONE),
+                Map.entry('D', DIORITE), Map.entry('C', Cell.chest("west", RUIN_LOOT)));
+        int last = TOWER_SIDE - 1;
+        char[][][] tower = filled(TOWER_LENGTH, TOWER_SIDE, TOWER_SIDE, '.');
+        for (int x = 0; x < TOWER_LENGTH; x++) {
+            char course = x % TOWER_BAND_EVERY == 0 ? 'G' : 'S';
+            for (int y = 0; y <= last; y++) {
+                for (int z = 0; z <= last; z++) {
+                    boolean edge = (y == 0 || y == last) && (z == 0 || z == last);
+                    boolean side = y == 0 || y == last || z == 0 || z == last;
+                    if (edge) {
+                        tower[y][z][x] = 'H';
+                    } else if (side) {
+                        tower[y][z][x] = course;
+                    } else if (x == TOWER_LENGTH - 1) {
+                        tower[y][z][x] = 'G';
+                    } else if (isTowerFloor(x) && !(y >= HATCH_LOW && y <= HATCH_HIGH && z >= HATCH_LOW
+                            && z <= HATCH_HIGH)) {
+                        tower[y][z][x] = 'T';
+                    }
+                }
+            }
+        }
+        breakOpen(tower, last, 5, 11, 2, 6);
+        breakOpen(tower, last, 18, 21, 3, 5);
+        for (int x = 12; x <= 14; x++) {
+            for (int y = 5; y <= 7; y++) {
+                tower[y][last][x] = '.';
+            }
+        }
+        tower[1][2][0] = 'D';
+        tower[1][3][0] = 'A';
+        tower[1][5][1] = 'E';
+        tower[2][2][0] = 'O';
+        tower[1][6][2] = 'D';
+        tower[1][4][21] = 'C';
+        return new RuinDesign("lunar_ruin/tower", legend, layers(tower));
+    }
+
+    private static boolean isTowerFloor(int x) {
+        for (int floor : TOWER_FLOORS) {
+            if (floor == x) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Breaks a stretch of the fallen tower's upper side open, from x to x, across the cells from z to z. */
+    private static void breakOpen(char[][][] tower, int top, int fromX, int toX, int fromZ, int toZ) {
+        for (int x = fromX; x <= toX; x++) {
+            for (int z = fromZ; z <= toZ; z++) {
+                tower[top][z][x] = '.';
+            }
+        }
     }
 
     /** The hall's length along x, width along z and height, its floor on the bottom layer. */

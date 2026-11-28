@@ -45,6 +45,7 @@ public final class LunarRuinTests {
     private static final String RUIN_HOLDS_A_TRACE_OF_VOID = "ruin_holds_a_trace_of_void";
     private static final String RUIN_OPENS_ONTO_THE_SKY = "ruin_opens_onto_the_sky";
     private static final String RUIN_HALL_HOLDS_ITS_LOOT_AND_TRACE = "ruin_hall_holds_its_loot_and_trace";
+    private static final String RUIN_TOWER_HOLDS_ITS_LOOT_AND_TRACE = "ruin_tower_holds_its_loot_and_trace";
     private static final ResourceKey<Structure> RUIN = ResourceKey.create(Registries.STRUCTURE,
             Identifier.fromNamespaceAndPath(Goo.MODID, "lunar_ruin"));
     private static final ResourceKey<StructureSet> RUINS = ResourceKey.create(Registries.STRUCTURE_SET,
@@ -57,6 +58,7 @@ public final class LunarRuinTests {
             Registries.PROCESSOR_LIST, Identifier.fromNamespaceAndPath(Goo.MODID, "lunar_ruin_void_trace"));
     static final Identifier SUNKEN_VAULT = Identifier.fromNamespaceAndPath(Goo.MODID, "lunar_ruin/vault");
     static final Identifier BROKEN_HALL = Identifier.fromNamespaceAndPath(Goo.MODID, "lunar_ruin/hall");
+    static final Identifier TOPPLED_TOWER = Identifier.fromNamespaceAndPath(Goo.MODID, "lunar_ruin/tower");
     /** How far the ruin's start sinks its piece under the surface: lunar_ruin.json's start_height. */
     private static final int SUNK = -4;
     /** Each test's ruin is placed at its own spot, far from the other lunar tests' ground. */
@@ -64,6 +66,7 @@ public final class LunarRuinTests {
     private static final BlockPos TRACE_SPOT = new BlockPos(1600, 0, 1400);
     private static final BlockPos SKY_SPOT = new BlockPos(1600, 0, 1000);
     private static final BlockPos HALL_SPOT = new BlockPos(1800, 0, 1200);
+    private static final BlockPos TOWER_SPOT = new BlockPos(1800, 0, 1400);
     /** The surrounding surface is read this far outside the ruin's box. */
     private static final int OUTSIDE = 3;
     private static final String LIMIT = "limit";
@@ -92,6 +95,22 @@ public final class LunarRuinTests {
         GooTestFunctions.registerTest(registrar, RUIN_OPENS_ONTO_THE_SKY, LunarRuinTests::ruinOpensOntoTheSky);
         GooTestFunctions.registerTest(registrar, RUIN_HALL_HOLDS_ITS_LOOT_AND_TRACE,
                 LunarRuinTests::ruinHallHoldsItsLootAndTrace);
+        GooTestFunctions.registerTest(registrar, RUIN_TOWER_HOLDS_ITS_LOOT_AND_TRACE,
+                LunarRuinTests::ruinTowerHoldsItsLootAndTrace);
+    }
+
+    /**
+     * The toppled tower placed at a spot in goo:lunar holds a chest reading the lunar ruin loot table and one to three
+     * void crystals.
+     *
+     * @param helper the gametest helper
+     */
+    public static void ruinTowerHoldsItsLootAndTrace(GameTestHelper helper) {
+        ServerLevel lunar = lunar(helper);
+        BoundingBox box = placeRuin(helper, lunar, TOPPLED_TOWER, TOWER_SPOT);
+        assertHoldsTheRuinLoot(helper, lunar, box);
+        assertHoldsATraceOfVoid(helper, lunar, box);
+        helper.succeed();
     }
 
     /**

@@ -34,6 +34,7 @@ class LunarRuinTemplatesTest {
     private static final String POOL = DATA + "worldgen/template_pool/lunar_ruin.json";
     private static final String VAULT = "goo:lunar_ruin/vault";
     private static final String HALL = "goo:lunar_ruin/hall";
+    private static final String TOWER = "goo:lunar_ruin/tower";
     private static final String GLYPH = "goo:alien_glyph";
     private static final String PILLAR = "goo:alien_pillar";
     private static final String TILE = "goo:alien_tile";
@@ -234,6 +235,28 @@ class LunarRuinTemplatesTest {
         void weighsAsEveryRuinAndRollsNoAlienBlock() throws IOException {
             assertWeighsAsEveryElement(HALL);
             assertRollsNoAlienBlock(HALL);
+        }
+    }
+
+    @Nested
+    class ToppledTower {
+
+        @Test
+        void liesFallenLongerThanItStandsTall() throws IOException {
+            int[] size = size(TOWER);
+            assertTrue(Math.max(size[0], size[2]) > size[1], TOWER + " should lie longer than it stands tall, lies "
+                    + Math.max(size[0], size[2]) + " and stands " + size[1]);
+        }
+
+        @Test
+        void isBuiltFromTheAlienBlocksOverFoundationAndRubble() throws IOException {
+            assertBuiltFromAlienBlocks(TOWER);
+        }
+
+        @Test
+        void weighsAsEveryRuinAndRollsNoAlienBlock() throws IOException {
+            assertWeighsAsEveryElement(TOWER);
+            assertRollsNoAlienBlock(TOWER);
         }
     }
 }
