@@ -19,8 +19,8 @@ import java.util.function.ToIntFunction;
 public enum AilmentKind {
     /** Revert's stasis: a gold outline. */
     STASIS(0xFFD447),
-    /** Scales, laid by Chitin: Osseous ivory bone plates (decision chitin-is-scales-moved-from-crystal). */
-    SCALES(0xD9CBA8, AilmentPattern.PLATES),
+    /** Scales, laid by Chitin: Osseous ivory bone scales (decision chitin-is-scales-moved-from-crystal). */
+    SCALES(0xD9CBA8, AilmentPattern.SCALES),
     /** Seal: an ender shimmer. */
     SEAL(0xB05CFF, AilmentPattern.SHIMMER),
     /** Elude: the seal shimmer. */
