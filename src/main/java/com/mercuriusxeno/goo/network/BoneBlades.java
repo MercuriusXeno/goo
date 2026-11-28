@@ -1,16 +1,26 @@
 package com.mercuriusxeno.goo.network;
 
 import com.mercuriusxeno.goo.ability.program.BladeStep;
+import com.mercuriusxeno.goo.item.GooCasters;
+import com.mercuriusxeno.goo.item.GooGloveItem;
+import com.mercuriusxeno.goo.type.GooTypeDefinition;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.Nullable;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
 /**
  * The bone shotels standing on the server, one at most to a caster: a shotel latches once a hold of Blade's right
  * click is carried through its whole charge, the caster's hand casts nothing else while it stands, and the next
- * right click dissolves it, as a strike finding too little Osseous does.
+ * right click dissolves it, as a strike finding too little Osseous does. Each shotel keeps the grip it formed in.
  * decision blade-forms-a-bone-shotel-in-hand
+ * decision blade-dissolves-when-it-leaves-the-hand
  */
 public final class BoneBlades {
 
@@ -20,20 +30,74 @@ public final class BoneBlades {
      * One latched shotel.
      *
      * @param rightHand whether it stands in the right hand
+     * @param grip      the hand and caster it formed in
      * @param damage    the damage each strike deals
      * @param drain     the whole mB of Osseous each strike drains
      */
-    public record Blade(boolean rightHand, float damage, int drain) {
+    public record Blade(boolean rightHand, Grip grip, float damage, int drain) {
 
         /**
          * The shotel a Blade step lays.
          *
          * @param step      the Blade step
          * @param rightHand whether the casting hand is the right
+         * @param grip      the hand and caster it forms in
          * @return the shotel
          */
-        public static Blade of(BladeStep step, boolean rightHand) {
-            return new Blade(rightHand, step.damage(), step.drain());
+        public static Blade of(BladeStep step, boolean rightHand, Grip grip) {
+            return new Blade(rightHand, grip, step.damage(), step.drain());
+        }
+    }
+
+    /**
+     * The hand a shotel formed in and the caster it formed from: the shotel lives while that hand still holds that
+     * caster, and strikes from it.
+     * decision blade-dissolves-when-it-leaves-the-hand
+     *
+     * @param hand    the casting hand
+     * @param slot    the hotbar slot selected at the latch, which a main-hand shotel stays bound to
+     * @param rawGoo  the goo type of the raw goo it formed from, null for a glove
+     */
+    public record Grip(InteractionHand hand, int slot, @Nullable ResourceKey<GooTypeDefinition> rawGoo) {
+
+        /**
+         * The grip of the caster a player casts from.
+         *
+         * @param player the casting player, holding a caster
+         * @return the grip
+         */
+        public static Grip of(Player player) {
+            InteractionHand hand = Objects.requireNonNullElse(GooCasters.casterHand(player),
+                    InteractionHand.MAIN_HAND);
+            return new Grip(hand, player.getInventory().getSelectedSlot(), GooCasters.bareHandedType(player));
+        }
+
+        /**
+         * Whether the player's hand still holds the caster the shotel formed from: the player casts from the same
+         * hand, a main-hand caster from the same hotbar slot, and the caster is the same glove or goo.
+         *
+         * @param player the player
+         * @return true while the shotel's hand holds its caster
+         */
+        public boolean heldBy(Player player) {
+            if (GooCasters.casterHand(player) != hand
+                    || hand == InteractionHand.MAIN_HAND && player.getInventory().getSelectedSlot() != slot) {
+                return false;
+            }
+            ItemStack caster = GooCasters.casterOf(player);
+            return caster != null && (rawGoo == null ? caster.getItem() instanceof GooGloveItem
+                    : rawGoo.equals(GooCasters.bareHandedType(player)));
+        }
+
+        /**
+         * Whether the player's attack strikes with the shotel: the main hand holds its caster, or the shotel stands in
+         * an off-hand glove and the main hand is empty.
+         *
+         * @param player the attacking player
+         * @return true where the hit is the shotel's
+         */
+        public boolean strikesFor(Player player) {
+            return heldBy(player) && (hand == InteractionHand.MAIN_HAND || player.getMainHandItem().isEmpty());
         }
     }
 

@@ -19,7 +19,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.animal.cow.Cow;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import java.util.Optional;
@@ -28,8 +30,10 @@ import java.util.function.Consumer;
 /**
  * Gametests for Osseous's Blade: a player holding right click through Blade's form time holds a bone shotel, each
  * strike landed with it hurts the mob and drains the shotel's per-strike Osseous, and a strike with too little
- * Osseous left dissolves the shotel.
+ * Osseous left dissolves the shotel. The shotel lives in the hand that formed it: a slot switch or the player's death
+ * dissolves it, a hit with another item lands as that item's, and an off-hand shotel strikes from an empty main hand.
  * decision blade-forms-a-bone-shotel-in-hand
+ * decision blade-dissolves-when-it-leaves-the-hand
  */
 @RegistersGameTests
 public final class BladeTests {
@@ -40,10 +44,16 @@ public final class BladeTests {
     private static final String BLADE_REFUSES_ANOTHER_CAST_WHILE_IT_STANDS =
             "blade_refuses_another_cast_while_it_stands";
     private static final String BLADE_DISSOLVES_ON_THE_NEXT_RIGHT_CLICK = "blade_dissolves_on_the_next_right_click";
+    private static final String BLADE_DISSOLVES_ON_A_SLOT_SWITCH = "blade_dissolves_on_a_slot_switch";
+    private static final String BLADE_DISSOLVES_ON_DEATH = "blade_dissolves_on_death";
+    private static final String BLADE_SPARES_A_HIT_WITH_ANOTHER_ITEM = "blade_spares_a_hit_with_another_item";
+    private static final String BLADE_IN_THE_OFF_HAND_STRIKES_BARE_HANDED = "blade_in_the_off_hand_strikes_bare_handed";
 
     private static final Identifier OSSEOUS_BLADE = Identifier.fromNamespaceAndPath(Goo.MODID, "osseous_blade");
     private static final Identifier OSSEOUS_SPEAR = Identifier.fromNamespaceAndPath(Goo.MODID, "osseous_spear");
     private static final BlockPos COW_POS = new BlockPos(1, 1, 2);
+    private static final BlockPos CONTROL_COW_POS = new BlockPos(3, 1, 2);
+    private static final int LAST_HOTBAR_SLOT = Inventory.getSelectionSize() - 1;
 
     private static final String NOT_LATCHED = "Blade held through its form time should latch a shotel";
     private static final String NOT_HURT = "A shotel strike should hurt the cow: health %s before, %s after";
@@ -54,6 +64,19 @@ public final class BladeTests {
             + " began %s";
     private static final String STANDS_PAST_THE_CLICK = "Blade's next right click should dissolve the shotel, and"
             + " it stands";
+    private static final String STANDS_PAST_THE_SWITCH = "A slot switch moving the glove out of the main hand"
+            + " should dissolve the shotel, and it stands";
+    private static final String STANDS_PAST_DEATH = "The player's death should dissolve the shotel, and it stands";
+    private static final String STRUCK_AS_THE_SHOTEL = "A hit with the %s should land as its own hit: the cow lost %s,"
+            + " the same hit with no shotel %s";
+    private static final String DRAINED_BY_ANOTHER_ITEM = "A hit with the %s should drain no Osseous: %d before, %d"
+            + " after";
+    private static final String DISSOLVED_BY_ANOTHER_ITEM = "A hit with a sword beside an off-hand shotel should leave"
+            + " the shotel standing";
+    private static final String OFF_HAND_MISSED = "A strike from an off-hand shotel with the main hand empty should"
+            + " hurt the cow";
+    private static final String GONE_ON_A_SCROLL = "A main-hand hotbar scroll should leave the off-hand shotel"
+            + " formed";
 
     private BladeTests() {
     }
@@ -72,6 +95,132 @@ public final class BladeTests {
                 BladeTests::bladeRefusesAnotherCastWhileItStands);
         GooTestFunctions.registerTest(registrar, BLADE_DISSOLVES_ON_THE_NEXT_RIGHT_CLICK,
                 BladeTests::bladeDissolvesOnTheNextRightClick);
+        GooTestFunctions.registerTest(registrar, BLADE_DISSOLVES_ON_A_SLOT_SWITCH,
+                BladeTests::bladeDissolvesOnASlotSwitch);
+        GooTestFunctions.registerTest(registrar, BLADE_DISSOLVES_ON_DEATH, BladeTests::bladeDissolvesOnDeath);
+        GooTestFunctions.registerTest(registrar, BLADE_SPARES_A_HIT_WITH_ANOTHER_ITEM,
+                BladeTests::bladeSparesAHitWithAnotherItem);
+        GooTestFunctions.registerTest(registrar, BLADE_IN_THE_OFF_HAND_STRIKES_BARE_HANDED,
+                BladeTests::bladeInTheOffHandStrikesBareHanded);
+    }
+
+    /**
+     * A slot switch to a hotbar slot holding a sword moves the glove out of the main hand, and the next player tick
+     * dissolves the shotel.
+     * decision blade-dissolves-when-it-leaves-the-hand
+     *
+     * @param helper the gametest helper
+     */
+    public static void bladeDissolvesOnASlotSwitch(GameTestHelper helper) {
+        ServerPlayer player = bladed(helper);
+        player.getInventory().setItem(LAST_HOTBAR_SLOT, new ItemStack(Items.IRON_SWORD));
+        player.getInventory().setSelectedSlot(LAST_HOTBAR_SLOT);
+
+        player.doTick();
+
+        boolean stands = blades(helper).bladeOf(player.getUUID()).isPresent();
+        helper.getLevel().getServer().getPlayerList().remove(player);
+        helper.assertFalse(stands, STANDS_PAST_THE_SWITCH);
+        helper.succeed();
+    }
+
+    /**
+     * The player's death dissolves the shotel.
+     * decision blade-dissolves-when-it-leaves-the-hand
+     *
+     * @param helper the gametest helper
+     */
+    public static void bladeDissolvesOnDeath(GameTestHelper helper) {
+        ServerPlayer player = bladed(helper);
+
+        player.kill(helper.getLevel());
+
+        boolean stands = blades(helper).bladeOf(player.getUUID()).isPresent();
+        helper.getLevel().getServer().getPlayerList().remove(player);
+        helper.assertFalse(stands, STANDS_PAST_DEATH);
+        helper.succeed();
+    }
+
+    /**
+     * A hit made with a sword lands as the sword's own hit and drains no Osseous: switched to in the main hand within
+     * the tick, before the tick handler dissolves the shotel, and held in the main hand beside a shotel in an off-hand
+     * glove, which stands through the hit. The sword's own hit is the loss the same strike deals a second cow with the
+     * shotel dissolved.
+     * decision blade-dissolves-when-it-leaves-the-hand
+     *
+     * @param helper the gametest helper
+     */
+    public static void bladeSparesAHitWithAnotherItem(GameTestHelper helper) {
+        ServerPlayer switched = bladed(helper);
+        switched.getInventory().setItem(LAST_HOTBAR_SLOT, new ItemStack(Items.IRON_SWORD));
+        switched.getInventory().setSelectedSlot(LAST_HOTBAR_SLOT);
+        assertSparesTheHit(helper, switched, "sword switched to");
+
+        ServerPlayer beside = bladed(helper, BladeTests::swordBesideAnOffHandGlove);
+        boolean stands = assertSparesTheHit(helper, beside, "sword beside an off-hand shotel");
+        helper.assertTrue(stands, DISSOLVED_BY_ANOTHER_ITEM);
+        helper.succeed();
+    }
+
+    /**
+     * A shotel formed in an off-hand glove, the main hand empty, strikes: the cow is hurt and the per-strike Osseous
+     * drains; a main-hand hotbar scroll and a tick after leave it formed.
+     * decision blade-dissolves-when-it-leaves-the-hand
+     *
+     * @param helper the gametest helper
+     */
+    public static void bladeInTheOffHandStrikesBareHanded(GameTestHelper helper) {
+        ServerPlayer player = bladed(helper, BladeTests::gloveInTheOffHand);
+        int drain = drainOf(helper);
+        int osseousBefore = osseousOf(player);
+
+        float lost = lossOfAStrike(helper, player, COW_POS);
+        int osseousAfter = osseousOf(player);
+        player.getInventory().setSelectedSlot(LAST_HOTBAR_SLOT);
+        player.doTick();
+
+        boolean stands = blades(helper).bladeOf(player.getUUID()).isPresent();
+        helper.getLevel().getServer().getPlayerList().remove(player);
+        helper.assertTrue(lost > 0, OFF_HAND_MISSED);
+        helper.assertTrue(osseousBefore - osseousAfter == drain,
+                String.format(NOT_DRAINED, drain, osseousBefore, osseousAfter));
+        helper.assertTrue(stands, GONE_ON_A_SCROLL);
+        helper.succeed();
+    }
+
+    // Strikes a cow, then a second with the shotel dissolved, and removes the player; asserts the two losses match and
+    // no Osseous drained, answering whether the shotel stood through the first strike.
+    private static boolean assertSparesTheHit(GameTestHelper helper, ServerPlayer player, String item) {
+        int osseousBefore = osseousOf(player);
+        float lost = lossOfAStrike(helper, player, COW_POS);
+        int osseousAfter = osseousOf(player);
+        boolean stands = blades(helper).bladeOf(player.getUUID()).isPresent();
+        blades(helper).dissolve(player.getUUID());
+        float bare = lossOfAStrike(helper, player, CONTROL_COW_POS);
+        helper.getLevel().getServer().getPlayerList().remove(player);
+        helper.assertTrue(lost == bare, String.format(STRUCK_AS_THE_SHOTEL, item, lost, bare));
+        helper.assertTrue(osseousBefore == osseousAfter,
+                String.format(DRAINED_BY_ANOTHER_ITEM, item, osseousBefore, osseousAfter));
+        return stands;
+    }
+
+    // The health a fresh cow loses to one strike of the player's.
+    private static float lossOfAStrike(GameTestHelper helper, ServerPlayer player, BlockPos at) {
+        Cow cow = helper.spawn(EntityTypes.COW, at);
+        float healthBefore = cow.getHealth();
+        player.attack(cow);
+        return healthBefore - cow.getHealth();
+    }
+
+    // Moves the main hand's glove to the off hand, leaving the main hand empty.
+    private static void gloveInTheOffHand(ServerPlayer player) {
+        player.setItemInHand(InteractionHand.OFF_HAND, player.getMainHandItem());
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+    }
+
+    private static void swordBesideAnOffHandGlove(ServerPlayer player) {
+        gloveInTheOffHand(player);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
     }
 
     /**
@@ -164,7 +313,20 @@ public final class BladeTests {
      * @return the player, a shotel latched in its hand
      */
     private static ServerPlayer bladed(GameTestHelper helper) {
+        return bladed(helper, player -> { });
+    }
+
+    /**
+     * A survival player holding Blade's glove, its hands arranged, right click held through Blade's form time and let
+     * go.
+     *
+     * @param helper   the gametest helper
+     * @param arranged what the player's hands hold before the cast, from the glove in the main hand
+     * @return the player, a shotel latched in its hand
+     */
+    private static ServerPlayer bladed(GameTestHelper helper, Consumer<ServerPlayer> arranged) {
         ServerPlayer player = SelfDeliveryTests.invoker(helper, GooTypes.OSSEOUS, OSSEOUS_BLADE);
+        arranged.accept(player);
         // the mock player helper makes a creative player, whom the game treats apart in combat
         player.setGameMode(GameType.SURVIVAL);
         player.connection.markClientLoaded();

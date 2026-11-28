@@ -14,15 +14,19 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 /**
  * Osseous's bone shotel on the server: it latches in the casting hand with the bone block's place sound and every
  * watcher draws it; a cast from the hand while it stands is refused, the press dissolving the shotel with the bone
  * block's break sound; each strike the caster lands with it drains the shotel's Osseous and deals its damage in
- * place of the bare hit, and a strike finding too little Osseous dissolves it, landing as the bare hit.
+ * place of the bare hit, and a strike finding too little Osseous dissolves it, landing as the bare hit. The shotel
+ * lives in the hand that formed it: it strikes only from there, and leaving that hand or dying dissolves it.
  * decision blade-forms-a-bone-shotel-in-hand
+ * decision blade-dissolves-when-it-leaves-the-hand
  */
 @EventBusSubscriber(modid = Goo.MODID)
 public final class BoneBladeEvents {
@@ -42,7 +46,7 @@ public final class BoneBladeEvents {
      */
     public static void latchOn(ServerPlayer player, BladeStep step) {
         boolean rightHand = GooCasters.casterOnTheRight(player);
-        bladesOf(player).latch(player.getUUID(), BoneBlades.Blade.of(step, rightHand));
+        bladesOf(player).latch(player.getUUID(), BoneBlades.Blade.of(step, rightHand, BoneBlades.Grip.of(player)));
         EntityVisuals.sendToWatchers(player, new BoneBladePayload(player.getId(), true, rightHand));
         sound(player, SoundEvents.BONE_BLOCK_PLACE, FORM_PITCH);
     }
@@ -63,7 +67,9 @@ public final class BoneBladeEvents {
 
     /**
      * Lands a strike made with the shotel: its drain is charged and its damage stands for the hit's, or, short of
-     * the drain, the shotel dissolves and the hit lands bare.
+     * the drain, the shotel dissolves and the hit lands bare. A hit made with another item lands as that item's own
+     * and drains nothing, a hit landing in the tick a slot switch made before the tick dissolves the shotel included.
+     * decision blade-dissolves-when-it-leaves-the-hand
      *
      * @param event the incoming damage event, before the damage lands
      */
@@ -74,13 +80,41 @@ public final class BoneBladeEvents {
                 || !source.is(DamageTypes.PLAYER_ATTACK)) {
             return;
         }
-        bladesOf(player).bladeOf(player.getUUID()).ifPresent(blade -> {
-            if (AbilityCharges.charge(player, GooTypes.OSSEOUS, GooFraction.of(blade.drain()))) {
-                event.setAmount(blade.damage());
-            } else {
-                dissolveFrom(player);
-            }
-        });
+        bladesOf(player).bladeOf(player.getUUID()).filter(blade -> blade.grip().strikesFor(player))
+                .ifPresent(blade -> {
+                    if (AbilityCharges.charge(player, GooTypes.OSSEOUS, GooFraction.of(blade.drain()))) {
+                        event.setAmount(blade.damage());
+                    } else {
+                        dissolveFrom(player);
+                    }
+                });
+    }
+
+    /**
+     * Dissolves the shotel once its hand no longer holds the caster it formed from, as a slot switch leaves it.
+     * decision blade-dissolves-when-it-leaves-the-hand
+     *
+     * @param event the player tick
+     */
+    @SubscribeEvent
+    public static void onPlayerTick(PlayerTickEvent.Post event) {
+        if (event.getEntity() instanceof ServerPlayer player && bladesOf(player).bladeOf(player.getUUID())
+                .filter(blade -> !blade.grip().heldBy(player)).isPresent()) {
+            dissolveFrom(player);
+        }
+    }
+
+    /**
+     * Dissolves the shotel of a dying player.
+     * decision blade-dissolves-when-it-leaves-the-hand
+     *
+     * @param event the death
+     */
+    @SubscribeEvent
+    public static void onDeath(LivingDeathEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            dissolveFrom(player);
+        }
     }
 
     /**
