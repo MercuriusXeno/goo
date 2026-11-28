@@ -291,8 +291,16 @@ public final class TranslucentVisualPath {
     @SubscribeEvent
     public static void onAfterOpaqueBlocks(RenderLevelStageEvent.AfterOpaqueBlocks event) {
         drawStage(event, RenderLevelStageEvent.AfterOpaqueBlocks.class);
-        // LevelRenderer submits the pass's entities, block entities and particles right after this stage.
-        submittingCamera = event.getLevelRenderState().cameraRenderState.pos;
+    }
+
+    /**
+     * Marks the camera of the level pass beginning to submit its entities, block entities and particles, which
+     * Minecraft 26.3 submits before any render stage fires (LevelRendererSubmitCameraMixin).
+     *
+     * @param camera the pass's camera in the world
+     */
+    public static void beginLevelSubmit(Vec3 camera) {
+        submittingCamera = camera;
     }
 
     /**

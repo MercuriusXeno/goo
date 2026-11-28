@@ -73,6 +73,7 @@
     "ItemStackLayerPhaseMixin",
     "LevelRendererPortalPassMixin",
     "LevelRendererOitPhaseStartMixin",
+    "LevelRendererSubmitCameraMixin",
     "CameraSculkerCullMixin",
     "LevelExtractorVoidstoneMixin",
     "LivingEntityRendererInvertMixin",
