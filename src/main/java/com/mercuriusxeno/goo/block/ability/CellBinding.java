@@ -167,7 +167,7 @@ public record CellBinding(ResourceKey<GooTypeDefinition> gooType, Identifier lay
      * shoots bone spikes at what walks on it.
      * spurs-shoots-bone-spikes-at-walkers
      */
-    public static final CellBinding SPURS = new CellBinding(GooTypes.OSSEOUS, SPURS_ABILITY, CellSurface.POOL,
+    public static final CellBinding SPURS = new CellBinding(GooTypes.OSSEOUS, SPURS_ABILITY, CellSurface.SPUR,
             FluidFooting.NONE);
     /**
      * Zombie's goo: Infest lays it, and it stands as ordinary ground.

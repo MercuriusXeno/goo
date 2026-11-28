@@ -36,6 +36,10 @@ public final class SpursTests {
 
     private static final String SPURS_SHOOT_A_WALKER = "spurs_shoot_a_bone_spike_at_a_zombie_walking_across_them";
     private static final String SPURS_SHOOT_NOTHING = "spurs_shoot_nothing_from_a_cell_nothing_walks_over";
+    private static final String SPURS_SHOOT_A_WALKER_ON_A_THIN_COAT =
+            "spurs_shoot_a_bone_spike_at_a_zombie_walking_across_a_thin_coat";
+    private static final String NO_SHOT_FROM_THE_COAT = "No bone spike flew from the one-layer Spurs coat the zombie"
+            + " crossed";
     private static final Identifier SPURS = Identifier.parse("goo:osseous_spurs");
     private static final String ABILITY_REQUIRED = "The ability registry must hold osseous_spurs";
     /** The lane's westmost stone, where the zombie starts; the lane runs east across the bay. */
@@ -65,6 +69,8 @@ public final class SpursTests {
     public static void register(RegisterEvent.RegisterHelper<Consumer<GameTestHelper>> registrar) {
         GooTestFunctions.registerTest(registrar, SPURS_SHOOT_A_WALKER, SpursTests::spursShootABoneSpikeAtAWalker);
         GooTestFunctions.registerTest(registrar, SPURS_SHOOT_NOTHING, SpursTests::spursShootNothingAtNothing);
+        GooTestFunctions.registerTest(registrar, SPURS_SHOOT_A_WALKER_ON_A_THIN_COAT,
+                SpursTests::spursShootABoneSpikeAtAWalkerOnAThinCoat);
     }
 
     /**
@@ -94,6 +100,39 @@ public final class SpursTests {
         double crossed = helper.absolutePos(cell).getX() + 1.0;
         helper.succeedWhen(() -> {
             helper.assertTrue(shot.get(), NO_SHOT);
+            helper.assertTrue(zombie.getX() > crossed, NOT_CROSSED);
+            helper.assertTrue(zombie.getHealth() <= started - strikeDamage,
+                    String.format(NOT_STRUCK, strikeDamage, started, zombie.getHealth()));
+        });
+    }
+
+    /**
+     * A zombie walks a lane of stone across a one-layer coat of Spurs lying on the stone, as a spray lays it, so the
+     * zombie's feet stand on the coat's thin top; a bone spike flies from the coat, and once the zombie has crossed
+     * its health reads lower than it started by at least the strike's damage.
+     * decision spurs-shoots-bone-spikes-at-walkers
+     *
+     * @param helper the gametest helper
+     */
+    public static void spursShootABoneSpikeAtAWalkerOnAThinCoat(GameTestHelper helper) {
+        float strikeDamage = strikeDamageOf(helper);
+        for (int east = 0; east <= LANE_EAST; east++) {
+            BlockPos stone = LANE.east(east);
+            helper.setBlock(stone.below(), Blocks.BEDROCK);
+            helper.setBlock(stone, Blocks.STONE);
+            helper.setBlock(stone.above(), Blocks.AIR);
+        }
+        BlockPos coat = LANE.east(CELL_EAST).above();
+        helper.setBlock(coat, GooBlocks.OSSEOUS_SPURS.get().defaultBlockState().setValue(VolumeCellBlock.LAYERS, 1));
+        AtomicBoolean shot = watchForShots(helper);
+        Zombie zombie = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, LANE.above());
+        zombie.getAttribute(Attributes.ARMOR).setBaseValue(0);
+        zombie.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.CARVED_PUMPKIN));
+        float started = zombie.getHealth();
+        helper.walkTo(zombie, LANE.east(LANE_EAST).above(), 1f);
+        double crossed = helper.absolutePos(coat).getX() + 1.0;
+        helper.succeedWhen(() -> {
+            helper.assertTrue(shot.get(), NO_SHOT_FROM_THE_COAT);
             helper.assertTrue(zombie.getX() > crossed, NOT_CROSSED);
             helper.assertTrue(zombie.getHealth() <= started - strikeDamage,
                     String.format(NOT_STRUCK, strikeDamage, started, zombie.getHealth()));
