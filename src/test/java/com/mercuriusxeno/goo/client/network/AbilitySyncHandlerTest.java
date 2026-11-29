@@ -6,6 +6,7 @@ import com.mercuriusxeno.goo.ability.AbilityDefinition;
 import com.mercuriusxeno.goo.ability.AbilityJson;
 import com.mercuriusxeno.goo.ability.AbilityPrice;
 import com.mercuriusxeno.goo.ability.program.DamageStep;
+import com.mercuriusxeno.goo.ability.program.FlamesStep;
 import com.mercuriusxeno.goo.ability.program.PetrifyStep;
 import com.mercuriusxeno.goo.client.network.AbilitySyncHandler.ClientAbility;
 import com.mercuriusxeno.goo.data.GooValueTable;
@@ -141,6 +142,20 @@ class AbilitySyncHandlerTest {
 
             for (AbilitySyncPayload.Entry entry : roundTrip(petrify)) {
                 assertEquals(perBlockAndPoint, ClientAbility.fromEntry(entry).petalLabel(PLENTY, 0));
+            }
+        }
+
+        /** flames-pays-per-block-cooked-and-burn-hit */
+        @Test
+        void flamesPetalReadsItsBlockPriceAndBurnPrice() {
+            AbilityDefinition flames = AbilityJson.decode("blaze_flames");
+            FlamesStep burn = flames.behaviors().stream().filter(FlamesStep.class::isInstance)
+                    .map(FlamesStep.class::cast).findFirst().orElseThrow();
+            String perBlockAndBurn = GooFormat.formatMixed(flames.cost().exactIn(GooValueTable.EMPTY)) + "/block + "
+                    + GooFormat.formatMixed(AbilityPrice.exactUnitPrice(burn.hitCost())) + "/burn";
+
+            for (AbilitySyncPayload.Entry entry : roundTrip(flames)) {
+                assertEquals(perBlockAndBurn, ClientAbility.fromEntry(entry).petalLabel(PLENTY, 0));
             }
         }
     }

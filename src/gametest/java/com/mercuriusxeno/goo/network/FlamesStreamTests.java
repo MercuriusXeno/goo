@@ -1,21 +1,29 @@
 package com.mercuriusxeno.goo.network;
 
 import com.mercuriusxeno.goo.ability.AbilityDefinition;
+import com.mercuriusxeno.goo.ability.AbilityPrice;
 import com.mercuriusxeno.goo.ability.AbilityRegistry;
 import com.mercuriusxeno.goo.ability.program.FlamesStep;
+import com.mercuriusxeno.goo.data.GooFraction;
+import com.mercuriusxeno.goo.data.GooValues;
 import com.mercuriusxeno.goo.gametest.GooTestFunctions;
 import com.mercuriusxeno.goo.gametest.KnownRecipes;
 import com.mercuriusxeno.goo.gametest.RegistersGameTests;
+import com.mercuriusxeno.goo.item.GooSourceScanner;
 import com.mercuriusxeno.goo.item.GooStacks;
 import com.mercuriusxeno.goo.registry.GooBlocks;
 import com.mercuriusxeno.goo.registry.GooItems;
 import com.mercuriusxeno.goo.type.GooTypes;
+import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
@@ -75,6 +83,211 @@ public final class FlamesStreamTests {
         GooTestFunctions.registerTest(registrar, FLAMES_MELTS_MAGMA, FlamesStreamTests::flamesMeltsMagmaIntoLava);
         GooTestFunctions.registerTest(registrar, FLAMES_MELTS_IRON_CORE,
                 FlamesStreamTests::flamesMeltsIronCoreIntoMoltenIron);
+        GooTestFunctions.registerTest(registrar, FLAMES_PAYS_PER_BLOCK,
+                FlamesStreamTests::flamesPaysABlocksPricePerBlockCooked);
+        GooTestFunctions.registerTest(registrar, FLAMES_PAYS_PER_BURN, FlamesStreamTests::flamesPaysABurnsPricePerBurnLanded);
+        GooTestFunctions.registerTest(registrar, FLAMES_PAYS_NOTHING_DOING_NOTHING,
+                FlamesStreamTests::flamesPaysNothingCookingAndBurningNothing);
+        GooTestFunctions.registerTest(registrar, FLAMES_COOKS_NO_UNPAID_BLOCK,
+                FlamesStreamTests::flamesCooksNoBlockItCannotPayFor);
+    }
+
+    private static final String FLAMES_PAYS_PER_BLOCK = "flames_pays_a_blocks_price_per_block_cooked";
+    private static final String FLAMES_PAYS_PER_BURN = "flames_pays_a_burns_price_per_burn_landed";
+    private static final String FLAMES_PAYS_NOTHING_DOING_NOTHING = "flames_pays_nothing_cooking_and_burning_nothing";
+    private static final String FLAMES_COOKS_NO_UNPAID_BLOCK = "flames_pays_for_and_cooks_no_block_it_cannot_afford";
+    /** Two blocks north of the sand, a second sand the look turns onto. */
+    private static final BlockPos SECOND_SAND_POS = SAND_POS.north(2);
+    /** Two blocks east of the player, inside the cone, where the burned golem stands. */
+    private static final BlockPos IN_THE_CONE = STAND_POS.east(2);
+    /** Pitch up into open air, the cone well clear of every block. */
+    private static final float LOOKING_AT_SKY = -80f;
+    /** Two seconds of burning, room for several burns past each one's invulnerability. */
+    private static final int BURNING_TICKS = 40;
+    /** Three seconds of a hold at the open sky. */
+    private static final int OPEN_AIR_TICKS = 60;
+    /** A second at the open sky before the sand, what a hold paying by the tick would spend one price on. */
+    private static final int SKY_LEAD_IN_TICKS = 20;
+    /** Ticks after a hold ends before its reading, so a last tick's charge and hit both stand. */
+    private static final int SETTLE_TICKS = 3;
+    private static final String SHOULD_COOK = "Flames should cook at least one of the two sands";
+    private static final String SHOULD_BURN = "Flames should burn the golem in its cone";
+    private static final String SHOULD_RUN_OUT = "The player should hold no blaze goo, holds ";
+    private static final String DRAINED_WRONG = "The hold should drain %s mb of blaze goo, drained %d";
+
+    /**
+     * A Flames hold with goo to spare cooks one sand, then turns onto a
+     * second and cooks it: the player's blaze goo falls by the block price for
+     * each block cooked, and nothing for the ticks held.
+     * flames-pays-per-block-cooked-and-burn-hit
+     *
+     * @param helper the gametest helper
+     */
+    public static void flamesPaysABlocksPricePerBlockCooked(GameTestHelper helper) {
+        laySand(helper, SAND_POS);
+        laySand(helper, SECOND_SAND_POS);
+        ServerPlayer player = flamer(helper);
+        int before = blazeHeld(player);
+        int ended = holdOnEachInTurn(helper, player, 1);
+        helper.runAfterDelay(ended, () -> {
+            helper.getLevel().getServer().getPlayerList().remove(player);
+            int cooked = glassAt(helper, SAND_POS) + glassAt(helper, SECOND_SAND_POS);
+            helper.assertTrue(cooked > 0, SHOULD_COOK);
+            assertDrained(helper, blockPrice(helper).times(cooked), before - blazeHeld(player));
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A Flames hold on an iron golem two blocks out burns it while the hold
+     * lasts: the player's blaze goo falls by the burn price for each burn that
+     * damages it, a burn read as a tick the golem's health fell to in_fire
+     * damage, its afterburn's on_fire ticks apart.
+     * flames-pays-per-block-cooked-and-burn-hit
+     *
+     * @param helper the gametest helper
+     */
+    public static void flamesPaysABurnsPricePerBurnLanded(GameTestHelper helper) {
+        helper.setBlock(IN_THE_CONE.below(), Blocks.BEDROCK);
+        Mob golem = helper.spawnWithNoFreeWill(EntityTypes.IRON_GOLEM, IN_THE_CONE);
+        ServerPlayer player = flamer(helper);
+        player.lookAt(EntityAnchorArgument.Anchor.EYES, golem.getBoundingBox().getCenter());
+        int before = blazeHeld(player);
+        int[] burns = {0};
+        float[] health = {golem.getHealth()};
+        helper.onEachTick(() -> {
+            DamageSource last = golem.getLastDamageSource();
+            if (golem.getHealth() < health[0] && last != null && last.is(DamageTypes.IN_FIRE)) {
+                burns[0]++;
+            }
+            health[0] = golem.getHealth();
+        });
+        hold(helper, player, 1, BURNING_TICKS);
+        helper.runAfterDelay(BURNING_TICKS + SETTLE_TICKS, () -> {
+            helper.getLevel().getServer().getPlayerList().remove(player);
+            helper.assertTrue(burns[0] > 0, SHOULD_BURN);
+            assertDrained(helper, burnPrice(helper).times(burns[0]), before - blazeHeld(player));
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A Flames hold aimed at the open sky for several seconds cooks no block
+     * and burns no mob, and leaves the player's blaze goo as it started.
+     * flames-pays-per-block-cooked-and-burn-hit
+     *
+     * @param helper the gametest helper
+     */
+    public static void flamesPaysNothingCookingAndBurningNothing(GameTestHelper helper) {
+        ServerPlayer player = flamer(helper);
+        player.setXRot(LOOKING_AT_SKY);
+        int before = blazeHeld(player);
+        hold(helper, player, 1, OPEN_AIR_TICKS);
+        helper.runAfterDelay(OPEN_AIR_TICKS + SETTLE_TICKS, () -> {
+            helper.getLevel().getServer().getPlayerList().remove(player);
+            assertDrained(helper, GooFraction.ZERO, before - blazeHeld(player));
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A player holding exactly one block price holds Flames at the open sky
+     * for a second, then on one sand and then a second: the first cooks to
+     * glass, the second stays sand, and the blaze goo runs out. The second at
+     * the sky first spends what a hold paying by the tick would, so the one
+     * price reaches the sand only where nothing is charged for time.
+     * flames-pays-per-block-cooked-and-burn-hit
+     *
+     * @param helper the gametest helper
+     */
+    public static void flamesCooksNoBlockItCannotPayFor(GameTestHelper helper) {
+        laySand(helper, SAND_POS);
+        laySand(helper, SECOND_SAND_POS);
+        ServerPlayer player = flamer(helper);
+        GooSourceScanner.deplete(player, GooTypes.BLAZE, blazeHeld(player) - blockPrice(helper).ceiling());
+        player.setXRot(LOOKING_AT_SKY);
+        hold(helper, player, 1, SKY_LEAD_IN_TICKS);
+        helper.runAfterDelay(SKY_LEAD_IN_TICKS, () -> player.setXRot(LOOKING_AT_SAND));
+        int ended = SKY_LEAD_IN_TICKS + holdOnEachInTurn(helper, player, SKY_LEAD_IN_TICKS + 1);
+        helper.runAfterDelay(ended, () -> {
+            helper.getLevel().getServer().getPlayerList().remove(player);
+            helper.assertBlockPresent(Blocks.GLASS, SAND_POS);
+            helper.assertBlockPresent(Blocks.SAND, SECOND_SAND_POS);
+            helper.assertTrue(blazeHeld(player) == 0, SHOULD_RUN_OUT + blazeHeld(player));
+            helper.succeed();
+        });
+    }
+
+    /**
+     * Holds Flames on the sand long enough to cook it, then turns the look
+     * onto the second sand and holds as long again.
+     *
+     * @param helper the gametest helper
+     * @param player the flaming player, aimed at the sand
+     * @param from   the first tick of the hold
+     * @return the ticks from the hold's start to its reading, the second sand given time to cook
+     */
+    private static int holdOnEachInTurn(GameTestHelper helper, ServerPlayer player, int from) {
+        int finish = holdTicks(helper);
+        hold(helper, player, from, finish * 2);
+        helper.runAfterDelay(from + finish, () -> player.lookAt(EntityAnchorArgument.Anchor.EYES,
+                Vec3.atCenterOf(helper.absolutePos(SECOND_SAND_POS))));
+        return finish * 2 + SETTLE_TICKS;
+    }
+
+    private static void laySand(GameTestHelper helper, BlockPos pos) {
+        helper.setBlock(pos.below(), Blocks.BEDROCK);
+        helper.setBlock(pos, Blocks.SAND);
+    }
+
+    private static int glassAt(GameTestHelper helper, BlockPos pos) {
+        return helper.getBlockState(pos).is(Blocks.GLASS) ? 1 : 0;
+    }
+
+    private static FlamesStep flamesStep(GameTestHelper helper) {
+        AbilityDefinition flames = AbilityRegistry.of(helper.getLevel()).getAbility(BLAZE_FLAMES);
+        helper.assertTrue(flames != null, ABILITY_REQUIRED);
+        return flames.behaviors().stream().filter(FlamesStep.class::isInstance).map(FlamesStep.class::cast)
+                .findFirst().orElseThrow();
+    }
+
+    /**
+     * Flames' price for each block it cooks or melts, its cost, read from the loaded definition.
+     *
+     * @param helper the gametest helper
+     * @return the exact price in mb
+     */
+    private static GooFraction blockPrice(GameTestHelper helper) {
+        AbilityDefinition flames = AbilityRegistry.of(helper.getLevel()).getAbility(BLAZE_FLAMES);
+        helper.assertTrue(flames != null, ABILITY_REQUIRED);
+        return flames.cost().exactIn(GooValues.of(helper.getLevel()));
+    }
+
+    /**
+     * Flames' price for each burn that damages a living thing, its flames step's hit cost, read from the loaded
+     * definition.
+     *
+     * @param helper the gametest helper
+     * @return the exact price in mb
+     */
+    private static GooFraction burnPrice(GameTestHelper helper) {
+        return AbilityPrice.exactUnitPrice(flamesStep(helper).hitCost());
+    }
+
+    private static int blazeHeld(ServerPlayer player) {
+        return GooSourceScanner.aggregateAvailable(player).getOrDefault(GooTypes.BLAZE, 0);
+    }
+
+    /**
+     * Asserts a hold drained the whole mb an exact price comes to, the part
+     * of a mb overpaid banked in the player's remainder.
+     *
+     * @param helper  the gametest helper
+     * @param price   the exact price the hold should pay
+     * @param drained the mb the hold drained
+     */
+    private static void assertDrained(GameTestHelper helper, GooFraction price, int drained) {
+        helper.assertTrue(drained == price.ceiling(), String.format(DRAINED_WRONG, price, drained));
     }
 
     /**
@@ -180,17 +393,26 @@ public final class FlamesStreamTests {
      * @return the ticks to hold
      */
     private static int holdTicks(GameTestHelper helper) {
-        AbilityDefinition flames = AbilityRegistry.of(helper.getLevel()).getAbility(BLAZE_FLAMES);
-        helper.assertTrue(flames != null, ABILITY_REQUIRED);
-        return flames.behaviors().stream().filter(FlamesStep.class::isInstance).map(FlamesStep.class::cast)
-                .findFirst().orElseThrow().cookTicks() + HOLD_MARGIN;
+        return flamesStep(helper).cookTicks() + HOLD_MARGIN;
     }
 
     private static void hold(GameTestHelper helper, ServerPlayer player, int ticks) {
+        hold(helper, player, 1, ticks);
+    }
+
+    /**
+     * Streams flames every tick of a hold, aimed wherever the player looks that tick.
+     *
+     * @param helper the gametest helper
+     * @param player the streaming player
+     * @param from   the first tick of the hold
+     * @param ticks  how many ticks it lasts
+     */
+    private static void hold(GameTestHelper helper, ServerPlayer player, int from, int ticks) {
         GooStreamPayload tick = GooStreamPayload.unplaned(GooTypes.id(GooTypes.BLAZE), BLAZE_FLAMES.toString(),
                 player.getEyePosition(), player.getEyePosition());
         for (int held = 0; held < ticks; held++) {
-            helper.runAfterDelay(1 + held, () -> GooStreamHandler.streamTick(player, tick));
+            helper.runAfterDelay(from + held, () -> GooStreamHandler.streamTick(player, tick));
         }
     }
 

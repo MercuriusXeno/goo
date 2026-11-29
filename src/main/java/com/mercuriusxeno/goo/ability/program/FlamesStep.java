@@ -1,9 +1,11 @@
 package com.mercuriusxeno.goo.ability.program;
 
+import com.mercuriusxeno.goo.ability.AbilityPrice;
 import com.mercuriusxeno.goo.ability.GooHitCredit;
 import com.mercuriusxeno.goo.ability.petrify.BlockExposures;
 import com.mercuriusxeno.goo.block.ability.NitroCellBlock;
 import com.mercuriusxeno.goo.block.ability.NitroContact;
+import com.mercuriusxeno.goo.data.GooFraction;
 import com.mercuriusxeno.goo.network.HoldMarks;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
@@ -38,8 +40,10 @@ import java.util.stream.Stream;
  * block is placed. Each held tick the flame also heats what the player looks
  * at: foliage under the crosshair burns away, and a block under the crosshair
  * that melts or has a furnace result is painted and melts or cooks in place
- * once it has built the JSON's ticks of heat.
+ * once it has built the JSON's ticks of heat. Each block cooked or melted
+ * pays the ability's cost, and each burn that damages pays the step's hit cost.
  * flames-burns-by-a-spray-of-rays
+ * decision flames-pays-per-block-cooked-and-burn-hit
  * decision flames-absorbs-broil-and-cooks-blocks
  * decision flames-melts-vanilla-meltable-ice-and-snow-over-the-hold
  *
@@ -48,8 +52,10 @@ import java.util.stream.Stream;
  * @param burnSeconds the seconds each burn keeps the thing alight
  * @param cookTicks   the ticks of heat a block takes to cook
  * @param burns       the blocks the heat burns away
+ * @param hitCost     the mB each burn that damages a living thing pays, through the host's placement price; zero
+ *                    for a burn the ticks held already pay for
  */
-public record FlamesStep(Expr damage, int every, int burnSeconds, int cookTicks, TagKey<Block> burns)
+public record FlamesStep(Expr damage, int every, int burnSeconds, int cookTicks, TagKey<Block> burns, Expr hitCost)
         implements Step {
 
     private static final String NAME = "flames";
@@ -58,6 +64,9 @@ public record FlamesStep(Expr damage, int every, int burnSeconds, int cookTicks,
     private static final String FIELD_BURN_SECONDS = "burn_seconds";
     private static final String FIELD_COOK_TICKS = "cook_ticks";
     private static final String FIELD_BURNS = "burns";
+    private static final String FIELD_HIT_COST = "hit_cost";
+    /** The hit cost of a burn paying nothing of its own. */
+    private static final Expr NO_HIT_COST = Expr.literal(0);
     private static final double HALF = 0.5;
 
     /**
@@ -68,13 +77,29 @@ public record FlamesStep(Expr damage, int every, int burnSeconds, int cookTicks,
             Codec.intRange(1, Integer.MAX_VALUE).fieldOf(FIELD_EVERY).forGetter(FlamesStep::every),
             Codec.intRange(0, Integer.MAX_VALUE).fieldOf(FIELD_BURN_SECONDS).forGetter(FlamesStep::burnSeconds),
             Codec.intRange(1, Integer.MAX_VALUE).fieldOf(FIELD_COOK_TICKS).forGetter(FlamesStep::cookTicks),
-            TagKey.codec(Registries.BLOCK).fieldOf(FIELD_BURNS).forGetter(FlamesStep::burns)
+            TagKey.codec(Registries.BLOCK).fieldOf(FIELD_BURNS).forGetter(FlamesStep::burns),
+            // flames-pays-per-block-cooked-and-burn-hit
+            Expr.CODEC.validate(AbilityPrice::checkedUnitPrice).optionalFieldOf(FIELD_HIT_COST, NO_HIT_COST)
+                    .forGetter(FlamesStep::hitCost)
     ).apply(inst, FlamesStep::new));
 
     /**
      * The registered type.
      */
     public static final StepType<FlamesStep> TYPE = new StepType<>(NAME, CODEC);
+
+    /**
+     * A flames step whose burns pay nothing of their own.
+     *
+     * @param damage      the fire damage each burn deals, evaluated when it runs
+     * @param every       the held ticks between burns
+     * @param burnSeconds the seconds each burn keeps the thing alight
+     * @param cookTicks   the ticks of heat a block takes to cook
+     * @param burns       the blocks the heat burns away
+     */
+    public FlamesStep(Expr damage, int every, int burnSeconds, int cookTicks, TagKey<Block> burns) {
+        this(damage, every, burnSeconds, cookTicks, burns, NO_HIT_COST);
+    }
 
     @Override
     public StepType<FlamesStep> type() {
@@ -127,9 +152,13 @@ public record FlamesStep(Expr damage, int every, int burnSeconds, int cookTicks,
                 PaintedHold.paintSeen(host, List.of(looked), cooks, marks);
             }
         });
-        PaintedHold.buildPainted(host, cooks, marks, 1f / cookTicks, exposureMark(melts),
-                (pos, raw, into) -> BlockCooking.finishHeated(host, pos, raw, into, melts, results,
-                        Blocks.AIR.defaultBlockState()));
+        PlacementPrice price = host.placementPrice();
+        PaintedHold.buildPainted(host, cooks, marks, 1f / cookTicks, exposureMark(melts), (pos, raw, into) -> {
+            // flames-pays-per-block-cooked-and-burn-hit: a block the player cannot pay for stays as it stood
+            if (price.pay(1)) {
+                BlockCooking.finishHeated(host, pos, raw, into, melts, results, Blocks.AIR.defaultBlockState());
+            }
+        });
     }
 
     /**
@@ -147,18 +176,26 @@ public record FlamesStep(Expr damage, int every, int burnSeconds, int cookTicks,
     }
 
     /**
-     * Burns each living thing this pulse's spray of rays crosses.
+     * Burns each living thing this pulse's spray of rays crosses, each burn
+     * that damages paying the step's hit cost; a burn the player cannot pay
+     * for does not happen.
+     * flames-pays-per-block-cooked-and-burn-hit
      *
      * @param host   the channel host
      * @param aim    the stream's aim
      * @param amount the fire damage
      */
     private void burnCrossed(ChannelHost host, ChannelAim aim, float amount) {
+        PlacementPrice price = host.placementPrice();
+        GooFraction perBurn = AbilityPrice.exactUnitPrice(hitCost);
         List<TargetHost> inReach = new ArrayList<>();
         host.forEachLivingIn(cellsAround(host.eye(), aim), Set.of(), inReach::add);
         for (TargetHost crossed : FlameRays.crossed(sprayOf(host, aim), inReach,
                 reached -> reached.target().getBoundingBox())) {
-            burn(host.level(), crossed.target(), amount, burnSeconds, crossed.thrower());
+            if (price.affords(perBurn) && burn(host.level(), crossed.target(), amount, burnSeconds,
+                    crossed.thrower())) {
+                price.pay(perBurn);
+            }
         }
     }
 
@@ -239,13 +276,15 @@ public record FlamesStep(Expr damage, int every, int burnSeconds, int cookTicks,
      * @param amount      the fire damage
      * @param burnSeconds the seconds it stays alight
      * @param cause       the entity behind the flame, or null for none
+     * @return true where the burn damaged the thing
      */
-    static void burn(ServerLevel level, LivingEntity target, float amount, int burnSeconds, @Nullable Entity cause) {
+    static boolean burn(ServerLevel level, LivingEntity target, float amount, int burnSeconds,
+                        @Nullable Entity cause) {
         if (!catchesFire(target)) {
-            return;
+            return false;
         }
         target.igniteForSeconds(burnSeconds);
-        target.hurtServer(level, GooHitCredit.credit(target.damageSources().inFire(), target, cause), amount);
+        return target.hurtServer(level, GooHitCredit.credit(target.damageSources().inFire(), target, cause), amount);
     }
 
     /**
@@ -263,6 +302,11 @@ public record FlamesStep(Expr damage, int every, int burnSeconds, int cookTicks,
     @Override
     public Stream<Expr> expressions() {
         return Stream.of(damage);
+    }
+
+    @Override
+    public Stream<Expr> unitPrices() {
+        return AbilityPrice.isNothing(hitCost) ? Stream.empty() : Stream.of(hitCost);
     }
 
     @Override
