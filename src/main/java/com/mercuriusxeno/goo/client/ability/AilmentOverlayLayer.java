@@ -233,6 +233,33 @@ public final class AilmentOverlayLayer<S extends LivingEntityRenderState, M exte
         }
     }
 
+    /**
+     * Draws every overlay an entity wears over one part drawn apart from its model, as a gloved arm cut at the
+     * glove's cuff is: the part hidden on the model takes no overlay there, so the part drawn in its place wears it
+     * (operator UAT 2026-11-28: the gloved arm wore no Chitin, as it wore no Undying).
+     * decision ailment-overlay-shader-per-ailment
+     *
+     * @param collector   the node collector
+     * @param part        the part drawn apart, posed as the pose stack stands
+     * @param root        the root of the model the part belongs to, whose skin size the patterns read
+     * @param state       the entity's render state, carrying its ailments
+     * @param poseStack   the pose stack, at the part's pose
+     * @param lightCoords the packed light the part draws at
+     */
+    public static void submitOverPart(SubmitNodeCollector collector, ModelPart part, ModelPart root,
+                                      EntityRenderState state, PoseStack poseStack, int lightCoords) {
+        if (state.isInvisible) {
+            return;
+        }
+        for (StampedAilment ailment : state.getRenderDataOrDefault(AILMENTS, List.<StampedAilment>of())) {
+            if (ailment.kind().drawsOverlay()) {
+                collector.order(OVERLAY_ORDER).submitModelPart(part, poseStack, GooRenderTypes.GOO_AILMENT_OVERLAY_TYPE,
+                        lightCoords, patternCoords(ailment.kind().pattern(), root), null,
+                        overlayColor(ailment.kind(), ailment.strength()), NO_OUTLINE);
+            }
+        }
+    }
+
     @SuppressWarnings("unchecked")
     private void submitShellOverlay(SubmitNodeCollector collector, EntityModel<?> shown, S state,
                                     PoseStack poseStack, int lightCoords, StampedAilment ailment) {

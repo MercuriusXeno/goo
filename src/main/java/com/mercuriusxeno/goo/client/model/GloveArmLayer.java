@@ -2,6 +2,7 @@ package com.mercuriusxeno.goo.client.model;
 
 import com.mercuriusxeno.goo.client.GooSubmitter;
 import com.mercuriusxeno.goo.client.TranslucentVisualPath;
+import com.mercuriusxeno.goo.client.ability.AilmentOverlayLayer;
 import com.mercuriusxeno.goo.client.ability.DrawnPalm;
 import com.mercuriusxeno.goo.client.ability.PortalView;
 import com.mercuriusxeno.goo.client.zone.RoomBodyCopyRenderer;
@@ -206,7 +207,7 @@ public final class GloveArmLayer extends RenderLayer<AvatarRenderState, PlayerMo
         for (HumanoidArm side : glovedArms(state)) {
             CutArm cut = cutArmFor(side, state);
             if (cut != null) {
-                submitCutArm(poseStack, collector, side, cut, sleeveShown(state, side), draw);
+                submitCutArm(poseStack, collector, side, cut, sleeveShown(state, side), draw, state);
             }
         }
     }
@@ -295,15 +296,23 @@ public final class GloveArmLayer extends RenderLayer<AvatarRenderState, PlayerMo
      * @param cut       the cut arm
      * @param sleeve    whether the skin shows that arm's sleeve
      * @param draw      how the body draws this frame
+     * @param state     the avatar's render state, carrying the ailments the cut arm wears
      */
     private void submitCutArm(PoseStack poseStack, SubmitNodeCollector collector, HumanoidArm side, CutArm cut,
-            boolean sleeve, BodyDraw draw) {
+            boolean sleeve, BodyDraw draw, AvatarRenderState state) {
         poseStack.pushPose();
         getParentModel().root().translateAndRotate(poseStack);
         getParentModel().getArm(side).translateAndRotate(poseStack);
         draw.submit(collector, cut.arm(), poseStack);
         if (sleeve) {
             draw.submit(collector, cut.sleeve(), poseStack);
+        }
+        // ailment-overlay-shader-per-ailment: the hidden arm takes no overlay on the model, so the cut arm wears it
+        AilmentOverlayLayer.submitOverPart(collector, cut.arm(), getParentModel().root(), state, poseStack,
+                draw.lightCoords());
+        if (sleeve) {
+            AilmentOverlayLayer.submitOverPart(collector, cut.sleeve(), getParentModel().root(), state, poseStack,
+                    draw.lightCoords());
         }
         poseStack.popPose();
     }

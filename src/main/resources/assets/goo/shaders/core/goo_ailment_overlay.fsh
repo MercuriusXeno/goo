@@ -55,6 +55,9 @@ const float SCALE_SPACING_ACROSS = 2.0;
 const float SCALE_SPACING_DOWN = 2.0;
 const float SCALE_SEAM = 0.12;
 const float SCALE_NACRE = 0.18;
+// How opaque the scales draw over the skin, which shows through them (operator UAT 2026-11-28: the scales covered
+// the whole model).
+const float SCALE_OPACITY = 0.45;
 const vec3 NACRE = vec3(0.86, 0.9, 1.0);
 // Noise cells of the ender speckle across the skin's coordinates, and how fast it swirls;
 // a cell spans four skin texels (decision mingle-noise-snaps-to-texels).
@@ -93,11 +96,11 @@ vec4 scaleField(vec2 uv, vec3 tint) {
                 float down = (point.y - center.y) / SCALE_HALF_HEIGHT;
                 float shade = seam ? 0.5 : 0.82 + 0.3 * (0.5 + 0.5 * down);
                 vec3 bone = mix(tint, NACRE, SCALE_NACRE * mingleHash(ivec3(int(column), row, 1)));
-                return vec4(bone * shade, 0.95);
+                return vec4(bone * shade, SCALE_OPACITY);
             }
         }
     }
-    return vec4(tint * 0.5, 0.95);
+    return vec4(tint * 0.5, SCALE_OPACITY);
 }
 
 // Speckle swirling in place, the ender warp's glitter.
