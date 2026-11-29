@@ -59,6 +59,20 @@ public final class LandmarkStructure extends Structure {
                 builder -> builder.addPiece(pieces.create(centerX, groundY, centerZ)));
     }
 
+    /**
+     * Builds this landmark's piece centred on a column whose ground the caller names, where generation reads the
+     * ground from the terrain's noise; the lab's lunar gallery stands each landmark on its own flat pad through it.
+     * decision lab-builds-a-lunar-gallery-of-every-structure-varietal
+     *
+     * @param centerX the centre's x
+     * @param groundY the top of the centre's ground
+     * @param centerZ the centre's z
+     * @return the piece
+     */
+    public LandmarkPiece pieceAt(int centerX, int groundY, int centerZ) {
+        return pieces.create(centerX, groundY, centerZ);
+    }
+
     @Override
     public StructureType<?> type() {
         return type.get();

@@ -15,6 +15,7 @@ import com.mercuriusxeno.goo.data.GooReactionSource;
 import com.mercuriusxeno.goo.data.GooValues;
 import com.mercuriusxeno.goo.item.gasket.ChoralGasketItem;
 import com.mercuriusxeno.goo.lab.LabFirstJoin;
+import com.mercuriusxeno.goo.lab.LabPads;
 import com.mercuriusxeno.goo.network.AbilitySyncPayload;
 import com.mercuriusxeno.goo.network.GooValueSync;
 import com.mercuriusxeno.goo.network.PlayerKnowledge;
@@ -206,12 +207,14 @@ public final class GooEventWiring {
     }
 
     /**
-     * Lands the server's pending goo effects on arrival.
+     * Lands the server's pending goo effects on arrival, and carries any player standing on a Goo Lab pad along it.
+     * decision lab-pad-takes-you-to-the-lunar-gallery
      *
      * @param event the post-tick event instance
      */
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
         GooServerState.of(event.getServer()).drainArrived(event.getServer());
+        LabPads.carryAll(event.getServer(), FMLEnvironment.isProduction());
     }
 }
