@@ -7,6 +7,8 @@ import com.mercuriusxeno.goo.ability.program.BladeStep;
 import com.mercuriusxeno.goo.gametest.GooTestFunctions;
 import com.mercuriusxeno.goo.gametest.KnownRecipes;
 import com.mercuriusxeno.goo.gametest.RegistersGameTests;
+import com.mercuriusxeno.goo.ability.GloveSelection;
+import com.mercuriusxeno.goo.item.GooGloveItem;
 import com.mercuriusxeno.goo.item.GooSourceScanner;
 import com.mercuriusxeno.goo.item.GooStacks;
 import com.mercuriusxeno.goo.registry.GooItems;
@@ -48,6 +50,9 @@ public final class BladeTests {
     private static final String BLADE_DISSOLVES_ON_DEATH = "blade_dissolves_on_death";
     private static final String BLADE_SPARES_A_HIT_WITH_ANOTHER_ITEM = "blade_spares_a_hit_with_another_item";
     private static final String BLADE_IN_THE_OFF_HAND_STRIKES_BARE_HANDED = "blade_in_the_off_hand_strikes_bare_handed";
+    private static final String BLADE_STAYS_WHILE_ITS_GOO_STAYS_IN_HAND = "blade_stays_while_its_goo_stays_in_hand";
+    /** The mB of raw Osseous the bare hand casts Blade from, enough for several strikes. */
+    private static final int RAW_GOO = 2_000;
 
     private static final Identifier OSSEOUS_BLADE = Identifier.fromNamespaceAndPath(Goo.MODID, "osseous_blade");
     private static final Identifier OSSEOUS_SPEAR = Identifier.fromNamespaceAndPath(Goo.MODID, "osseous_spear");
@@ -75,8 +80,10 @@ public final class BladeTests {
             + " the shotel standing";
     private static final String OFF_HAND_MISSED = "A strike from an off-hand shotel with the main hand empty should"
             + " hurt the cow";
-    private static final String GONE_ON_A_SCROLL = "A main-hand hotbar scroll should leave the off-hand shotel"
-            + " formed";
+    private static final String GONE_ON_A_SCROLL = "A main-hand hotbar scroll onto another glove should leave the"
+            + " off-hand shotel formed";
+    private static final String GONE_WITH_ITS_GOO_IN_HAND = "A glove taken up in the off hand should leave a shotel"
+            + " formed from main-hand goo standing, the goo still in hand";
 
     private BladeTests() {
     }
@@ -102,6 +109,8 @@ public final class BladeTests {
                 BladeTests::bladeSparesAHitWithAnotherItem);
         GooTestFunctions.registerTest(registrar, BLADE_IN_THE_OFF_HAND_STRIKES_BARE_HANDED,
                 BladeTests::bladeInTheOffHandStrikesBareHanded);
+        GooTestFunctions.registerTest(registrar, BLADE_STAYS_WHILE_ITS_GOO_STAYS_IN_HAND,
+                BladeTests::bladeStaysWhileItsGooStaysInHand);
     }
 
     /**
@@ -164,7 +173,7 @@ public final class BladeTests {
 
     /**
      * A shotel formed in an off-hand glove, the main hand empty, strikes: the cow is hurt and the per-strike Osseous
-     * drains; a main-hand hotbar scroll and a tick after leave it formed.
+     * drains; a main-hand hotbar scroll onto a slot holding another glove, and a tick after, leave it formed.
      * decision blade-dissolves-when-it-leaves-the-hand
      *
      * @param helper the gametest helper
@@ -176,6 +185,8 @@ public final class BladeTests {
 
         float lost = lossOfAStrike(helper, player, COW_POS);
         int osseousAfter = osseousOf(player);
+        // a scroll onto a slot holding another glove, which takes no shotel out of the off hand
+        player.getInventory().setItem(LAST_HOTBAR_SLOT, new ItemStack(GooItems.GOO_GLOVE.get()));
         player.getInventory().setSelectedSlot(LAST_HOTBAR_SLOT);
         player.doTick();
 
@@ -186,6 +197,32 @@ public final class BladeTests {
                 String.format(NOT_DRAINED, drain, osseousBefore, osseousAfter));
         helper.assertTrue(stands, GONE_ON_A_SCROLL);
         helper.succeed();
+    }
+
+    /**
+     * A shotel formed from Osseous raw goo in the main hand stays formed when the off hand takes up a glove and a
+     * tick runs: the goo has not left the hand that formed it.
+     * decision blade-dissolves-when-it-leaves-the-hand
+     *
+     * @param helper the gametest helper
+     */
+    public static void bladeStaysWhileItsGooStaysInHand(GameTestHelper helper) {
+        ServerPlayer player = bladed(helper, BladeTests::bladeSelectedOnRawGooInTheMainHand);
+
+        player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(GooItems.GOO_GLOVE.get()));
+        player.doTick();
+
+        boolean stands = blades(helper).bladeOf(player.getUUID()).isPresent();
+        helper.getLevel().getServer().getPlayerList().remove(player);
+        helper.assertTrue(stands, GONE_WITH_ITS_GOO_IN_HAND);
+        helper.succeed();
+    }
+
+    // Puts Osseous raw goo selecting Blade in the main hand in the glove's place, so Blade casts bare handed.
+    private static void bladeSelectedOnRawGooInTheMainHand(ServerPlayer player) {
+        ItemStack goo = GooStacks.createForOutput(GooTypes.OSSEOUS, RAW_GOO);
+        GooGloveItem.setSelection(goo, GloveSelection.ofAbility(GooTypes.OSSEOUS, OSSEOUS_BLADE));
+        player.setItemInHand(InteractionHand.MAIN_HAND, goo);
     }
 
     // Strikes a cow, then a second with the shotel dissolved, and removes the player; asserts the two losses match and

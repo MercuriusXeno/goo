@@ -3,6 +3,8 @@ package com.mercuriusxeno.goo.network;
 import com.mercuriusxeno.goo.ability.program.BladeStep;
 import com.mercuriusxeno.goo.item.GooCasters;
 import com.mercuriusxeno.goo.item.GooGloveItem;
+import com.mercuriusxeno.goo.item.GooItem;
+import com.mercuriusxeno.goo.item.GooStacks;
 import com.mercuriusxeno.goo.type.GooTypeDefinition;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.InteractionHand;
@@ -73,20 +75,22 @@ public final class BoneBlades {
         }
 
         /**
-         * Whether the player's hand still holds the caster the shotel formed from: the player casts from the same
-         * hand, a main-hand caster from the same hotbar slot, and the caster is the same glove or goo.
+         * Whether the player's hand still holds the caster the shotel formed from: the hand it formed in holds the
+         * same glove or goo, a main-hand caster from the same hotbar slot. What the other hand takes up leaves it
+         * be, as a glove taken into the off hand beside main-hand goo does (audit 2026-11-28: the shotel read the
+         * hand the player casts from, so a glove in the other hand took the cast and dissolved it).
+         * decision blade-dissolves-when-it-leaves-the-hand
          *
          * @param player the player
          * @return true while the shotel's hand holds its caster
          */
         public boolean heldBy(Player player) {
-            if (GooCasters.casterHand(player) != hand
-                    || hand == InteractionHand.MAIN_HAND && player.getInventory().getSelectedSlot() != slot) {
+            if (hand == InteractionHand.MAIN_HAND && player.getInventory().getSelectedSlot() != slot) {
                 return false;
             }
-            ItemStack caster = GooCasters.casterOf(player);
-            return caster != null && (rawGoo == null ? caster.getItem() instanceof GooGloveItem
-                    : rawGoo.equals(GooCasters.bareHandedType(player)));
+            ItemStack held = player.getItemInHand(hand);
+            return rawGoo == null ? held.getItem() instanceof GooGloveItem
+                    : held.getItem() instanceof GooItem && rawGoo.equals(GooStacks.keyOf(held));
         }
 
         /**
