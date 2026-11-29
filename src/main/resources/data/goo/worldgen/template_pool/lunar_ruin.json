@@ -5,7 +5,34 @@
       "element": {
         "element_type": "minecraft:single_pool_element",
         "location": "goo:lunar_ruin/vault",
-        "processors": "minecraft:empty",
+        "processors": "goo:lunar_ruin_void_trace",
+        "projection": "rigid"
+      },
+      "weight": 1
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "goo:lunar_ruin/hall",
+        "processors": "goo:lunar_ruin_void_trace",
+        "projection": "rigid"
+      },
+      "weight": 1
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "goo:lunar_ruin/tower",
+        "processors": "goo:lunar_ruin_void_trace",
+        "projection": "rigid"
+      },
+      "weight": 1
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "goo:lunar_ruin/split",
+        "processors": "goo:lunar_ruin_crystal_split",
         "projection": "rigid"
       },
       "weight": 1
