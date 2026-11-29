@@ -298,6 +298,21 @@ class AbilitySyncHandlerTest {
             }
         }
 
+        /**
+         * rewind-pays-per-step-of-rewind: 26.3 moved Rewind to xeno as Revert, a cast taking one step a cast, so
+         * its petal counts the casts its goo affords as a one-shot's does
+         */
+        @Test
+        void revertsPetalReadsItsStepPriceAndTheCastsItsGooAffords() {
+            AbilityDefinition revert = AbilityJson.decode("xeno_revert");
+            int stepPrice = revert.cost().exactIn(GooValueTable.EMPTY).ceiling();
+            String perStep = GooFormat.formatAmount(stepPrice);
+
+            for (AbilitySyncPayload.Entry entry : roundTrip(revert)) {
+                assertEquals(perStep + " | x2", ClientAbility.fromEntry(entry).petalLabel(2 * stepPrice, 0));
+            }
+        }
+
         /** flatten-pays-per-block-broken: 26.3 renamed Flatten to Level */
         @Test
         void levelsPetalReadsItsBlockPrice() {

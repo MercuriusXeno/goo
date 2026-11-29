@@ -3,11 +3,13 @@ package com.mercuriusxeno.goo.network;
 import com.mercuriusxeno.goo.ability.AbilityDefinition;
 import com.mercuriusxeno.goo.ability.AbilityRegistry;
 import com.mercuriusxeno.goo.ability.OwnMinions;
+import com.mercuriusxeno.goo.data.GooValues;
 import com.mercuriusxeno.goo.gametest.GooTestFunctions;
 import com.mercuriusxeno.goo.gametest.HeardSounds;
 import com.mercuriusxeno.goo.gametest.KnownRecipes;
 import com.mercuriusxeno.goo.gametest.PacketRecorder;
 import com.mercuriusxeno.goo.gametest.RegistersGameTests;
+import com.mercuriusxeno.goo.item.GooSourceScanner;
 import com.mercuriusxeno.goo.item.GooStacks;
 import com.mercuriusxeno.goo.type.GooTypeDefinition;
 import com.mercuriusxeno.goo.type.GooTypes;
@@ -99,6 +101,111 @@ public final class CharmLikeCastTests {
         GooTestFunctions.registerTest(registrar, SHULK_SPEWS, CharmLikeCastTests::shulkSpewsAShulkerBulletAtTheTakenMob);
         GooTestFunctions.registerTest(registrar, REVERT_STEPS, CharmLikeCastTests::revertStepsACowBackOncePerCast);
         GooTestFunctions.registerTest(registrar, REVERT_FIZZLES, CharmLikeCastTests::revertAtAMobShrinkingIntoItsEggFizzles);
+        GooTestFunctions.registerTest(registrar, REVERT_PAYS_PER_STEP, CharmLikeCastTests::revertPaysAStepPricePerStep);
+        GooTestFunctions.registerTest(registrar, REVERT_PAYS_NOTHING_AT_NO_MOB, CharmLikeCastTests::revertPaysNothingAtNoMob);
+        GooTestFunctions.registerTest(registrar, REVERT_LAYS_NO_UNPAID_STEP,
+                CharmLikeCastTests::revertLaysNoStepItCannotPayFor);
+    }
+
+    private static final String REVERT_PAYS_PER_STEP = "revert_pays_a_step_price_per_step_of_rewind";
+    private static final String REVERT_PAYS_NOTHING_AT_NO_MOB = "revert_pays_nothing_cast_at_no_mob";
+    private static final String REVERT_LAYS_NO_UNPAID_STEP = "revert_pays_for_and_lays_no_step_it_cannot_afford";
+    /** How far ahead along the look a cast at open air aims. */
+    private static final double OPEN_AIR_REACH = 4;
+    private static final String COW_SHOULD_STAY_A_BABY =
+            "Revert holding one step price should leave the cow a baby, one step back; baby %s, removed %s";
+    private static final String SHOULD_RUN_OUT = "The player should hold no xeno goo, holds %d";
+    private static final String DRAINED_WRONG = "Revert should drain %s mb of xeno goo, drained %d";
+
+    /**
+     * A Revert cast at an adult cow takes it back one step, a baby: the
+     * player's xeno goo falls by the step price, Revert's cost.
+     * rewind-pays-per-step-of-rewind: 26.3 moved Rewind to xeno as Revert, a cast taking one step a cast
+     *
+     * @param helper the gametest helper
+     */
+    public static void revertPaysAStepPricePerStep(GameTestHelper helper) {
+        Mob cow = helper.spawnWithNoFreeWill(EntityTypes.COW, MOB_POS);
+        ServerPlayer caster = revertCaster(helper);
+        int before = xenoHeld(caster);
+        helper.runAfterDelay(SETTLE_TICKS, () -> castAt(caster, GooTypes.XENO, REVERT, cow));
+        helper.runAfterDelay(SETTLE_TICKS + STEP_TAKEN_TICKS, () -> {
+            helper.getLevel().getServer().getPlayerList().remove(caster);
+            helper.assertTrue(cow.isAlive() && cow.isBaby(), COW_SHOULD_BE_A_BABY);
+            int drained = before - xenoHeld(caster);
+            helper.assertTrue(drained == stepPrice(helper), String.format(DRAINED_WRONG, stepPrice(helper), drained));
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A Revert cast at open air takes no mob, and leaves the player's xeno
+     * goo as it started.
+     * rewind-pays-per-step-of-rewind
+     *
+     * @param helper the gametest helper
+     */
+    public static void revertPaysNothingAtNoMob(GameTestHelper helper) {
+        ServerPlayer caster = revertCaster(helper);
+        int before = xenoHeld(caster);
+        helper.runAfterDelay(SETTLE_TICKS, () -> {
+            Vec3 ahead = caster.getEyePosition().add(caster.getLookAngle().scale(OPEN_AIR_REACH));
+            GooThrowHandler.execute(caster, new GooThrowPayload(GooTypes.id(GooTypes.XENO), -1,
+                    BlockPos.containing(ahead), NO_FACE, false, REVERT.toString(), caster.getEyePosition(), ahead));
+        });
+        helper.runAfterDelay(SETTLE_TICKS + STEP_TAKEN_TICKS, () -> {
+            helper.getLevel().getServer().getPlayerList().remove(caster);
+            int drained = before - xenoHeld(caster);
+            helper.assertTrue(drained == 0, String.format(DRAINED_WRONG, 0, drained));
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A player holding exactly one step price casts Revert twice at an adult
+     * cow: the first cast takes it back to a baby, the second is not paid
+     * for and leaves it a baby, and the xeno goo runs out.
+     * rewind-pays-per-step-of-rewind
+     *
+     * @param helper the gametest helper
+     */
+    public static void revertLaysNoStepItCannotPayFor(GameTestHelper helper) {
+        Mob cow = helper.spawnWithNoFreeWill(EntityTypes.COW, MOB_POS);
+        ServerPlayer caster = revertCaster(helper);
+        GooSourceScanner.deplete(caster, GooTypes.XENO, xenoHeld(caster) - stepPrice(helper));
+        helper.runAfterDelay(SETTLE_TICKS, () -> castAt(caster, GooTypes.XENO, REVERT, cow));
+        helper.runAfterDelay(SETTLE_TICKS + STEP_TAKEN_TICKS, () -> castAt(caster, GooTypes.XENO, REVERT, cow));
+        helper.runAfterDelay(SETTLE_TICKS + 2 * STEP_TAKEN_TICKS, () -> {
+            helper.getLevel().getServer().getPlayerList().remove(caster);
+            helper.assertTrue(cow.isAlive() && cow.isBaby(),
+                    String.format(COW_SHOULD_STAY_A_BABY, cow.isBaby(), cow.isRemoved()));
+            helper.assertTrue(xenoHeld(caster) == 0, String.format(SHOULD_RUN_OUT, xenoHeld(caster)));
+            helper.succeed();
+        });
+    }
+
+    private static ServerPlayer revertCaster(GameTestHelper helper) {
+        ServerPlayer caster = SelfDeliveryTests.invoker(helper, GooTypes.XENO, REVERT);
+        caster.getInventory().add(GooStacks.createForOutput(GooTypes.XENO, REVERT_GOO * GooStacks.THOUSAND));
+        AbilityDefinition revert = AbilityRegistry.of(helper.getLevel()).getAbility(REVERT);
+        helper.assertTrue(revert != null, ABILITY_REQUIRED);
+        KnownRecipes.teachRequires(caster, revert);
+        return caster;
+    }
+
+    /**
+     * Revert's price for each step of rewind, its cost, read from the loaded definition.
+     *
+     * @param helper the gametest helper
+     * @return the price in mb
+     */
+    private static int stepPrice(GameTestHelper helper) {
+        return AbilityRegistry.of(helper.getLevel()).getAbility(REVERT).cost().exactIn(GooValues.of(helper.getLevel()))
+                .ceiling();
+    }
+
+    private static int xenoHeld(ServerPlayer player) {
+        return GooSourceScanner.aggregateAvailable(player).getOrDefault(GooTypes.XENO, 0);
     }
 
     /**

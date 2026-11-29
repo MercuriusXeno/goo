@@ -205,6 +205,12 @@ class AbilitiesTabTest {
             assertEquals(List.of("cost"), priceFieldsOf("typhoon_gust"));
         }
 
+        /** rewind-pays-per-step-of-rewind: 26.3 moved Rewind to xeno as Revert, xeno_revert.json */
+        @Test
+        void revertsStepPriceIsItsCostField() {
+            assertEquals(List.of("cost"), priceFieldsOf("xeno_revert"));
+        }
+
         /** flatten-pays-per-block-broken: 26.3 renamed Flatten to Level, rock_flatten.json to rock_level.json */
         @Test
         void levelsBlockPriceIsItsCostField() {
