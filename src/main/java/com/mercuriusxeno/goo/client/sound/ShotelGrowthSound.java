@@ -54,6 +54,8 @@ public final class ShotelGrowthSound {
     private static int lastHeldTicks;
     /** The ticks the held selection's charge takes to fill. */
     private static int chargeTicks;
+    /** Whether the live hold plays its cues: false for the right click dismissing a standing shotel. */
+    private static boolean sounding;
 
     private ShotelGrowthSound() {
     }
@@ -64,6 +66,18 @@ public final class ShotelGrowthSound {
      * @param k the hold's tick, 0 on the first held tick
      * @return the cues on that tick, none for most
      */
+    /**
+     * Whether a hold sounds the shotel growing: a Blade hold that forms one, and never the right click dismissing a
+     * shotel that already stands (operator UAT 2026-11-29).
+     *
+     * @param formsAShotel whether the held caster selects Blade
+     * @param holdsAShotel whether the caster held a shotel as the hold began
+     * @return true where the hold plays its cues
+     */
+    static boolean soundsThisHold(boolean formsAShotel, boolean holdsAShotel) {
+        return formsAShotel && !holdsAShotel;
+    }
+
     static List<Cue> cuesOn(int k) {
         return CUES.stream().filter(cue -> cue.tick() == k).toList();
     }
@@ -92,8 +106,9 @@ public final class ShotelGrowthSound {
         if (heldTicks == 1) {
             PLAYING.clear();
             chargeTicks = HeldBlades.selectionChargeTicks(player);
+            sounding = soundsThisHold(true, HeldBlades.holds(player.getId()));
         }
-        if (heldTicks > 0) {
+        if (heldTicks > 0 && sounding) {
             cuesOn(heldTicks - 1).forEach(ShotelGrowthSound::play);
         } else if (lastHeldTicks > 0 && !keepsPlaying(heldTicks, lastHeldTicks, chargeTicks)) {
             PLAYING.forEach(Minecraft.getInstance().getSoundManager()::stop);

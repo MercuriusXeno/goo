@@ -45,6 +45,22 @@ class ShotelGrowthSoundTest {
     class TheHold {
 
         @Test
+        void aBladeHoldFormingAShotelSoundsFromItsFirstTick() {
+            assertTrue(ShotelGrowthSound.soundsThisHold(true, false));
+        }
+
+        // operator UAT 2026-11-29: the right click dismissing a standing shotel played the growing sound
+        @Test
+        void theRightClickDismissingAStandingShotelSoundsNothing() {
+            assertFalse(ShotelGrowthSound.soundsThisHold(true, true));
+        }
+
+        @Test
+        void anotherSelectionsHoldSoundsNothing() {
+            assertFalse(ShotelGrowthSound.soundsThisHold(false, false));
+        }
+
+        @Test
         void aHoldLetGoShortOfTheChargeStopsIt() {
             assertFalse(ShotelGrowthSound.keepsPlaying(0, 10, BLADE_CHARGE_TICKS));
         }
