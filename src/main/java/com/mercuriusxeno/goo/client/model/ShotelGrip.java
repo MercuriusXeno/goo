@@ -73,17 +73,14 @@ public final class ShotelGrip {
             new Vector3f(1f, 1f, 0f).normalize());
 
     /**
-     * Grows the shotel from its grip as far as the hold has formed it, and turns it on its blade's axis so its hook
-     * faces forward: a pose at the shotel's item model onto the shotel's own model, scaled about the grip.
+     * Turns the shotel on its blade's axis so its hook faces forward: a pose at the shotel's item model onto the
+     * shotel's own model, at full size whatever the hold has formed, since the growth front alone grows it.
      * decision blade-forms-a-bone-shotel-in-hand
+     * decision blade-shotel-grows-diagonally-out-of-its-handle
      *
      * @param poseStack the pose stack, at the shotel's item model
-     * @param formed    how far the shotel has formed, 0 none to 1 whole
      */
-    public static void growTheShotelFromTheGrip(PoseStack poseStack, float formed) {
-        poseStack.translate(GRIP.x() / PIXELS, GRIP.y() / PIXELS, GRIP.z() / PIXELS);
-        poseStack.scale(formed, formed, formed);
-        poseStack.translate(-GRIP.x() / PIXELS, -GRIP.y() / PIXELS, -GRIP.z() / PIXELS);
+    public static void turnTheHookForward(PoseStack poseStack) {
         poseStack.translate(MIDDLE, MIDDLE, MIDDLE);
         poseStack.rotate(HOOK_FORWARD);
         poseStack.translate(-MIDDLE, -MIDDLE, -MIDDLE);

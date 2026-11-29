@@ -109,7 +109,7 @@ public final class HeldBlades {
     private static float formedByTheLocalPlayer(Minecraft mc) {
         AbilitySyncHandler.ClientAbility selected = BlobRest.selectedAbility(mc.player);
         float forming = selected == null ? 0f : formingShare(formsAShotel(selected), selected.delivery(),
-                GloveUseTracker.heldTicks());
+                GloveUseTracker.heldTicks(), mc.getDeltaTracker().getGameTimeDeltaPartialTick(false));
         return mc.level == null ? forming : shownFormedAt(forming, mc.level.getGameTime());
     }
 
@@ -136,20 +136,25 @@ public final class HeldBlades {
     }
 
     /**
-     * The share of the shotel a hold has formed: the hold's share of Blade's charge, from a sliver on its first
-     * held tick, so the hand grips the forming hilt at once; none for a selection forming no shotel or no hold.
+     * The share of the shotel a hold has formed at a rendered frame: the hold's share of Blade's charge, its held
+     * ticks and the frame's partial tick together, so the shotel grows every frame rather than once a tick; from a
+     * sliver on its first held frame, so the hand grips the forming hilt at once; none for a selection forming no
+     * shotel or no hold.
      * decision blade-forms-a-bone-shotel-in-hand
+     * decision blade-shotel-grows-diagonally-out-of-its-handle
      *
      * @param formsAShotel whether the selection is Blade's
      * @param delivery     the selection's delivery, whose charge the hold fills
      * @param heldTicks    the ticks right click has been held, 0 for no hold
+     * @param partialTick  the share of the next tick the frame has run
      * @return the share formed, 0 none to 1 whole
      */
-    static float formingShare(boolean formsAShotel, Delivery delivery, int heldTicks) {
+    static float formingShare(boolean formsAShotel, Delivery delivery, int heldTicks, float partialTick) {
         if (!formsAShotel || heldTicks <= 0) {
             return 0f;
         }
-        return Math.max(FIRST_SLIVER, delivery.chargeShare(heldTicks));
+        float share = delivery.charges() ? Math.clamp((heldTicks + partialTick) / delivery.chargeTicks(), 0f, 1f) : 1f;
+        return Math.max(FIRST_SLIVER, share);
     }
 
     /**

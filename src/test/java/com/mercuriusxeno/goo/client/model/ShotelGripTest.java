@@ -42,18 +42,15 @@ class ShotelGripTest {
         assertEquals(1f, palm.z, DELTA, "the first-person palm should face the blade's flat, faces " + palm);
     }
 
-    // blade-forms-a-bone-shotel-in-hand: the shotel grows from its grip as the hold charges, the grip standing still
+    // blade-shotel-grows-diagonally-out-of-its-handle: the shotel draws at full size, its front alone growing it
     @Test
-    void theShotelGrowsFromItsGrip() {
-        PoseStack half = new PoseStack();
-        ShotelGrip.growTheShotelFromTheGrip(half, 0.5f);
-        Vector3f grip = new Vector3f(ShotelGrip.GRIP).div(16f);
-        Vector3f tip = new Vector3f(15.5f, 15.5f, 8f).div(16f);
+    void theShotelDrawsAtFullSize() {
+        PoseStack pose = new PoseStack();
+        ShotelGrip.turnTheHookForward(pose);
+        Vector3f scale = pose.last().pose().getScale(new Vector3f());
 
-        assertEquals(0f, half.last().pose().transformPosition(new Vector3f(grip)).distance(grip), DELTA,
-                "the grip should stand still as the shotel grows");
-        Vector3f halfTip = half.last().pose().transformPosition(new Vector3f(tip));
-        assertEquals(tip.distance(grip) / 2f, halfTip.distance(grip), DELTA, "half the hold, half the shotel");
+        assertEquals(0f, scale.distance(new Vector3f(1f, 1f, 1f)), DELTA, "the shotel should draw at scale 1, draws "
+                + scale);
     }
 
     // the shotel's hook faces forward: half a turn on the blade's axis, the grip-to-tip diagonal standing still

@@ -793,9 +793,10 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
     /**
      * Submits the hand gripping Blade's shotel, under a held sword's transforms: the glove, or the bare arm under
      * raw goo, turned from its palm-up casting pose to close round the grip, and the operator's bone_shotel sprite
-     * in the grip, grown from the grip as far as the hold has formed it and whole once it latches. The goo the palm
-     * held is the shotel now, so no palm blob draws.
+     * in the grip at full size, drawn from its handle up to the growth front as far as the hold has formed it and
+     * whole once it latches. The goo the palm held is the shotel now, so no palm blob draws.
      * decision blade-forms-a-bone-shotel-in-hand
+     * decision blade-shotel-grows-diagonally-out-of-its-handle
      *
      * @param data          the held caster's render data
      * @param poseStack     the pose stack, at the item's model under the held sword's transforms
@@ -818,7 +819,7 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
             return;
         }
         poseStack.pushPose();
-        ShotelGrip.growTheShotelFromTheGrip(poseStack, formed);
+        ShotelGrip.turnTheHookForward(poseStack);
         nodeCollector.submitCustomGeometry(poseStack,
                 shotel.getAll().getFirst().materialInfo().itemRenderType(), (pose, c) -> {
                     QuadInstance qi = new QuadInstance();
@@ -826,7 +827,12 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
                     qi.setLightCoords(packedLight);
                     qi.setOverlayCoords(OverlayTexture.NO_OVERLAY);
                     for (BakedQuad quad : shotel.getAll()) {
-                        c.putBakedQuad(pose, quad, qi);
+                        if (formed >= 1f) {
+                            c.putBakedQuad(pose, quad, qi);
+                        } else {
+                            // blade-shotel-grows-diagonally-out-of-its-handle: the front grows it, handle first
+                            ShotelGrowthFront.drawGrownPart(pose, c, quad, formed, packedLight);
+                        }
                     }
                 });
         poseStack.popPose();
