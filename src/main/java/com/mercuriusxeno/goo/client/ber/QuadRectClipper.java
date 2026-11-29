@@ -93,7 +93,7 @@ public final class QuadRectClipper {
      * @param maxX the high edge along the first axis
      * @param maxY the high edge along the second axis
      */
-    record Rect(float minX, float minY, float maxX, float maxY) {
+    public record Rect(float minX, float minY, float maxX, float maxY) {
     }
 
     /**
@@ -140,7 +140,7 @@ public final class QuadRectClipper {
      * @param rect the rectangle to cut to
      * @return the quads of the piece inside the rectangle, four vertices each
      */
-    static List<List<ClipVertex>> clip(List<ClipVertex> quad, Rect rect) {
+    public static List<List<ClipVertex>> clip(List<ClipVertex> quad, Rect rect) {
         return clip(quad, rect, X, Y);
     }
 
@@ -223,20 +223,6 @@ public final class QuadRectClipper {
      */
     private static List<ClipVertex> clipPlane(List<ClipVertex> polygon, int axis, float bound, float side) {
         return keepInside(polygon, vertex -> side * (vertex.along(axis) - bound));
-    }
-
-    /**
-     * Keeps the part of a polygon on the near side of the plane through the points whose normal-weighted sum of
-     * coordinates is the bound, one Sutherland-Hodgman pass.
-     *
-     * @param polygon the polygon to cut
-     * @param normal  the plane's normal, pointing away from the side kept
-     * @param bound   the plane's offset along the normal
-     * @return the vertices kept, with one cut vertex where an edge crosses the plane
-     */
-    public static List<ClipVertex> keepBelow(List<ClipVertex> polygon, Vector3fc normal, float bound) {
-        return keepInside(polygon, vertex -> bound
-                - (normal.x() * vertex.x() + normal.y() * vertex.y() + normal.z() * vertex.z()));
     }
 
     /** How far inside the side a cut keeps a vertex stands: not negative for a vertex kept. */

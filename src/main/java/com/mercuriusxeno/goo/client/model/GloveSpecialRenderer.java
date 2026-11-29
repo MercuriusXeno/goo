@@ -873,6 +873,9 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
         if (data != null) {
             recordTheDrawnShotel(data, poseStack, firstPerson);
         }
+        // blade-shotel-grows-diagonally-out-of-its-handle: pixel by pixel through connected bone, handle first
+        boolean[][] shown = formed >= 1f ? null
+                : ShotelPixels.shownOf(shotel.getAll().getFirst().materialInfo().sprite().contents(), formed);
         nodeCollector.submitCustomGeometry(poseStack,
                 shotel.getAll().getFirst().materialInfo().itemRenderType(), (pose, c) -> {
                     QuadInstance qi = new QuadInstance();
@@ -880,11 +883,10 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
                     qi.setLightCoords(packedLight);
                     qi.setOverlayCoords(OverlayTexture.NO_OVERLAY);
                     for (BakedQuad quad : shotel.getAll()) {
-                        if (formed >= 1f) {
+                        if (shown == null) {
                             c.putBakedQuad(pose, quad, qi);
                         } else {
-                            // blade-shotel-grows-diagonally-out-of-its-handle: the front grows it, handle first
-                            ShotelGrowthFront.drawGrownPart(pose, c, quad, formed, packedLight);
+                            ShotelPixels.drawShownPart(pose, c, quad, shown, packedLight);
                         }
                     }
                 });
