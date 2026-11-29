@@ -25,6 +25,8 @@ class HeldBladesTest {
     private static final int OTHER = 42;
     /** Blade's charge in ticks, osseous_blade.json's max_ticks. */
     private static final int BLADE_CHARGE_TICKS = 20;
+    /** The game tick a whole Blade hold is let go. */
+    private static final long RELEASED_AT = 1_000L;
 
     private final Player caster = mock(Player.class);
     private final Player other = mock(Player.class);
@@ -92,5 +94,25 @@ class HeldBladesTest {
         assertTrue(HeldBlades.formingShare(true, delivery, 1) > 0f, "the first held tick should show the hilt");
         assertEquals(0f, HeldBlades.formingShare(true, delivery, 0), "no hold");
         assertEquals(0f, HeldBlades.formingShare(false, delivery, BLADE_CHARGE_TICKS), "another selection");
+    }
+
+    // defect 59: the hold let go read no shotel until the server's latch came back, and the glove showed its blob
+    @Test
+    void aWholeHoldLetGoShowsTheShotelWholeUntilTheLatchComesBack() {
+        HeldBlades.releasedWhole(RELEASED_AT);
+
+        assertEquals(1f, HeldBlades.shownFormedAt(0f, RELEASED_AT + 1),
+                "the tick after a whole hold is let go, before the server's latch, should show the shotel whole");
+        assertEquals(0f, HeldBlades.shownFormedAt(0f, RELEASED_AT + HeldBlades.LATCH_WAIT_TICKS + 1),
+                "a latch the server never sent should show no shotel once the wait runs out");
+    }
+
+    @Test
+    void theLatchComingBackEndsTheWait() {
+        HeldBlades.releasedWhole(RELEASED_AT);
+        HeldBlades.latchAnswered();
+
+        assertEquals(0f, HeldBlades.shownFormedAt(0f, RELEASED_AT + 1),
+                "once the server answers, its latch alone should show the shotel");
     }
 }

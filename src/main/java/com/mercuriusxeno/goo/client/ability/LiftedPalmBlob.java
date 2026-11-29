@@ -241,6 +241,19 @@ public final class LiftedPalmBlob {
     }
 
     /**
+     * Whether a glove press lifts the palm blob, Blade's hold lifting none: its blob becomes the shotel growing in
+     * the grip, so none rises off the palm to be seen settling back as the hold lets go.
+     * decision blade-forms-a-bone-shotel-in-hand
+     *
+     * @param press        the glove press
+     * @param formsAShotel whether the press's selection is Blade's
+     * @return true while the press holds a cast that lifts the blob
+     */
+    public static boolean pressLifts(GloveInputGate press, boolean formsAShotel) {
+        return !formsAShotel && pressLifts(press);
+    }
+
+    /**
      * Marks another caster's cast held at a tick the server passed on: a
      * stream or channel it ran, or a charge the caster's client held.
      * every-ability-casts-from-the-lifted-palm-blob

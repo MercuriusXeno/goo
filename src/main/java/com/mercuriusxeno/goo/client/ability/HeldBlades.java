@@ -6,6 +6,7 @@ import com.mercuriusxeno.goo.client.network.AbilitySyncHandler;
 import com.mercuriusxeno.goo.client.throwing.GloveUseTracker;
 import com.mercuriusxeno.goo.item.GooCasters;
 import com.mercuriusxeno.goo.network.BoneBladePayload;
+import com.mercuriusxeno.goo.network.BoneBlades;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -28,6 +29,11 @@ public final class HeldBlades {
     private static final Set<Integer> HOLDING = new HashSet<>();
     /** The least share a hold's first tick shows, so the forming hilt stands in the hand from the press. */
     static final float FIRST_SLIVER = 0.01f;
+    /** The most ticks a whole hold let go shows its shotel waiting on the server's latch, a second. */
+    static final int LATCH_WAIT_TICKS = 20;
+    private static final long NOT_RELEASED = Long.MIN_VALUE;
+    /** The game tick the local player let go a whole Blade hold whose latch has not come back. */
+    private static long releasedWholeAt = NOT_RELEASED;
 
     private HeldBlades() {
     }
@@ -39,7 +45,13 @@ public final class HeldBlades {
      * @param context the network context
      */
     public static void onPayload(BoneBladePayload payload, IPayloadContext context) {
-        context.enqueueWork(() -> standing(payload.casterId(), payload.standing()));
+        context.enqueueWork(() -> {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.player != null && mc.player.getId() == payload.casterId()) {
+                latchAnswered();
+            }
+            standing(payload.casterId(), payload.standing());
+        });
     }
 
     static void standing(int casterId, boolean standing) {
@@ -74,7 +86,8 @@ public final class HeldBlades {
     /**
      * How far the shotel in a held stack has formed: whole while it stands latched in the stack; while the local
      * player holds Blade's right click on the stack it casts from, the hold's share of Blade's charge, the blob
-     * turning into the shotel as the hold runs; none otherwise, the stack drawing as it casts.
+     * turning into the shotel as the hold runs, and whole from a whole hold's release until the server's latch comes
+     * back; none otherwise, the stack drawing as it casts.
      * decision blade-forms-a-bone-shotel-in-hand
      *
      * @param owner the entity holding the stack, or null for none
@@ -89,9 +102,15 @@ public final class HeldBlades {
         if (owner == null || owner != mc.player || !GooCasters.drawnAsCaster(mc.player, stack)) {
             return 0f;
         }
+        return formedByTheLocalPlayer(mc);
+    }
+
+    // The share the local player's hold shows, its live hold's or a whole hold's awaiting the latch.
+    private static float formedByTheLocalPlayer(Minecraft mc) {
         AbilitySyncHandler.ClientAbility selected = BlobRest.selectedAbility(mc.player);
-        return selected == null ? 0f : formingShare(BladeStep.in(selected.behaviors()).isPresent(),
-                selected.delivery(), GloveUseTracker.heldTicks());
+        float forming = selected == null ? 0f : formingShare(formsAShotel(selected), selected.delivery(),
+                GloveUseTracker.heldTicks());
+        return mc.level == null ? forming : shownFormedAt(forming, mc.level.getGameTime());
     }
 
     /**
@@ -133,8 +152,66 @@ public final class HeldBlades {
         return Math.max(FIRST_SLIVER, delivery.chargeShare(heldTicks));
     }
 
+    /**
+     * Whether the local player's held caster selects Blade.
+     *
+     * @param player the local player
+     * @return true where the selection forms a shotel
+     */
+    public static boolean selectionFormsAShotel(Player player) {
+        return formsAShotel(BlobRest.selectedAbility(player));
+    }
+
+    private static boolean formsAShotel(AbilitySyncHandler.@Nullable ClientAbility selected) {
+        return selected != null && BladeStep.in(selected.behaviors()).isPresent();
+    }
+
+    /**
+     * Marks the local player's Blade hold let go: a hold that filled its charge shows the shotel whole until the
+     * server's latch comes back, so the glove shows no blob in the round trip between.
+     * decision blade-forms-a-bone-shotel-in-hand
+     *
+     * @param player    the local player
+     * @param heldTicks the ticks the hold ran
+     */
+    public static void letGo(Player player, int heldTicks) {
+        AbilitySyncHandler.ClientAbility selected = BlobRest.selectedAbility(player);
+        if (formsAShotel(selected) && BoneBlades.formsAt(selected.delivery().chargeShare(heldTicks))) {
+            releasedWhole(player.level().getGameTime());
+        }
+    }
+
+    /**
+     * Marks a whole Blade hold let go at a game tick.
+     *
+     * @param gameTime the game tick the hold was let go
+     */
+    static void releasedWhole(long gameTime) {
+        releasedWholeAt = gameTime;
+    }
+
+    /** Ends the wait on a latch, as the server's answer for the local player arrives. */
+    static void latchAnswered() {
+        releasedWholeAt = NOT_RELEASED;
+    }
+
+    /**
+     * The share the local player's shotel shows: whole while a whole hold let go waits on the server's latch, at
+     * most the latch's wait, and the hold's forming share otherwise.
+     * decision blade-forms-a-bone-shotel-in-hand
+     *
+     * @param formingShare the share the live hold has formed
+     * @param now          the game tick
+     * @return the share shown, 0 none to 1 whole
+     */
+    static float shownFormedAt(float formingShare, long now) {
+        boolean awaitsTheLatch = releasedWholeAt != NOT_RELEASED && now - releasedWholeAt <= LATCH_WAIT_TICKS;
+        return awaitsTheLatch ? 1f : formingShare;
+    }
+
     /** Forgets every shotel, as leaving a world does. */
     public static void clear() {
         HOLDING.clear();
+        latchAnswered();
     }
 }
