@@ -193,6 +193,12 @@ class AbilitiesTabTest {
             assertEquals(List.of("cost"), priceFieldsOf("hex_drain"));
         }
 
+        /** sunbeam-pays-per-hit-dealt: 26.3 renamed Sunbeam to Laser, glow_sunbeam.json to glow_laser.json */
+        @Test
+        void lasersHitPriceIsItsCostField() {
+            assertEquals(List.of("cost"), priceFieldsOf("glow_laser"));
+        }
+
         /** flatten-pays-per-block-broken: 26.3 renamed Flatten to Level, rock_flatten.json to rock_level.json */
         @Test
         void levelsBlockPriceIsItsCostField() {

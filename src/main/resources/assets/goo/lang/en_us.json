@@ -277,6 +277,7 @@
   "goo.ability.glow.bulb.description": "Places a flat glowing crystal where its ray strikes.",
   "goo.ability.glow.laser": "Laser",
   "goo.ability.glow.laser.description": "Hold a damaging light beam.",
+  "goo.ability.glow.laser.cost_mechanics": "Costs %s per hit its beam deals to a living thing, nothing while it strikes none.",
   "goo.ability.glow.lux": "Lux",
   "goo.ability.glow.lux.description": "Grants night vision, and mobs you look at glow.",
   "goo.ability.glow.wisps": "Wisps",

@@ -276,6 +276,17 @@ class AbilitySyncHandlerTest {
             }
         }
 
+        /** sunbeam-pays-per-hit-dealt: 26.3 renamed Sunbeam to Laser */
+        @Test
+        void lasersPetalReadsItsHitPrice() {
+            AbilityDefinition laser = AbilityJson.decode("glow_laser");
+            String perHit = GooFormat.formatMixed(laser.cost().exactIn(GooValueTable.EMPTY)) + "/hit";
+
+            for (AbilitySyncPayload.Entry entry : roundTrip(laser)) {
+                assertEquals(perHit, ClientAbility.fromEntry(entry).petalLabel(PLENTY, 0));
+            }
+        }
+
         /** flatten-pays-per-block-broken: 26.3 renamed Flatten to Level */
         @Test
         void levelsPetalReadsItsBlockPrice() {
