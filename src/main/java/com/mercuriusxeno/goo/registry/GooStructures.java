@@ -1,6 +1,7 @@
 package com.mercuriusxeno.goo.registry;
 
 import com.mercuriusxeno.goo.Goo;
+import com.mercuriusxeno.goo.lunar.AnorthositeUnderRegolithProcessor;
 import com.mercuriusxeno.goo.lunar.DarkSideSpread;
 import com.mercuriusxeno.goo.lunar.LandmarkStructure;
 import com.mercuriusxeno.goo.lunar.MeteoritePiece;
@@ -11,6 +12,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.levelgen.structure.StructureType;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType;
 import net.minecraft.world.level.levelgen.structure.placement.StructurePlacement;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessor;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import java.util.function.Supplier;
@@ -73,6 +75,20 @@ public final class GooStructures {
      */
     public static final DeferredHolder<MapCodec<? extends StructurePlacement>, MapCodec<DarkSideSpread>>
             DARK_SIDE_SPREAD = PLACEMENT_TYPES.register("dark_side_spread", () -> DarkSideSpread.CODEC);
+
+    /**
+     * Deferred register for structure processor types.
+     */
+    public static final DeferredRegister<MapCodec<? extends StructureProcessor>> PROCESSOR_TYPES =
+            DeferredRegister.create(Registries.STRUCTURE_PROCESSOR, Goo.MODID);
+
+    /**
+     * {@code goo:anorthosite_under_regolith}, anorthosite under the regolith a ruin would leave over its open rooms.
+     * decision regolith-falls-like-sand-and-generates-on-solid-ground
+     */
+    public static final DeferredHolder<MapCodec<? extends StructureProcessor>,
+            MapCodec<AnorthositeUnderRegolithProcessor>> ANORTHOSITE_UNDER_REGOLITH =
+            PROCESSOR_TYPES.register("anorthosite_under_regolith", () -> AnorthositeUnderRegolithProcessor.CODEC);
 
     private GooStructures() {
     }
