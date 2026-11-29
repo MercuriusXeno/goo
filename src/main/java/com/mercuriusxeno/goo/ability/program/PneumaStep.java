@@ -1,6 +1,7 @@
 package com.mercuriusxeno.goo.ability.program;
 
 import com.mercuriusxeno.goo.ability.typhoon.Breath;
+import com.mercuriusxeno.goo.data.GooFraction;
 import com.mercuriusxeno.goo.registry.GooAttachments;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -49,13 +50,52 @@ public record PneumaStep(Expr refill, Expr reserveCap, Expr immunity) implements
 
     @Override
     public boolean tick(StepContext context) {
-        LivingEntity target = context.hostAs(TargetHost.class).target();
-        Breath.Refilled refilled = target.getData(GooAttachments.BREATH).refilled(target.getAirSupply(),
-                target.getMaxAirSupply(), refill.evaluateInt(context), reserveCap.evaluateInt(context),
-                immunity.evaluateInt(context), target.level().getGameTime());
+        TargetHost host = context.hostAs(TargetHost.class);
+        LivingEntity target = host.target();
+        Breath breath = target.getData(GooAttachments.BREATH);
+        int air = target.getAirSupply();
+        Breath.Refilled whole = refilledBy(target, breath, refill.evaluateInt(context), context);
+        // pneuma-pays-per-point-of-air: air the player cannot pay for is not refilled
+        PlacementPrice price = host.placementPrice();
+        GooFraction perPoint = price.placementShare(1);
+        int gained = pointsGained(air, breath, whole);
+        int paid = (int) price.affordablePoints(perPoint, gained);
+        if (gained > 0 && paid <= 0) {
+            return true;
+        }
+        Breath.Refilled refilled = paid < gained ? refilledBy(target, breath, paid, context) : whole;
         target.setAirSupply(refilled.air());
         target.setData(GooAttachments.BREATH, refilled.breath());
+        price.pay(perPoint.times(GooFraction.of(pointsGained(air, breath, refilled))));
         return true;
+    }
+
+    /**
+     * The air and breath a held tick refilling some points of air leaves.
+     *
+     * @param target the breathing target
+     * @param breath the breath before the tick
+     * @param points the points of air the tick refills at most
+     * @param context the step's context
+     * @return the meter's air and the breath after the tick
+     */
+    private Breath.Refilled refilledBy(LivingEntity target, Breath breath, int points, StepContext context) {
+        return breath.refilled(target.getAirSupply(), target.getMaxAirSupply(), points,
+                reserveCap.evaluateInt(context), immunity.evaluateInt(context), target.level().getGameTime());
+    }
+
+    /**
+     * The points of air a held tick adds, each tick of breath refilled into the meter or banked into the reserve.
+     * pneuma-pays-per-point-of-air
+     *
+     * @param airBefore the meter's air before the tick
+     * @param before    the breath before the tick
+     * @param after     the meter's air and the breath after it
+     * @return the points added, zero for a tick adding none
+     */
+    static int pointsGained(int airBefore, Breath before, Breath.Refilled after) {
+        return Math.max(0, after.air() - Math.max(airBefore, 0)) + Math.max(0, after.breath().reserve()
+                - before.reserve());
     }
 
     @Override

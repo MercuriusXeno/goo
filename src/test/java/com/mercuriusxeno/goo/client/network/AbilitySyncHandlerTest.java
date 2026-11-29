@@ -324,6 +324,17 @@ class AbilitySyncHandlerTest {
             }
         }
 
+        /** pneuma-pays-per-point-of-air */
+        @Test
+        void pneumasPetalReadsItsPointPrice() {
+            AbilityDefinition pneuma = AbilityJson.decode("typhoon_pneuma");
+            String perPoint = GooFormat.formatMixed(pneuma.cost().exactIn(GooValueTable.EMPTY)) + "/air";
+
+            for (AbilitySyncPayload.Entry entry : roundTrip(pneuma)) {
+                assertEquals(perPoint, ClientAbility.fromEntry(entry).petalLabel(PLENTY, 0));
+            }
+        }
+
         /** flatten-pays-per-block-broken: 26.3 renamed Flatten to Level */
         @Test
         void levelsPetalReadsItsBlockPrice() {

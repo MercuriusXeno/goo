@@ -217,6 +217,12 @@ class AbilitiesTabTest {
             assertEquals(List.of("cost"), priceFieldsOf("jelly_reserve"));
         }
 
+        /** pneuma-pays-per-point-of-air */
+        @Test
+        void pneumasPointPriceIsItsCostField() {
+            assertEquals(List.of("cost"), priceFieldsOf("typhoon_pneuma"));
+        }
+
         /** flatten-pays-per-block-broken: 26.3 renamed Flatten to Level, rock_flatten.json to rock_level.json */
         @Test
         void levelsBlockPriceIsItsCostField() {

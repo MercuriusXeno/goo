@@ -401,6 +401,7 @@
   "goo.ability.typhoon.float.description": "You fly along your look and strafe keys, fall slowly without damage, and jump higher.",
   "goo.ability.typhoon.pneuma": "Pneuma",
   "goo.ability.typhoon.pneuma.description": "While held, refills your air and banks the overflow as a reserve for when you cannot breathe.",
+  "goo.ability.typhoon.pneuma.cost_mechanics": "Costs %s per point of air it refills or banks, nothing while your air and reserve stand full.",
   "goo.ability.typhoon.gust": "Gust",
   "goo.ability.typhoon.gust.description": "Channel a wind that pushes mobs in its cone away along your aim.",
   "goo.ability.typhoon.gust.cost_mechanics": "Costs %s per push it lays on a mob, nothing while its wind blows through an empty cone.",
