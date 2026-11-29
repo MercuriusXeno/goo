@@ -1,0 +1,15 @@
+{
+  "gooType": "dire",
+  "displayName": "goo.ability.dire.undying",
+  "cost_mechanics": "goo.ability.cost_mechanics.upkeep",
+  "badge": "durative",
+  "order": 10,
+  "upkeep": 2,
+  "delivery": { "kind": "self" },
+  "behaviors": [
+    { "type": "heart_overlay", "kind": "undying" },
+    { "type": "undying" },
+    { "type": "sound", "id": "minecraft:block.trial_spawner.ominous_activate", "at": "target", "source": "players", "volume": 0.8, "pitch": 1.0 }
+  ],
+  "tags": ["self"]
+}

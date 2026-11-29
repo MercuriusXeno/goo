@@ -100,6 +100,22 @@ class HeartOverlayTest {
             assertEquals(HeartOverlay.NEVER_EXPIRES, barked.expiresAt());
             assertEquals(NOW + 2, barked.fireReadyAt());
         }
+
+        // undying-spends-dire-to-survive-a-killing-blow: Undying's overlay marks the bar and shields nothing
+        @Test
+        void undyingLaysNoShieldAndGrowsNone() {
+            HeartOverlay undying = HeartOverlay.NONE.hold(HeartKind.UNDYING, 10f, FULL_HEALTH,
+                    HeartOverlay.WHOLE_HIT, NOW);
+            assertTrue(undying.stands());
+            assertEquals(0, tickedThrough(undying, 10f, NOW + DURATION).shieldHalves());
+        }
+
+        @Test
+        void undyingPassesEveryHitWhole() {
+            HeartOverlay undying = HeartOverlay.NONE.hold(HeartKind.UNDYING, 10f, FULL_HEALTH,
+                    HeartOverlay.WHOLE_HIT, NOW);
+            assertEquals(3f, undying.drain(3f, NOW).remainder(), DELTA);
+        }
     }
 
     @Nested

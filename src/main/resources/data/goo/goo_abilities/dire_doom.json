@@ -1,0 +1,19 @@
+{
+  "gooType": "dire",
+  "displayName": "goo.ability.dire.doom",
+  "badge": "mob",
+  "order": 20,
+  "cost": 500,
+  "delivery": { "kind": "envelop", "range": 16 },
+  "behaviors": [
+    {
+      "type": "target",
+      "where": ["mob"],
+      "steps": [
+        { "type": "doom", "per_second": 0.5, "cap": 20 },
+        { "type": "sound", "id": "minecraft:event.mob_effect.bad_omen", "at": "target", "source": "players", "volume": 0.8, "pitch": 1.0 }
+      ]
+    }
+  ],
+  "tags": ["entity"]
+}

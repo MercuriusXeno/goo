@@ -38,6 +38,7 @@ const int PATTERN_SHIMMER = 1;
 const int PATTERN_STONE = 2;
 const int PATTERN_FROST = 3;
 const int PATTERN_WOBBLE = 4;
+const int PATTERN_DRIFTING_SHIMMER = 5;
 // Bubbles drifting in Weird's gel, and how fast they drift.
 // GameTime is the fraction of a 24000-tick day: 300 cycles a day is one every 80 ticks.
 const float GEL_CELLS = 14.0;
@@ -52,6 +53,10 @@ const float FACET_FLASH_CYCLES_PER_DAY = 600.0;
 // a cell spans four skin texels (decision mingle-noise-snaps-to-texels).
 const float SHIMMER_CELLS = 16.0;
 const float SHIMMER_CYCLES_PER_DAY = 900.0;
+// How far the drifting shimmer's specks wander from home, in noise cells, and the far layer's cells against
+// the near layer's. Every drift frequency is whole cycles a day, so the paths stay seamless when the day wraps.
+const float DRIFT_CELLS = 1.6;
+const float DRIFT_FAR_SCALE = 1.6;
 // Noise cells of the stone grain and of the frost crystals, each several skin texels across.
 const float STONE_CELLS = 12.0;
 const float FROST_CELLS = 16.0;
@@ -77,6 +82,20 @@ float facetField(vec2 uv, float time) {
 float shimmerField(vec2 uv, float time) {
     float swirl = mingleValueNoise(vec3(uv * SHIMMER_CELLS, time * SHIMMER_CYCLES_PER_DAY));
     return smoothstep(0.62, 0.85, swirl);
+}
+
+// The shimmer's speckle with its specks travelling: a near layer and a finer far layer each wander on looping
+// paths built from several whole-cycles-a-day waves, so they cross, merge and part instead of swelling in place.
+float driftingShimmerField(vec2 uv, float time) {
+    float turn = time * TAU;
+    vec2 nearDrift = DRIFT_CELLS * vec2(sin(turn * 37.0) + 0.5 * sin(turn * 89.0 + 1.3),
+            cos(turn * 43.0) + 0.5 * cos(turn * 71.0 + 2.1));
+    vec2 farDrift = DRIFT_CELLS * vec2(cos(turn * 29.0 + 0.7) + 0.5 * sin(turn * 103.0),
+            sin(turn * 47.0 + 1.9) + 0.5 * cos(turn * 83.0));
+    float near = mingleValueNoise(vec3(uv * SHIMMER_CELLS + nearDrift, time * SHIMMER_CYCLES_PER_DAY));
+    float far = mingleValueNoise(vec3(uv * SHIMMER_CELLS * DRIFT_FAR_SCALE + farDrift + 23.0,
+            time * SHIMMER_CYCLES_PER_DAY * 0.7 + 11.0));
+    return max(smoothstep(0.62, 0.85, near), 0.8 * smoothstep(0.64, 0.86, far));
 }
 
 void main() {
@@ -110,6 +129,8 @@ void main() {
             shine = facetField(skinCoord * cellAspect, GameTime);
         } else if (pattern == PATTERN_SHIMMER) {
             shine = shimmerField(skinTexel * cellAspect, GameTime);
+        } else if (pattern == PATTERN_DRIFTING_SHIMMER) {
+            shine = driftingShimmerField(skinTexel * cellAspect, GameTime);
         }
         color = vec4(tint * (0.5 + 1.2 * shine), (0.2 + 0.7 * shine) * strength);
     }

@@ -616,6 +616,23 @@ public class GooBlocks {
                     .noLootTable()
                     .pushReaction(PushReaction.POPPED));
     /**
+     * Dregs: the volume cell bound to Dire's goo, the near-black goo Dregs sprays onto a block's top, one to fifteen
+     * layers, ordinary ground underfoot and sounding as goo does, dooming a mob standing in it, dropping the dire goo
+     * its layers cost through VolumeCellBlock.getDrops, no loot table
+     * (decisions dregs-is-dires-residual-a-passive-doom, each-goo-type-ships-a-world-goo-on-the-volume-cell).
+     */
+    public static final DeferredBlock<VolumeCellBlock> DIRE_DREGS = BLOCKS.registerBlock(
+            "dire_dregs", properties -> new VolumeCellBlock(properties, CellBinding.DREGS),
+            () -> BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.TERRACOTTA_CYAN)
+                    .friction(CellBinding.DREGS.surface().friction())
+                    .sound(SoundType.SLIME_BLOCK)
+                    .instabreak()
+                    .noOcclusion()
+                    .replaceable()
+                    .noLootTable()
+                    .pushReaction(PushReaction.POPPED));
+    /**
      * Statue: a petrified mob, mined like cobblestone for cobblestone and the
      * mob's experience (decision petrify-stone-encasement-and-calcify-map).
      */

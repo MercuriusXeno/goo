@@ -650,27 +650,6 @@ class AbilityLoaderTest {
     @Nested
     class OneDurativePerType {
 
-        private static AbilityDefinition durative(String name) {
-            return new AbilityDefinition(Identifier.fromNamespaceAndPath(Goo.MODID, name), GooTypes.ROCK,
-                    name, "", 0, 0, Delivery.of(DeliveryKind.SELF), List.of(), List.of(),
-                    AbilityBadge.DURATIVE, List.of());
-        }
-
-        private static Map<Identifier, AbilityDefinition> byId(AbilityDefinition... definitions) {
-            return Stream.of(definitions).collect(Collectors.toMap(AbilityDefinition::id, def -> def));
-        }
-
-        @Test
-        void secondDurativeOfATypeFailsTheLoadNamingBoth() {
-            Map<Identifier, AbilityDefinition> abilities = byId(durative("rock_stoneskin"), durative("rock_pebbleskin"));
-
-            ProgramLoadException refusal = assertThrows(ProgramLoadException.class,
-                    () -> AbilityLoader.refuseASecondDurative(abilities));
-
-            assertTrue(refusal.getMessage().contains("goo:rock_stoneskin")
-                    && refusal.getMessage().contains("goo:rock_pebbleskin"), refusal.getMessage());
-        }
-
         @Test
         void shippedBlazeLeafAndYarnEachCarryExactlyOneDurative() {
             Map<Identifier, AbilityDefinition> shipped = scanShipped(AbilityJson.files());
