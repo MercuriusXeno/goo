@@ -111,9 +111,26 @@ public final class LunarGalleryBuilder {
         for (int index = 0; index < plots.size(); index++) {
             GalleryPlot plot = plots.get(index);
             place(lunar, origin, plot, RandomSource.create(index));
-            standSign(lunar, origin, plot, blocks);
+            standSign(lunar, LabBuilder.worldPos(origin, plot.sign()), plot.entry().sign(), blocks);
         }
+        layLabPad(lunar, blocks);
         return plots;
+    }
+
+    /**
+     * Lays the pad back to the lab in the walkway before the first row, its sign naming the lab.
+     * decision lab-pad-takes-you-to-the-lunar-gallery
+     *
+     * @param lunar  goo:lunar
+     * @param blocks the block lookup the states resolve against
+     * @throws CommandSyntaxException when the pad or sign state does not parse
+     */
+    private static void layLabPad(ServerLevel lunar, HolderLookup<Block> blocks) throws CommandSyntaxException {
+        LabOffset pad = LabPads.galleryPad();
+        lunar.setBlock(new BlockPos(pad.x(), pad.y(), pad.z()), LabBuilder.parseState(blocks, LabPads.PAD_BLOCK),
+                PLACE_FLAGS);
+        LabOffset sign = LabPads.gallerySign();
+        standSign(lunar, new BlockPos(sign.x(), sign.y(), sign.z()), List.of(LabPads.GALLERY_SIGN_TEXT), blocks);
     }
 
     /**
@@ -293,20 +310,18 @@ public final class LunarGalleryBuilder {
     }
 
     /**
-     * Stands a plot's sign, its lines naming the entry and its varietal.
+     * Stands a sign reading its lines from the top, such as a plot's naming its entry and its varietal.
      *
      * @param lunar  goo:lunar
-     * @param origin the gallery's origin
-     * @param plot   the plot
+     * @param at     where the sign stands
+     * @param lines  the lines it reads
      * @param blocks the block lookup the sign state resolves against
      * @throws CommandSyntaxException when the sign state does not parse
      */
-    private static void standSign(ServerLevel lunar, BlockPos origin, GalleryPlot plot, HolderLookup<Block> blocks)
+    private static void standSign(ServerLevel lunar, BlockPos at, List<String> lines, HolderLookup<Block> blocks)
             throws CommandSyntaxException {
-        BlockPos at = LabBuilder.worldPos(origin, plot.sign());
         lunar.setBlock(at, LabBuilder.parseState(blocks, SIGN_BLOCK), PLACE_FLAGS);
         if (lunar.getBlockEntity(at) instanceof SignBlockEntity sign) {
-            List<String> lines = plot.entry().sign();
             sign.updateText(text -> {
                 var lettered = text.asMutable();
                 for (int line = 0; line < lines.size(); line++) {
