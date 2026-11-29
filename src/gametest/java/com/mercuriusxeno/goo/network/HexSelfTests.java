@@ -4,23 +4,28 @@ import com.mercuriusxeno.goo.ability.AbilityDefinition;
 import com.mercuriusxeno.goo.ability.AbilityRegistry;
 import com.mercuriusxeno.goo.ability.hex.Charmed;
 import com.mercuriusxeno.goo.ability.hex.RandomEnchantment;
-import com.mercuriusxeno.goo.ability.zoo.Rallied;
+import com.mercuriusxeno.goo.ability.yarn.Led;
 import com.mercuriusxeno.goo.data.GooValueTable;
+import com.mercuriusxeno.goo.gametest.GooTestFunctions;
+import com.mercuriusxeno.goo.gametest.HeardSounds;
 import com.mercuriusxeno.goo.gametest.KnownRecipes;
+import com.mercuriusxeno.goo.gametest.PacketRecorder;
+import com.mercuriusxeno.goo.gametest.RegistersGameTests;
 import com.mercuriusxeno.goo.gametest.SurvivalPlayers;
+import com.mercuriusxeno.goo.item.GooSourceScanner;
 import com.mercuriusxeno.goo.item.GooStacks;
 import com.mercuriusxeno.goo.registry.GooAttachments;
 import com.mercuriusxeno.goo.registry.GooItems;
-import com.mercuriusxeno.goo.item.GooSourceScanner;
 import com.mercuriusxeno.goo.type.GooTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
@@ -32,12 +37,10 @@ import net.minecraft.world.item.enchantment.EnchantmentInstance;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.registries.RegisterEvent;
 import java.util.ArrayList;
 import java.util.List;
-import net.neoforged.neoforge.registries.RegisterEvent;
 import java.util.function.Consumer;
-import com.mercuriusxeno.goo.gametest.GooTestFunctions;
-import com.mercuriusxeno.goo.gametest.RegistersGameTests;
 
 /**
  * Gametests for hex's self abilities, invoked from the glove the way a
@@ -47,10 +50,10 @@ import com.mercuriusxeno.goo.gametest.RegistersGameTests;
 public final class HexSelfTests {
     private static final String ENCHANT_GIVES_BOOK = "enchant_gives_one_level_one_book";
     private static final String FUSE_TWO_SHARPNESS_ONE = "fuse_two_sharpness_one";
-    private static final String LIFETAP_NO_REGEN_LEECH_ON_HIT = "lifetap_no_regen_leech_on_hit";
     private static final String DRAIN_HEALS_THE_CASTER = "drain_heals_the_caster";
-    private static final String DRAIN_SPARES_RALLIED = "drain_spares_the_casters_rallied_cow";
+    private static final String DRAIN_SPARES_LED = "drain_spares_the_casters_led_cow";
     private static final String DRAIN_SPARES_CHARMED = "drain_spares_the_casters_charmed_mob";
+    private static final String DRAIN_LEECH_SOULS_ESCAPE = "drain_plays_soul_escape_at_each_mob_it_leeches";
 
     /**
      * Registers this class's gametest functions, found and called by GooTestFunctions.
@@ -60,10 +63,11 @@ public final class HexSelfTests {
     public static void register(RegisterEvent.RegisterHelper<Consumer<GameTestHelper>> registrar) {
         GooTestFunctions.registerTest(registrar, ENCHANT_GIVES_BOOK, HexSelfTests::enchantGivesOneLevelOneBook);
         GooTestFunctions.registerTest(registrar, FUSE_TWO_SHARPNESS_ONE, HexSelfTests::fuseTwoSharpnessOne);
-        GooTestFunctions.registerTest(registrar, LIFETAP_NO_REGEN_LEECH_ON_HIT, HexSelfTests::lifetapNoRegenLeechOnHit);
         GooTestFunctions.registerTest(registrar, DRAIN_HEALS_THE_CASTER, HexSelfTests::drainHealsTheCaster);
-        GooTestFunctions.registerTest(registrar, DRAIN_SPARES_RALLIED, HexSelfTests::drainSparesRalliedCow);
+        GooTestFunctions.registerTest(registrar, DRAIN_SPARES_LED, HexSelfTests::drainSparesLedCow);
         GooTestFunctions.registerTest(registrar, DRAIN_SPARES_CHARMED, HexSelfTests::drainSparesCharmedMob);
+        GooTestFunctions.registerTest(registrar, DRAIN_LEECH_SOULS_ESCAPE,
+                HexSelfTests::drainPlaysSoulEscapeAtEachMobItLeeches);
     }
 
 
@@ -80,19 +84,10 @@ public final class HexSelfTests {
     private static final String SHOULD_RAISE_SHARPNESS = "The fused book should hold Sharpness II alone: %s";
     private static final String SHOULD_DRAIN_COST = "Fuse should drain hex goo, drained %d";
     private static final int SHARPNESS_TWO = 2;
-    private static final BlockPos ZOMBIE_POS = new BlockPos(3, 1, 3);
 
-    private static final Identifier HEX_LIFETAP = Identifier.parse("goo:hex_lifetap");
-    private static final String LIFETAP_REQUIRED = "The hex lifetap ability should be loaded";
-    private static final String SHOULD_HOLD_LIFETAP = "The landed Lifetap should hold a lifetap";
-    private static final String SHOULD_NOT_REGEN = "A lifetapped player at full hunger should not regenerate, health %.2f to %.2f";
-    private static final String SHOULD_LEECH = "A hit dealing %.2f should heal the lifetapped player, healed %.2f";
     /** A player's health low enough that food would regenerate it. */
     private static final float HURT_HEALTH = 10f;
-    /** Ticks watched for regeneration, past several of food's saturated heals. */
-    private static final int WATCHED_TICKS = 200;
-    private static final float HIT_DAMAGE = 4f;
-    /** Hex goo the lifetapper carries, enough upkeep for the watch. */
+    /** Hex goo the caster carries, enough for every cast it makes. */
     private static final int HELD_HEX = 2000;
 
     private static final Identifier HEX_DRAIN = Identifier.parse("goo:hex_drain");
@@ -107,7 +102,13 @@ public final class HexSelfTests {
     private static final int HOLD_TICKS = 20;
     private static final String SHOULD_SPARE_OWN = "Drain should leave the caster's own %s at %.2f, stands at %.2f";
     private static final String SHOULD_DRAIN_UNOWNED = "Drain should take health from the unowned zombie, %.2f of %.2f";
-    private static final float RALLY_DAMAGE = 6f;
+    private static final float LEAD_DAMAGE = 6f;
+    private static final Identifier SOUL_ESCAPE = Identifier.parse("minecraft:particle.soul_escape");
+    private static final double BODY_CENTRE = 0.5;
+    private static final String SHOULD_TAKE_ONCE = "The husk should lose health on the first held tick and none on"
+            + " the second, still invulnerable: %.2f full, %.2f after one, %.2f after two";
+    private static final String SHOULD_ESCAPE_ONCE = "Drain should play soul_escape once at the husk it leeched, %s,"
+            + " sent %s";
 
     private HexSelfTests() {
     }
@@ -119,8 +120,8 @@ public final class HexSelfTests {
      * @param helper the gametest helper
      */
     public static void drainHealsTheCaster(GameTestHelper helper) {
-        Mob near = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, NEAR_ZOMBIE_POS);
-        Mob side = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, SIDE_ZOMBIE_POS);
+        Mob near = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, NEAR_ZOMBIE_POS);
+        Mob side = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, SIDE_ZOMBIE_POS);
         float full = near.getMaxHealth();
         ServerPlayer player = drainer(helper);
         player.setHealth(HURT_HEALTH);
@@ -141,17 +142,17 @@ public final class HexSelfTests {
     }
 
     /**
-     * Drain held over a cow its caster rallied and an unowned zombie leaves
-     * the cow whole and drains the zombie; the rally is laid again each held
-     * tick, since a rally whose caster holds no Rally stands down
+     * Drain held over a cow its caster led and an unowned zombie leaves
+     * the cow whole and drains the zombie; the lead is laid again each held
+     * tick, since a lead whose caster holds no Lead stands down
      * (decision drain-skips-your-rallied-and-charmed-mobs).
      *
      * @param helper the gametest helper
      */
-    public static void drainSparesRalliedCow(GameTestHelper helper) {
-        Mob cow = helper.spawnWithNoFreeWill(EntityType.COW, NEAR_ZOMBIE_POS);
-        drainSparesOwn(helper, cow, "rallied cow", caster -> cow.setData(GooAttachments.RALLIED,
-                new Rallied(caster.getUUID(), RALLY_DAMAGE)));
+    public static void drainSparesLedCow(GameTestHelper helper) {
+        Mob cow = helper.spawnWithNoFreeWill(EntityTypes.COW, NEAR_ZOMBIE_POS);
+        drainSparesOwn(helper, cow, "led cow", caster -> cow.setData(GooAttachments.LED,
+                new Led(caster.getUUID(), LEAD_DAMAGE)));
     }
 
     /**
@@ -163,13 +164,13 @@ public final class HexSelfTests {
      */
     public static void drainSparesCharmedMob(GameTestHelper helper) {
         // a husk, since a zombie catches fire in the bay's daylight and the burn reads as a drain
-        Mob charmed = helper.spawnWithNoFreeWill(EntityType.HUSK, NEAR_ZOMBIE_POS);
+        Mob charmed = helper.spawnWithNoFreeWill(EntityTypes.HUSK, NEAR_ZOMBIE_POS);
         drainSparesOwn(helper, charmed, "charmed husk",
                 caster -> charmed.setData(GooAttachments.CHARMED, new Charmed(caster.getUUID())));
     }
 
     private static void drainSparesOwn(GameTestHelper helper, Mob own, String kind, Consumer<ServerPlayer> makeOwn) {
-        Mob unowned = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, SIDE_ZOMBIE_POS);
+        Mob unowned = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, SIDE_ZOMBIE_POS);
         float ownFull = own.getHealth();
         float unownedFull = unowned.getHealth();
         ServerPlayer player = drainer(helper);
@@ -186,6 +187,41 @@ public final class HexSelfTests {
                     String.format(SHOULD_SPARE_OWN, kind, ownFull, own.getHealth()));
             helper.assertTrue(unowned.getHealth() < unownedFull,
                     String.format(SHOULD_DRAIN_UNOWNED, unowned.getHealth(), unownedFull));
+            helper.succeed();
+        });
+    }
+
+    /**
+     * Drain held two ticks over a husk takes health on the first tick and
+     * plays soul_escape once at the husk, and on the second, the husk still
+     * invulnerable from the first strike, takes none and plays it not at all
+     * (decision drain-plays-a-steady-draining-loop-at-your-ears).
+     *
+     * @param helper the gametest helper
+     */
+    public static void drainPlaysSoulEscapeAtEachMobItLeeches(GameTestHelper helper) {
+        // a husk, since a zombie catches fire in the bay's daylight and the burn reads as a drain
+        Mob husk = helper.spawnWithNoFreeWill(EntityTypes.HUSK, NEAR_ZOMBIE_POS);
+        float full = husk.getHealth();
+        ServerPlayer player = drainer(helper);
+        PacketRecorder heard = PacketRecorder.attachTo(player);
+        GooStreamPayload tick = drainTick(player);
+        float[] afterFirst = new float[1];
+        Vec3[] centreAtStrike = new Vec3[1];
+        helper.runAfterDelay(1, () -> {
+            centreAtStrike[0] = new Vec3(husk.getX(), husk.getY(BODY_CENTRE), husk.getZ());
+            GooStreamHandler.streamTick(player, tick);
+            afterFirst[0] = husk.getHealth();
+        });
+        helper.runAfterDelay(2, () -> GooStreamHandler.streamTick(player, tick));
+        helper.runAfterDelay(3, () -> {
+            helper.getLevel().getServer().getPlayerList().remove(player);
+            helper.assertTrue(afterFirst[0] < full && husk.getHealth() == afterFirst[0],
+                    String.format(SHOULD_TAKE_ONCE, full, afterFirst[0], husk.getHealth()));
+            // neighbouring Drain bays sit in earshot, so only the plays at this husk count
+            List<ClientboundSoundPacket> escapes = HeardSounds.of(heard, SOUL_ESCAPE);
+            helper.assertTrue(HeardSounds.at(heard, SOUL_ESCAPE, centreAtStrike[0]) == 1,
+                    String.format(SHOULD_ESCAPE_ONCE, centreAtStrike[0], HeardSounds.describe(escapes)));
             helper.succeed();
         });
     }
@@ -211,41 +247,6 @@ public final class HexSelfTests {
     private static GooStreamPayload drainTick(ServerPlayer player) {
         return GooStreamPayload.unplaned(GooTypes.id(GooTypes.HEX), HEX_DRAIN.toString(),
                 player.getEyePosition(), player.getEyePosition());
-    }
-
-    /**
-     * A survival player at full hunger casts Lifetap from the glove: over
-     * the watch food never regenerates their health, and a hit on a zombie
-     * heals them
-     * (decision lifetap-trades-regen-for-leech).
-     *
-     * @param helper the gametest helper
-     */
-    public static void lifetapNoRegenLeechOnHit(GameTestHelper helper) {
-        AbilityDefinition lifetap = AbilityRegistry.of(helper.getLevel()).getAbility(HEX_LIFETAP);
-        helper.assertTrue(lifetap != null, LIFETAP_REQUIRED);
-        ServerPlayer player = SurvivalPlayers.placeIn(helper);
-        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(GooItems.GOO_GLOVE.get()));
-        player.getInventory().add(GooStacks.createForOutput(GooTypes.HEX, HELD_HEX));
-        KnownRecipes.teachRequires(player, lifetap);
-        SelfDeliveryTests.invoke(player, GooTypes.HEX, HEX_LIFETAP);
-        helper.assertTrue(player.getData(GooAttachments.LIFETAP).standsAt(player.level().getGameTime()),
-                SHOULD_HOLD_LIFETAP);
-        player.getFoodData().eat(20, 20f);
-        player.setHealth(HURT_HEALTH);
-        for (int tick = 0; tick < WATCHED_TICKS; tick++) {
-            player.doTick();
-        }
-        float afterWatch = player.getHealth();
-        Mob zombie = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, ZOMBIE_POS);
-        float zombieBefore = zombie.getHealth();
-        zombie.hurtServer(helper.getLevel(), player.damageSources().playerAttack(player), HIT_DAMAGE);
-        float dealt = zombieBefore - zombie.getHealth();
-        float healed = player.getHealth() - afterWatch;
-        helper.getLevel().getServer().getPlayerList().remove(player);
-        helper.assertTrue(afterWatch <= HURT_HEALTH, String.format(SHOULD_NOT_REGEN, HURT_HEALTH, afterWatch));
-        helper.assertTrue(dealt > 0f && healed > 0f, String.format(SHOULD_LEECH, dealt, healed));
-        helper.succeed();
     }
 
     /**

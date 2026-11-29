@@ -105,7 +105,7 @@ public final class AilmentOverlayLayer<S extends LivingEntityRenderState, M exte
      * its strength this frame, read by the layer when it draws, and outlines
      * the entity in the pulsing outline of an outlined ailment it wears; a
      * charmed mob wears the hex outline from its synced charm. Stamped after
-     * Rally's outline and before the glove's aim outline, so an ailment's
+     * Lead's outline and before the glove's aim outline, so an ailment's
      * outline stands over the red and the aim's over both.
      *
      * @param entity the entity
@@ -115,7 +115,8 @@ public final class AilmentOverlayLayer<S extends LivingEntityRenderState, M exte
         long tick = entity.level().getGameTime();
         float partialTick = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
         List<StampedAilment> worn = drawn(MobAilments.CLIENT.ailmentsOf(entity.getId(), tick), partialTick);
-        List<StampedAilment> stamped = withCharmOutline(worn, entity.hasData(GooAttachments.CHARMED));
+        List<StampedAilment> stamped = withOminousOutline(withCharmOutline(worn, entity.hasData(GooAttachments.CHARMED)),
+                entity.hasData(GooAttachments.OMINOUS));
         state.setRenderData(AILMENTS, stamped);
         outlineOf(stamped, tick + partialTick, ClientGooTypes::highlight)
                 .ifPresent(color -> state.outlineColor = color);
@@ -154,6 +155,22 @@ public final class AilmentOverlayLayer<S extends LivingEntityRenderState, M exte
         }
         return Stream.concat(worn.stream().filter(ailment -> ailment.kind() != AilmentKind.HEX),
                 Stream.of(new StampedAilment(AilmentKind.HEX, FULL_STRENGTH))).toList();
+    }
+
+    /**
+     * The ailments a frame draws once the omen is counted: an ominous mob wears the pale ominous outline whole for
+     * good, beside what else it wears.
+     * ominous-turns-nearby-mobs-ominous-for-better-loot
+     *
+     * @param worn    the ailments the entity wears
+     * @param ominous whether the entity is ominous
+     * @return the ailments to draw
+     */
+    static List<StampedAilment> withOminousOutline(List<StampedAilment> worn, boolean ominous) {
+        if (!ominous) {
+            return worn;
+        }
+        return Stream.concat(worn.stream(), Stream.of(new StampedAilment(AilmentKind.OMINOUS, FULL_STRENGTH))).toList();
     }
 
     /**
@@ -233,6 +250,31 @@ public final class AilmentOverlayLayer<S extends LivingEntityRenderState, M exte
         }
     }
 
+    /**
+     * Draws the overlay of each ailment the entity wears over one posed part drawn apart from the model, such as the
+     * cut arm a goo glove draws in the arm's place, so that part wears what the rest of the body wears.
+     *
+     * @param collector   the node collector
+     * @param part        the posed part
+     * @param root        the root of the model the part belongs to, which gives the skin's size
+     * @param poseStack   the pose stack, at the part
+     * @param lightCoords the packed light
+     * @param state       the entity's render state, carrying its stamped ailments
+     */
+    public static void submitPartOverlays(SubmitNodeCollector collector, ModelPart part, ModelPart root,
+                                          PoseStack poseStack, int lightCoords, LivingEntityRenderState state) {
+        if (state.isInvisible) {
+            return;
+        }
+        for (StampedAilment ailment : state.getRenderDataOrDefault(AILMENTS, List.<StampedAilment>of())) {
+            if (ailment.kind().drawsOverlay()) {
+                collector.order(OVERLAY_ORDER).submitModelPart(part, poseStack, GooRenderTypes.GOO_AILMENT_OVERLAY_TYPE,
+                        lightCoords, patternCoords(ailment.kind().pattern(), root), null,
+                        overlayColor(ailment.kind(), ailment.strength()), NO_OUTLINE);
+            }
+        }
+    }
+
     @SuppressWarnings("unchecked")
     private void submitShellOverlay(SubmitNodeCollector collector, EntityModel<?> shown, S state,
                                     PoseStack poseStack, int lightCoords, StampedAilment ailment) {
@@ -243,7 +285,6 @@ public final class AilmentOverlayLayer<S extends LivingEntityRenderState, M exte
                                PoseStack poseStack, int lightCoords, StampedAilment ailment) {
         collector.order(OVERLAY_ORDER).submitModel(model, state, poseStack, GooRenderTypes.GOO_AILMENT_OVERLAY_TYPE,
                 lightCoords, patternCoords(ailment.kind().pattern(), model.root()),
-                overlayColor(ailment.kind(), ailment.strength()), null,
-                NO_OUTLINE, null);
+                overlayColor(ailment.kind(), ailment.strength()), null, NO_OUTLINE);
     }
 }

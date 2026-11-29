@@ -1,55 +1,49 @@
 package com.mercuriusxeno.goo.ability.program;
 
-import com.mercuriusxeno.goo.Goo;
-import com.mercuriusxeno.goo.ability.petrify.BlockExposures;
-import com.mercuriusxeno.goo.network.HoldMarks;
+import com.mercuriusxeno.goo.block.ability.VolumeCellBlock;
+import com.mercuriusxeno.goo.throwing.ConeShape;
 import com.mercuriusxeno.goo.throwing.StreamCone;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
-import net.minecraft.tags.TagKey;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 /**
- * Void Vacuum's block step, run each held tick of the stream: every slime
- * residual cell inside the cone, goop or slick, breaks whole with its drops,
- * so goop gives back every layer's weird goo and slick its film's kinetic goo;
- * the step converts nothing itself. The cone is the whole volume within the
- * reach and the cone's angle of the look, not the stream's sampled rays, so a
- * held aim takes every residual in front of it; a cell needs a clear line
- * from the eye that only other residuals cross. The break runs as a wave: a
- * cell breaks once the hold is as many ticks old as its distance from the eye
- * sets, nearest first. Before it breaks, a cell decays away through the
- * mingle noise over the wave's last ticks before its own, so the decay fits
- * inside the wave; a cell the wave never reached keeps standing.
+ * Void Vacuum's block step, run each held tick of the stream: every world goo
+ * cell inside the cone, any goo laid on the volume cell, counts the held
+ * ticks the cone reaches it and loses one layer each time its count reaches
+ * the ticks its distance sets, the near value beside the eye rising evenly
+ * to the far value at the reach's far end, floored; each layer drops the goo
+ * it is worth, so a cell drained to air gives back what breaking it whole
+ * gives. No break lines draw. The cone is the whole volume within the reach
+ * and the cone's angle of the look, not the stream's sampled rays, so a held
+ * aim takes every residual in front of it; a cell needs a clear line from
+ * the eye that only other residuals cross. Releasing, or turning the cone off
+ * a cell, leaves it at the layers it has left, and its count is kept for the
+ * memory's ticks after the last tick the cone counted on it.
  * vacuum-is-voids-held-cone-that-breaks-residuals-in-a-wave
- * vacuumed-residuals-decay-through-mingle-noise-before-breaking
+ * vacuum-breaks-a-cell-the-tick-the-wave-reaches-it
  *
- * @param ticksPerBlock the hold ticks the wave takes to cross one block, so the reach's far end breaks this many
- *                      ticks a block in
- * @param decayTicks    the hold ticks a residual decays over before it breaks
+ * @param nearLayerTicks   the ticks a layer takes at the eye
+ * @param farLayerTicks    the ticks a layer takes at the reach's far end
+ * @param countMemoryTicks the ticks a cell keeps its count after the cone last counted on it
  */
-public record VacuumStep(double ticksPerBlock, int decayTicks) implements TakesNoEntity {
+public record VacuumStep(int nearLayerTicks, int farLayerTicks, int countMemoryTicks) implements TakesNoEntity {
 
-    /** The blocks Vacuum takes, goop and slick, so a later residual joins by data. */
-    public static final TagKey<Block> SLIME_RESIDUALS =
-            TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(Goo.MODID, "slime_residuals"));
     private static final String NAME = "vacuum";
-    private static final String FIELD_TICKS_PER_BLOCK = "ticks_per_block";
-    private static final String FIELD_DECAY_TICKS = "decay_ticks";
+    private static final String FIELD_NEAR_LAYER_TICKS = "near_layer_ticks";
+    private static final String FIELD_FAR_LAYER_TICKS = "far_layer_ticks";
+    private static final String FIELD_COUNT_MEMORY_TICKS = "count_memory_ticks";
+    /** The break particles a cell throws for each layer taken from it. */
+    private static final int BREAK_PARTICLES_PER_LAYER = 3;
     /** The pitch a residual taken at the eye slurps at. */
     private static final double SLURP_LOW_PITCH = 0.8;
     /** The pitch a residual taken at the reach's far end slurps at. */
@@ -61,8 +55,10 @@ public record VacuumStep(double ticksPerBlock, int decayTicks) implements TakesN
      * Codec for the step's params.
      */
     public static final MapCodec<VacuumStep> CODEC = RecordCodecBuilder.mapCodec(inst -> inst.group(
-            Codec.doubleRange(0, Double.MAX_VALUE).fieldOf(FIELD_TICKS_PER_BLOCK).forGetter(VacuumStep::ticksPerBlock),
-            Codec.intRange(1, Integer.MAX_VALUE).fieldOf(FIELD_DECAY_TICKS).forGetter(VacuumStep::decayTicks)
+            Codec.intRange(1, Integer.MAX_VALUE).fieldOf(FIELD_NEAR_LAYER_TICKS).forGetter(VacuumStep::nearLayerTicks),
+            Codec.intRange(1, Integer.MAX_VALUE).fieldOf(FIELD_FAR_LAYER_TICKS).forGetter(VacuumStep::farLayerTicks),
+            Codec.intRange(0, Integer.MAX_VALUE).fieldOf(FIELD_COUNT_MEMORY_TICKS)
+                    .forGetter(VacuumStep::countMemoryTicks)
     ).apply(inst, VacuumStep::new));
 
     /**
@@ -78,88 +74,74 @@ public record VacuumStep(double ticksPerBlock, int decayTicks) implements TakesN
     @Override
     public boolean tick(StepContext context) {
         ChannelHost host = context.hostAs(ChannelHost.class);
-        host.channelAim().ifPresent(aim -> {
-            Vec3 eye = host.eye();
-            HoldMarks marks = host.holdMarks();
-            if (aim.reaching()) {
-                paintReached(host, aim, eye, marks);
-            }
-            decayPainted(host, eye, aim.aimPoint().distanceTo(eye), marks);
-        });
+        host.channelAim().filter(ChannelAim::reaching).ifPresent(aim -> drainReached(host, aim, host.eye()));
         return true;
     }
 
     /**
-     * Paints each residual in the cone the wave has reached, so its decay starts.
+     * Counts this tick on every residual in the cone, nearest first, and
+     * takes a layer from each whose count has reached the ticks its distance
+     * from where the player stands this tick sets, its count starting over.
+     * vacuum-breaks-a-cell-the-tick-the-wave-reaches-it
      *
-     * @param host  the channel host
-     * @param aim   the hold's aim this tick
-     * @param eye   the channeling player's eye
-     * @param marks the hold's marks
+     * @param host the channel host
+     * @param aim  the hold's aim this tick
+     * @param eye  the channeling player's eye
      */
-    private void paintReached(ChannelHost host, ChannelAim aim, Vec3 eye, HoldMarks marks) {
-        List<BlockPos> reached = residualsInCone(eye, aim.aimPoint().subtract(eye), aim.coneDegrees(),
-                pos -> host.blockIn(pos, SLIME_RESIDUALS), pos -> passable(host, pos));
-        for (BlockPos cell : reached) {
-            if (aim.held() >= decayStartsOn(middleOf(cell).distanceTo(eye))) {
-                marks.paint(cell, host.stateAt(cell));
-            }
-        }
-    }
-
-    /**
-     * Decays each painted residual one tick toward nothing, the clients eating
-     * it away through the mingle noise as a melt is eaten away, and breaks it
-     * with its drops once its decay fills. A cell past nine tenths finishes
-     * alone after the hold ends; one short of it cools back and stands whole.
-     * vacuumed-residuals-decay-through-mingle-noise-before-breaking
-     *
-     * @param host  the channel host
-     * @param eye   the channeling player's eye
-     * @param reach the stream's reach, which the slurps' pitch rises along
-     * @param marks the hold's marks
-     */
-    private void decayPainted(ChannelHost host, Vec3 eye, double reach, HoldMarks marks) {
-        BlockState nothing = Blocks.AIR.defaultBlockState();
-        for (Map.Entry<BlockPos, BlockState> painted : marks.painted().entrySet()) {
-            BlockPos cell = painted.getKey();
-            BlockState residual = painted.getValue();
-            // a cleared cell is unpainted rather than stepped, so goop flowing back into it is taken too
-            if (host.stateAt(cell).getBlock() != residual.getBlock()) {
-                marks.unpaint(cell);
-                continue;
-            }
-            if (host.finishingAlone(cell)) {
-                continue;
-            }
+    private void drainReached(ChannelHost host, ChannelAim aim, Vec3 eye) {
+        double reach = aim.aimPoint().distanceTo(eye);
+        List<BlockPos> inCone = residualsInCone(eye, aim.aimPoint().subtract(eye), aim.shape(),
+                pos -> worldGoo(host.stateAt(pos)), pos -> passable(host, pos));
+        for (BlockPos cell : inCone) {
             double distance = middleOf(cell).distanceTo(eye);
-            float rate = 1f / decayTicksAt(distance);
-            float pitch = slurpPitch(distance, reach);
-            Runnable breakAway = () -> breakAway(host, cell, residual, nothing, pitch);
-            float share = host.exposeBlock(cell, nothing, rate, BlockExposures.MELTS_AWAY);
-            if (share >= 1f) {
-                breakAway.run();
-                marks.unpaint(cell);
-            } else if (share > PaintedHold.FINISHES_ALONE) {
-                host.finishBlockAlone(cell, rate, breakAway);
+            if (host.countVacuumTick(cell, countMemoryTicks) >= layerTicks(distance, reach)) {
+                host.forgetVacuumCount(cell);
+                takeLayer(host, cell, host.stateAt(cell), slurpPitch(distance, reach));
             }
         }
     }
 
     /**
-     * Breaks a decayed residual with its drops, slurps it up at its cell, and
-     * tells the clients it went to nothing, so the melt they drew over it ends.
+     * The held ticks a residual's layer takes: the near value at the eye,
+     * rising evenly with its distance to the far value at the reach's far
+     * end, floored to whole ticks.
+     * vacuum-breaks-a-cell-the-tick-the-wave-reaches-it
+     *
+     * @param distance the cell's middle's distance from the eye, in blocks
+     * @param reach    the stream's reach, in blocks
+     * @return the ticks a layer takes
      */
-    private static void breakAway(ChannelHost host, BlockPos cell, BlockState residual, BlockState nothing,
-                                  float slurpPitch) {
-        host.breakBlock(cell);
-        host.slurpAt(cell, slurpPitch);
-        host.sendTransform(cell, residual, nothing);
+    public int layerTicks(double distance, double reach) {
+        return (int) Math.floor(nearLayerTicks + (farLayerTicks - nearLayerTicks) * alongTheReach(distance, reach));
+    }
+
+    /**
+     * Takes a residual's top layer with the goo it drops, throwing three break
+     * particles for it rather than vanilla's whole burst; the tick its last
+     * layer goes, it plays its break sound and slurps it up at its cell, once,
+     * since a slurp from every cell in the cone every tick would blur into noise.
+     * vacuum-throws-three-break-particles-a-layer
+     * vacuum-sounds-a-suction-wind-and-rising-slurps
+     */
+    private static void takeLayer(ChannelHost host, BlockPos cell, BlockState residual, float slurpPitch) {
+        int layers = VolumeCellBlock.layersOf(residual);
+        host.takeLayer(cell);
+        host.scatterBreakParticles(cell, residual, BREAK_PARTICLES_PER_LAYER,
+                (double) layers / VolumeCellBlock.MAX_LAYERS);
+        if (layers <= 1) {
+            host.playBreakSound(cell, residual);
+            host.slurpAt(cell, slurpPitch);
+        }
+    }
+
+    /** How far along the reach a distance stands, 0 at the eye to 1 at the far end. */
+    private static double alongTheReach(double distance, double reach) {
+        return reach <= 0 ? 1 : Math.clamp(distance / reach, 0, 1);
     }
 
     /**
      * The pitch a taken residual slurps at: low at the eye, rising evenly
-     * along the wave to high at the reach's far end.
+     * with its distance to high at the reach's far end.
      * vacuum-sounds-a-suction-wind-and-rising-slurps
      *
      * @param distance the cell's middle's distance from the eye, in blocks
@@ -167,45 +149,7 @@ public record VacuumStep(double ticksPerBlock, int decayTicks) implements TakesN
      * @return the pitch
      */
     static float slurpPitch(double distance, double reach) {
-        double along = reach <= 0 ? 1 : Math.clamp(distance / reach, 0, 1);
-        return (float) (SLURP_LOW_PITCH + (SLURP_HIGH_PITCH - SLURP_LOW_PITCH) * along);
-    }
-
-    /**
-     * The hold tick a residual's decay starts on, so the decay ends on the
-     * tick its distance sets to break on: the decay's ticks come out of the
-     * wave's delay rather than on top of it.
-     * vacuumed-residuals-decay-through-mingle-noise-before-breaking
-     *
-     * @param distance the cell's middle's distance from the eye, in blocks
-     * @return the hold tick, no earlier than the hold's first
-     */
-    int decayStartsOn(double distance) {
-        return breaksOn(distance, ticksPerBlock) - decayTicksAt(distance) + 1;
-    }
-
-    /**
-     * The ticks a residual takes to decay: the step's decay, shortened for a
-     * cell so near the wave reaches it before a whole decay could run.
-     *
-     * @param distance the cell's middle's distance from the eye, in blocks
-     * @return the decay's ticks, at least one
-     */
-    private int decayTicksAt(double distance) {
-        return Math.max(1, Math.min(decayTicks, breaksOn(distance, ticksPerBlock)));
-    }
-
-    /**
-     * The hold tick a residual cell breaks on: its distance from the eye times
-     * the wave's ticks a block, so the wave runs from the player outward.
-     * vacuum-is-voids-held-cone-that-breaks-residuals-in-a-wave
-     *
-     * @param distance      the cell's middle's distance from the eye, in blocks
-     * @param ticksPerBlock the hold ticks the wave takes to cross one block
-     * @return the hold tick it breaks on, counting the hold's first tick as 1
-     */
-    static int breaksOn(double distance, double ticksPerBlock) {
-        return (int) Math.ceil(distance * ticksPerBlock);
+        return (float) (SLURP_LOW_PITCH + (SLURP_HIGH_PITCH - SLURP_LOW_PITCH) * alongTheReach(distance, reach));
     }
 
     /**
@@ -213,14 +157,16 @@ public record VacuumStep(double ticksPerBlock, int decayTicks) implements TakesN
      * stands within the reach and the cone's angle of the look, and whose line
      * from the eye crosses only passable cells or other residuals.
      *
-     * @param eye         the cone's apex
-     * @param look        the cone's axis, as long as the reach
-     * @param coneDegrees the cone's apex angle in degrees
-     * @param residual    whether a cell holds a slime residual
-     * @param passable    whether a line passes through a cell holding no residual
+     * decision cone-style-abilities-are-reviewed-for-consistency
+     *
+     * @param eye      the cone's apex
+     * @param look     the cone's axis, as long as the reach
+     * @param shape    the cone's widths across and up and down
+     * @param residual whether a cell holds a slime residual
+     * @param passable whether a line passes through a cell holding no residual
      * @return the reached cells, nearest the eye first
      */
-    static List<BlockPos> residualsInCone(Vec3 eye, Vec3 look, double coneDegrees, Predicate<BlockPos> residual,
+    static List<BlockPos> residualsInCone(Vec3 eye, Vec3 look, ConeShape shape, Predicate<BlockPos> residual,
                                           Predicate<BlockPos> passable) {
         double range = look.length();
         int reach = (int) Math.ceil(range);
@@ -228,7 +174,7 @@ public record VacuumStep(double ticksPerBlock, int decayTicks) implements TakesN
         List<BlockPos> reached = new ArrayList<>();
         for (BlockPos pos : BlockPos.betweenClosed(center.offset(-reach, -reach, -reach),
                 center.offset(reach, reach, reach))) {
-            if (residual.test(pos) && StreamCone.contains(eye, look, range, coneDegrees, middleOf(pos))
+            if (residual.test(pos) && StreamCone.contains(eye, look, range, shape, middleOf(pos))
                     && seenPast(eye, pos, cell -> residual.test(cell) || passable.test(cell))) {
                 reached.add(pos.immutable());
             }
@@ -252,6 +198,18 @@ public record VacuumStep(double ticksPerBlock, int decayTicks) implements TakesN
             }
         }
         return true;
+    }
+
+    /**
+     * Whether a state is a world goo Vacuum takes: any goo laid on the volume
+     * cell, so a world goo shipping later is taken the moment it registers.
+     * vacuum-is-voids-held-cone-that-breaks-residuals-in-a-wave
+     *
+     * @param state the state standing in a cell
+     * @return true for a volume cell of any goo type
+     */
+    static boolean worldGoo(BlockState state) {
+        return state.getBlock() instanceof VolumeCellBlock;
     }
 
     private static boolean passable(BlockBreakHost host, BlockPos pos) {

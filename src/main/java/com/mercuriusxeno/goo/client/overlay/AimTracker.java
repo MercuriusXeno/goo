@@ -1,6 +1,7 @@
 package com.mercuriusxeno.goo.client.overlay;
 
 import com.mercuriusxeno.goo.Goo;
+import com.mercuriusxeno.goo.ability.GloveSelection;
 import com.mercuriusxeno.goo.ability.program.GrabStep;
 import com.mercuriusxeno.goo.ability.program.Step;
 import com.mercuriusxeno.goo.ability.quantum.Gate;
@@ -9,7 +10,9 @@ import com.mercuriusxeno.goo.client.TargetResult;
 import com.mercuriusxeno.goo.client.ability.GrabFlail;
 import com.mercuriusxeno.goo.client.ability.PortalView;
 import com.mercuriusxeno.goo.client.throwing.GloveAim;
+import com.mercuriusxeno.goo.client.throwing.GloveThrowSender;
 import com.mercuriusxeno.goo.client.throwing.GloveUseTracker;
+import com.mercuriusxeno.goo.item.GooCasters;
 import com.mercuriusxeno.goo.type.GooTypeDefinition;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -29,7 +32,7 @@ import java.util.List;
 /**
  * Resolves the client's one {@link AimState} each frame and answers its
  * readers: the frame and the throw read the frame's target, the entity
- * renderer its outline, the ability block renderer whether it is aimed at
+ * renderer its outline
  * (decisions render-context-is-the-one-emitter, aim-target-follows-client-aim).
  */
 @EventBusSubscriber(modid = Goo.MODID, value = Dist.CLIENT)
@@ -44,7 +47,8 @@ public final class AimTracker {
     /**
      * Frame start: resolves the aim along the camera's ray. The frame's
      * camera update runs before this event, so the camera holds the eye
-     * height it eases toward a crouch, the one the frame draws.
+     * height it eases toward a crouch, the one the frame draws; a target
+     * lights only within range of the player's eye, wherever the camera stands.
      * decision aim-ray-starts-at-the-camera
      *
      * @param event the event instance
@@ -59,14 +63,23 @@ public final class AimTracker {
         }
         ResourceKey<GooTypeDefinition> selectedType = GloveAim.selectedGooType(player);
         int entityOutline = selectedType != null ? ARGB.opaque(ClientGooTypes.highlight(selectedType)) : 0;
-        Camera camera = mc.gameRenderer.getMainCamera();
-        AimTargets.AimRay ray = AimTargets.AimRay.along(camera.position(), new Vec3(camera.forwardVector()),
-                GloveAim.aimRange(player, AimState.MAX_RANGE));
+        Camera camera = mc.gameRenderer.mainCamera();
+        // diagnose-and-correct-the-indicator-disagreeing-with-the-cast: the range reads the eye the server measures
+        AimTargets.AimRay ray = AimTargets.AimRay.fromCamera(camera.position(), new Vec3(camera.forwardVector()),
+                player.getEyePosition(mc.getDeltaTracker().getGameTimeDeltaPartialTick(false)),
+                GloveAim.aimRange(player));
         List<Step> behaviors = GloveAim.selectedBehaviors(player);
         boolean grabPressed = GloveUseTracker.showsArea() && behaviors.stream().anyMatch(GrabStep.class::isInstance);
+        // knives-do-not-highlight-mobs, dart-does-not-seek-or-highlight: Knives and Dart outline no mob
         STATE.update(seed -> HELD.resolve(grabPressed, GrabFlail::grabbed,
                 () -> AimTargets.resolve(player, ray, seed, GloveAim.targetingHint(player), behaviors)),
-                entityOutline);
+                entityOutline, outlinesMobs(player));
+    }
+
+    // Whether the glove's held selection outlines the mob its aim rests on.
+    private static boolean outlinesMobs(Player player) {
+        GloveSelection selection = GooCasters.heldSelection(player);
+        return selection == null || AimState.mobsOutlineFor(GloveThrowSender.selectedDelivery(selection.abilityId()));
     }
 
     /**
@@ -137,8 +150,11 @@ public final class AimTracker {
      * @param state  its render state
      */
     public static void modifyEntityRenderState(Entity entity, EntityRenderState state) {
-        int color = outlineIn(STATE.outlineFor(entity), PortalView.extractingView(), PortalView.extractingGate(),
-                STATE.target().passage());
+        // sweeping-grab-locks-every-item-the-highlight-passes: a locked item the aim left draws in the main frame
+        TargetResult.@Nullable Passage passage = entity == STATE.aimedMob() ? STATE.target().passage() : null;
+        int color = outlineIn(STATE.outlineFor(entity, GrabFlail::grabbed),
+                PortalView.extractingView(),
+                PortalView.extractingGate(), passage);
         if (color != 0) {
             state.outlineColor = color;
         }

@@ -3,6 +3,8 @@ package com.mercuriusxeno.goo.client.radial;
 import com.mercuriusxeno.goo.Goo;
 import com.mercuriusxeno.goo.ability.AbilityBadge;
 import com.mercuriusxeno.goo.ability.held.HeldEffects;
+import com.mercuriusxeno.goo.client.ClientDimension;
+import com.mercuriusxeno.goo.client.hud.MixedNumberLabel;
 import com.mercuriusxeno.goo.client.network.AbilitySyncHandler.ClientAbility;
 import com.mercuriusxeno.goo.client.network.OfferedAbility;
 import com.mercuriusxeno.goo.client.network.StandingUpkeep;
@@ -18,6 +20,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import org.joml.Matrix3x2fStack;
 import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
@@ -103,23 +106,12 @@ final class RadialWheelRenderer {
     private static final int SLASH_THICKNESS = 2;
     private static final int HALF = 2;
     /**
-     * How many pixels of the prism badge's bottom-left corner its partner
-     * covers each way, so the two read as a fanned pair and each stays hoverable.
-     * decision prism-badge-sits-behind-and-above-barely-overlapping
-     */
-    private static final int PRISM_BADGE_OVERLAP = 2;
-    /** How far right of, and above, its partner the prism badge fans. */
-    private static final int PRISM_BADGE_FAN = BADGE_SIZE - PRISM_BADGE_OVERLAP;
-    /** How wide a cluster wearing the prism badge stands, the fan reaching past the own badge. */
-    private static final int PRISM_CLUSTER_WIDTH = CLUSTER_WIDTH + PRISM_BADGE_FAN;
-    /**
      * How far past the petal's outer radius a closed petal's cluster centers:
-     * the reach from the widest cluster's center to its far corner, plus a
-     * pixel, so no pixel of the icon or a badge lies inside the petal; the
-     * fanned prism badge reaches the icon slot's top and no higher.
+     * the reach from the cluster's center to its far corner, plus a pixel, so
+     * no pixel of the icon or its badge lies inside the petal.
      * decision icons-slide-in-from-behind-the-tip
      */
-    static final double ENTRY_REACH = Math.hypot(PRISM_CLUSTER_WIDTH - PRISM_CLUSTER_WIDTH / HALF,
+    static final double ENTRY_REACH = Math.hypot(CLUSTER_WIDTH - CLUSTER_WIDTH / HALF,
             ICON_SLOT_SIZE / HALF) + 1;
 
     private static final String TYPE_ICON_PREFIX = "textures/goo/type/";
@@ -156,7 +148,7 @@ final class RadialWheelRenderer {
                  List<List<OfferedAbility>> abilities, Map<ResourceKey<GooTypeDefinition>, Integer> available,
                  int centerX, int centerY, int radius, PetalLook look, float partialTick, Map<Identifier, Float> active,
                  float gameTime, ToIntFunction<List<Identifier>> reagentSets, HeldEffects standing,
-                 OptionalDouble roomExtent) {
+                 OptionalDouble roomExtent) implements PetalCanvas {
 
         /**
          * How strongly an ability's petal pulses this frame.
@@ -451,7 +443,8 @@ final class RadialWheelRenderer {
                 frame.reagentSets().applyAsInt(ability.consumes()), StandingUpkeep.on(frame.standing(), key),
                 frame.roomExtent());
         // locked-petal-stays-on-the-wheel: a locked petal takes the unaffordable petal's dimmed look
-        boolean dimmed = offered.locked() || slotLabels.dimmed();
+        // end-is-grayed-out-in-the-end-unless-you-came-by-the-ability: a grayed out petal takes it too
+        boolean dimmed = offered.refused() || slotLabels.dimmed();
         PetalPainter.paint(graphics, frame, frame.look().fluidFace(key), petal,
                 abilityPetalTint(frame, petal, offered, slotLabels));
         int[] restingTip = tipCenter(frame, petal);
@@ -462,14 +455,15 @@ final class RadialWheelRenderer {
         // icons-slide-in-from-behind-the-tip: the icon rides in while the words stay on the resting tip
         List<BadgeIcon> badges = blitAbilityIcon(graphics, frame, petal, ability,
                 dimmed ? computeOverlayTint(false, true) : COLOR_WHITE);
-        return new Words(splitNameLines(buildLabel(ability).getString()), Component.literal(slotLabels.costLabel()),
+        return new Words(splitNameLines(buildLabel(ability, ClientDimension.standingIn()).getString()), Component.literal(slotLabels.costLabel()),
                 restingTip, textColorOf(dimmed, hovered), List.of(), badges);
     }
 
     /**
      * The tint an ability petal's fill blits under: hovered while the cursor rests on it, dimmed while it is
-     * locked or its holdings afford none, pulsing while its effect is held.
+     * locked or grayed out or its holdings afford none, pulsing while its effect is held.
      * locked-petal-stays-on-the-wheel
+     * end-is-grayed-out-in-the-end-unless-you-came-by-the-ability
      * wheel-pulses-the-active-effect
      *
      * @param frame      what the frame draws from
@@ -480,7 +474,7 @@ final class RadialWheelRenderer {
      */
     static int abilityPetalTint(Frame frame, RadialWheel.PetalArc petal, OfferedAbility offered, FanSlot slotLabels) {
         boolean hovered = petal.ability() == frame.wheel().hoveredAbility();
-        boolean dimmed = offered.locked() || slotLabels.dimmed();
+        boolean dimmed = offered.refused() || slotLabels.dimmed();
         return tint(hovered, dimmed, frame.pulseOf(offered.ability().id()), frame.gameTime());
     }
 
@@ -682,7 +676,6 @@ final class RadialWheelRenderer {
      * order {@link #clusterAround} lists them, the own badge last; each is
      * cut at the petal's border so only the part under its face shows.
      * badge-marks-the-target-kind
-     * decision on-prism-reaction-wears-the-prism-badge
      * decision icons-slide-in-from-behind-the-tip
      * decision badges-halve-and-sit-up-right-and-closer
      * decision abilities-replace-the-hovered-type
@@ -696,9 +689,9 @@ final class RadialWheelRenderer {
      */
     private static List<BadgeIcon> blitAbilityIcon(GuiGraphicsExtractor graphics, Frame frame,
                                                    RadialWheel.PetalArc petal, ClientAbility ability, int color) {
-        IconCluster cluster = clusterAround(contentCenter(frame, petal), ability.badge(), ability.reactsToPrisms());
+        IconCluster cluster = clusterAround(contentCenter(frame, petal), ability.badge());
         PetalMask.Petal shape = petal.shape();
-        PetalPainter.paintSprite(graphics, frame, shape, frame.look().sprite(resolveAbilityIcon(ability)),
+        PetalPainter.paintSprite(graphics, frame, shape, frame.look().sprite(resolveAbilityIcon(ability, ClientDimension.standingIn())),
                 cluster.iconCenter(), ABILITY_ICON_SIZE, color);
         for (BadgeIcon badge : cluster.badges()) {
             ItemRect square = badge.rect();
@@ -731,36 +724,24 @@ final class RadialWheelRenderer {
     /**
      * Lays an ability's icon and badges out as one cluster centered on a
      * point: the icon on the left, the own badge {@link #ICON_MARGIN} plus
-     * {@link #BADGE_GAP} right of it beside the icon's middle, and the prism
-     * badge, where the ability carries an on_prism reaction, fanned up
-     * and right of the own badge and drawn first, so the own badge stands in
-     * front covering only the prism triangle's bottom-left corner. Nothing
+     * {@link #BADGE_GAP} right of it beside the icon's middle. Nothing
      * overlaps the icon.
      * decision abilities-replace-the-hovered-type
      * decision badges-halve-and-sit-up-right-and-closer
-     * decision on-prism-reaction-wears-the-prism-badge
-     * decision prism-badge-sits-behind-and-above-barely-overlapping
      * decision hovering-a-badge-names-its-kind
      *
-     * @param center     the point the cluster centers on
-     * @param own        the ability's own badge
-     * @param wearsPrism whether the ability carries an on_prism reaction
+     * @param center the point the cluster centers on
+     * @param own    the ability's own badge
      * @return the cluster
      */
-    static IconCluster clusterAround(int[] center, AbilityBadge own, boolean wearsPrism) {
-        int iconLeft = center[0] - (wearsPrism ? PRISM_CLUSTER_WIDTH : CLUSTER_WIDTH) / HALF;
+    static IconCluster clusterAround(int[] center, AbilityBadge own) {
+        int iconLeft = center[0] - CLUSTER_WIDTH / HALF;
         int top = center[1] - ICON_SLOT_SIZE / HALF;
         ItemRect ownSquare = new ItemRect(iconLeft + ABILITY_ICON_SIZE + ICON_MARGIN + BADGE_GAP, top + BADGE_DROP,
                 BADGE_SIZE);
         BadgeIcon ownBadge = new BadgeIcon(own, ownSquare, List.of());
         ItemRect iconSquare = new ItemRect(iconLeft, top + ICON_MARGIN, ABILITY_ICON_SIZE);
-        if (!wearsPrism) {
-            return new IconCluster(iconSquare, List.of(ownBadge));
-        }
-        ItemRect prismSquare = new ItemRect(ownSquare.left() + PRISM_BADGE_FAN, ownSquare.top() - PRISM_BADGE_FAN,
-                BADGE_SIZE);
-        return new IconCluster(iconSquare,
-                List.of(new BadgeIcon(AbilityBadge.PRISM, prismSquare, List.of(ownSquare)), ownBadge));
+        return new IconCluster(iconSquare, List.of(ownBadge));
     }
 
     /**
@@ -830,21 +811,47 @@ final class RadialWheelRenderer {
         pose.pushMatrix();
         pose.translate(line.centerX(), (float) line.top());
         pose.scale(line.scale());
-        outlinedText(graphics, font, line.text(), 0, 0, color);
+        if (line.label().holdsMixedNumber()) {
+            outlinedLabel(graphics, font, line.label(), color);
+        } else {
+            outlinedText(graphics, font, line.text(), 0, 0, color);
+        }
         pose.popMatrix();
+    }
+
+    /**
+     * Draws a line holding a mixed number centered on the pose's origin inside
+     * its dark border, each run at the origin the spacing rule laid it at.
+     * every-mixed-number-takes-the-spacing-rule
+     *
+     * @param graphics the GUI graphics extractor
+     * @param font     the font
+     * @param label    the laid line
+     * @param color    the words' color
+     */
+    private static void outlinedLabel(GuiGraphicsExtractor graphics, Font font, MixedNumberLabel label, int color) {
+        int left = -label.fullWidth() / HALF;
+        for (int dx = -OUTLINE_WIDTH; dx <= OUTLINE_WIDTH; dx++) {
+            for (int dy = -OUTLINE_WIDTH; dy <= OUTLINE_WIDTH; dy++) {
+                if (dx != 0 || dy != 0) {
+                    label.draw(graphics, font, left + dx, dy, OUTLINE_COLOR, false);
+                }
+            }
+        }
+        label.draw(graphics, font, left, 0, color, false);
     }
 
     /**
      * One line of an ability petal's words as it lands on screen.
      *
-     * @param text      the words
-     * @param centerX   the x the line centers on
-     * @param top       the line's top
-     * @param scale     the scale it draws at
-     * @param fullWidth its width at full size, its border excluded
-     * @param fullLine  the font's line height at full size
+     * @param text     the words
+     * @param label    the words laid out, a mixed number in them by the spacing rule
+     * @param centerX  the x the line centers on
+     * @param top      the line's top
+     * @param scale    the scale it draws at
+     * @param fullLine the font's line height at full size
      */
-    record PlacedLine(Component text, int centerX, double top, float scale, int fullWidth, int fullLine) {
+    record PlacedLine(Component text, MixedNumberLabel label, int centerX, double top, float scale, int fullLine) {
 
         /**
          * The screen box the line and its border cover.
@@ -852,7 +859,7 @@ final class RadialWheelRenderer {
          * @return left, top, right and bottom
          */
         double[] box() {
-            double halfWidth = (fullWidth / (double) HALF + OUTLINE_WIDTH) * scale;
+            double halfWidth = (label.fullWidth() / (double) HALF + OUTLINE_WIDTH) * scale;
             double border = OUTLINE_WIDTH * scale;
             return new double[]{centerX - halfWidth, top - border, centerX + halfWidth, top + fullLine * scale + border};
         }
@@ -869,7 +876,7 @@ final class RadialWheelRenderer {
      * @param name       the name's lines
      * @param cost       the cost, or null for none
      * @param restingTip the point the icon's cluster rests on
-     * @param widthOf    each line's width at full size
+     * @param widthOf    each run's width at full size
      * @param lineHeight the font's line height at full size
      * @return the lines, the name's from the top, then the cost's
      */
@@ -879,14 +886,26 @@ final class RadialWheelRenderer {
         double nameLine = lineHeight * (double) NAME_SCALE;
         double top = restingTip[1] - ICON_SLOT_SIZE / HALF - LABEL_GAP - name.size() * nameLine;
         for (Component line : name) {
-            lines.add(new PlacedLine(line, restingTip[0], top, NAME_SCALE, widthOf.applyAsInt(line), lineHeight));
+            lines.add(new PlacedLine(line, layLine(line, widthOf), restingTip[0], top, NAME_SCALE, lineHeight));
             top += nameLine;
         }
         if (cost != null) {
-            lines.add(new PlacedLine(cost, restingTip[0], restingTip[1] + ICON_SLOT_SIZE / HALF,
-                    DETAIL_SCALE, widthOf.applyAsInt(cost), lineHeight));
+            lines.add(new PlacedLine(cost, layLine(cost, widthOf), restingTip[0],
+                    restingTip[1] + ICON_SLOT_SIZE / HALF, DETAIL_SCALE, lineHeight));
         }
         return lines;
+    }
+
+    /**
+     * Lays a line of a petal's words out, a mixed number in it by the spacing rule.
+     * every-mixed-number-takes-the-spacing-rule
+     *
+     * @param line    the words
+     * @param widthOf each run's width at full size
+     * @return the laid line
+     */
+    private static MixedNumberLabel layLine(Component line, ToIntFunction<Component> widthOf) {
+        return MixedNumberLabel.lay(line.getString(), run -> widthOf.applyAsInt(Component.literal(run)));
     }
 
     /**
@@ -1127,24 +1146,28 @@ final class RadialWheelRenderer {
     }
 
     /**
-     * The petal's name label: the bare name, the badge marking the target kind.
+     * The petal's name label: the bare name the ability shows where the player stands, the badge marking the target
+     * kind.
      * badge-marks-the-target-kind
+     * lunar-reads-as-terran-while-you-are-on-the-moon
      *
-     * @param ability the synced ability
+     * @param ability    the synced ability
+     * @param standingIn the dimension the player stands in
      * @return the ability's translatable name
      */
-    static Component buildLabel(ClientAbility ability) {
-        return Component.translatable(ability.displayName());
+    static Component buildLabel(ClientAbility ability, ResourceKey<Level> standingIn) {
+        return Component.translatable(ability.shownIn(standingIn).displayName());
     }
 
     /**
      * Resolves the icon texture for an ability. Uses the explicit override
      * if provided, otherwise falls back to convention path.
      *
-     * @param ability the client ability descriptor
+     * @param ability    the client ability descriptor
+     * @param standingIn the dimension the player stands in, whose face the ability shows
      * @return the icon texture identifier
      */
-    static Identifier resolveAbilityIcon(ClientAbility ability) {
-        return ability.iconTexture();
+    static Identifier resolveAbilityIcon(ClientAbility ability, ResourceKey<Level> standingIn) {
+        return ability.shownIn(standingIn).icon();
     }
 }

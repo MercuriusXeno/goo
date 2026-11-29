@@ -1,76 +1,108 @@
 package com.mercuriusxeno.goo.client.ability;
 
-import net.minecraft.util.RandomSource;
-import net.minecraft.world.phys.Vec3;
+import com.mercuriusxeno.goo.ability.AbilityJson;
+import com.mercuriusxeno.goo.ability.program.LeechGooStep;
+import com.mercuriusxeno.goo.network.LeechPayload;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Covers Lifetap's splash count and Drain's trickle and burst: the trickle
- * sets off evenly from close around the drained mob's chest, a tight stream
- * (decision drain-casts-a-filled-tornadic-miasma-vortex-along-the-look).
+ * Covers the wisps a mob in Leech goo sheds and the drained-life burst every
+ * leech by Drain or Leech goo plays, read from its schedule.
  */
 class LeechWispsTest {
 
+    /**
+     * A living thing sheds a hex wisp while it stands in Leech goo each time
+     * the shed interval hex_leech.json ships comes due on its tick count.
+     * hex-wisps-drift-off-mobs-standing-in-leech-goo
+     */
     @Nested
-    class Splashes {
+    class Shed {
+
+        private static final int INTERVAL = LeechGooStep.in(AbilityJson.decode("hex_leech").behaviors())
+                .orElseThrow().wispShedTicks();
+        /** A tick count the interval comes due on, a few intervals into the thing's life. */
+        private static final int DUE_TICK = 3 * INTERVAL;
 
         @Test
-        void eachPointHealedSplashesOnce() {
-            assertEquals(3, LeechWisps.splashesFor(3.2f));
+        void aMobInTheGooShedsOnADueTick() {
+            assertTrue(LeechWisps.sheds(true, DUE_TICK, INTERVAL));
         }
 
         @Test
-        void aSliverOfHealingStillSplashes() {
-            assertEquals(1, LeechWisps.splashesFor(0.2f));
+        void theSameMobShedsNoneOnATickBetween() {
+            assertFalse(LeechWisps.sheds(true, DUE_TICK + 1, INTERVAL));
         }
 
         @Test
-        void aHugeHealSplashesUpToTheCap() {
-            assertEquals(LeechWisps.MOST_SPLASHES, LeechWisps.splashesFor(40f));
+        void aMobOutsideTheGooShedsNoneOnADueTick() {
+            assertFalse(LeechWisps.sheds(false, DUE_TICK, INTERVAL));
         }
     }
 
+    /**
+     * Every leech, Drain's or Leech goo's, bursts one fixed set of wisps at
+     * once that lingers half a second and sets off home a tick or so apart.
+     * drained-mobs-show-stream-burst-and-tether
+     * drained-life-arcs-home-speeding-up
+     */
     @Nested
-    class Trickle {
+    class Burst {
 
-        /** The wisps a trickle launched before Drain's stream thickened. */
-        private static final int FORMER_TRICKLE = 5;
-        private static final int DRAWS = 2000;
+        /** A burst's few orbs, three or four. */
+        private static final int FEWEST_ORBS = 3;
+        private static final int MOST_ORBS = 4;
+        /** Half a second, the least a wisp lingers before it sets off home. */
+        private static final int SHORTEST_HOVER = 10;
+        /** The most a wisp lingers before it sets off home. */
+        private static final int LONGEST_HOVER = 14;
+        private static final float[] HEALS = {0.5f, 3f, 40f};
+        private static final boolean[] SOURCES = {false, true};
 
-        @Test
-        void aStrikeStreamsMoreWispsThanBefore() {
-            assertTrue(LeechWisps.WISPS_PER_TRICKLE > FORMER_TRICKLE);
+        private List<LeechWisps.BurstWisp> burstOf(float healed, boolean splash) {
+            return LeechWisps.burstOf(new LeechPayload(1, 2, healed, splash));
         }
 
         @Test
-        void aStrikeBurstsWispsOnTheVictim() {
-            assertTrue(LeechWisps.WISPS_PER_BURST > 0);
-        }
-
-        @Test
-        void aTrickleSetsOffEvenlyAcrossTheStrike() {
-            int previous = -1;
-            for (int wisp = 0; wisp < LeechWisps.WISPS_PER_TRICKLE; wisp++) {
-                int delay = LeechWisps.streamDelay(wisp);
-                assertTrue(delay >= previous && delay - previous <= 1, "wisp " + wisp + " at " + delay);
-                assertTrue(delay < LeechWisps.TRICKLE_SPREAD, "wisp " + wisp + " at " + delay);
-                previous = delay;
+        void everyLeechBurstsOneCountAllOnItsArrivalTick() {
+            Set<Integer> counts = new HashSet<>();
+            for (boolean splash : SOURCES) {
+                for (float healed : HEALS) {
+                    List<LeechWisps.BurstWisp> burst = burstOf(healed, splash);
+                    counts.add(burst.size());
+                    for (LeechWisps.BurstWisp wisp : burst) {
+                        assertEquals(0, wisp.spawnDelay(), "splash " + splash + " healed " + healed);
+                    }
+                }
             }
-            assertEquals(LeechWisps.TRICKLE_SPREAD - 1, previous);
+            assertEquals(1, counts.size(), counts::toString);
+            int count = counts.iterator().next();
+            assertTrue(count >= FEWEST_ORBS && count <= MOST_ORBS, counts::toString);
         }
 
         @Test
-        void aTrickleLeavesCloseAroundTheChest() {
-            Vec3 chest = new Vec3(3, 70.2, -8);
-            RandomSource random = RandomSource.create(11L);
-            for (int draw = 0; draw < DRAWS; draw++) {
-                Vec3 at = LeechWisps.streamStart(chest, random);
-                assertTrue(at.distanceTo(chest) <= LeechWisps.STREAM_SPREAD, at::toString);
+        void everyWispLingersHalfASecondBeforeItSetsOff() {
+            for (LeechWisps.BurstWisp wisp : burstOf(3f, false)) {
+                assertTrue(wisp.hoverTicks() >= SHORTEST_HOVER && wisp.hoverTicks() <= LONGEST_HOVER,
+                        wisp::toString);
             }
+        }
+
+        @Test
+        void theWispsSetOffOverMoreThanOneTick() {
+            Set<Integer> setOffs = new HashSet<>();
+            for (LeechWisps.BurstWisp wisp : burstOf(3f, false)) {
+                setOffs.add(wisp.scatterTicks() + wisp.hoverTicks());
+            }
+            assertTrue(setOffs.size() >= 2, setOffs::toString);
         }
     }
 }

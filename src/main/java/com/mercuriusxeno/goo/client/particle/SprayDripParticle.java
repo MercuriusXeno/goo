@@ -1,5 +1,6 @@
 package com.mercuriusxeno.goo.client.particle;
 
+import com.mercuriusxeno.goo.block.ability.FluidFooting;
 import com.mercuriusxeno.goo.client.GooRenderUtil;
 import com.mercuriusxeno.goo.client.GooSubmitter;
 import com.mercuriusxeno.goo.network.DripFlights;
@@ -13,6 +14,7 @@ import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.client.particle.SpriteSet;
 import net.minecraft.client.renderer.state.level.QuadParticleRenderState;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ColorParticleOption;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.util.ARGB;
@@ -24,7 +26,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.Optional;
 
 /**
- * A Goop or Slick spray drip: the mod's blocky goo drip, the trail-drip's
+ * A Goop, Slick or Molten spray drip: the mod's blocky goo drip, the trail-drip's
  * sprite in the ability's colors, thrown from the spray's source near and
  * above the glove on the arc its server drip flies, splatting where it
  * strikes as the trail-drip does and gone.
@@ -49,6 +51,8 @@ public final class SprayDripParticle extends SingleQuadParticle {
 
     private final GooRenderUtil.UvRect uv;
     private final int rgb;
+    /** The fluid sources the drip splats on the surface of, as its server drip strikes them there. */
+    private final FluidFooting footing;
     private Source source;
     private DripArc.LivingNear living = DripArc.NO_LIVING;
     private boolean thrown;
@@ -68,8 +72,10 @@ public final class SprayDripParticle extends SingleQuadParticle {
         Vec3 at(float partialTick);
     }
 
-    private SprayDripParticle(ClientLevel level, Vec3 apex, TextureAtlasSprite sprite, SprayDrip drip) {
+    private SprayDripParticle(ClientLevel level, Vec3 apex, TextureAtlasSprite sprite, SprayDrip drip,
+                              FluidFooting footing) {
         super(level, apex.x, apex.y, apex.z, sprite);
+        this.footing = footing;
         this.uv = GooSubmitter.spriteUv(sprite);
         this.rgb = drip.rgb();
         this.source = partialTick -> apex;
@@ -112,7 +118,8 @@ public final class SprayDripParticle extends SingleQuadParticle {
         this.zo = this.z;
         this.age++;
         SprayDrip.Step step = drip.step(new Vec3(this.x, this.y, this.z), new Vec3(this.xd, this.yd, this.zd),
-                CoatRay.clipping(this.level), living, DripFlights.airspaceOf(this.level));
+                new DripArc.Flight(CoatRay.clippingFor(this.level, footing), living,
+                        DripFlights.airspaceOf(this.level), DripArc.gravityIn(this.level.dimension())));
         this.setPos(step.position().x, step.position().y, step.position().z);
         this.xd = step.velocity().x;
         this.yd = step.velocity().y;
@@ -121,8 +128,10 @@ public final class SprayDripParticle extends SingleQuadParticle {
             this.remove();
         } else if (step.splats()) {
             this.remove();
+            // the land splat reads the struck face's normal from its velocity; none lies on a top
+            Vec3 normal = step.face().map(Direction::getUnitVec3).orElse(Vec3.ZERO);
             this.level.addParticle(ColorParticleOption.create(GooParticles.TRAIL_DRIP_LAND.get(),
-                    this.rCol, this.gCol, this.bCol), this.x, this.y, this.z, 0.0, 0.0, 0.0);
+                    this.rCol, this.gCol, this.bCol), this.x, this.y, this.z, normal.x, normal.y, normal.z);
         }
     }
 
@@ -136,7 +145,8 @@ public final class SprayDripParticle extends SingleQuadParticle {
      */
     private void throwFromTheSource() {
         Vec3 from = source.at(0f);
-        DripArc.Step aTickOn = DripArc.step(from, drip.velocity(), OPEN_AIR, ANYWHERE);
+        DripArc.Step aTickOn = DripArc.step(from, drip.velocity(), new DripArc.Flight(OPEN_AIR, DripArc.NO_LIVING,
+                ANYWHERE, DripArc.gravityIn(this.level.dimension())));
         Vec3 at = from.lerp(aTickOn.position(), lead);
         Vec3 velocity = drip.velocity().lerp(aTickOn.velocity(), lead);
         this.setPos(at.x, at.y, at.z);
@@ -200,6 +210,7 @@ public final class SprayDripParticle extends SingleQuadParticle {
 
         private final SpriteSet sprites;
         private final BlendPalette palette;
+        private final FluidFooting footing;
 
         /**
          * Creates a provider over the trail-drip sprite in an ability's palette.
@@ -208,8 +219,23 @@ public final class SprayDripParticle extends SingleQuadParticle {
          * @param palette the colors its drips blend between
          */
         public Provider(SpriteSet sprites, BlendPalette palette) {
+            this(sprites, palette, FluidFooting.NONE);
+        }
+
+        /**
+         * Creates a provider over the trail-drip sprite in an ability's palette,
+         * its drips splatting on the surface of the fluid sources the ability's goo lies on.
+         * molten-is-a-goopy-spray-that-turns-stone-below-it-to-lava
+         * rime-drips-stop-at-a-water-or-lava-surface
+         *
+         * @param sprites the sprite set from the spray drip's definition
+         * @param palette the colors its drips blend between
+         * @param footing the fluid sources its drips splat on
+         */
+        public Provider(SpriteSet sprites, BlendPalette palette, FluidFooting footing) {
             this.sprites = sprites;
             this.palette = palette;
+            this.footing = footing;
         }
 
         @Override
@@ -217,7 +243,7 @@ public final class SprayDripParticle extends SingleQuadParticle {
                                                           double y, double z, double xSpeed, double ySpeed,
                                                           double zSpeed, RandomSource random) {
             return new SprayDripParticle(level, new Vec3(x, y, z), sprites.get(0, 1),
-                    SprayDrip.launch(new Vec3(xSpeed, ySpeed, zSpeed), palette, random));
+                    SprayDrip.launch(new Vec3(xSpeed, ySpeed, zSpeed), palette, random), footing);
         }
     }
 }

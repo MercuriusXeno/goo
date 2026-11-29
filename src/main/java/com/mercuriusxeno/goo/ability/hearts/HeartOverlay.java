@@ -196,7 +196,7 @@ public record HeartOverlay(HeartKind kind, List<Integer> shields, long expiresAt
 
     private static List<Integer> laidShields(HeartKind laidKind, float health, float maxHealth) {
         if (!laidKind.laysShields()) {
-            // hud-draws-the-leftmost-heart-as-ancient: Ancient marks the bar and shields nothing
+            // undying-spends-dire-to-survive-a-killing-blow: Undying marks the bar and shields nothing
             return List.of();
         }
         return laidKind.fillsMissing() ? firstMissingFilled(health, maxHealth) : firstPresentFilled(health);

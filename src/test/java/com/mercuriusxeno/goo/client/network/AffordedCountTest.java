@@ -70,7 +70,7 @@ class AffordedCountTest {
         }
     }
 
-    /** A stream or brew petal reads its cost a second then its whole seconds. */
+    /** A stream or durative petal reads its cost a second then its whole seconds. */
     @Nested
     class Seconds {
 
@@ -85,9 +85,9 @@ class AffordedCountTest {
         }
 
         @Test
-        void brewPayingOneATickReadsTwelveSeconds() {
-            ClientAbility brew = ability(0, Delivery.of(DeliveryKind.SELF), AbilityBadge.DURATIVE, List.of(), 1);
-            assertEquals("20/s | 12s", brew.petalLabel(250, NO_REAGENTS));
+        void durativePayingOneATickReadsTwelveSeconds() {
+            ClientAbility durative = ability(0, Delivery.of(DeliveryKind.SELF), AbilityBadge.DURATIVE, List.of(), 1);
+            assertEquals("20/s | 12s", durative.petalLabel(250, NO_REAGENTS));
         }
     }
 
@@ -104,10 +104,10 @@ class AffordedCountTest {
         }
 
         @Test
-        void brewCountsReadInTheirLargestUnit() {
-            ClientAbility brew = ability(0, Delivery.of(DeliveryKind.SELF), AbilityBadge.DURATIVE, List.of(), 1);
-            assertEquals("1.5m", AffordedCount.reckon(brew, 1800, NO_REAGENTS).orElseThrow().label());
-            assertEquals("12s", AffordedCount.reckon(brew, 250, NO_REAGENTS).orElseThrow().label());
+        void durativeCountsReadInTheirLargestUnit() {
+            ClientAbility durative = ability(0, Delivery.of(DeliveryKind.SELF), AbilityBadge.DURATIVE, List.of(), 1);
+            assertEquals("1.5m", AffordedCount.reckon(durative, 1800, NO_REAGENTS).orElseThrow().label());
+            assertEquals("12s", AffordedCount.reckon(durative, 250, NO_REAGENTS).orElseThrow().label());
         }
     }
 
@@ -115,8 +115,7 @@ class AffordedCountTest {
     @Nested
     class StandingUpkeepNetted {
 
-        private static final StandingUpkeep FIFTY = new StandingUpkeep(50, false);
-        private static final StandingUpkeep FIFTY_EXTENDED = new StandingUpkeep(25, true);
+        private static final StandingUpkeep FIFTY = new StandingUpkeep(50);
 
         private static String count(ClientAbility ability, int holdings, StandingUpkeep standing) {
             return AffordedCount.reckon(ability, holdings, NO_REAGENTS, standing).orElseThrow().label();
@@ -127,15 +126,13 @@ class AffordedCountTest {
             ClientAbility flames = stream(THOUSAND, Delivery.DEFAULT_TICKS_PER_CHARGE);
             assertEquals("1K/s | 12s", flames.petalLabel(12_500, NO_REAGENTS, StandingUpkeep.NONE));
             assertEquals("1K/s | 6s", flames.petalLabel(12_500, NO_REAGENTS, FIFTY));
-            assertEquals("1K/s | 8s", flames.petalLabel(12_500, NO_REAGENTS, FIFTY_EXTENDED));
         }
 
         @Test
-        void brewSubtractsTheStandingUpkeepAndHalvesItsOwnUnderAnExtend() {
-            ClientAbility brew = ability(0, Delivery.of(DeliveryKind.SELF), AbilityBadge.DURATIVE, List.of(), 2);
-            assertEquals("6s", count(brew, 250, StandingUpkeep.NONE));
-            assertEquals("3s", count(brew, 250, new StandingUpkeep(2, false)));
-            assertEquals("6s", count(brew, 250, new StandingUpkeep(1, true)));
+        void durativeSubtractsTheStandingUpkeep() {
+            ClientAbility durative = ability(0, Delivery.of(DeliveryKind.SELF), AbilityBadge.DURATIVE, List.of(), 2);
+            assertEquals("6s", count(durative, 250, StandingUpkeep.NONE));
+            assertEquals("3s", count(durative, 250, new StandingUpkeep(2)));
         }
 
         @Test
@@ -144,15 +141,15 @@ class AffordedCountTest {
         }
     }
 
-    /** A brew standing on the glove counts its time left, its own upkeep counted once (decision active-brew-counts-its-time-left). */
+    /** A durative standing on the glove counts its time left, its own upkeep counted once (decision active-brew-counts-its-time-left). */
     @Nested
-    class ActiveBrew {
+    class ActiveDurative {
 
         private static final long STARTED = 100L;
-        private final ClientAbility brew = ability(0, Delivery.of(DeliveryKind.SELF), AbilityBadge.DURATIVE, List.of(), 1);
+        private final ClientAbility durative = ability(0, Delivery.of(DeliveryKind.SELF), AbilityBadge.DURATIVE, List.of(), 1);
 
-        private HeldEffects.Held standingBrew() {
-            return new HeldEffects.Held(brew.id(), GooTypes.BLAZE, 1, Set.of(), STARTED);
+        private HeldEffects.Held standingDurative() {
+            return new HeldEffects.Held(durative.id(), GooTypes.BLAZE, 1, Set.of(), STARTED);
         }
 
         private static HeldEffects holding(HeldEffects.Held... held) {
@@ -164,21 +161,21 @@ class AffordedCountTest {
         }
 
         @Test
-        void standingBrewCountsItsUpkeepOnce() {
-            StandingUpkeep standing = StandingUpkeep.on(holding(standingBrew()), GooTypes.BLAZE);
-            AffordedCount count = AffordedCount.reckon(brew, 250, NO_REAGENTS, standing).orElseThrow();
+        void standingDurativeCountsItsUpkeepOnce() {
+            StandingUpkeep standing = StandingUpkeep.on(holding(standingDurative()), GooTypes.BLAZE);
+            AffordedCount count = AffordedCount.reckon(durative, 250, NO_REAGENTS, standing).orElseThrow();
 
             assertEquals("12s", count.label());
             assertFalse(count.affordsNone());
         }
 
         @Test
-        void standingBrewBesideASecondEffectSharesTheGoo() {
+        void standingDurativeBesideASecondEffectSharesTheGoo() {
             HeldEffects.Held second = new HeldEffects.Held(Identifier.fromNamespaceAndPath(Goo.MODID, "other"),
                     GooTypes.BLAZE, 1, Set.of(), STARTED);
-            StandingUpkeep standing = StandingUpkeep.on(holding(standingBrew(), second), GooTypes.BLAZE);
+            StandingUpkeep standing = StandingUpkeep.on(holding(standingDurative(), second), GooTypes.BLAZE);
 
-            assertEquals("6s", AffordedCount.reckon(brew, 250, NO_REAGENTS, standing).orElseThrow().label());
+            assertEquals("6s", AffordedCount.reckon(durative, 250, NO_REAGENTS, standing).orElseThrow().label());
         }
     }
 
@@ -187,14 +184,14 @@ class AffordedCountTest {
     class Dynamic {
 
         private static final List<String> DYNAMIC_ABILITIES = List.of("ender_blink",
-                "unstable_blast", "rock_spire", "yore_age");
+                "unstable_blast", "rock_build");
 
         @Test
         void zeroCostPetalReadsItsFormula() {
             ClientAbility blink = new ClientAbility(Identifier.fromNamespaceAndPath(Goo.MODID, "blink"),
                     "ability.goo.blink", "", 0, List.of(), List.of(), 0, Delivery.of(DeliveryKind.SELF),
                     AbilityBadge.SELF, List.of(), AbilityArea.NONE, IndicatorShowing.HELD, List.of(), 0,
-                    DistancePrice.NONE, List.of(), ArmPose.defaultFor(DeliveryKind.SELF), "ability.goo.blink.description",
+                    DistancePrice.NONE, ArmPose.defaultFor(DeliveryKind.SELF), "ability.goo.blink.description",
                     Optional.empty(), Optional.of("200 + 100/block"));
             assertEquals("200 + 100/block", blink.petalLabel(THOUSAND, NO_REAGENTS));
         }
@@ -206,7 +203,7 @@ class AffordedCountTest {
                     "ability.goo.gouge", "", 0, List.of(),
                     List.of(new GougeStep(12, 1.5, 2.5, 3.5, 2.5, 1000)), 0, Delivery.of(DeliveryKind.SELF),
                     AbilityBadge.CHANNELED, List.of(), AbilityArea.NONE, IndicatorShowing.HELD, List.of(), 0,
-                    DistancePrice.NONE, List.of(), ArmPose.HELD_OUT, "ability.goo.gouge.description",
+                    DistancePrice.NONE, ArmPose.HELD_OUT, "ability.goo.gouge.description",
                     Optional.of("ability.goo.gouge.cost_mechanics"), Optional.of("%s"));
             assertEquals("1K", gouge.petalLabel(THOUSAND, NO_REAGENTS));
         }

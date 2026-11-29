@@ -1,7 +1,9 @@
 package com.mercuriusxeno.goo.client.ability;
 
 import com.mercuriusxeno.goo.Goo;
-import com.mercuriusxeno.goo.ability.deep.SculkerSwim;
+import com.mercuriusxeno.goo.ability.sculk.SculkerSwim;
+import com.mercuriusxeno.goo.client.TranslucentVisual.LevelFrame;
+import com.mercuriusxeno.goo.client.TranslucentVisual.SortedDraw;
 import com.mercuriusxeno.goo.client.network.EntitySnapshots;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -20,7 +22,6 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.sound.PlaySoundEvent;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 import org.jspecify.annotations.Nullable;
@@ -28,16 +29,17 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 /**
- * What a Sculker senses, while its brew stands. Every sound heard sends its
+ * What a Sculker senses, while its held effect stands. Every sound heard sends its
  * rings out at its vibration rank across the block faces open to air near its source, whose
  * blocks SculkerEchoRenderer draws tinted sculk teal ({@link SculkerEchoes}).
  * A mob that makes a sound shows a soft blurred sculk-teal glow around its
  * body, through walls, for its outline's time, fading; all of it draws
  * fainter the farther it stands, down to a fifth at the edge of render
- * distance. The diver also hears the sounds the server carries to it
- * from anywhere within render distance. The brew's end
+ * distance. The submerged player also hears the sounds the server carries to it
+ * from anywhere within render distance. The held effect's end
  * forgets it all.
  * decision sculker-sight-persists-where-echoes-have-touched
  * decision sculker-echo-intensity-follows-vibration-rank
@@ -65,6 +67,7 @@ public final class SculkerSenses {
             SculkerSenses::passesSoundInLevel);
     /** Joins each sound heard to the vibration the server forwards for it, so it rings once at its rank. */
     private static final SculkerNoises NOISES = new SculkerNoises(SculkerSoundRanks.shipped(), SculkerSenses::ring);
+    private static final SculkerEchoTick ECHO_TICK = new SculkerEchoTick(NOISES, ECHOES, ECHO_CELLS, ECHO_QUADS);
     /** Each mob heard making a sound, by entity id. */
     private static final Map<Integer, Heard> HEARD = new HashMap<>();
 
@@ -85,17 +88,28 @@ public final class SculkerSenses {
     }
 
     /**
-     * Draws the soft glow around every mob heard making a sound, while its
-     * outline lasts, over the finished level.
+     * Hands the shared path the soft glow around every mob heard making a
+     * sound, while its outline lasts, painted over the finished level
+     * through walls, so it sorts by nothing.
+     * decision translucent-goo-visuals-draw-through-one-checked-sorting-path
+     * decision sculker-sight-persists-where-echoes-have-touched
      *
-     * @param event the level render stage event
+     * @param frame the frame being drawn
+     * @param draws where the glow's draw goes
      */
-    @SubscribeEvent
-    public static void onAfterLevel(RenderLevelStageEvent.AfterLevel event) {
+    public static void collect(LevelFrame frame, Consumer<SortedDraw> draws) {
+        // It drew only at AfterLevel, which a portal view's pass never posts; the path runs AfterLevel routes there.
+        if (PortalView.drawing()) {
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || HEARD.isEmpty()) {
             return;
         }
+        draws.accept(new SortedDraw(0, () -> drawOutlines(mc, frame)));
+    }
+
+    private static void drawOutlines(Minecraft mc, LevelFrame frame) {
         ProfilerFiller profiler = Profiler.get();
         profiler.push(OUTLINES_SECTION);
         float partialTick = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
@@ -106,7 +120,7 @@ public final class SculkerSenses {
                 outlines.add(outline);
             }
         }
-        AfterimageRenderer.drawSoftOutlines(event, outlines, SCULK_RGB);
+        AfterimageRenderer.drawSoftOutlines(frame, outlines, SCULK_RGB);
         profiler.pop();
     }
 
@@ -156,21 +170,17 @@ public final class SculkerSenses {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         ClientLevel level = mc.level;
-        if (player == null || level == null || !SculkerSwim.dives(player)) {
-            ECHOES.clear();
-            ECHO_QUADS.clear();
-            ECHO_CELLS.clear();
-            NOISES.clear();
+        if (player == null || level == null || !SculkerSwim.holdsSculker(player)) {
+            ECHO_TICK.clear();
             HEARD.clear();
             return;
         }
         ProfilerFiller profiler = Profiler.get();
         profiler.push(ECHO_TICK_SECTION);
         long now = level.getGameTime();
-        NOISES.advance(now);
-        ECHOES.advanceEchoing(now, ECHO_CELLS::echoesOff);
-        ECHO_QUADS.keepWithin(ECHOES.remembered().keySet());
-        HEARD.entrySet().removeIf(heard -> level.getEntity(heard.getKey()) == null || now >= heard.getValue().fadedAt());
+        ECHO_TICK.advance(now);
+        SculkerEchoSections.profiled(SculkerEchoSections.HEARD_SWEEP, () -> HEARD.entrySet()
+                .removeIf(heard -> level.getEntity(heard.getKey()) == null || now >= heard.getValue().fadedAt()));
         profiler.pop();
     }
 
@@ -231,6 +241,10 @@ public final class SculkerSenses {
             return;
         }
         ECHOES.hear(at, heardAt, rank);
+        SculkerEchoSections.profiled(SculkerEchoSections.SOUND_OWNERS, () -> outlineOwners(mc, at, heardAt, rank));
+    }
+
+    private static void outlineOwners(Minecraft mc, Vec3 at, long heardAt, int rank) {
         List<Entity> mobs = mc.level.getEntities(mc.player, new AABB(at, at).inflate(SOUND_OWNER_REACH),
                 LivingEntity.class::isInstance);
         int ticks = SculkerEchoes.outlineTicksFor(rank);
@@ -241,7 +255,7 @@ public final class SculkerSenses {
     }
 
     /**
-     * Whether the local Sculker hears a sound at a point: its brew stands
+     * Whether the local Sculker hears a sound at a point: its held effect stands
      * and the point lies within render distance.
      *
      * @param mc the client
@@ -250,7 +264,7 @@ public final class SculkerSenses {
      */
     private static boolean hearsAt(Minecraft mc, Vec3 at) {
         LocalPlayer player = mc.player;
-        return player != null && mc.level != null && SculkerSwim.dives(player)
+        return player != null && mc.level != null && SculkerSwim.holdsSculker(player)
                 && SculkerEchoes.strengthAt(at.distanceTo(player.position()), sightReach()) > 0;
     }
 
@@ -300,9 +314,12 @@ public final class SculkerSenses {
      * @param pos the block that changed
      */
     public static void blockChanged(BlockPos pos) {
-        ECHO_QUADS.forgetAround(pos);
-        ECHO_CELLS.forgetAround(pos);
-        ECHOES.uncover(pos, SculkerSenses::lightsUpInLevel, SculkerSenses::passesSoundInLevel);
+        SculkerEchoSections.profiled(SculkerEchoSections.BLOCK_CHANGED, () -> {
+            ECHO_QUADS.forgetAround(pos);
+            ECHO_CELLS.forgetAround(pos);
+            ShroomVision.blockChanged(pos);
+            ECHOES.uncover(pos, SculkerSenses::lightsUpInLevel, SculkerSenses::passesSoundInLevel);
+        });
     }
 
     private static boolean lightsUpInLevel(BlockPos pos) {
@@ -335,8 +352,11 @@ public final class SculkerSenses {
 
     private static void forgetChunk(ChunkEvent event) {
         if (event.getLevel().isClientSide()) {
-            ECHO_QUADS.forgetChunk(event.getChunk().getPos().x(), event.getChunk().getPos().z());
-            ECHO_CELLS.clear();
+            SculkerEchoSections.profiled(SculkerEchoSections.CHUNK_FORGET, () -> {
+                ECHO_QUADS.forgetChunk(event.getChunk().getPos().x(), event.getChunk().getPos().z());
+                ShroomVision.chunkChanged(event.getChunk().getPos().x(), event.getChunk().getPos().z());
+                ECHO_CELLS.clear();
+            });
         }
     }
 }

@@ -11,7 +11,7 @@ import java.util.OptionalDouble;
 /**
  * A ray carried through linked gates: a ray that meets a linked gate's face
  * going in, within its oval, carries on out of the partner, turned through
- * the pair, for the reach it has left. Portals and holes both stand in the
+ * the pair, for the reach it has left. Portals and tunnels both stand in the
  * pairs, so a ray passes a tunnel as it passes a portal; an inert portal
  * stands in no pair, so a ray stops on it as on any surface.
  * aim-and-shots-carry-through-linked-gates
@@ -34,6 +34,16 @@ public final class GateRay {
      * @param farTo     where the ray ends past the partner, its remaining reach on
      */
     public record Crossing(Gate near, Gate far, Vec3 facePoint, Vec3 farFrom, Vec3 farTo) {
+
+        /**
+         * The partner's point matching the face point, the one a hop through
+         * this pair names (hopThrough), where a measure through the gate carries on from.
+         *
+         * @return the matching point on the partner's face
+         */
+        public Vec3 partnerPoint() {
+            return PortalTransform.between(near, far).point(facePoint);
+        }
     }
 
     /**

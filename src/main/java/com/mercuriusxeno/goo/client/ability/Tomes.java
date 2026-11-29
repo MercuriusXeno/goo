@@ -6,9 +6,14 @@ import com.mercuriusxeno.goo.ability.program.FuseBooksStep;
 import com.mercuriusxeno.goo.ability.program.TomeKind;
 import com.mercuriusxeno.goo.ability.program.TomeStep;
 import com.mercuriusxeno.goo.client.GooSubmitter;
+import com.mercuriusxeno.goo.client.ImmediateBuffers;
+import com.mercuriusxeno.goo.client.RenderTypeBuffers;
+import com.mercuriusxeno.goo.client.TranslucentVisual.LevelFrame;
+import com.mercuriusxeno.goo.client.TranslucentVisual.SortedDraw;
 import com.mercuriusxeno.goo.client.network.AbilitySyncHandler;
 import com.mercuriusxeno.goo.client.network.AbilitySyncHandler.ClientAbility;
 import com.mercuriusxeno.goo.client.particle.HexWispParticle;
+import com.mercuriusxeno.goo.client.sound.ListenerSounds;
 import com.mercuriusxeno.goo.client.throwing.GloveAim;
 import com.mercuriusxeno.goo.client.throwing.GloveUseTracker;
 import com.mercuriusxeno.goo.item.GooSourceScanner;
@@ -17,16 +22,18 @@ import com.mercuriusxeno.goo.network.TomePayload;
 import com.mercuriusxeno.goo.registry.GooParticles;
 import com.mercuriusxeno.goo.type.GooTypeDefinition;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.model.object.book.BookModel;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.EnchantTableRenderer;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.resources.model.sprite.SpriteId;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -41,12 +48,14 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.jspecify.annotations.Nullable;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.Objects;
+import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 /**
  * Enchant's and Fuse's floating tomes. While right click holds Enchant and
@@ -208,18 +217,18 @@ public final class Tomes {
         if (mc.level == null || player == null || mc.isPaused()) {
             return;
         }
-        fadeHeld(mc.level, player);
+        fadeHeld(player);
         runShows(mc, mc.level);
     }
 
-    private static void fadeHeld(ClientLevel level, LocalPlayer player) {
+    private static void fadeHeld(LocalPlayer player) {
         TomeKind held = SHOWS.containsKey(player.getId()) ? null : heldTome(player);
         if (held == null) {
             holdFade = Math.max(0f, holdFade - WHOLE / HOLD_FADE_OUT_TICKS);
             return;
         }
         if (holdFade <= 0f) {
-            playAt(level, player, anchorOf(player, 1f), SoundEvents.BOOK_PAGE_TURN, HOLD_PAGE_VOLUME, WHOLE);
+            playAt(player, anchorOf(player, 1f), SoundEvents.BOOK_PAGE_TURN, HOLD_PAGE_VOLUME, WHOLE);
         }
         heldKind = held;
         holdFade = Math.min(WHOLE, holdFade + WHOLE / HOLD_FADE_IN_TICKS);
@@ -248,14 +257,14 @@ public final class Tomes {
         ClientLevel level = mc.level;
         Vec3 anchor = anchorOf(caster, 1f);
         if (turnsAPage(kind, elapsed)) {
-            playAt(level, caster, anchor, SoundEvents.BOOK_PAGE_TURN, PAGE_VOLUME, WHOLE);
+            playAt(caster, anchor, SoundEvents.BOOK_PAGE_TURN, PAGE_VOLUME, WHOLE);
         }
         int burstAt = kind == TomeKind.ENCHANT ? SNAP_AT : MERGE_AT;
         if (elapsed > OPENING_TICKS && elapsed < burstAt) {
             spawnGlyphs(mc, level.getRandom(), anchor);
         }
         if (elapsed == burstAt) {
-            sealWith(level, caster, anchor, kind);
+            sealWith(caster, anchor, kind);
             burst(mc, level.getRandom(), anchor, caster);
         }
     }
@@ -268,22 +277,39 @@ public final class Tomes {
      * Plays the choreography's seal: the table's chime, and for Fuse a
      * muffled anvil ring beneath it.
      *
-     * @param level  the client level
      * @param caster the player the tome floats before
      * @param anchor where the tome floats
      * @param kind   Enchant's or Fuse's
      */
-    private static void sealWith(ClientLevel level, Player caster, Vec3 anchor, TomeKind kind) {
-        playAt(level, caster, anchor, SoundEvents.ENCHANTMENT_TABLE_USE, CHIME_VOLUME, WHOLE);
+    private static void sealWith(Player caster, Vec3 anchor, TomeKind kind) {
+        playAt(caster, anchor, SoundEvents.ENCHANTMENT_TABLE_USE, CHIME_VOLUME, WHOLE);
         if (kind == TomeKind.FUSE) {
-            playAt(level, caster, anchor, SoundEvents.ANVIL_LAND, RING_VOLUME, RING_PITCH);
+            playAt(caster, anchor, SoundEvents.ANVIL_LAND, RING_VOLUME, RING_PITCH);
         }
     }
 
-    private static void playAt(ClientLevel level, Entity caster, Vec3 at, SoundEvent sound, float volume,
-                               float pitch) {
-        level.playLocalSound(at.x, at.y, at.z, sound, SoundSource.PLAYERS, volume,
-                pitch * (WHOLE + (caster.getRandom().nextFloat() - HALF_SHARE) * PITCH_WOBBLE), false);
+    private static void playAt(Entity caster, Vec3 at, SoundEvent sound, float volume, float pitch) {
+        ListenerSounds.play(tomeSoundOf(sound, at, volume,
+                pitch * (WHOLE + (caster.getRandom().nextFloat() - HALF_SHARE) * PITCH_WOBBLE),
+                caster == Minecraft.getInstance().player));
+    }
+
+    /**
+     * One of a tome's sounds where the tome floats, a hand ahead of its
+     * caster's eye: at the listener for a caster who is the local player, and
+     * at the tome for anyone else.
+     * goo-sound-at-the-listener-reaches-both-ears
+     *
+     * @param sound         the sound
+     * @param at            where the tome floats
+     * @param volume        its volume
+     * @param pitch         its pitch
+     * @param castByLocal   whether the local player cast the tome
+     * @return the sound
+     */
+    static SimpleSoundInstance tomeSoundOf(SoundEvent sound, Vec3 at, float volume, float pitch,
+                                           boolean castByLocal) {
+        return ListenerSounds.heardAt(sound, SoundSource.PLAYERS, volume, pitch, at, castByLocal);
     }
 
     private static void spawnGlyphs(Minecraft mc, RandomSource random, Vec3 into) {
@@ -364,12 +390,14 @@ public final class Tomes {
     }
 
     /**
-     * Draws the held tome and every playing choreography after the translucent world.
+     * Hands the shared path the held tome and every playing choreography,
+     * sorted by the nearest of the local player and the casters playing one.
+     * decision translucent-goo-visuals-draw-through-one-checked-sorting-path
      *
-     * @param event the level render stage event
+     * @param frame the frame being drawn
+     * @param draws where the tomes' draw goes
      */
-    @SubscribeEvent
-    public static void onAfterTranslucentBlocks(RenderLevelStageEvent.AfterTranslucentBlocks event) {
+    public static void collect(LevelFrame frame, Consumer<SortedDraw> draws) {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         LocalPlayer player = mc.player;
@@ -377,10 +405,18 @@ public final class Tomes {
             return;
         }
         bakeBookOnce(mc);
+        Vec3 camera = mc.gameRenderer.mainCamera().position();
+        Stream<Vec3> casters = Stream.<Entity>concat(Stream.of(player), SHOWS.keySet().stream().map(level::getEntity)
+                .filter(Objects::nonNull)).map(Entity::position);
+        draws.accept(SortedDraw.nearestOf(casters, camera, () -> drawTomes(mc, level, player, frame, camera)));
+    }
+
+    private static void drawTomes(Minecraft mc, ClientLevel level, LocalPlayer player, LevelFrame frame,
+                                  Vec3 camera) {
         float partialTick = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         float time = level.getGameTime() + partialTick;
-        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
-        Pen pen = new Pen(event.getPoseStack(), buffers, mc, mc.gameRenderer.getMainCamera().position());
+        ImmediateBuffers buffers = ImmediateBuffers.shared();
+        Pen pen = new Pen(frame.poseStack(), buffers, mc, camera);
         if (showsHeld(player)) {
             drawHeld(pen, player, partialTick, time);
         }
@@ -464,7 +500,7 @@ public final class Tomes {
      * @param mc      the client
      * @param camera  the camera's position
      */
-    private record Pen(PoseStack pose, MultiBufferSource buffers, Minecraft mc, Vec3 camera) {
+    private record Pen(PoseStack pose, RenderTypeBuffers buffers, Minecraft mc, Vec3 camera) {
 
         /**
          * Draws one book at a point, its spine turned toward an eye.
@@ -481,14 +517,16 @@ public final class Tomes {
             }
             pose.pushPose();
             pose.translate(at.x - camera.x, at.y - camera.y, at.z - camera.z);
-            pose.mulPose(Axis.YP.rotation((float) -Math.atan2(eye.z - at.z, eye.x - at.x)));
-            pose.mulPose(Axis.ZP.rotationDegrees(SPINE_TILT_DEGREES));
+            pose.rotate(Axis.YP.rotation((float) -Math.atan2(eye.z - at.z, eye.x - at.x)));
+            pose.rotate(Axis.ZP.rotationDegrees(SPINE_TILT_DEGREES));
             pose.scale(BOOK_SCALE, BOOK_SCALE, BOOK_SCALE);
             float flip1 = Mth.clamp(Mth.frac(flip + FIRST_PAGE_PHASE) * FLIP_STRETCH - FLIP_LEAD, 0f, WHOLE);
             float flip2 = Mth.clamp(Mth.frac(flip + SECOND_PAGE_PHASE) * FLIP_STRETCH - FLIP_LEAD, 0f, WHOLE);
             book.setupAnim(new BookModel.State(openness, flip1, flip2));
-            book.renderToBuffer(pose, EnchantTableRenderer.BOOK_TEXTURE.buffer(mc.getAtlasManager(), buffers,
-                    RenderTypes::entityTranslucent), GooSubmitter.fullbrightLight(), OverlayTexture.NO_OVERLAY,
+            SpriteId bookSprite = EnchantTableRenderer.BOOK_TEXTURE;
+            VertexConsumer bookBuffer = mc.getAtlasManager().get(bookSprite)
+                    .wrap(buffers.getBuffer(bookSprite.renderType(RenderTypes::entityTranslucent)));
+            book.renderToBuffer(pose, bookBuffer, GooSubmitter.fullbrightLight(), OverlayTexture.NO_OVERLAY,
                     ARGB.white(alpha));
             pose.popPose();
         }

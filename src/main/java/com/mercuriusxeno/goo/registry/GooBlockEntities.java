@@ -1,13 +1,14 @@
 package com.mercuriusxeno.goo.registry;
 
 import com.mercuriusxeno.goo.Goo;
-import com.mercuriusxeno.goo.block.ability.AbilityBlockEntity;
-import com.mercuriusxeno.goo.block.ability.PrismBlockEntity;
 import com.mercuriusxeno.goo.block.ability.WispBlockEntity;
+import com.mercuriusxeno.goo.block.alientech.LightBeaconBlockEntity;
+import com.mercuriusxeno.goo.block.alientech.OculusBlockEntity;
+import com.mercuriusxeno.goo.block.alientech.ReflectorBlockEntity;
+import com.mercuriusxeno.goo.block.alientech.RelayBlockEntity;
 import com.mercuriusxeno.goo.block.canister.CanisterBlockEntity;
 import com.mercuriusxeno.goo.block.crucible.CrucibleBlockEntity;
 import com.mercuriusxeno.goo.block.gasket.ChoralGasketBlockEntity;
-import com.mercuriusxeno.goo.block.gate.EndGateBlockEntity;
 import com.mercuriusxeno.goo.block.hub.HubBlockEntity;
 import com.mercuriusxeno.goo.block.plexer.PlexerBlockEntity;
 import com.mercuriusxeno.goo.block.reactor.ReactorBlockEntity;
@@ -55,31 +56,39 @@ public class GooBlockEntities {
             BLOCK_ENTITIES.register("canister",
                     () -> new BlockEntityType<>(CanisterBlockEntity::new, GooBlocks.CANISTER.get()));
 
-    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<AbilityBlockEntity>> ABILITY_BLOCK =
-            BLOCK_ENTITIES.register("ability_block",
-                    () -> new BlockEntityType<>(AbilityBlockEntity::new, GooBlocks.ABILITY_BLOCK.get()));
-
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<StatueBlockEntity>> STATUE =
             BLOCK_ENTITIES.register("statue",
                     () -> new BlockEntityType<>(StatueBlockEntity::new, GooBlocks.STATUE.get()));
-
-    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PrismBlockEntity>> PRISM =
-            BLOCK_ENTITIES.register("prism",
-                    () -> new BlockEntityType<>(PrismBlockEntity::new, GooBlocks.PRISM.get()));
 
     /** The wisp's block entity, which its renderer draws (decision radiant-wisps-where-light-is-low). */
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<WispBlockEntity>> WISP =
             BLOCK_ENTITIES.register("wisp",
                     () -> new BlockEntityType<>(WispBlockEntity::new, GooBlocks.WISP.get()));
-    /** An End gate cell (decision end-clears-blocks-and-opens-a-portal). */
-    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<EndGateBlockEntity>> END_GATE =
-            BLOCK_ENTITIES.register("end_gate",
-                    () -> new BlockEntityType<>(EndGateBlockEntity::new, GooBlocks.END_GATE.get()));
 
     /** A room doorway cell (decision room-door-wears-the-end-portal-starfield). */
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<DimensionDoorBlockEntity>> DIMENSION_DOOR =
             BLOCK_ENTITIES.register("dimension_door",
                     () -> new BlockEntityType<>(DimensionDoorBlockEntity::new, GooBlocks.DIMENSION_DOOR.get()));
+
+    /** A reflector's links and light (decision reflector-rails-carry-the-brightest-light). */
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ReflectorBlockEntity>> REFLECTOR =
+            BLOCK_ENTITIES.register("reflector",
+                    () -> new BlockEntityType<>(ReflectorBlockEntity::new, GooBlocks.REFLECTOR.get()));
+
+    /** The light beacon's block entity, which its renderer draws the column for (decision bulb-one-model-max-light-beacon-combo). */
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<LightBeaconBlockEntity>> LIGHT_BEACON =
+            BLOCK_ENTITIES.register("light_beacon",
+                    () -> new BlockEntityType<>(LightBeaconBlockEntity::new, GooBlocks.LIGHT_BEACON.get()));
+
+    /** The oculus's block entity, which lists it as a Blink node (decision oculus-prism-becomes-a-hovering-eye). */
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<OculusBlockEntity>> OCULUS =
+            BLOCK_ENTITIES.register("oculus",
+                    () -> new BlockEntityType<>(OculusBlockEntity::new, GooBlocks.OCULUS.get()));
+
+    /** The relay's block entity, which carries its network's signal (decision relay-prism-carries-the-signal-through-air). */
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RelayBlockEntity>> RELAY =
+            BLOCK_ENTITIES.register("relay",
+                    () -> new BlockEntityType<>(RelayBlockEntity::new, GooBlocks.RELAY.get()));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ChoralGasketBlockEntity>> CHORAL_GASKET =
             BLOCK_ENTITIES.register("choral_gasket",

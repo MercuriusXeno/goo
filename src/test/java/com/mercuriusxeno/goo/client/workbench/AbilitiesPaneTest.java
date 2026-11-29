@@ -29,10 +29,10 @@ import static org.mockito.Mockito.when;
  */
 class AbilitiesPaneTest {
     private static final GroupsPane.Bounds VIEW = new GroupsPane.Bounds(0, 0, 500, 400);
-    private static final String NAME_KEY = "goo.ability.unstable.lurker";
-    private static final String NAME = "Lurker";
+    private static final String NAME_KEY = "goo.ability.unstable.nitro";
+    private static final String NAME = "Nitro";
     private static final String MODEL = """
-            {"abilities": [{"id": "goo:unstable_lurker", "gooType": "unstable", "displayName": "%s", "draft": false,
+            {"abilities": [{"id": "goo:unstable_nitro", "gooType": "unstable", "displayName": "%s", "draft": false,
               "leaves": [
                 {"path": "cost", "value": "3 * minecraft:cobblestone", "kind": "COST"},
                 {"path": "behaviors/0/amount", "value": "health / 2", "kind": "EXPRESSION"},
@@ -271,11 +271,11 @@ class AbilitiesPaneTest {
      */
     @Nested
     class Heading {
-        private static final String DESCRIPTION_KEY = "goo.ability.unstable.lurker.description";
+        private static final String DESCRIPTION_KEY = "goo.ability.unstable.nitro.description";
         private static final String DESCRIPTION = "Lies in wait, then bursts when something walks over it.";
         private static final Map<String, String> LANG = Map.of(NAME_KEY, NAME, DESCRIPTION_KEY, DESCRIPTION);
         private static final String DRAFTED = """
-                {"typeOrder": ["unstable"], "abilities": [{"id": "goo:unstable_lurker", "gooType": "unstable",
+                {"typeOrder": ["unstable"], "abilities": [{"id": "goo:unstable_nitro", "gooType": "unstable",
                   "displayName": "%s", "description": "%s", "icon": "", "badge": "world", "order": 10,
                   "draft": true, "leaves": []}]}
                 """.formatted(NAME_KEY, DESCRIPTION_KEY);
@@ -295,7 +295,7 @@ class AbilitiesPaneTest {
             DrawnFrame frame = drawn();
             int iconLeft = VIEW.left() + ControlFlow.INDENT + ControlFlow.RAIL_ADVANCE;
             verify(frame.graphics).blit(any(), eq(AbilityIconTexture.of(
-                    net.minecraft.resources.Identifier.parse("goo:unstable_lurker"), "")), eq(iconLeft), anyInt(),
+                    net.minecraft.resources.Identifier.parse("goo:unstable_nitro"), "")), eq(iconLeft), anyInt(),
                     anyFloat(), anyFloat(), eq(RowLayout.SPRITE_SIZE), eq(RowLayout.SPRITE_SIZE),
                     eq(RowLayout.SPRITE_SIZE), eq(RowLayout.SPRITE_SIZE), anyInt());
             assertTrue(frame.find(NAME).x() >= iconLeft + RowLayout.SPRITE_SIZE, frame.find(NAME).toString());
@@ -384,8 +384,12 @@ class AbilitiesPaneTest {
         }
 
         private static DrawnFrame drawn(GroupsPane.Bounds view) {
+            return drawn(view, PRICES_MODEL);
+        }
+
+        private static DrawnFrame drawn(GroupsPane.Bounds view, String model) {
             AbilitiesTab tab = new AbilitiesTab();
-            tab.readModel(PRICES_MODEL);
+            tab.readModel(model);
             ManagerActions actions = mock(ManagerActions.class);
             ItemIcons icons = mock(ItemIcons.class);
             when(icons.nameOf(anyString())).thenAnswer(call -> call.getArgument(0));
@@ -458,6 +462,37 @@ class AbilitiesPaneTest {
             assertTrue(pencilBeside, "no pencil on the value's line");
             assertTrue(value.x() + DrawnFrame.font().width("3000") <= box[2],
                     "3000 runs past its box " + java.util.Arrays.toString(box));
+        }
+
+        private static final String COST_THEN_UPKEEP = """
+                {"typeOrder": ["blaze"], "abilities": [
+                  {"id": "goo:blaze_flames", "gooType": "blaze", "displayName": "blaze_flames", "draft": false,
+                   "badge": "self", "order": 10, "leaves": [
+                    {"path": "cost", "value": "0", "kind": "COST", "mechanism": "cost", "field": "cost"}, %s]}]}
+                """.formatted(leaf("upkeep", "upkeep", "upkeep", 1));
+
+        /**
+         * Where a field's room fills its column, the next field's label stands a gap past the field's box rather than
+         * against it, as the operator saw Blast's Cost box abut its Upkeep label.
+         */
+        /**
+         * At every section width, the Upkeep label sharing the Cost field's line stands a gap past the Cost box
+         * rather than against it, as the operator saw Blast's Cost box abut its Upkeep label.
+         */
+        @Test
+        void aFieldsBoxStandsAGapShortOfTheNextLabelAtEveryWidth() {
+            List<String> abutting = new ArrayList<>();
+            for (int width = 300; width <= 700; width++) {
+                DrawnFrame frame = drawn(new GroupsPane.Bounds(0, 0, width, 400), COST_THEN_UPKEEP);
+                DrawnFrame.Text upkeep = frame.find("Upkeep");
+                DrawnFrame.Text cost = frame.find("Cost");
+                // The Cost box ends at its pencil's segment, the first pencil drawn.
+                int costRight = frame.buttonAround(frame.findFirst("✎"))[2];
+                if (upkeep.x() > cost.x() && upkeep.x() - costRight < AbilitiesPane.COLUMN_PAD) {
+                    abutting.add("width " + width + ": box right " + costRight + ", Upkeep " + upkeep.x());
+                }
+            }
+            assertEquals(List.of(), abutting);
         }
 
         @Test

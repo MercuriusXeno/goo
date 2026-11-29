@@ -53,7 +53,7 @@ public enum EntityFilter {
      */
     MOVING,
     /**
-     * Keeps mobs that can be a baby; Rewind regresses such an adult to a
+     * Keeps mobs that can be a baby; Revert regresses such an adult to a
      * baby before its egg (decision rewind-shrinks-adult-to-baby-to-egg).
      */
     HAS_BABY_FORM,
@@ -62,14 +62,14 @@ public enum EntityFilter {
      */
     NOT_BABY,
     /**
-     * Keeps mobs whose type has a spawn egg; Rewind leaves any other mob
+     * Keeps mobs whose type has a spawn egg; Revert leaves any other mob
      * alone, since it cannot become an egg.
      * rewind-shrinks-adult-to-baby-to-egg
      */
     HAS_SPAWN_EGG,
     /**
      * Keeps a mob normally peaceful: a mob of a friendly spawn category
-     * that is no monster; Rally arms only these
+     * that is no monster; Lead arms only these
      * (decision zoo-rally-arms-the-peaceful).
      */
     PEACEFUL,
@@ -80,7 +80,7 @@ public enum EntityFilter {
      */
     VULNERABLE,
     /**
-     * Keeps a living entity the run's caster neither rallied nor charmed;
+     * Keeps a living entity the run's caster neither led nor charmed;
      * Drain spares the caster's own minions
      * (decision drain-skips-your-rallied-and-charmed-mobs).
      */

@@ -2,28 +2,30 @@ package com.mercuriusxeno.goo.network;
 
 import com.mercuriusxeno.goo.ability.AbilityDefinition;
 import com.mercuriusxeno.goo.ability.AbilityRegistry;
+import com.mercuriusxeno.goo.gametest.GooTestFunctions;
 import com.mercuriusxeno.goo.gametest.KnownRecipes;
+import com.mercuriusxeno.goo.gametest.RegistersGameTests;
 import com.mercuriusxeno.goo.item.GooStacks;
+import com.mercuriusxeno.goo.registry.GooBlocks;
 import com.mercuriusxeno.goo.registry.GooItems;
 import com.mercuriusxeno.goo.type.GooTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.animal.cow.Cow;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.animal.cow.Cow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.registries.RegisterEvent;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import net.neoforged.neoforge.registries.RegisterEvent;
 import java.util.function.Consumer;
-import com.mercuriusxeno.goo.gametest.GooTestFunctions;
-import com.mercuriusxeno.goo.gametest.RegistersGameTests;
 
 /**
  * Gametest for rock bore: streaming bore east into stone drills a one-block
@@ -45,6 +47,9 @@ public final class BoreStreamTests {
      */
     public static void register(RegisterEvent.RegisterHelper<Consumer<GameTestHelper>> registrar) {
         GooTestFunctions.registerTest(registrar, BORE_CUTS_A_TUNNEL, BoreStreamTests::boreCutsATunnel);
+        GooTestFunctions.registerTest(registrar, BORE_CUTS_LUNAR_STONE, BoreStreamTests::boreCutsLunarStone);
+        GooTestFunctions.registerTest(registrar, BORE_CUTS_LUNAR_CRATER_MATTER, BoreStreamTests::boreCutsLunarCraterMatter);
+        GooTestFunctions.registerTest(registrar, BORE_CUTS_LUNAR_BASALT_AND_ICE, BoreStreamTests::boreCutsLunarBasaltAndIce);
         GooTestFunctions.registerTest(registrar, BORE_STRIKES_A_MOB, BoreStreamTests::boreStrikesAMobInTheTunnel);
         GooTestFunctions.registerTest(registrar, BORE_BREAKS_FOUR, BoreStreamTests::boreBreaksTheFourBlocksWhereFourMeet);
         GooTestFunctions.registerTest(registrar, BORE_BREAKS_FOUR_AT_A_SLANT,
@@ -81,7 +86,71 @@ public final class BoreStreamTests {
     /** How far the eye stands back from the point it aims at, along the look. */
     private static final double AIM_DISTANCE = 1.5;
 
+    private static final String BORE_CUTS_LUNAR_STONE = "bore_cuts_lunar_stone";
+    private static final String BORE_CUTS_LUNAR_CRATER_MATTER = "bore_cuts_lunar_crater_matter";
+    private static final String BORE_CUTS_LUNAR_BASALT_AND_ICE = "bore_cuts_lunar_basalt_and_ice";
+    private static final String SHOULD_CUT_LUNAR = "Bore should cut lunar's %s, %d east, which still stands";
+
     private BoreStreamTests() {
+    }
+
+    /**
+     * A mock player facing east streams bore through anorthosite, regolith and iron core laid along the eye line,
+     * and cuts all three, as it cuts the overworld's stone.
+     * decision lunar-matter-is-anorthosite-basalt-regolith-and-an-iron-core
+     *
+     * @param helper the gametest helper
+     */
+    public static void boreCutsLunarStone(GameTestHelper helper) {
+        boreCutsAlongTheEyeLine(helper, List.of(GooBlocks.ANORTHOSITE.get(), GooBlocks.REGOLITH.get(),
+                GooBlocks.IRON_CORE.get()));
+    }
+
+    /**
+     * A mock player facing east streams bore through meteoric iron, breccia and impact glass laid along the eye line,
+     * and cuts all three: lunar's crater matter yields to bore as its stone does (operator ruling 2026-11-15: bore
+     * must work on the lunar blocks).
+     * decision lunar-ground-gains-meteoric-iron-impact-glass-breccia-and-crater-ice
+     *
+     * @param helper the gametest helper
+     */
+    public static void boreCutsLunarCraterMatter(GameTestHelper helper) {
+        boreCutsAlongTheEyeLine(helper, List.of(GooBlocks.METEORIC_IRON.get(), GooBlocks.BRECCIA.get(),
+                GooBlocks.IMPACT_GLASS.get()));
+    }
+
+    /**
+     * A mock player facing east streams bore through basalt, lunar's basin rock, and crater ice laid along the eye
+     * line, and cuts both.
+     * decision lunar-matter-is-anorthosite-basalt-regolith-and-an-iron-core
+     * decision lunar-ground-gains-meteoric-iron-impact-glass-breccia-and-crater-ice
+     *
+     * @param helper the gametest helper
+     */
+    public static void boreCutsLunarBasaltAndIce(GameTestHelper helper) {
+        boreCutsAlongTheEyeLine(helper, List.of(Blocks.BASALT, GooBlocks.CRATER_ICE.get()));
+    }
+
+    private static void boreCutsAlongTheEyeLine(GameTestHelper helper, List<Block> lunar) {
+        AbilityDefinition bore = AbilityRegistry.of(helper.getLevel()).getAbility(ROCK_BORE);
+        helper.assertTrue(bore != null, ABILITY_REQUIRED);
+        ServerPlayer player = borer(helper);
+        KnownRecipes.teachRequires(player, bore);
+        for (int east = 1; east <= lunar.size(); east++) {
+            helper.setBlock(EYE_ROW.east(east), lunar.get(east - 1));
+        }
+        GooStreamPayload tick = GooStreamPayload.unplaned(GooTypes.id(GooTypes.ROCK), ROCK_BORE.toString(),
+                player.getEyePosition(), player.getEyePosition());
+        for (int held = 1; held <= MOST_HOLD_TICKS; held++) {
+            helper.runAfterDelay(held, () -> GooStreamHandler.streamTick(player, tick));
+        }
+        helper.succeedWhen(() -> {
+            for (int east = 1; east <= lunar.size(); east++) {
+                helper.assertTrue(helper.getBlockState(EYE_ROW.east(east)).isAir(),
+                        String.format(SHOULD_CUT_LUNAR, lunar.get(east - 1), east));
+            }
+            helper.getLevel().getServer().getPlayerList().remove(player);
+        });
     }
 
     /**
@@ -156,7 +225,7 @@ public final class BoreStreamTests {
         helper.setBlock(TUNNEL_COW.east(2).above(), Blocks.GLASS);
         // a floor keeps the cow's head in the one-block tunnel on the eye row
         helper.setBlock(TUNNEL_COW.below(), Blocks.GLASS);
-        Cow cow = helper.spawnWithNoFreeWill(EntityType.COW, TUNNEL_COW);
+        Cow cow = helper.spawnWithNoFreeWill(EntityTypes.COW, TUNNEL_COW);
         ServerPlayer player = boringPlayer(helper);
         GooStreamPayload tick = GooStreamPayload.unplaned(GooTypes.id(GooTypes.ROCK), ROCK_BORE.toString(),
                 player.getEyePosition(), player.getEyePosition());

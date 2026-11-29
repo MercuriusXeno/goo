@@ -26,7 +26,7 @@ public class Goo {
         GooTypeRegistry.init(modEventBus);
         registerModListeners(modEventBus);
 
-        modContainer.registerConfig(ModConfig.Type.COMMON, GooConfig.SPEC);
+        modContainer.registerConfig(ModConfig.Type.LOCAL, GooConfig.SPEC);
 
         GooEventWiring.register(modEventBus);
 
@@ -70,6 +70,14 @@ public class Goo {
         GooSounds.SOUND_EVENTS.register(modEventBus);
         GooCreativeTabs.TABS.register(modEventBus);
         GooRecipeSerializers.RECIPE_SERIALIZERS.register(modEventBus);
+        GooDensityFunctions.DENSITY_FUNCTION_TYPES.register(modEventBus);
+        GooPlacementModifiers.PLACEMENT_MODIFIER_TYPES.register(modEventBus);
+        GooSurfaceRules.CONDITION_TYPES.register(modEventBus);
+        GooStructures.STRUCTURE_TYPES.register(modEventBus);
+        GooStructures.PLACEMENT_TYPES.register(modEventBus);
+        GooFeatures.FEATURES.register(modEventBus);
+        GooPoiTypes.POI_TYPES.register(modEventBus);
+        GooStructures.PIECE_TYPES.register(modEventBus);
     }
 
     /**

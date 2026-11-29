@@ -1,20 +1,13 @@
 package com.mercuriusxeno.goo.ability.program;
 
-import com.mercuriusxeno.goo.ability.aging.Aging;
-import com.mercuriusxeno.goo.ability.gate.EndGateOpening;
 import com.mercuriusxeno.goo.ability.hole.HoleOpening;
 import com.mercuriusxeno.goo.ability.pulse.ZapDevice;
 import com.mercuriusxeno.goo.ability.quantum.Portal;
-import com.mercuriusxeno.goo.ability.quantum.PortalChoice;
+import com.mercuriusxeno.goo.ability.quantum.PortalColor;
+import com.mercuriusxeno.goo.ability.quantum.PortalPairs;
+import com.mercuriusxeno.goo.ability.quantum.PortalShots;
 import com.mercuriusxeno.goo.ability.quantum.Wormhole;
-import com.mercuriusxeno.goo.ability.spore.ShroomNetwork;
-import com.mercuriusxeno.goo.block.ability.AbilityBlock;
-import com.mercuriusxeno.goo.block.ability.AbilityBlockEntity;
-import com.mercuriusxeno.goo.block.ability.PrismBlock;
 import com.mercuriusxeno.goo.entity.Meteor;
-import com.mercuriusxeno.goo.network.BlockVisuals;
-import com.mercuriusxeno.goo.network.TransformationPayload;
-import com.mercuriusxeno.goo.registry.GooBlocks;
 import com.mercuriusxeno.goo.type.GooTypeDefinition;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -23,7 +16,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.phys.Vec3;
@@ -37,17 +29,15 @@ import java.util.UUID;
 /**
  * The {@link StepHost} over the cell a thrown world ability's blob lands in:
  * world actions anchor at the cell's center, or at the aimed point for an
- * ability aiming one, a placed block goes into the
- * cell, and an ability that lingers stands its own block there (decisions
+ * ability aiming one, and a placed block goes into the cell, an ability that
+ * stays in the world placing its own thing there (decisions
  * splat-runs-the-program-no-fuse, lingering-abilities-place-their-own-thing).
  * The landing runs in one tick with nothing ticking it afterwards, so this
- * host implements no {@link TickingHost}; a step that waits runs in the
- * lingering block instead.
+ * host implements no {@link TickingHost}.
  *
  * @param level       the server level
  * @param cell        the cell the blob landed in
  * @param face        the face of the struck block the blob landed on
- * @param waterlogged whether the cell holds water a standing block keeps
  * @param gooType     the goo type thrown
  * @param abilityId   the ability the blob names
  * @param anchor      where world actions anchor: the aimed point for an ability
@@ -57,12 +47,12 @@ import java.util.UUID;
  * @param caster      the player whose goo landed, or null for none
  *                    (decision void-opens-a-pocket-dimension)
  */
-public record LandingHost(ServerLevel level, BlockPos cell, Direction face, boolean waterlogged,
+public record LandingHost(ServerLevel level, BlockPos cell, Direction face,
                           ResourceKey<GooTypeDefinition> gooType, String abilityId, Vec3 anchor, double size,
                           @Nullable UUID caster)
-        implements PlacedFaceHost, ExplodeHost, AnchoredWorldHost, PlaceBlockHost, LingerHost, BlockBreakHost,
-        SporeHost, FloorScanHost, GateHost, PowerPulseHost, MobSpawnHost, FrostHost, MeteorHost, AgingHost,
-        WormholeHost, PortalHost, IgniteHost, MoltenHost, HoleHost {
+        implements PlacedFaceHost, ExplodeHost, AnchoredWorldHost, PlaceBlockHost, BlockBreakHost,
+        FloorScanHost, PowerPulseHost, MobSpawnHost, FrostHost, MeteorHost,
+        WormholeHost, PortalHost, IgniteHost, HoleHost, ShriekHost {
 
     private static final String ERR_UNKNOWN_BLOCK = "No block is registered as ";
 
@@ -108,15 +98,6 @@ public record LandingHost(ServerLevel level, BlockPos cell, Direction face, bool
     }
 
     /**
-     * Opens the gate over the block the blob struck, the one behind the cell.
-     * decision end-clears-blocks-and-opens-a-portal
-     */
-    @Override
-    public boolean openEndGate(int lifetime) {
-        return EndGateOpening.open(level, cell.relative(face.getOpposite()), face, lifetime);
-    }
-
-    /**
      * Opens a wormhole from the struck face, the block behind the cell, to the
      * first opening ahead; with no caster about, or no opening, the face shows
      * the hole collapse.
@@ -159,11 +140,13 @@ public record LandingHost(ServerLevel level, BlockPos cell, Direction face, bool
     @Override
     public boolean placePortal() {
         ServerPlayer player = caster == null ? null : level.getServer().getPlayerList().getPlayer(caster);
-        if (player == null) {
+        Optional<PortalColor> color = PortalShots.colorOf(caster);
+        if (player == null || color.isEmpty()) {
             return false;
         }
-        Optional<Portal> frame = Portal.frameOn(level, cell.relative(face.getOpposite()), face, player.getDirection());
-        frame.ifPresent(portal -> PortalChoice.place(level, caster, portal));
+        Optional<Portal> frame = Portal.frameOn(level, cell.relative(face.getOpposite()), face, player.getDirection(),
+                color.get());
+        frame.ifPresent(portal -> PortalPairs.place(level, caster, portal));
         return frame.isPresent();
     }
 
@@ -180,11 +163,26 @@ public record LandingHost(ServerLevel level, BlockPos cell, Direction face, bool
     /**
      * Explodes at the anchor with Goo's explosion in the look the step
      * wrote, beside the landing's burnout its goo type draws (decision
-     * elemental-explosion-per-type).
+     * elemental-explosion-per-type), each hit naming the caster where the
+     * caster stands on the server.
+     * direct-goo-hit-credits-its-caster
+     * goo-hit-keeps-its-kind-and-names-the-player-behind-it
      */
     @Override
     public void explode(float power, double reach, boolean gathers, ExplosionMode mode, ExplosionLook look) {
-        GooExplosion.detonate(level, anchor(), power, new GooExplosion.Cut(reach, gathers), mode, look.shown());
+        ServerPlayer player = caster == null ? null : level.getServer().getPlayerList().getPlayer(caster);
+        GooExplosion.detonate(level, anchor(), power, new GooExplosion.Cut(reach, gathers), mode, look.shown(),
+                player);
+    }
+
+    /**
+     * Shrieks from the landing cell the tick the blob splats, where called
+     * mobs walk to; no block stands there.
+     * decision shriek-blob-cries-once-and-calls-earshot
+     */
+    @Override
+    public void shriek(double reach, int lasts) {
+        SculkCall.shriek(level, cell, reach, lasts);
     }
 
     @Override
@@ -193,50 +191,11 @@ public record LandingHost(ServerLevel level, BlockPos cell, Direction face, bool
     }
 
     @Override
-    public boolean detonateExplosive(float power) {
-        return IgniteLanding.detonateExplosive(level, cell, face, power);
-    }
-
-    @Override
-    public boolean melt(TagKey<Block> meltable) {
-        return MoltenLanding.melt(level, cell, face, gooType, meltable);
-    }
-
-    @Override
     public void placeBlock(Identifier block, Map<String, String> state) {
         Block found = BuiltInRegistries.BLOCK.getOptional(block)
                 .orElseThrow(() -> new IllegalArgumentException(ERR_UNKNOWN_BLOCK + block));
         List<Property.Value<?>> values = StatePropertyWriter.resolve(found.getStateDefinition(), state, block);
-        if (found instanceof PrismBlock) {
-            // prism-blob-becomes-a-milky-quartz-crystal: announced before the block, so the client
-            // holds the transformation when the prism's renderer first draws it
-            BlockVisuals.sendToWatchers(level, cell, TransformationPayload.intoBlock(gooType, anchor,
-                    Vec3.atCenterOf(cell), cell, SlimeTransmuteStep.DEFAULT_MORPH_TICKS));
-        }
         level.setBlock(cell, StatePropertyWriter.write(found.defaultBlockState(), values), Block.UPDATE_ALL);
-    }
-
-    @Override
-    public void linger(List<Step> steps) {
-        level.setBlock(cell, GooBlocks.ABILITY_BLOCK.get().defaultBlockState()
-                .setValue(AbilityBlock.WATERLOGGED, waterlogged), Block.UPDATE_ALL);
-        if (level.getBlockEntity(cell) instanceof AbilityBlockEntity be) {
-            be.stand(gooType, face, abilityId, steps, size);
-        }
-    }
-
-    /**
-     * Grows from the block the blob struck: the struck block's network
-     * spreads, and a block on no network grows nothing
-     * (decision colonize-blob-grows-the-network).
-     */
-    @Override
-    public boolean spore(int radius) {
-        BlockPos struck = cell.relative(face.getOpposite());
-        BlockPos landedOn = level.getBlockState(cell).isAir() ? struck : cell;
-        Optional<ShroomNetwork> network = ShroomNetwork.of(level.getBlockState(landedOn));
-        network.ifPresent(grows -> grows.spread(level, struck, radius));
-        return network.isPresent();
     }
 
     /**
@@ -264,15 +223,5 @@ public record LandingHost(ServerLevel level, BlockPos cell, Direction face, bool
         SignalWaveStep.cellsBehind(cell, face, range, coneDegrees).stream()
                 .map(pos -> ZapDevice.handDevice(level, pos)).flatMap(Optional::stream).distinct()
                 .forEach(device -> ZapDevice.toggleByHand(level, device));
-    }
-
-    /**
-     * Starts aging the block the blob landed on, the struck block where the
-     * blob landed beside it (decision old-blob-ages-valuables-slowly).
-     */
-    @Override
-    public void startAging() {
-        BlockPos landedOn = level.getBlockState(cell).isAir() ? cell.relative(face.getOpposite()) : cell;
-        Aging.start(level, landedOn);
     }
 }

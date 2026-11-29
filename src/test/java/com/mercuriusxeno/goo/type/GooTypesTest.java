@@ -14,7 +14,11 @@ import org.junit.jupiter.params.provider.MethodSource;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.net.URISyntaxException;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -36,13 +40,27 @@ class GooTypesTest {
     private static final ResourceKey<GooTypeDefinition> SEVENTEENTH = ResourceKey.create(
             GooTypes.REGISTRY, Identifier.fromNamespaceAndPath("gootest", "seventeenth"));
     private static final List<String> BUNDLED_IDS = List.of(
-            "astral", "blaze", "crystal", "deep", "ender", "frost", "glow", "hex", "infinity", "jelly", "kinetic", "leaf",
-            "metal", "nether", "opulent", "pulse", "quantum", "rock", "shroom", "typhoon", "unstable", "void", "weird", "xeno", "yore", "zoo");
+            "astral", "blaze", "crystal", "dire", "ender", "frost", "glow", "hex", "infinity", "jelly", "kinetic", "leaf",
+            "metal", "nether", "osseous", "pulse", "quantum", "rock", "sculk", "typhoon", "unstable", "void", "weird", "xeno", "yarn",
+            "zombie");
+    private static final String TYPE_DIR = "data/goo/goo/goo_type";
+    private static final String JSON_SUFFIX = ".json";
+    private static final String ZOMBIE = "zombie";
     private static final String TYPE_JSON = "/data/goo/goo/goo_type/%s.json";
     private static final String TEXTURES = "textures";
     private static final String TEXTURE_PNG = "/assets/%s/textures/%s.png";
     private static final String TYPE_ICON = "/assets/goo/textures/goo/type/%s.png";
     private static final String EN_US = "/assets/goo/lang/en_us.json";
+
+    /**
+     * Dire takes D: it is the one bundled type whose id starts with d.
+     * decision dire-takes-the-letter-d
+     */
+    @Test
+    void direTakesD() {
+        assertEquals(List.of("dire"),
+                GooTypes.BUNDLED.stream().map(GooTypes::id).filter(id -> id.startsWith("d")).toList());
+    }
 
     /**
      * The registry key is goo:goo_type.
@@ -62,6 +80,24 @@ class GooTypesTest {
         for (ResourceKey<GooTypeDefinition> key : GooTypes.BUNDLED) {
             assertSame(GooTypes.REGISTRY, key.registryKey(), key + " is outside the goo type registry");
             assertEquals("goo", key.identifier().getNamespace(), key + " is outside the goo namespace");
+        }
+    }
+
+    /**
+     * The type definitions the jar ships are the bundled set, one JSON each.
+     * decision yore-leaves-and-rewind-moves-to-xeno-as-revert
+     * decision zoo-leaves-and-zombie-goo-replaces-it-as-z
+     */
+    @Test
+    void shippedTypeDefinitionsAreTheBundledSet() throws IOException, URISyntaxException {
+        URL dir = GooTypesTest.class.getClassLoader().getResource(TYPE_DIR);
+        assertNotNull(dir, TYPE_DIR);
+        try (Stream<Path> files = Files.list(Path.of(dir.toURI()))) {
+            List<String> shipped = files.map(file -> file.getFileName().toString())
+                    .filter(name -> name.endsWith(JSON_SUFFIX))
+                    .map(name -> name.substring(0, name.length() - JSON_SUFFIX.length()))
+                    .sorted().toList();
+            assertEquals(BUNDLED_IDS, shipped);
         }
     }
 
@@ -144,6 +180,16 @@ class GooTypesTest {
     }
 
     /**
+     * A saved key loads as the key it names, a type that left the mod included: no save is migrated.
+     * operator ruling 2026-11-19: no migration for a type that left the mod, the mod being unreleased
+     */
+    @Test
+    void savedKeyOfATypeThatLeftLoadsAsItself() {
+        assertEquals(GooTypes.bundled("yore"), GooTypes.KEY_CODEC.parse(JsonOps.INSTANCE,
+                JsonParser.parseString("\"goo:yore\"")).getOrThrow());
+    }
+
+    /**
      * Each bundled type ships every texture its JSON names, its type icon and
      * the lang key its name reads.
      * decision weird-ships-from-slime-and-sculk
@@ -162,6 +208,49 @@ class GooTypesTest {
         JsonObject lang = readJson(EN_US).getAsJsonObject();
         String langKey = "goo.type." + id;
         assertTrue(lang.has(langKey), () -> EN_US + " lacks " + langKey);
+    }
+
+    /**
+     * Zombie loads from its bundled JSON with its four colors, every texture it
+     * names ships, and its type name reads Zombie.
+     * decision zoo-leaves-and-zombie-goo-replaces-it-as-z
+     * decision zombie-goo-is-colored-after-zombie-flesh-and-decay-stops-being-maroon
+     */
+    @Test
+    void zombieStandsWithItsColorsTexturesAndName() throws IOException {
+        assertTrue(GooTypes.BUNDLED.contains(GooTypes.bundled(ZOMBIE)), "zombie is not a bundled type");
+        JsonElement json = readJson(TYPE_JSON.formatted(ZOMBIE));
+        GooTypeDefinition zombie = GooTypeDefinition.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow();
+        JsonObject type = json.getAsJsonObject();
+        for (String color : List.of(GooTypeDefinition.WHEEL, GooTypeDefinition.BRIGHT,
+                GooTypeDefinition.HIGHLIGHT, GooTypeDefinition.EDGE)) {
+            assertTrue(type.has(color), () -> "zombie names no " + color + " color");
+        }
+        GooTypeTextures textures = zombie.textures();
+        for (var texture : List.of(textures.gooTiny(), textures.gooSmall(), textures.gooBase(),
+                textures.gooLarge(), textures.fluidStill(), textures.fluidFlowing())) {
+            Identifier sprite = texture.orElseThrow();
+            assertShipped(TEXTURE_PNG.formatted(sprite.getNamespace(), sprite.getPath()));
+        }
+        assertShipped(TYPE_ICON.formatted(ZOMBIE));
+        assertEquals("Zombie", readJson(EN_US).getAsJsonObject().get("goo.type." + ZOMBIE).getAsString());
+    }
+
+    /**
+     * Yarn loads through the type codec, which refuses a definition missing
+     * any of its wheel, bright, highlight and edge colors, every texture its
+     * JSON names ships, and its type name reads Yarn.
+     * decision yarn-is-the-y-goo-of-wool-string-and-leather
+     */
+    @Test
+    void yarnLoadsWithItsColorsTexturesAndName() throws IOException {
+        JsonObject json = readJson(TYPE_JSON.formatted("yarn")).getAsJsonObject();
+        assertTrue(GooTypeDefinition.CODEC.parse(JsonOps.INSTANCE, json).isSuccess(), "yarn.json fails the type codec");
+        for (Map.Entry<String, JsonElement> texture : json.getAsJsonObject(TEXTURES).entrySet()) {
+            Identifier sprite = Identifier.parse(texture.getValue().getAsString());
+            assertShipped(TEXTURE_PNG.formatted(sprite.getNamespace(), sprite.getPath()));
+        }
+        assertEquals("Yarn", readJson(EN_US).getAsJsonObject().get("goo.type.yarn").getAsString());
     }
 
     static Stream<ResourceKey<GooTypeDefinition>> bundledKeys() {

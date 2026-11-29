@@ -11,24 +11,29 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 /**
- * Astral's Scry: a press sends a pulse at once and a hold another every
- * second, each front leaving where the caster stood at the held
- * sweeps' steady pace, fronts overlapping. The child steps run on every
- * living entity a front crosses, seen or behind walls, once for each
- * front. The caster's client is sent each live pulse each tick and lights
+ * Astral's Scry, an instant cast: a press sends one ring, which leaves where
+ * the caster stood and crosses its reach in two seconds with no key held, and
+ * a press while a ring still travels sends another beside it. The child
+ * steps run on every living entity a front crosses, seen or behind walls,
+ * once for each front. The caster's client is sent each live ring each tick and lights
  * the walls each front hits in the goo type's colors, and each pulse pings
  * as it leaves, an amethyst resonance (operator ruling 2026-11-06). Scry is
- * {@code scry goo=astral reach=96} with an astral {@code ailment_overlay}
+ * {@code scry goo=astral reach=32} with an astral {@code ailment_overlay}
  * as its child.
  * decision held-sweeps-share-one-fast-shell-visual
  * decision scry-sphere-reveals-faces-and-glistens-mobs
  * decision scry-ships-on-astral
+ * decision scry-reach-drops-to-thirty-two
+ * decision scry-is-instant-and-no-longer-channeled
  *
  * @param goo   the goo type whose colors tint the fronts and the walls they light
  * @param reach how far each pulse reaches, in blocks
@@ -46,6 +51,8 @@ public record ScryStep(ResourceKey<GooTypeDefinition> goo, double reach, List<En
     /** The ping each pulse sounds as it leaves: the amethyst block's resonance, pitched up to a sonar ping. */
     private static final float PING_VOLUME = 1f;
     private static final float PING_PITCH = 1.6f;
+    /** Ticks each front takes to reach Scry's reach: two seconds. */
+    private static final int CROSSING_TICKS = 40;
 
     /**
      * Codec for the step's params. The child list codec is read lazily
@@ -68,9 +75,14 @@ public record ScryStep(ResourceKey<GooTypeDefinition> goo, double reach, List<En
         return TYPE;
     }
 
+    /**
+     * Scry's front crosses its reach in two seconds, slow enough to see the
+     * echo come back off the cavern.
+     * decision scry-ring-crosses-its-reach-in-two-seconds
+     */
     @Override
     public HeldSweepPace pace() {
-        return new HeldSweepPace(reach);
+        return HeldSweepPace.crossing(reach, CROSSING_TICKS);
     }
 
     /**
@@ -85,58 +97,96 @@ public record ScryStep(ResourceKey<GooTypeDefinition> goo, double reach, List<En
 
     @Override
     public boolean tick(StepContext context) {
-        int held = context.hostAs(ChannelHost.class).channelAim().map(ChannelAim::held)
-                .orElse(ChannelAim.FIRST_TICK);
-        HeldSweepPace pace = pace();
         LivingEntity caster = context.hostAs(TargetHost.class).target();
-        long now = caster.level().getGameTime();
-        for (HeldSweepPulses.Pulse pulse : HeldSweepPulses.SERVER.advance(caster.getUUID(), caster.position(), held,
-                now, pace)) {
-            int age = pulse.ageAt(now);
-            if (pingsOn(pulse, now)) {
-                caster.level().playSound(null, caster.getX(), caster.getY(), caster.getZ(),
-                        SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, PING_VOLUME, PING_PITCH);
-            }
-            strikeCrossed(context, caster, pulse.origin(), pace.radiusAt(age - 1), pace.radiusAt(age));
-            EntityVisuals.sendToSelf(caster, sweepOf(pulse, now));
-        }
+        ScryRings.SERVER.cast(new Caster(this, caster, caster.level(), context.hostAs(EntityScanHost.class)), pace());
         return true;
     }
 
     /**
-     * Runs the child steps on every entity one front crossed this tick, so
-     * an entity between two fronts is crossed by each once.
+     * The caster of a ring Scry sent: the ring's ping, its strike on the
+     * entities its front crosses, and its radius sent to the caster's client.
      *
-     * @param context  the step context
-     * @param caster   the caster
-     * @param origin   where the front's pulse began
-     * @param previous the front's radius last tick
-     * @param reached  its radius this tick
+     * @param scry   the step that cast the ring
+     * @param caster the caster
+     * @param castIn the level the ring was cast in
+     * @param scan   the entity scan around the caster
      */
-    private void strikeCrossed(StepContext context, LivingEntity caster, Vec3 origin, double previous,
-                               double reached) {
-        if (reached <= previous) {
-            return;
+    private record Caster(ScryStep scry, LivingEntity caster, Level castIn, EntityScanHost scan)
+            implements ScryRings.RingCaster {
+
+        @Override
+        public UUID id() {
+            return caster.getUUID();
         }
-        double scanned = reached + caster.position().distanceTo(origin);
-        context.hostAs(EntityScanHost.class).forEachEntityWithin(SelectionShape.SPHERE, scanned, Set.copyOf(where),
-                selected -> {
-                    if (crossed(selected.target().position().distanceTo(origin), previous, reached)) {
-                        new ProgramBehavior(steps).tick(selected);
-                    }
-                });
+
+        @Override
+        public Vec3 position() {
+            return caster.position();
+        }
+
+        @Override
+        public long gameTime() {
+            return caster.level().getGameTime();
+        }
+
+        @Override
+        public boolean gone() {
+            return caster.isRemoved() || caster.level() != castIn;
+        }
+
+        @Override
+        public void ping() {
+            caster.level().playSound(null, caster.getX(), caster.getY(), caster.getZ(),
+                    SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, PING_VOLUME, PING_PITCH);
+        }
+
+        @Override
+        public void strike(HeldSweepPulses.Pulse pulse, double previous, double reached) {
+            strikeCrossed(new Strike(scan, Set.copyOf(scry.where()), caster.position(), pulse.origin()), previous,
+                    reached, selected -> new ProgramBehavior(scry.steps()).tick(selected));
+        }
+
+        @Override
+        public void send(HeldSweepPulses.Pulse pulse, long gameTime) {
+            scry.sendSweeps(List.of(pulse), gameTime, payload -> EntityVisuals.sendToSelf(caster, payload));
+        }
     }
 
     /**
-     * Whether Scry pings on a tick: as each pulse leaves the caster, its
-     * first tick alone, so the ping marks every front sent.
+     * Where one front strikes from: the scan around the caster, the filters
+     * an entity must pass, where the caster stands and where the front's
+     * pulse began.
      *
-     * @param pulse the pulse
-     * @param now   the game time
-     * @return true on the pulse's first tick
+     * @param scan     the entity scan around the caster
+     * @param filters  the filters an entity must pass
+     * @param casterAt where the caster stands
+     * @param origin   where the front's pulse began
      */
-    static boolean pingsOn(HeldSweepPulses.Pulse pulse, long now) {
-        return pulse.ageAt(now) == 1;
+    public record Strike(EntityScanHost scan, Set<EntityFilter> filters, Vec3 casterAt, Vec3 origin) {
+    }
+
+    /**
+     * Hands every entity one front crossed this tick to the strike, so an
+     * entity between two fronts is crossed by each once. The scan reaches
+     * the front's radius past the caster's distance from the pulse's
+     * origin, since it scans around the caster.
+     *
+     * @param strike   where the front strikes from
+     * @param previous the front's radius last tick
+     * @param reached  its radius this tick
+     * @param struck   runs the child steps on an entity crossed
+     */
+    public static void strikeCrossed(Strike strike, double previous, double reached, Consumer<TargetHost> struck) {
+        if (reached <= previous) {
+            return;
+        }
+        double scanned = reached + strike.casterAt().distanceTo(strike.origin());
+        HeldSweepSections.profiled(HeldSweepSections.SCRY_STRIKE, () -> strike.scan().forEachEntityWithin(
+                SelectionShape.SPHERE, scanned, strike.filters(), selected -> {
+                    if (crossed(selected.target().position().distanceTo(strike.origin()), previous, reached)) {
+                        struck.accept(selected);
+                    }
+                }));
     }
 
     /**
@@ -158,7 +208,7 @@ public record ScryStep(ResourceKey<GooTypeDefinition> goo, double reach, List<En
 
     @Override
     public Set<HostCapability> requires() {
-        return Set.of(HostCapability.CHANNEL, HostCapability.TARGET, HostCapability.ENTITY_SCAN);
+        return Set.of(HostCapability.TARGET, HostCapability.ENTITY_SCAN);
     }
 
     @Override

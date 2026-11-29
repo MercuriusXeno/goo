@@ -31,7 +31,7 @@ public class GooParticles {
         PARTICLE_TYPES.register("spore", () -> new SimpleParticleType(false));
 
     /**
-     * A maroon gnat darting in Decay's swarm, the particle its stream sprays
+     * A rotting gnat darting in Decay's swarm, the particle its stream sprays
      * along the cone (decision decay-gnats-degrade-each-block-once).
      */
     public static final DeferredHolder<ParticleType<?>, SimpleParticleType> GNAT =
@@ -56,6 +56,195 @@ public class GooParticles {
         PARTICLE_TYPES.register("slick_spray_drip", () -> new SimpleParticleType(false));
 
     /**
+     * Molten's spray drip: the mod's blocky goo drip in blaze's oranges,
+     * flying its arc until it strikes a block's top or a lava source's
+     * surface, where it splats and the molten goo lands.
+     * molten-is-a-goopy-spray-that-turns-stone-below-it-to-lava
+     */
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> MOLTEN_SPRAY_DRIP =
+        PARTICLE_TYPES.register("molten_spray_drip", () -> new SimpleParticleType(false));
+
+    /**
+     * Shatter's spray drip: the mod's blocky goo drip in crystal's blues,
+     * flying its arc until it strikes a block's top, where it splats and the
+     * shatter goo lands.
+     * shatter-is-splattered-goo-and-shards-form-over-the-splatters
+     */
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> SHATTER_SPRAY_DRIP =
+        PARTICLE_TYPES.register("shatter_spray_drip", () -> new SimpleParticleType(false));
+
+    /**
+     * Creep's spray drip: the mod's blocky goo drip in sculk's teals, flying
+     * its arc until it strikes a block's top, where it splats and the Creep
+     * goo lands.
+     * host-and-spores-combine-into-one-residual
+     */
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> CREEP_SPRAY_DRIP =
+        PARTICLE_TYPES.register("creep_spray_drip", () -> new SimpleParticleType(false));
+
+    /**
+     * Rime's spray drip: the mod's blocky goo drip in frost's pale blues,
+     * flying its arc until it strikes a block's top, where it splats and the
+     * Rime goo lands.
+     * iceborn-is-dropped-for-rime-a-frost-goo-that-keeps-what-is-around-it-frozen
+     */
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> RIME_SPRAY_DRIP =
+        PARTICLE_TYPES.register("rime_spray_drip", () -> new SimpleParticleType(false));
+
+    /**
+     * Wisps' spray drip: the mod's blocky goo drip in glow's golds, flying
+     * its arc until it strikes a block's top, where it splats and the Wisps
+     * goo lands.
+     * glow-world-goo-is-named-wisps-and-takes-the-holds-place
+     */
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> WISPS_SPRAY_DRIP =
+        PARTICLE_TYPES.register("wisps_spray_drip", () -> new SimpleParticleType(false));
+
+    /**
+     * Leech's spray drip: the mod's blocky goo drip in hex's violets, flying
+     * its arc until it strikes a block's top, where it splats and the Leech
+     * goo lands.
+     * leech-goo-slows-what-it-catches-and-the-spirits-damage-it
+     */
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> LEECH_SPRAY_DRIP =
+        PARTICLE_TYPES.register("leech_spray_drip", () -> new SimpleParticleType(false));
+
+    /**
+     * Updraft's spray drip: the mod's blocky goo drip in typhoon's pale
+     * greens, flying its arc until it strikes a block's top, where it splats
+     * and the Updraft goo lands.
+     * updraft-is-typhoons-world-goo-that-lifts-the-entities-above-it
+     */
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> UPDRAFT_SPRAY_DRIP =
+        PARTICLE_TYPES.register("updraft_spray_drip", () -> new SimpleParticleType(false));
+
+    /**
+     * Nectar's spray drip: the mod's blocky goo drip in jelly's oranges,
+     * flying its arc until it strikes a block's top, where it splats and the
+     * Nectar goo lands.
+     * nectar-is-sprayed-goo-with-a-guided-throw-near-a-mob
+     */
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> NECTAR_SPRAY_DRIP =
+        PARTICLE_TYPES.register("nectar_spray_drip", () -> new SimpleParticleType(false));
+
+    /**
+     * Signal's spray drip: the mod's blocky goo drip in pulse's reds, flying
+     * its arc until it strikes a block's top, where it splats and the Signal
+     * goo lands.
+     * extend-is-dropped-for-signal-an-in-world-pulse-goo
+     */
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> SIGNAL_SPRAY_DRIP =
+        PARTICLE_TYPES.register("signal_spray_drip", () -> new SimpleParticleType(false));
+
+    /**
+     * Spikes' spray drip: the mod's blocky goo drip in metal's silvers,
+     * flying its arc until it strikes a block's top, where it splats and the
+     * Spikes goo lands.
+     * spikes-is-a-coat-of-metal-goo-that-impales-what-walks-on-it
+     */
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> SPIKES_SPRAY_DRIP =
+        PARTICLE_TYPES.register("spikes_spray_drip", () -> new SimpleParticleType(false));
+
+    /**
+     * Spurs' spray drip: the mod's blocky goo drip in osseous's bone ivories,
+     * flying its arc until it strikes a block's top, where it splats and the
+     * Spurs goo lands.
+     * spurs-shoots-bone-spikes-at-walkers
+     */
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> SPURS_SPRAY_DRIP =
+        PARTICLE_TYPES.register("spurs_spray_drip", () -> new SimpleParticleType(false));
+
+    /**
+     * Infest's spray drip: the mod's blocky goo drip in zombie's greens and meat browns,
+     * flying its arc until it strikes a block's top, where it splats and the
+     * Infest goo lands.
+     * infest-is-nethers-goo-the-decay-effect-localized-around-the-goo
+     * zombie-goo-is-the-undead-and-takes-the-decay-abilities
+     */
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> INFEST_SPRAY_DRIP =
+        PARTICLE_TYPES.register("infest_spray_drip", () -> new SimpleParticleType(false));
+
+    /**
+     * Nitro's spray drip: the mod's blocky goo drip in unstable's greens,
+     * flying its arc until it strikes a block's top, where it splats and the
+     * Nitro goo lands.
+     * nitro-is-unstables-goo-that-explodes-in-a-chain-by-its-quantity
+     */
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> NITRO_SPRAY_DRIP =
+        PARTICLE_TYPES.register("nitro_spray_drip", () -> new SimpleParticleType(false));
+
+    /**
+     * Vines' spray drip: the mod's blocky goo drip in leaf's greens, flying
+     * its arc until it strikes a block's top, where it splats and the Vines
+     * goo lands.
+     * vines-is-sprayed-slime-that-entangles-what-tries-to-cross
+     */
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> VINES_SPRAY_DRIP =
+        PARTICLE_TYPES.register("vines_spray_drip", () -> new SimpleParticleType(false));
+
+
+    /**
+     * Gloom's spray drip: the mod's blocky goo drip in nether's maroons,
+     * flying its arc until it strikes a block's top, where it splats and the
+     * Gloom goo lands.
+     * gloom-spawns-regardless-of-light-and-mobs-on-it-ignore-daylight
+     */
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> GLOOM_SPRAY_DRIP =
+        PARTICLE_TYPES.register("gloom_spray_drip", () -> new SimpleParticleType(false));
+
+    /**
+     * Stitch's spray drip: the mod's blocky goo drip in yarn's tans, flying
+     * its arc until it strikes a block's top, where it splats and the Stitch
+     * goo lands.
+     * stitch-is-yarns-residual-that-turns-slimes-into-passive-mobs
+     */
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> STITCH_SPRAY_DRIP =
+        PARTICLE_TYPES.register("stitch_spray_drip", () -> new SimpleParticleType(false));
+
+    /**
+     * Phase's spray drip: the mod's blocky goo drip in quantum's blues,
+     * flying its arc until it strikes a block's top, where it splats and the
+     * Phase goo lands.
+     * phase-goo-puts-what-stands-in-it-out-of-phase
+     */
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> PHASE_SPRAY_DRIP =
+        PARTICLE_TYPES.register("phase_spray_drip", () -> new SimpleParticleType(false));
+
+    /**
+     * Mortar's spray drip: the mod's blocky goo drip in rock's gray and
+     * brown, flying its arc until it strikes a block, where it splats and the
+     * Mortar goo lands.
+     * mortar-is-rocks-residual-a-petrification-and-hardening-goo
+     */
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> MORTAR_SPRAY_DRIP =
+        PARTICLE_TYPES.register("mortar_spray_drip", () -> new SimpleParticleType(false));
+
+    /**
+     * Dowsing's spray drip: the mod's blocky goo drip in Astral's starlight
+     * and night blue, flying its arc until it strikes, where it splats and the
+     * Dowsing goo lands.
+     * astral-world-goo-is-dowsing-an-x-ray-of-ore
+     */
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> DOWSING_SPRAY_DRIP =
+        PARTICLE_TYPES.register("dowsing_spray_drip", () -> new SimpleParticleType(false));
+
+    /**
+     * Ooze's spray drip: the mod's blocky goo drip in xeno's slates, flying
+     * its arc until it strikes, where it splats and the Ooze goo lands.
+     * ooze-is-xenos-world-goo-that-turns-slimes-into-random-hostiles
+     */
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> OOZE_SPRAY_DRIP =
+        PARTICLE_TYPES.register("ooze_spray_drip", () -> new SimpleParticleType(false));
+
+    /**
+     * Dregs' spray drip: the mod's blocky goo drip in Dire's colours, flying its arc until it strikes, where it
+     * splats and the Dregs goo lands.
+     * dregs-is-dires-residual-a-passive-doom
+     */
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> DREGS_SPRAY_DRIP =
+        PARTICLE_TYPES.register("dregs_spray_drip", () -> new SimpleParticleType(false));
+
+    /**
      * A snowflake crystal flitting weightlessly along Cold's wind (decision
      * cold-streams-wind-lines-and-snowflakes).
      */
@@ -63,14 +252,7 @@ public class GooParticles {
         PARTICLE_TYPES.register("snowflake", () -> new SimpleParticleType(false));
 
     /**
-     * A ring of Deep Click's sound wave, the shriek held square to its line
-     * (decision click-is-a-hit-scan-drawn-as-a-delayed-wave).
-     */
-    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> CLICK_WAVE =
-        PARTICLE_TYPES.register("click_wave", () -> new SimpleParticleType(false));
-
-    /**
-     * The particle a ability block's explosion names in place of vanilla's
+     * The particle an ability's explosion names in place of vanilla's
      * explosion particles; its client provider spawns nothing, so the goo
      * type's own burnout explosion is the one seen (decision
      * elemental-explosion-per-type).
@@ -102,8 +284,8 @@ public class GooParticles {
         PARTICLE_TYPES.register("goo_fog", GooParticles::colorParticleType);
 
     /**
-     * The restore mote: a soft glow drifting upward, sprayed along a
-     * vitality stream and its restoration wave rings.
+     * The restore mote: a soft glow drifting upward, sprayed along
+     * Heal's stream and its restoration wave rings.
      * vitality-waves-regenerate-and-court
      */
     public static final DeferredHolder<ParticleType<?>, SimpleParticleType> RESTORE_MOTE =
@@ -119,7 +301,7 @@ public class GooParticles {
 
     /**
      * The homing mote: a mote of jelly goo homing on a target the client
-     * reads each tick: Reserve's life drawn into the glove, and Vitality's
+     * reads each tick: Reserve's life drawn into the glove, and Heal's
      * goo homing from the glove onto each thing it heals.
      * reserve-hearts-sit-behind-the-bar
      */
@@ -136,7 +318,7 @@ public class GooParticles {
 
     /**
      * The hex wisp: a wisp of drawn life in hex purple, scattering off a
-     * victim then curling home to whoever it heals: Lifetap's splashes and
+     * victim then curling home to whoever it heals: Leech goo's splashes and
      * Drain's trickle.
      * lifetap-trades-regen-for-leech
      */
@@ -152,7 +334,7 @@ public class GooParticles {
         PARTICLE_TYPES.register("hex_glyph", () -> new SimpleParticleType(false));
 
     /**
-     * The fog: a faint pink puff, many of which fill Vitality's cone
+     * The fog: a faint pink puff, many of which fill Heal's cone
      * while held.
      * vitality-waves-regenerate-and-court
      */
@@ -160,7 +342,7 @@ public class GooParticles {
         PARTICLE_TYPES.register("vital_fog", () -> new SimpleParticleType(false));
 
     /**
-     * The healing star: bonemeal's star in pink, played where Vitality heals.
+     * The healing star: bonemeal's star in pink, played on each thing Heal heals.
      * vitality-waves-regenerate-and-court
      */
     public static final DeferredHolder<ParticleType<?>, SimpleParticleType> VITAL_STAR =

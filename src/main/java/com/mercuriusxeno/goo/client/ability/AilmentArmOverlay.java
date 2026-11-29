@@ -7,6 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.world.entity.HumanoidArm;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -24,8 +25,6 @@ public final class AilmentArmOverlay {
 
     /** The arm's sideways tilt the first-person hand draws with, as vanilla's hand does. */
     private static final float ARM_TILT = 0.1F;
-    private static final boolean NOT_SHEETED = false;
-    private static final boolean NO_FOIL = false;
     private static final int NO_OUTLINE = 0;
 
     private AilmentArmOverlay() {
@@ -38,22 +37,26 @@ public final class AilmentArmOverlay {
      */
     @SubscribeEvent
     public static void onRenderArm(RenderArmEvent event) {
-        AbstractClientPlayer player = event.getPlayer();
+        // Minecraft 26.3 fires the arm event for the local player's first-person hands alone.
+        AbstractClientPlayer player = Minecraft.getInstance().player;
+        AvatarRenderState avatar = event.getPlayerRenderState().avatarRenderState;
+        if (player == null || avatar == null) {
+            return;
+        }
         float partialTick = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
         List<MobAilments.Worn> worn = MobAilments.CLIENT.ailmentsOf(player.getId(), player.level().getGameTime())
                 .stream().filter(ailment -> ailment.kind().drawsOverlay()).toList();
         if (worn.isEmpty()) {
             return;
         }
-        PlayerModel model = Minecraft.getInstance().getEntityRenderDispatcher().getPlayerRenderer(player).getModel();
+        PlayerModel model = Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(avatar).getModel();
         ModelPart arm = posedArm(model, event.getArm());
         PoseStack poseStack = event.getPoseStack();
         for (MobAilments.Worn ailment : worn) {
             float strength = MobAilments.strength(ailment.ticksLeft() - partialTick);
             event.getSubmitNodeCollector().submitModelPart(arm, poseStack, GooRenderTypes.GOO_AILMENT_OVERLAY_TYPE,
-                    event.getPackedLight(), AilmentOverlayLayer.patternCoords(ailment.kind().pattern(), model.root()),
-                    null, NOT_SHEETED,
-                    NO_FOIL, AilmentOverlayLayer.overlayColor(ailment.kind(), strength), null, NO_OUTLINE);
+                    event.getLightCoords(), AilmentOverlayLayer.patternCoords(ailment.kind().pattern(), model.root()),
+                    null, AilmentOverlayLayer.overlayColor(ailment.kind(), strength), NO_OUTLINE);
         }
     }
 

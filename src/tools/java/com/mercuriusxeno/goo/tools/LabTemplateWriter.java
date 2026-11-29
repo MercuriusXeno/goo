@@ -132,7 +132,7 @@ public final class LabTemplateWriter {
      * @return the parsed version object
      * @throws IOException when the resource is missing or unreadable
      */
-    private static JsonObject readGameVersion() throws IOException {
+    static JsonObject readGameVersion() throws IOException {
         try (InputStream in = LabTemplateWriter.class.getResourceAsStream(VERSION_RESOURCE)) {
             if (in == null) {
                 throw new IOException(VERSION_RESOURCE);
@@ -204,7 +204,8 @@ public final class LabTemplateWriter {
     private static CompoundTag worldGenSettings() {
         CompoundTag settings = new CompoundTag();
         settings.putLong(KEY_SEED, SEED);
-        settings.putBoolean(KEY_GENERATE_STRUCTURES, false);
+        // Lunar's landmarks need structures on; the flat overworld's empty structure overrides keep it clear.
+        settings.putBoolean(KEY_GENERATE_STRUCTURES, true);
         settings.putBoolean(KEY_BONUS_CHEST, false);
         CompoundTag dimensions = new CompoundTag();
         dimensions.put(OVERWORLD, levelStem(OVERWORLD, flatGenerator()));

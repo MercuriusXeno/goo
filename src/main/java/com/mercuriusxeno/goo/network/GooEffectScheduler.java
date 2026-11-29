@@ -223,7 +223,7 @@ public final class GooEffectScheduler {
     private static @Nullable Vec3 resolvePoint(ServerLevel level, GooThrowPayload payload,
                                                ResourceKey<GooTypeDefinition> gooType) {
         AbilityDefinition ability = GooThrowHandler.thrownAbility(level, payload.abilityId(), gooType);
-        return ability != null && ability.badge().aimsAPoint() ? payload.targetPoint() : null;
+        return ability != null && GooThrowHandler.aimedBadge(ability).aimsAPoint() ? payload.targetPoint() : null;
     }
 
     /**
@@ -380,7 +380,7 @@ public final class GooEffectScheduler {
 
     /**
      * The aim a landing struck along: the crosshair's line, captured as a
-     * throw leaves the hand or read this tick for a punch or touch landing at
+     * throw leaves the hand or read this tick for a touch landing at
      * once; none where no striker stands.
      *
      * @param pe the pending effect
@@ -450,8 +450,8 @@ public final class GooEffectScheduler {
 
     /**
      * Whether a program struck onto a mob lands at the mob's feet instead: the
-     * struck entity cannot serve it and a blob's landing can, as Spore's
-     * spore step, which grows the ground, needs.
+     * struck entity cannot serve it and a blob's landing can, as the
+     * {@code floors} step, which reaches the floors around a landing, needs.
      *
      * @param behaviors the ability's program
      * @return true for a program a landing serves and the struck entity does not
@@ -500,7 +500,7 @@ public final class GooEffectScheduler {
             Goo.LOGGER.warn(LOG_NO_ABILITY, GooTypes.id(pe.gooType));
             return;
         }
-        applyAbilityBlockEffect(pe);
+        landAbility(pe);
     }
 
     /**
@@ -509,7 +509,7 @@ public final class GooEffectScheduler {
      *
      * @param pe the pending effect with ability id set
      */
-    static void applyAbilityBlockEffect(PendingEffect pe) {
+    static void landAbility(PendingEffect pe) {
         Identifier id = Identifier.tryParse(pe.abilityId);
         if (id == null) {
             return;

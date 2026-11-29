@@ -3,11 +3,14 @@ package com.mercuriusxeno.goo.ability.program;
 import com.mercuriusxeno.goo.ability.petrify.Statues;
 import com.mercuriusxeno.goo.network.HoldMarks;
 import com.mercuriusxeno.goo.registry.GooBlocks;
+import com.mercuriusxeno.goo.registry.GooServerState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Consumer;
 
 /**
@@ -33,6 +36,16 @@ public interface ChannelHost extends BlockBreakHost {
         return behaviors.stream()
                 .filter(step -> step.requires().contains(HostCapability.CHANNEL) == blockPass)
                 .toList();
+    }
+
+    /**
+     * The player whose goo the host places, whom a goo cell it feeds credits.
+     * standing-goo-thing-credits-whoever-placed-it
+     *
+     * @return the player's id, or null where no player places it
+     */
+    default @Nullable UUID placingPlayer() {
+        return null;
     }
 
     /**
@@ -98,6 +111,30 @@ public interface ChannelHost extends BlockBreakHost {
     GradualBreak gradualBreak();
 
     /**
+     * Counts one tick Vacuum's cone reaches a goo cell toward its next layer,
+     * in the server's count store, so the count outlives the hold.
+     * vacuum-breaks-a-cell-the-tick-the-wave-reaches-it
+     *
+     * @param cell        the cell
+     * @param memoryTicks the ticks the count is kept after this one
+     * @return the cell's count after this tick
+     */
+    default int countVacuumTick(BlockPos cell, int memoryTicks) {
+        return GooServerState.of(level().getServer()).vacuumCounts().countTick(level().dimension(), cell,
+                level().getServer().getTickCount(), memoryTicks);
+    }
+
+    /**
+     * Drops a goo cell's Vacuum count, as its layer taken does.
+     * vacuum-breaks-a-cell-the-tick-the-wave-reaches-it
+     *
+     * @param cell the cell
+     */
+    default void forgetVacuumCount(BlockPos cell) {
+        GooServerState.of(level().getServer()).vacuumCounts().forget(level().dimension(), cell);
+    }
+
+    /**
      * Toggles every lever, button, door, trapdoor or fence gate standing in
      * the cells as a hand would, and gives every repeater and redstone
      * receiver there one Zap pulse, each once however many of its cells the
@@ -108,6 +145,20 @@ public interface ChannelHost extends BlockBreakHost {
      * @param cells the blocks to toggle the devices of
      */
     void toggleEachDevice(List<BlockPos> cells);
+
+    /**
+     * Scoops the Mortar over Level's disc into the hold's carry, which rides
+     * with the cursor as no block, paving the gaps under the disc with stone
+     * as it goes.
+     * level-dragged-under-rock-goo-carries-it-and-deposits-stone-under-the-disc
+     * carried-mortar-stops-being-a-block-on-the-level-plane
+     *
+     * @param aim   the hold's aim this tick
+     * @param aimed the block the cursor rests on
+     */
+    default void carryMortarUnderDisc(ChannelAim aim, BlockPos aimed) {
+        MortarPaving.carryUnderDisc(this, aim, aimed);
+    }
 
     /**
      * Whether a statue stands at a position.

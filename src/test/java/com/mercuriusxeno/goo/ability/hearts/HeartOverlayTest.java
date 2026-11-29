@@ -82,22 +82,6 @@ class HeartOverlayTest {
         }
 
         @Test
-        // hud-draws-the-leftmost-heart-as-ancient: Ancient's overlay marks the bar and shields nothing
-        void ancientLaysNoShieldAndGrowsNone() {
-            HeartOverlay ancient = HeartOverlay.NONE.hold(HeartKind.ANCIENT, 10f, FULL_HEALTH,
-                    HeartOverlay.WHOLE_HIT, NOW);
-            assertTrue(ancient.stands());
-            assertEquals(0, tickedThrough(ancient, 10f, NOW + DURATION).shieldHalves());
-        }
-
-        @Test
-        void ancientPassesEveryHitWhole() {
-            HeartOverlay ancient = HeartOverlay.NONE.hold(HeartKind.ANCIENT, 10f, FULL_HEALTH,
-                    HeartOverlay.WHOLE_HIT, NOW);
-            assertEquals(3f, ancient.drain(3f, NOW).remainder(), DELTA);
-        }
-
-        @Test
         void sameKindHeldAgainLeavesItUnchanged() {
             HeartOverlay held = HeartOverlay.NONE.hold(HeartKind.KINDLE, FULL_HEALTH, FULL_HEALTH,
                     HeartOverlay.WHOLE_HIT, NOW).drain(1f, NOW).overlay();
@@ -115,6 +99,22 @@ class HeartOverlayTest {
             assertEquals(oneBark, barked.shields());
             assertEquals(HeartOverlay.NEVER_EXPIRES, barked.expiresAt());
             assertEquals(NOW + 2, barked.fireReadyAt());
+        }
+
+        // undying-spends-dire-to-survive-a-killing-blow: Undying's overlay marks the bar and shields nothing
+        @Test
+        void undyingLaysNoShieldAndGrowsNone() {
+            HeartOverlay undying = HeartOverlay.NONE.hold(HeartKind.UNDYING, 10f, FULL_HEALTH,
+                    HeartOverlay.WHOLE_HIT, NOW);
+            assertTrue(undying.stands());
+            assertEquals(0, tickedThrough(undying, 10f, NOW + DURATION).shieldHalves());
+        }
+
+        @Test
+        void undyingPassesEveryHitWhole() {
+            HeartOverlay undying = HeartOverlay.NONE.hold(HeartKind.UNDYING, 10f, FULL_HEALTH,
+                    HeartOverlay.WHOLE_HIT, NOW);
+            assertEquals(3f, undying.drain(3f, NOW).remainder(), DELTA);
         }
     }
 
@@ -157,15 +157,16 @@ class HeartOverlayTest {
     }
 
     /**
-     * Crystal Scales: hearts of crystal over present hearts that take every
+     * Osseous Chitin: hearts plated in bone over present hearts that take every
      * hit, fire, blast and armor-piercing alike, at a heart's worth before
-     * real health, with no weakness (decision scales-crystal-hearts-diamond-blue-overlay).
+     * real health, with no weakness (decisions scales-crystal-hearts-diamond-blue-overlay and
+     * chitin-is-scales-moved-from-crystal).
      */
     @Nested
-    class Scales {
+    class Chitin {
 
-        private HeartOverlay crystal() {
-            return HeartOverlay.NONE.hold(HeartKind.SCALES, FULL_HEALTH, FULL_HEALTH, HeartOverlay.WHOLE_HIT, NOW);
+        private HeartOverlay chitin() {
+            return HeartOverlay.NONE.hold(HeartKind.CHITIN, FULL_HEALTH, FULL_HEALTH, HeartOverlay.WHOLE_HIT, NOW);
         }
 
         private DamageSource source(TagKey<DamageType> tag) {
@@ -177,14 +178,14 @@ class HeartOverlayTest {
         }
 
         @Test
-        void crystalLaysOverPresentHearts() {
-            assertTrue(crystal().stands());
-            assertFalse(HeartKind.SCALES.fillsMissing());
+        void chitinLaysOverPresentHearts() {
+            assertTrue(chitin().stands());
+            assertFalse(HeartKind.CHITIN.fillsMissing());
         }
 
         @Test
-        void everyHitTakesCrystalAtAHeartsWorthBeforeHealth() {
-            HeartOverlay laid = crystal();
+        void everyHitTakesChitinAtAHeartsWorthBeforeHealth() {
+            HeartOverlay laid = chitin();
             List<TagKey<DamageType>> kinds = new ArrayList<>(List.of(DamageTypeTags.IS_FIRE,
                     DamageTypeTags.IS_EXPLOSION, DamageTypeTags.BYPASSES_ARMOR));
             kinds.add(null);
@@ -196,8 +197,8 @@ class HeartOverlayTest {
         }
 
         @Test
-        void aHitPastTheCrystalLandsOnHealthUnscaled() {
-            HeartOverlay laid = crystal();
+        void aHitPastTheChitinLandsOnHealthUnscaled() {
+            HeartOverlay laid = chitin();
             float past = laid.shieldHalves() + 3f;
             HeartOverlay.Drained drained = HeartOverlayEvents.strikeAt(laid, source(null), past, FULL_HEALTH, NOW);
             assertEquals(3f, drained.remainder(), DELTA);
@@ -398,7 +399,7 @@ class HeartOverlayTest {
 
     /**
      * Stoneskin: stone over the missing hearts, a physical hit reduced by the
-     * brew's multiplier, a stone heart worth half a heart against explosions
+     * durative's multiplier, a stone heart worth half a heart against explosions
      * and pickaxes, no regrowth, and healing held while stone stands
      * (decision stoneskin-stone-hearts-block-regeneration).
      */

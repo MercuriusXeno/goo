@@ -1,9 +1,10 @@
 #version 330
+#extension GL_ARB_separate_shader_objects : require
 
 // Sculker's warden senses: the world dims with its distance from the
-// diver, showing at 60% of its own look within 2 blocks, 30% at 3.5, 10% at
+// submerged player, showing at 60% of its own look within 2 blocks, 30% at 3.5, 10% at
 // 5 and black by 6, the sky black with it. The whole vision eases in as
-// the brew starts and out as it ends. The glass field and what the diver's
+// the held effect starts and out as it ends. The glass field and what the submerged player's
 // echoes lit draw over the world once this has dimmed it, so only what a
 // real echo touched lights up past the near world.
 // decision dive-is-a-brew-of-warden-senses-and-free-swimming-through-solid-blocks
@@ -12,7 +13,7 @@
 uniform sampler2D InSampler;
 uniform sampler2D InDepthSampler;
 
-in vec2 texCoord;
+layout(location = 0) in vec2 texCoord;
 
 layout(std140) uniform SculkerConfig {
     // (unused, unused, far, near): the camera's far and near planes
@@ -21,9 +22,9 @@ layout(std140) uniform SculkerConfig {
     vec4 SculkerLook;
 };
 
-out vec4 fragColor;
+layout(location = 0) out vec4 fragColor;
 
-// the world's brightness by its distance from the diver, a share of how it looks with no effect:
+// the world's brightness by its distance from the submerged player, a share of how it looks with no effect:
 // 60% within 2 blocks, 30% at 3.5, 10% at 5, black by 6
 const float BRIGHT_NEAR = 0.6;
 const float BRIGHT_ROOM = 0.3;
@@ -46,9 +47,11 @@ float brightnessAt(float distance) {
     return mix(BRIGHT_NEXT, 0.0, clamp((distance - NEXT_REACH) / (DARK_REACH - NEXT_REACH), 0.0, 1.0));
 }
 
+// The projection builds its perspective with the near and far planes swapped, so depth runs inverted
+// (decision minecraft-26-3-update-is-a-port-to-parity).
 float linearDepth(vec2 uv, float near, float far) {
     float z = texture(InDepthSampler, uv).r * 2.0 - 1.0;
-    return 2.0 * near * far / (far + near - z * (far - near));
+    return 2.0 * near * far / (far + near + z * (far - near));
 }
 
 void main() {

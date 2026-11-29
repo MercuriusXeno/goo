@@ -1,6 +1,6 @@
 package com.mercuriusxeno.goo.ability.program;
 
-import com.mercuriusxeno.goo.ability.deep.Sculker;
+import com.mercuriusxeno.goo.ability.sculk.Sculker;
 import com.mercuriusxeno.goo.registry.GooAttachments;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.world.entity.LivingEntity;
@@ -8,10 +8,10 @@ import java.util.Set;
 import java.util.stream.Stream;
 
 /**
- * Grants the host's target the dive and finishes: it swims through solid
+ * Grants the host's target Sculker and finishes: it swims through solid
  * blocks and sees the way the deep sees. Cast from the glove it stands as a
- * held effect, paying its upkeep until ended; drunk as a brew it stands for
- * the brew's hour. Sculker is {@code sculker}.
+ * held effect, paying its upkeep until ended.
+ * Sculker is {@code sculker}.
  * decision dive-is-a-brew-of-warden-senses-and-free-swimming-through-solid-blocks
  * decision dive-is-renamed-sculker
  */

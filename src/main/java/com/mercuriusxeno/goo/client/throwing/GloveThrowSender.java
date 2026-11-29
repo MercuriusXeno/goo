@@ -1,43 +1,47 @@
 package com.mercuriusxeno.goo.client.throwing;
 
-import com.mercuriusxeno.goo.ability.AbilityArea;
 import com.mercuriusxeno.goo.ability.AbilityBadge;
 import com.mercuriusxeno.goo.ability.AbilityTags;
+import com.mercuriusxeno.goo.ability.BuildGrowth;
 import com.mercuriusxeno.goo.ability.Charge;
 import com.mercuriusxeno.goo.ability.ChargeSize;
 import com.mercuriusxeno.goo.ability.Delivery;
 import com.mercuriusxeno.goo.ability.DeliveryKind;
 import com.mercuriusxeno.goo.ability.DurativeRoute;
+import com.mercuriusxeno.goo.ability.GloveButton;
 import com.mercuriusxeno.goo.ability.GloveSelection;
 import com.mercuriusxeno.goo.ability.HeldRoute;
-import com.mercuriusxeno.goo.ability.RallyRelease;
-import com.mercuriusxeno.goo.ability.SpireGrowth;
+import com.mercuriusxeno.goo.ability.LeadRelease;
 import com.mercuriusxeno.goo.ability.StreamSound;
 import com.mercuriusxeno.goo.ability.program.BlinkLanding;
 import com.mercuriusxeno.goo.ability.program.ChannelAim;
-import com.mercuriusxeno.goo.ability.zoo.Rallied;
+import com.mercuriusxeno.goo.ability.program.MiasmaVortexStep;
+import com.mercuriusxeno.goo.ability.program.Step;
+import com.mercuriusxeno.goo.ability.yarn.Led;
 import com.mercuriusxeno.goo.client.TargetResult;
 import com.mercuriusxeno.goo.client.ability.CameraEye;
 import com.mercuriusxeno.goo.client.ability.CastOrigin;
 import com.mercuriusxeno.goo.client.ability.ChargeEase;
 import com.mercuriusxeno.goo.client.ability.ChargeMotes;
+import com.mercuriusxeno.goo.client.ability.HealVisual;
 import com.mercuriusxeno.goo.client.ability.LiftedPalmBlob;
 import com.mercuriusxeno.goo.client.ability.ReserveVisual;
-import com.mercuriusxeno.goo.client.ability.VitalityVisual;
+import com.mercuriusxeno.goo.client.ability.SprayCone;
 import com.mercuriusxeno.goo.client.ability.WindLines;
 import com.mercuriusxeno.goo.client.hud.DurativeWash;
 import com.mercuriusxeno.goo.client.network.AbilitySyncHandler;
 import com.mercuriusxeno.goo.client.network.AbilitySyncHandler.ClientAbility;
 import com.mercuriusxeno.goo.client.overlay.AimTracker;
 import com.mercuriusxeno.goo.client.sound.FadingLoops;
+import com.mercuriusxeno.goo.item.GooCasters;
 import com.mercuriusxeno.goo.item.GooFormat;
-import com.mercuriusxeno.goo.item.GooGloveItem;
 import com.mercuriusxeno.goo.item.GooSourceScanner;
 import com.mercuriusxeno.goo.item.ReagentScanner;
 import com.mercuriusxeno.goo.network.GooChargePayload;
 import com.mercuriusxeno.goo.network.GooStreamPayload;
 import com.mercuriusxeno.goo.network.GooThrowHandler;
 import com.mercuriusxeno.goo.network.GooThrowPayload;
+import com.mercuriusxeno.goo.network.PortalShotPayload;
 import com.mercuriusxeno.goo.registry.GooAttachments;
 import com.mercuriusxeno.goo.type.GooTypeDefinition;
 import com.mercuriusxeno.goo.type.GooTypes;
@@ -52,11 +56,11 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
+import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
@@ -87,7 +91,7 @@ public final class GloveThrowSender {
      * @return true when a payload was sent, the one press the arm plays its pose's release for
      */
     public static boolean sendThrow(Player player, int heldTicks) {
-        GloveSelection selection = heldSelection(player);
+        GloveSelection selection = GooCasters.heldSelection(player);
         ResourceKey<GooTypeDefinition> gooType = selection == null ? null : selection.getGooType();
         if (gooType == null) {
             return false;
@@ -119,22 +123,7 @@ public final class GloveThrowSender {
         }
         return delivery.kind() == DeliveryKind.SELF
                 ? sendSelf(player, gooType, abilityId)
-                : choosesOrSendsAimed(player, gooType, abilityId);
-    }
-
-    /**
-     * Sends an aimed press: with Portal in hand on the player's own portals
-     * it chooses or links instead of throwing.
-     * portals-link-by-looking-through-portal-vision
-     *
-     * @param player    the local player
-     * @param gooType   the selected goo type
-     * @param abilityId the selected ability id string
-     * @return true when a payload was sent
-     */
-    private static boolean choosesOrSendsAimed(Player player, ResourceKey<GooTypeDefinition> gooType,
-            String abilityId) {
-        return PortalAim.selected(abilityId) && PortalAim.press(player) || sendAimed(player, gooType, abilityId);
+                : sendAimed(player, gooType, abilityId);
     }
 
     /**
@@ -146,7 +135,7 @@ public final class GloveThrowSender {
      * @param player the local player
      */
     public static void sendHold(Player player) {
-        GloveSelection selection = heldSelection(player);
+        GloveSelection selection = GooCasters.heldSelection(player);
         ResourceKey<GooTypeDefinition> gooType = selection == null ? null : selection.getGooType();
         if (gooType != null && HeldRoute.runsWhileHeld(selectedDelivery(selection.abilityId()),
                 selectedBadge(selection.abilityId()))) {
@@ -170,20 +159,42 @@ public final class GloveThrowSender {
             return false;
         }
         var connection = Minecraft.getInstance().getConnection();
-        Vec3 origin = lineOrigin();
+        Vec3 drawnFrom = throwOrigin();
+        Vec3 origin = heldTickOrigin(selectedDelivery(abilityId), selectedBehaviors(abilityId), drawnFrom,
+                lineOrigin());
         if (connection != null) {
             // decision outlined-target-is-the-one-pick: the tick names the entity the glove outlines
             connection.send(new ServerboundCustomPayloadPacket(
                     held(GooTypes.id(gooType), abilityId, origin, heldAimPoint(player, abilityId))
                             .targeting(outlinedEntityId())));
         }
-        // every-ability-casts-from-the-lifted-palm-blob: the server's cone keeps the glove, the drawn effect leaves the blob
-        Vec3 drawnFrom = throwOrigin();
-        VitalityVisual.drawFog(player, abilityId, selectedArea(abilityId), drawnFrom);
-        WindLines.blow(player, abilityId, selectedArea(abilityId), drawnFrom);
+        // every-ability-casts-from-the-lifted-palm-blob: the drawn effect leaves the blob
+        // spray-abilities-render-procedurally-bound-to-their-cone: the glove's fog and wind fill its delivery's cone
+        SprayCone cone = SprayCone.ofGlove(selectedDelivery(abilityId), drawnFrom, player.getLookAngle());
+        HealVisual.drawFog(player, abilityId, cone);
+        WindLines.blow(player, abilityId, cone);
         ReserveVisual.drawDrain(player, abilityId);
         loopStreamSound(player, abilityId);
         return true;
+    }
+
+    /**
+     * Where a held tick tells the server its cast leaves: the lifted blob
+     * for a stream throwing drips, so the server's drips leave where the
+     * drawn ones do, and for a stream drawing the vortex, so its cone opens
+     * where the vortex is drawn opening; the glove for any other held cast.
+     * residual-spray-cone-centers-on-the-look-from-the-blob: a spray's drips leave the blob, server's and drawn alike
+     * ability-goes-where-the-look-intersects: Drain's cone opens where its vortex is drawn opening
+     * every-ability-casts-from-the-lifted-palm-blob: any other server cone keeps the glove
+     *
+     * @param delivery  the held ability's delivery
+     * @param behaviors the held ability's top-level steps
+     * @param blob      where the lifted blob stands
+     * @param glove     the goo in the glove as the glove last drew it
+     * @return the origin the tick sends
+     */
+    static Vec3 heldTickOrigin(Delivery delivery, List<Step> behaviors, Vec3 blob, Vec3 glove) {
+        return delivery.throwsDrips() || MiasmaVortexStep.drawnIn(behaviors) ? blob : glove;
     }
 
     /**
@@ -378,7 +389,7 @@ public final class GloveThrowSender {
     }
 
     private static Optional<ChargingSized> chargingSizedAbility(Player player) {
-        GloveSelection selection = heldSelection(player);
+        GloveSelection selection = GooCasters.heldSelection(player);
         ClientAbility ability = selection == null ? null : AbilitySyncHandler.findAbility(selection.abilityId());
         if (ability == null || selection.getGooType() == null || !GloveUseTracker.charging()
                 || !ability.delivery().sizesByCharge()) {
@@ -403,17 +414,39 @@ public final class GloveThrowSender {
      */
     private static boolean sendCharge(Player player, ResourceKey<GooTypeDefinition> gooType, String abilityId,
                                       int heldTicks) {
-        boolean sized = selectedSizesByCharge(abilityId);
-        Optional<GooThrowPayload> aimed = sized ? aimedTarget(gooType, abilityId) : Optional.empty();
-        if (sized && aimed.isEmpty() || !affordsThrow(AbilitySyncHandler.findAbility(abilityId),
+        String typeId = GooTypes.id(gooType);
+        Optional<GooChargePayload> release = selectedSizesByCharge(abilityId)
+                ? sizedRelease(CHARGE_ROOT, AimTracker.currentTarget(), typeId, abilityId, heldTicks, throwOrigin())
+                : Optional.of(new GooChargePayload(typeId, abilityId, heldTicks));
+        if (release.isEmpty() || !affordsThrow(AbilitySyncHandler.findAbility(abilityId),
                 amount -> GooSourceScanner.hasEnough(player, gooType, amount),
                 reagent -> ReagentScanner.holds(player, reagent))) {
             return false;
         }
-        sendPayload(new GooChargePayload(GooTypes.id(gooType), abilityId, heldTicks, GloveUseTracker.scatterSeed(),
-                aimed));
+        sendPayload(release.get());
         unrootTheCharge();
         return true;
+    }
+
+    /**
+     * The release a sized charge sends: the spot the charge rooted at as it
+     * began, whatever the crosshair rests on now, with where the caster's eye
+     * stood as it rooted, which the server's range gate measures from.
+     * decision blast-roots-to-the-spot-the-cast-began
+     * decision what-starts-in-range-resolves-out-of-range
+     *
+     * @param root      the live charge's root
+     * @param current   the crosshair's target at release
+     * @param typeId    the goo type registry id
+     * @param abilityId the selected ability id string
+     * @param heldTicks the ticks the use key was held
+     * @param origin    the cast origin
+     * @return the release, empty where the charge rooted nowhere and the crosshair aims at nothing
+     */
+    static Optional<GooChargePayload> sizedRelease(ChargeRoot root, TargetResult current, String typeId,
+                                                   String abilityId, int heldTicks, Vec3 origin) {
+        return chargeTarget(root.anchor(current), typeId, abilityId, origin).map(aimed ->
+                new GooChargePayload(typeId, abilityId, heldTicks, Optional.of(aimed), root.eyeAsRooted()));
     }
 
     /**
@@ -432,29 +465,18 @@ public final class GloveThrowSender {
                 : Optional.of(buildPayload(anchored, typeId, abilityId, origin));
     }
 
-    /**
-     * The target a sized charge's release sends: the spot the charge rooted
-     * at as it began, whatever the crosshair rests on now.
-     * decision blast-roots-to-the-spot-the-cast-began
-     *
-     * @param gooType   the selected goo type
-     * @param abilityId the selected ability id string
-     * @return the target, empty where the charge rooted nowhere and the crosshair aims at nothing
-     */
-    private static Optional<GooThrowPayload> aimedTarget(ResourceKey<GooTypeDefinition> gooType, String abilityId) {
-        return chargeTarget(chargeAnchor(), GooTypes.id(gooType), abilityId, throwOrigin());
-    }
-
     /** The spot the live sized charge rooted at. */
     private static final ChargeRoot CHARGE_ROOT = new ChargeRoot();
 
     /**
      * Roots the local player's sized charge at the crosshair's target as it begins.
      * decision blast-roots-to-the-spot-the-cast-began
+     *
+     * @param eye where the local player's eye stands as the charge begins
      */
-    static void rootTheCharge() {
+    static void rootTheCharge(Vec3 eye) {
         CHARGE_ROOT.clear();
-        CHARGE_ROOT.holdAt(AimTracker.currentTarget());
+        CHARGE_ROOT.holdAt(AimTracker.currentTarget(), eye);
         CHARGE_WUBS.reset();
     }
 
@@ -610,6 +632,27 @@ public final class GloveThrowSender {
     }
 
     /**
+     * Shoots Portal at the aimed target by a button, left click the blue
+     * portal and right click the orange one, when the player can afford it.
+     * portal-takes-over-left-and-right-click-for-blue-and-orange
+     *
+     * @param player the local player
+     * @param button the button pressed
+     * @return true when the shot was sent
+     */
+    public static boolean sendPortalShot(Player player, GloveButton button) {
+        GloveSelection selection = GooCasters.heldSelection(player);
+        ResourceKey<GooTypeDefinition> gooType = selection == null ? null : selection.getGooType();
+        GooThrowPayload payload = gooType == null ? null
+                : affordablePayload(player, AimTracker.currentTarget(), gooType, selection.abilityId());
+        if (payload == null) {
+            return false;
+        }
+        sendPayload(new PortalShotPayload(button, payload));
+        return true;
+    }
+
+    /**
      * Builds the throw payload for the aimed target when the player can afford it.
      *
      * @param player    the local player
@@ -622,10 +665,7 @@ public final class GloveThrowSender {
             ResourceKey<GooTypeDefinition> gooType, String abilityId) {
         GooThrowPayload payload = targetToPayload(target, gooType, abilityId, throwOrigin());
         ClientAbility ability = AbilitySyncHandler.findAbility(abilityId);
-        // click-costs-one-mb-and-nothing-under-sculker: a throw a standing ability waives needs no goo held
-        boolean waived = ability != null && ability.freeFor(player.getData(GooAttachments.HELD_EFFECTS)::holds);
-        if (payload == null || refusesStruck(player, payload, ability)
-                || !affordsAimedThrow(ability, waived, player.getUUID(), targetRally(player, payload),
+        if (payload == null || !affordsAimedThrow(ability, player.getUUID(), targetLead(player, payload),
                         amount -> GooSourceScanner.hasEnough(player, gooType, amount),
                         reagent -> ReagentScanner.holds(player, reagent))) {
             return null;
@@ -634,55 +674,35 @@ public final class GloveThrowSender {
     }
 
     /**
-     * The rally the throw's target holds, as synced to this client.
+     * The lead the throw's target holds, as synced to this client.
      *
      * @param player  the local player
      * @param payload the throw the aim would send
-     * @return the target's rally, {@link Rallied#NONE} for a block target or an unrallied entity
+     * @return the target's lead, {@link Led#NONE} for a block target or an unled entity
      */
-    private static Rallied targetRally(Player player, GooThrowPayload payload) {
+    private static Led targetLead(Player player, GooThrowPayload payload) {
         Entity target = payload.targetEntityId() < 0 ? null : player.level().getEntity(payload.targetEntityId());
-        return target != null && target.hasData(GooAttachments.RALLIED)
-                ? target.getData(GooAttachments.RALLIED) : Rallied.NONE;
+        return target != null && target.hasData(GooAttachments.LED)
+                ? target.getData(GooAttachments.LED) : Led.NONE;
     }
 
     /**
-     * Whether the player can send an aimed throw: one a standing ability
-     * waives, or a Rally cast releasing the player's own rallied mob, needs no
-     * goo held; any other is priced as {@link #affordsThrow} prices it.
-     * click-costs-one-mb-and-nothing-under-sculker
+     * Whether the player can send an aimed throw: a Lead cast releasing the
+     * player's own led mob needs no goo held; any other is priced as
+     * {@link #affordsThrow} prices it.
      * rally-release-cast-costs-nothing
      *
      * @param ability      the selected ability's synced copy, or null when none synced
-     * @param waived       whether a standing ability waives the throw's cost
      * @param caster       the local player's UUID
-     * @param targetRally  the rally the aimed entity holds, {@link Rallied#NONE} for none
+     * @param targetLead  the lead the aimed entity holds, {@link Led#NONE} for none
      * @param holdsAtLeast whether the player holds at least an mB amount of the type
      * @param holdsItem    whether the player holds one of an item
      * @return true when the throw may be sent
      */
-    static boolean affordsAimedThrow(@Nullable ClientAbility ability, boolean waived, UUID caster,
-            Rallied targetRally, IntPredicate holdsAtLeast, Predicate<Identifier> holdsItem) {
-        boolean free = waived || ability != null && RallyRelease.releasesOwnRally(ability.behaviors(), caster,
-                targetRally);
+    static boolean affordsAimedThrow(@Nullable ClientAbility ability, UUID caster,
+            Led targetLead, IntPredicate holdsAtLeast, Predicate<Identifier> holdsItem) {
+        boolean free = ability != null && LeadRelease.releasesOwnLead(ability.behaviors(), caster, targetLead);
         return affordsThrow(ability, amount -> free || holdsAtLeast.test(amount), holdsItem);
-    }
-
-    /**
-     * Whether the ability refuses the block the throw would strike, so the
-     * aim sends nothing and nothing is paid, as an unaffordable click does;
-     * Molten strikes only meltable stone.
-     * melt-blob-absorbs-into-lava
-     *
-     * @param player  the local player
-     * @param payload the throw the aim would send
-     * @param ability the selected ability's synced copy, or null when none synced
-     * @return true when a step of the ability refuses the struck block
-     */
-    private static boolean refusesStruck(Player player, GooThrowPayload payload, @Nullable ClientAbility ability) {
-        return ability != null && payload.targetEntityId() < 0
-                && GooThrowHandler.refusesStruck(player.level().getBlockState(payload.targetPos()),
-                ability.behaviors());
     }
 
     /**
@@ -745,7 +765,7 @@ public final class GloveThrowSender {
      * @return the formatted cost, or empty when the glove holds no selection
      */
     public static Optional<String> aimedCostLabel(Player player) {
-        GloveSelection selection = heldSelection(player);
+        GloveSelection selection = GooCasters.heldSelection(player);
         if (selection == null || selection.getGooType() == null) {
             return Optional.empty();
         }
@@ -761,7 +781,7 @@ public final class GloveThrowSender {
 
     /**
      * The cost of a cast sized as it is made: a charged cast's size reached,
-     * or a Spire's planned stone.
+     * or a Build's planned stone.
      *
      * @param player  the local player
      * @param ability the selected ability, or null where the client holds no synced copy
@@ -773,9 +793,9 @@ public final class GloveThrowSender {
             // spontaneous-abilities-cast-at-the-target-with-no-thrown-blob: a sized cast reads the price of its size
             return OptionalInt.of(ChargeSize.costAt(ability.cost(), charged.getAsDouble()));
         }
-        if (player instanceof LocalPlayer local && SpireCast.footprint().isPresent()) {
-            // spire-grows-stone-out-of-the-top: a Spire reads the goo value of the stone it would grow
-            return OptionalInt.of(SpireCast.plannedGrowth(local).map(SpireGrowth::cost).orElse(0));
+        if (player instanceof LocalPlayer local && BuildCast.footprint().isPresent()) {
+            // spire-grows-stone-out-of-the-top: a Build reads the goo value of the stone it would grow
+            return OptionalInt.of(BuildCast.plannedGrowth(local).map(BuildGrowth::cost).orElse(0));
         }
         return OptionalInt.empty();
     }
@@ -793,15 +813,14 @@ public final class GloveThrowSender {
     }
 
     /**
-     * The area of the selected ability, the shape the glove draws while right
-     * click is held (decision right-click-held-previews-release-throws).
+     * The program of the selected ability.
      *
      * @param abilityId the selected ability id string
-     * @return the area, NONE where the client holds no synced copy
+     * @return its top-level steps, none for an ability the client does not hold
      */
-    public static AbilityArea selectedArea(@Nullable String abilityId) {
+    private static List<Step> selectedBehaviors(@Nullable String abilityId) {
         ClientAbility ability = abilityId == null ? null : AbilitySyncHandler.findAbility(abilityId);
-        return ability == null ? AbilityArea.NONE : ability.area();
+        return ability == null ? List.of() : ability.behaviors();
     }
 
     /**
@@ -824,7 +843,7 @@ public final class GloveThrowSender {
      * @return the world-space aim line origin
      */
     private static Vec3 lineOrigin() {
-        return GloveAim.handPosition(Minecraft.getInstance().gameRenderer.getMainCamera());
+        return GloveAim.handPosition(Minecraft.getInstance().gameRenderer.mainCamera());
     }
 
     /**
@@ -848,28 +867,12 @@ public final class GloveThrowSender {
      * @param origin    the aim line start, where the flight leaves from
      * @return the payload, or null for no target
      */
-    private static @Nullable GooThrowPayload targetToPayload(TargetResult target,
+    static @Nullable GooThrowPayload targetToPayload(TargetResult target,
             ResourceKey<GooTypeDefinition> gooType, String abilityId, Vec3 origin) {
         if (target instanceof TargetResult.None) {
             return null;
         }
         return buildPayload(target, GooTypes.id(gooType), abilityId, origin);
-    }
-
-    /**
-     * Reads the selection of the glove the player holds, main hand first.
-     * Every selection names an ability (decision no-throw-without-ability),
-     * so a glove with none selected throws nothing.
-     *
-     * @param player the local player
-     * @return the selection, or null when the glove holds none
-     */
-    public static @Nullable GloveSelection heldSelection(Player player) {
-        ItemStack glove = player.getMainHandItem();
-        if (!(glove.getItem() instanceof GooGloveItem)) {
-            glove = player.getOffhandItem();
-        }
-        return GooGloveItem.getSelection(glove);
     }
 
     /**

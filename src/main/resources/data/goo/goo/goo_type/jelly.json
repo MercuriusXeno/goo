@@ -8,6 +8,8 @@
   "density": 1200,
   "viscosity": 4000,
   "elasticity": 0.85,
+  "cohesion": "thick",
+  "adhesion": "clings",
   "temperature": 300,
   "extinguishes": false,
   "levity": 1.0,

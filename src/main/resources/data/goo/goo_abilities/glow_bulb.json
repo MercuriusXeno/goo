@@ -5,7 +5,7 @@
   "order": 0,
   "cost": 1000,
   "requires": ["minecraft:glowstone"],
-  "delivery": { "kind": "spontaneous" },
+  "delivery": { "kind": "spontaneous", "range": 16 },
   "area": { "shape": "line" },
   "behaviors": [
     { "type": "scan_visual", "visual": "light_dart" },
@@ -14,10 +14,6 @@
       "block": "goo:glow_crystal",
       "state": { "facing": "face" }
     }
-  ],
-  "on_prism": [
-    { "type": "set_state", "state": { "lit": "true" } },
-    { "type": "sound", "id": "minecraft:block.beacon.activate", "at": "host", "source": "blocks", "volume": 1, "pitch": 1.2 }
   ],
   "tags": ["place_block", "instant"],
   "pose": "held_out"

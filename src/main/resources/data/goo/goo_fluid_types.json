@@ -3,22 +3,26 @@
     "id": "astral",
     "seed": 40981,
     "genParams": {
-      "viscosity": 1.6,
-      "decayRate": 0.03,
-      "ignitionChance": 0.006,
-      "ignitionStrength": 1.4,
-      "potHeatRate": 0.01,
-      "potInfluence": 0.7,
+      "viscosity": 1.0,
+      "decayRate": 0.07,
+      "ignitionChance": 0.01,
+      "ignitionStrength": 1.6,
+      "potHeatRate": 0.02,
+      "potInfluence": 0.65,
       "neighborhoodReach": 1
     },
-    "frametime": 4,
-    "shadowHue": 0.65,
+    "frametime": 2,
+    "shadowHue": -1,
     "palette": [
-      { "position": 0.0, "color": "#060A24" },
-      { "position": 0.25, "color": "#0C1440" },
-      { "position": 0.5, "color": "#142060" },
-      { "position": 0.75, "color": "#1E2C80" },
-      { "position": 1.0, "color": "#2A3C9A" }
+      { "position": 0.0, "color": "#04061A" },
+      { "position": 0.22, "color": "#0E1856" },
+      { "position": 0.45, "color": "#2440C0" },
+      { "position": 0.62, "color": "#4A6CF0" },
+      { "position": 0.7, "color": "#7A98FF" },
+      { "position": 0.74, "color": "#D8A840" },
+      { "position": 0.86, "color": "#F8C848" },
+      { "position": 0.95, "color": "#FFE078" },
+      { "position": 1.0, "color": "#FFFBE0" }
     ],
     "accent": {
       "shape": "TWINKLES",
@@ -76,35 +80,28 @@
     ]
   },
   {
-    "id": "deep",
-    "seed": 40993,
+    "id": "dire",
+    "seed": 41021,
     "genParams": {
-      "viscosity": 1.5,
-      "decayRate": 0.05,
-      "ignitionChance": 0.007,
-      "ignitionStrength": 1.4,
-      "potHeatRate": 0.015,
-      "potInfluence": 0.7,
+      "viscosity": 1.1,
+      "decayRate": 0.07,
+      "ignitionChance": 0.01,
+      "ignitionStrength": 1.6,
+      "potHeatRate": 0.02,
+      "potInfluence": 0.65,
       "neighborhoodReach": 1
     },
-    "frametime": 3,
-    "shadowHue": 0.58,
+    "frametime": 2,
+    "shadowHue": 0.5,
     "palette": [
-      { "position": 0.0, "color": "#080C10" },
-      { "position": 0.3, "color": "#0D1217" },
-      { "position": 0.6, "color": "#111B21" },
-      { "position": 0.85, "color": "#16242C" },
-      { "position": 1.0, "color": "#1A2C36" }
-    ],
-    "accent": {
-      "shape": "TWINKLES",
-      "coverage": 0.016,
-      "palette": [
-        { "position": 0.0, "color": "#0A5060" },
-        { "position": 0.5, "color": "#009295" },
-        { "position": 1.0, "color": "#29DFEB" }
-      ]
-    }
+      { "position": 0.0, "color": "#040707" },
+      { "position": 0.25, "color": "#0B1416" },
+      { "position": 0.45, "color": "#12302F" },
+      { "position": 0.6, "color": "#12302F" },
+      { "position": 0.75, "color": "#165450" },
+      { "position": 0.9, "color": "#8AEEDD" },
+      { "position": 1.0, "color": "#E6FFFA" }
+    ]
   },
   {
     "id": "ender",
@@ -198,27 +195,27 @@
   },
   {
     "id": "infinity",
-    "seed": 40999,
+    "seed": 40975,
     "genParams": {
-      "viscosity": 2.0,
-      "decayRate": 0.02,
-      "ignitionChance": 0.006,
-      "ignitionStrength": 1.0,
-      "potHeatRate": 0.01,
-      "potInfluence": 0.85,
-      "neighborhoodReach": 2
+      "viscosity": 2.5,
+      "decayRate": 0.015,
+      "ignitionChance": 0.003,
+      "ignitionStrength": 0.7,
+      "potHeatRate": 0.005,
+      "potInfluence": 0.9,
+      "neighborhoodReach": 1
     },
-    "frametime": 3,
+    "frametime": 5,
     "shadowHue": -1,
     "palette": [
-      { "position": 0.0, "color": "#6830C8" },
-      { "position": 0.15, "color": "#3878F0" },
-      { "position": 0.3, "color": "#30D8E8" },
-      { "position": 0.45, "color": "#70F0A8" },
-      { "position": 0.6, "color": "#F8E878" },
-      { "position": 0.75, "color": "#F890C8" },
-      { "position": 0.9, "color": "#C8A0F8" },
-      { "position": 1.0, "color": "#FFF8FF" }
+      { "position": 0.0, "color": "#E070A8" },
+      { "position": 0.15, "color": "#F0C870" },
+      { "position": 0.3, "color": "#50B8F0" },
+      { "position": 0.45, "color": "#F0B898" },
+      { "position": 0.6, "color": "#60E8A0" },
+      { "position": 0.75, "color": "#B888F8" },
+      { "position": 0.9, "color": "#F8C060" },
+      { "position": 1.0, "color": "#FFF6EC" }
     ]
   },
   {
@@ -234,14 +231,16 @@
       "neighborhoodReach": 1
     },
     "frametime": 5,
-    "shadowHue": 0.95,
+    "shadowHue": -1,
     "palette": [
-      { "position": 0.0, "color": "#7A1030" },
-      { "position": 0.2, "color": "#B02848" },
-      { "position": 0.4, "color": "#D85A3C" },
-      { "position": 0.6, "color": "#F08A2C" },
-      { "position": 0.8, "color": "#FFB443" },
-      { "position": 1.0, "color": "#FFD98A" }
+      { "position": 0.0, "color": "#6E1430" },
+      { "position": 0.15, "color": "#932749" },
+      { "position": 0.3, "color": "#B02848" },
+      { "position": 0.45, "color": "#D65C3C" },
+      { "position": 0.6, "color": "#E57E37" },
+      { "position": 0.75, "color": "#F5A032" },
+      { "position": 0.9, "color": "#F9A83F" },
+      { "position": 1.0, "color": "#FFECB4" }
     ]
   },
   {
@@ -316,28 +315,30 @@
     "id": "nether",
     "seed": 40973,
     "genParams": {
-      "viscosity": 1.5,
-      "decayRate": 0.04,
-      "ignitionChance": 0.006,
-      "ignitionStrength": 1.2,
-      "potHeatRate": 0.01,
-      "potInfluence": 0.85,
+      "viscosity": 1.2,
+      "decayRate": 0.06,
+      "ignitionChance": 0.009,
+      "ignitionStrength": 1.5,
+      "potHeatRate": 0.018,
+      "potInfluence": 0.7,
       "neighborhoodReach": 1
     },
-    "frametime": 3,
-    "shadowHue": 0.0,
+    "frametime": 2,
+    "shadowHue": 0.75,
     "palette": [
-      { "position": 0.0, "color": "#411616" },
-      { "position": 0.2, "color": "#501B1B" },
-      { "position": 0.4, "color": "#652828" },
-      { "position": 0.6, "color": "#723232" },
-      { "position": 0.8, "color": "#854242" },
-      { "position": 1.0, "color": "#9A4E4E" }
+      { "position": 0.0, "color": "#0E0610" },
+      { "position": 0.2, "color": "#380C1C" },
+      { "position": 0.38, "color": "#941C32" },
+      { "position": 0.5, "color": "#CC3444" },
+      { "position": 0.54, "color": "#16A88A" },
+      { "position": 0.7, "color": "#20D0A4" },
+      { "position": 0.88, "color": "#58F0C0" },
+      { "position": 1.0, "color": "#D0FFEC" }
     ]
   },
   {
-    "id": "opulent",
-    "seed": 40991,
+    "id": "osseous",
+    "seed": 41015,
     "genParams": {
       "viscosity": 2.2,
       "decayRate": 0.02,
@@ -348,15 +349,15 @@
       "neighborhoodReach": 1
     },
     "frametime": 4,
-    "shadowHue": 0.08,
+    "shadowHue": 0.1,
     "palette": [
-      { "position": 0.0, "color": "#6A3A08" },
-      { "position": 0.2, "color": "#B26411" },
-      { "position": 0.4, "color": "#DC9613" },
-      { "position": 0.6, "color": "#F9BD23" },
-      { "position": 0.75, "color": "#FFD83E" },
-      { "position": 0.9, "color": "#FFEC4F" },
-      { "position": 1.0, "color": "#FFFD90" }
+      { "position": 0.0, "color": "#7A6A50" },
+      { "position": 0.2, "color": "#A8966F" },
+      { "position": 0.4, "color": "#C8B68C" },
+      { "position": 0.55, "color": "#D9CBA8" },
+      { "position": 0.7, "color": "#E9DFC6" },
+      { "position": 0.85, "color": "#CFE0E2" },
+      { "position": 1.0, "color": "#F7F1E1" }
     ]
   },
   {
@@ -431,35 +432,36 @@
     ]
   },
   {
-    "id": "shroom",
-    "seed": 40965,
+    "id": "sculk",
+    "seed": 40993,
     "genParams": {
-      "viscosity": 1.8,
-      "decayRate": 0.03,
-      "ignitionChance": 0.008,
-      "ignitionStrength": 1.4,
-      "potHeatRate": 0.012,
-      "potInfluence": 0.8,
+      "viscosity": 1.0,
+      "decayRate": 0.07,
+      "ignitionChance": 0.01,
+      "ignitionStrength": 1.6,
+      "potHeatRate": 0.02,
+      "potInfluence": 0.65,
       "neighborhoodReach": 1
     },
-    "frametime": 4,
-    "shadowHue": 0.7,
+    "frametime": 2,
+    "shadowHue": 0.58,
     "palette": [
-      { "position": 0.0, "color": "#500838" },
-      { "position": 0.2, "color": "#880858" },
-      { "position": 0.5, "color": "#C01880" },
-      { "position": 0.75, "color": "#E838A0" },
-      { "position": 0.9, "color": "#FF60C0" },
-      { "position": 1.0, "color": "#FF98D8" }
+      { "position": 0.0, "color": "#050A0E" },
+      { "position": 0.2, "color": "#0C2632" },
+      { "position": 0.38, "color": "#145C70" },
+      { "position": 0.5, "color": "#1E8AA0" },
+      { "position": 0.54, "color": "#7A50D8" },
+      { "position": 0.7, "color": "#9A70F0" },
+      { "position": 0.88, "color": "#C4A0FF" },
+      { "position": 1.0, "color": "#F0E8FF" }
     ],
     "accent": {
-      "coverage": 0.18,
+      "shape": "TWINKLES",
+      "coverage": 0.016,
       "palette": [
-        { "position": 0.0, "color": "#4E1116" },
-        { "position": 0.35, "color": "#A62530" },
-        { "position": 0.65, "color": "#E21212" },
-        { "position": 0.88, "color": "#FE2A2A" },
-        { "position": 1.0, "color": "#EDE8CA" }
+        { "position": 0.0, "color": "#0A5060" },
+        { "position": 0.5, "color": "#009295" },
+        { "position": 1.0, "color": "#29DFEB" }
       ]
     }
   },
@@ -514,23 +516,25 @@
     "id": "void",
     "seed": 41009,
     "genParams": {
-      "viscosity": 1.8,
-      "decayRate": 0.04,
-      "ignitionChance": 0.005,
-      "ignitionStrength": 1.2,
-      "potHeatRate": 0.012,
-      "potInfluence": 0.8,
+      "viscosity": 1.0,
+      "decayRate": 0.07,
+      "ignitionChance": 0.01,
+      "ignitionStrength": 1.6,
+      "potHeatRate": 0.02,
+      "potInfluence": 0.65,
       "neighborhoodReach": 1
     },
-    "frametime": 4,
+    "frametime": 2,
     "shadowHue": 0.75,
     "palette": [
       { "position": 0.0, "color": "#000000" },
-      { "position": 0.3, "color": "#06030C" },
-      { "position": 0.55, "color": "#120A20" },
-      { "position": 0.75, "color": "#22123A" },
-      { "position": 0.9, "color": "#341C56" },
-      { "position": 1.0, "color": "#4A2A78" }
+      { "position": 0.2, "color": "#140828" },
+      { "position": 0.38, "color": "#4A1C8C" },
+      { "position": 0.5, "color": "#7A3CD0" },
+      { "position": 0.54, "color": "#2C9CC8" },
+      { "position": 0.7, "color": "#3CCCEC" },
+      { "position": 0.88, "color": "#78ECFF" },
+      { "position": 1.0, "color": "#DCFCFF" }
     ]
   },
   {
@@ -580,52 +584,68 @@
     ]
   },
   {
-    "id": "yore",
-    "seed": 40975,
+    "id": "yarn",
+    "seed": 40993,
     "genParams": {
-      "viscosity": 2.5,
-      "decayRate": 0.015,
-      "ignitionChance": 0.003,
-      "ignitionStrength": 0.7,
-      "potHeatRate": 0.005,
-      "potInfluence": 0.9,
+      "viscosity": 1.8,
+      "decayRate": 0.03,
+      "ignitionChance": 0.007,
+      "ignitionStrength": 1.0,
+      "potHeatRate": 0.012,
+      "potInfluence": 0.8,
       "neighborhoodReach": 1
     },
-    "frametime": 5,
-    "shadowHue": -1,
+    "frametime": 4,
+    "shadowHue": 0.07,
     "palette": [
-      { "position": 0.0, "color": "#E898B8" },
-      { "position": 0.15, "color": "#F0E0B0" },
-      { "position": 0.3, "color": "#88D0F0" },
-      { "position": 0.45, "color": "#F8E0D0" },
-      { "position": 0.6, "color": "#A0F0C0" },
-      { "position": 0.75, "color": "#D8B8F8" },
-      { "position": 0.9, "color": "#F8D898" },
-      { "position": 1.0, "color": "#F8F0E8" }
+      {
+        "position": 0.0,
+        "color": "#3E2414"
+      },
+      {
+        "position": 0.2,
+        "color": "#6B4024"
+      },
+      {
+        "position": 0.4,
+        "color": "#9C6A42"
+      },
+      {
+        "position": 0.6,
+        "color": "#CBAE88"
+      },
+      {
+        "position": 0.8,
+        "color": "#EDE2CA"
+      },
+      {
+        "position": 1.0,
+        "color": "#FFFBF0"
+      }
     ]
   },
   {
-    "id": "zoo",
-    "seed": 40977,
+    "id": "zombie",
+    "seed": 41011,
     "genParams": {
-      "viscosity": 1.2,
-      "decayRate": 0.045,
-      "ignitionChance": 0.01,
-      "ignitionStrength": 1.3,
-      "potHeatRate": 0.022,
-      "potInfluence": 0.75,
+      "viscosity": 1.5,
+      "decayRate": 0.04,
+      "ignitionChance": 0.006,
+      "ignitionStrength": 1.2,
+      "potHeatRate": 0.01,
+      "potInfluence": 0.85,
       "neighborhoodReach": 1
     },
     "frametime": 3,
-    "shadowHue": 0.04,
+    "shadowHue": 0.25,
     "palette": [
-      { "position": 0.0, "color": "#3D1C10" },
-      { "position": 0.2, "color": "#542716" },
-      { "position": 0.4, "color": "#9E492A" },
-      { "position": 0.55, "color": "#C65C35" },
-      { "position": 0.7, "color": "#A88054" },
-      { "position": 0.85, "color": "#C79E67" },
-      { "position": 1.0, "color": "#E0C08C" }
+      { "position": 0.0, "color": "#1F1A0C" },
+      { "position": 0.2, "color": "#3B2C14" },
+      { "position": 0.4, "color": "#5E4428" },
+      { "position": 0.55, "color": "#3C5E2C" },
+      { "position": 0.7, "color": "#4A7234" },
+      { "position": 0.85, "color": "#56843E" },
+      { "position": 1.0, "color": "#7AA85A" }
     ]
   }
 ]

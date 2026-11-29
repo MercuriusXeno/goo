@@ -1,9 +1,15 @@
 package com.mercuriusxeno.goo.client.ability;
 
+import com.mercuriusxeno.goo.ability.AbilityDefinition;
+import com.mercuriusxeno.goo.ability.AbilityJson;
+import com.mercuriusxeno.goo.ability.GloveRest;
 import com.mercuriusxeno.goo.ability.program.BoreDrillShape;
+import com.mercuriusxeno.goo.client.network.AbilitySyncHandler.ClientAbility;
+import com.mercuriusxeno.goo.network.AbilitySyncPayload;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -30,8 +36,49 @@ class BoreBlobPlaceTest {
     private static final Vec3 LOOK = Vec3.directionFromRotation(PITCH, YAW);
     private static final Vec3 UP = new Vec3(0, 1, 0);
 
+    private static final float QUARTER_TURN = 90f;
+    /** Bore's ability file. */
+    private static final String BORE = "rock_bore";
+
+    /**
+     * The glove rest in a view, from GloveRest's numbers: ahead of the eye,
+     * out to the glove's side and below the look.
+     *
+     * @param eye        the eye
+     * @param xRot       the view's pitch in degrees
+     * @param yRot       the view's yaw in degrees
+     * @param gloveRight whether the glove is in the right hand
+     * @return the glove rest
+     */
+    static Vec3 gloveRestIn(Vec3 eye, float xRot, float yRot, boolean gloveRight) {
+        Vec3 right = Vec3.directionFromRotation(0f, yRot + QUARTER_TURN);
+        Vec3 up = Vec3.directionFromRotation(xRot - QUARTER_TURN, yRot);
+        double side = gloveRight ? GloveRest.TO_THE_GLOVE_SIDE : -GloveRest.TO_THE_GLOVE_SIDE;
+        return eye.add(Vec3.directionFromRotation(xRot, yRot).scale(GloveRest.AHEAD)).add(right.scale(side))
+                .subtract(up.scale(GloveRest.BELOW));
+    }
+
+    /** @return Bore's ability as the client holds its synced copy */
+    static ClientAbility syncedBore() {
+        AbilityDefinition bore = AbilityJson.decode(BORE);
+        return ClientAbility.fromEntry(AbilitySyncPayload.gloveEntries(bore.gooType(), List.of(bore)).getFirst());
+    }
+
     private static Vec3 restFor(boolean gloveRight) {
-        return SpraySource.inView(EYE, PITCH, YAW, gloveRight);
+        return gloveRestIn(EYE, PITCH, YAW, gloveRight);
+    }
+
+    /**
+     * Bore's blob lifts to the glove rest, which it eases forward from
+     * (decision bore-blob-lifts-by-the-glove-and-the-drill-extends-from-that-hand).
+     */
+    @Test
+    void boresBlobLiftsToTheGloveRest() {
+        for (boolean gloveRight : new boolean[] {true, false}) {
+            Vec3 rest = BlobRest.inView(EYE, PITCH, YAW, gloveRight, BlobRest.Rest.of(syncedBore()));
+            assertEquals(0, restFor(gloveRight).distanceTo(rest), SLACK, "Bore's rest, glove right " + gloveRight
+                    + ", should be the glove rest " + restFor(gloveRight) + ", is " + rest);
+        }
     }
 
     private static double degreesOffTheLook(Vec3 from, Vec3 to) {
@@ -90,6 +137,65 @@ class BoreBlobPlaceTest {
         assertTrue(place.distanceTo(point) < 1, "the drill runs " + place.distanceTo(point) + " back");
         assertEquals(1, point.distanceTo(tip), SLACK);
         assertEquals(22.5, degreesOffTheLook(place, tip), SLACK);
+    }
+
+    /**
+     * Operator, 2026-11-17: looking down at a certain point the blob leaps left
+     * and down, pitching back up it leaps too high over the palm and floats
+     * back down, and it twitches like that facing near straight up too.
+     * decision diagnose-and-correct-bore-behaving-weirdly-close-to-things
+     */
+    @Nested
+    class NearStraightUpOrDown {
+
+        /** One frame at sixty frames a second, in ticks. */
+        private static final double FRAME_TICKS = 20.0 / 60;
+        /** A tenth of a degree a frame, a slow turn of the head. */
+        private static final float PITCH_STEP = 0.1f;
+        /** Most a blob 1.6 blocks from the eye moves in a frame turned a tenth of a degree, eased or bound. */
+        private static final double MOST_IN_A_FRAME = 0.05;
+        private static final float YAW_OFF_THE_AXES = 45f;
+        private static final double FLOOR_BELOW_THE_EYE = 1.62;
+
+        /**
+         * The farthest the drawn blob moves in one frame while the view
+         * pitches from one angle to another at a tenth of a degree a frame,
+         * aimed at a floor or ceiling the eye height away.
+         */
+        private double mostMovedInAFrame(int casterId, float fromPitch, float toPitch) {
+            Vec3 eye = new Vec3(0.5, 65.62, 0.5);
+            int frames = Math.round(Math.abs(toPitch - fromPitch) / PITCH_STEP);
+            float step = Math.signum(toPitch - fromPitch) * PITCH_STEP;
+            Vec3 lastDrawn = null;
+            double most = 0;
+            for (int frame = 0; frame <= frames; frame++) {
+                float pitch = fromPitch + frame * step;
+                Vec3 look = Vec3.directionFromRotation(pitch, YAW_OFF_THE_AXES);
+                Vec3 point = eye.add(look.scale(FLOOR_BELOW_THE_EYE / Math.abs(look.y)));
+                Vec3 rest = SpraySource.inView(eye, pitch, YAW_OFF_THE_AXES, true);
+                Vec3 bound = BoreBlobPlace.placeFor(eye, look, point, rest, SHIPPED);
+                BoreBlobPlace.ViewFrame view = BoreBlobPlace.ViewFrame.of(new CameraEye.Sight(eye, look),
+                        YAW_OFF_THE_AXES);
+                Vec3 drawn = BoreBlobPlace.easedFor(casterId, view, rest, bound, false, frame * FRAME_TICKS);
+                if (lastDrawn != null) {
+                    most = Math.max(most, drawn.distanceTo(lastDrawn));
+                }
+                lastDrawn = drawn;
+            }
+            return most;
+        }
+
+        @Test
+        void theBlobGlidesAsTheLookTipsToStraightDown() {
+            double most = mostMovedInAFrame(-101, 70f, 90f);
+            assertTrue(most < MOST_IN_A_FRAME, "the blob leapt " + most + " in one frame looking down");
+        }
+
+        @Test
+        void theBlobGlidesAsTheLookTipsToStraightUp() {
+            double most = mostMovedInAFrame(-102, -70f, -90f);
+            assertTrue(most < MOST_IN_A_FRAME, "the blob leapt " + most + " in one frame looking up");
+        }
     }
 
     @Nested

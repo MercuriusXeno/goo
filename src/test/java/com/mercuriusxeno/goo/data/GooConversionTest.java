@@ -37,24 +37,24 @@ class GooConversionTest {
     class FormulaParsing {
 
         /**
-         * Basic formula: "metal / 4 -> yore / 2".
+         * Basic formula: "metal / 4 -> osseous / 2".
          */
         @Test
         void parseBasicFormula() {
-            GooConversion.Formula f = GooConversion.parseFormula("metal / 4 -> yore / 2");
+            GooConversion.Formula f = GooConversion.parseFormula("metal / 4 -> osseous / 2");
             assertEquals(GooTypes.METAL, f.sourceType());
             assertEquals(4, f.sourceDivisor());
-            assertEquals(GooTypes.YORE, f.targetType());
+            assertEquals(GooTypes.OSSEOUS, f.targetType());
             assertEquals(2, f.targetDivisor());
         }
 
         /**
-         * Formula with divisor of 1: "zoo / 1 -> nether / 2".
+         * Formula with divisor of 1: "zombie / 1 -> nether / 2".
          */
         @Test
         void parseDivisorOfOne() {
-            GooConversion.Formula f = GooConversion.parseFormula("zoo / 1 -> nether / 2");
-            assertEquals(GooTypes.ZOO, f.sourceType());
+            GooConversion.Formula f = GooConversion.parseFormula("zombie / 1 -> nether / 2");
+            assertEquals(GooTypes.ZOMBIE, f.sourceType());
             assertEquals(1, f.sourceDivisor());
             assertEquals(GooTypes.NETHER, f.targetType());
             assertEquals(2, f.targetDivisor());
@@ -81,14 +81,14 @@ class GooConversionTest {
         @Test
         void parseAdditiveFromTreeConstant() {
             Map<String, GooValue> treeConstants = Map.of(
-                    "waxed", goo(GooTypes.ZOO, 48));
+                    "waxed", goo(GooTypes.ZOMBIE, 48));
             Map<String, String> entries = new LinkedHashMap<>();
             entries.put("waxed", "+$waxed");
             entries.put("#waxed_copper", "#copper @waxed");
 
             GooConversion.ParsedConversions parsed = GooConversion.parseBlock(entries, Map.of(), treeConstants);
             assertNotNull(parsed.additives().get("waxed"));
-            assertEquals(GooFraction.of(48), parsed.additives().get("waxed").exact(GooTypes.ZOO));
+            assertEquals(GooFraction.of(48), parsed.additives().get("waxed").exact(GooTypes.ZOMBIE));
         }
 
         /**
@@ -97,11 +97,11 @@ class GooConversionTest {
         @Test
         void additiveAppliedToItem() {
             GooValue copper = goo(GooTypes.METAL, 160);
-            GooValue waxBonus = goo(GooTypes.ZOO, 48);
+            GooValue waxBonus = goo(GooTypes.ZOMBIE, 48);
 
             GooValue result = copper.add(waxBonus, 1);
             assertEquals(GooFraction.of(160), result.exact(GooTypes.METAL));
-            assertEquals(GooFraction.of(48), result.exact(GooTypes.ZOO));
+            assertEquals(GooFraction.of(48), result.exact(GooTypes.ZOMBIE));
         }
 
         /**
@@ -110,11 +110,11 @@ class GooConversionTest {
         @Test
         void additiveWithMultiplier() {
             GooValue copper = goo(GooTypes.METAL, 160);
-            GooValue waxBonus = goo(GooTypes.ZOO, 48);
+            GooValue waxBonus = goo(GooTypes.ZOMBIE, 48);
 
             GooValue result = copper.add(waxBonus, 2);
             assertEquals(GooFraction.of(160), result.exact(GooTypes.METAL));
-            assertEquals(GooFraction.of(96), result.exact(GooTypes.ZOO));
+            assertEquals(GooFraction.of(96), result.exact(GooTypes.ZOMBIE));
         }
     }
 
@@ -124,42 +124,42 @@ class GooConversionTest {
     class ApplicationMath {
 
         /**
-         * 1x oxidation on metal=160: removes 40, adds 20 yore.
+         * 1x oxidation on metal=160: removes 40, adds 20 osseous.
          */
         @Test
         void singleApplication() {
-            GooConversion.Formula oxidation = GooConversion.parseFormula("metal / 4 -> yore / 2");
+            GooConversion.Formula oxidation = GooConversion.parseFormula("metal / 4 -> osseous / 2");
             GooValue copper = goo(GooTypes.METAL, 160);
 
             GooValue result = GooConversion.apply(copper, oxidation, 1);
             assertEquals(GooFraction.of(120), result.exact(GooTypes.METAL)); // 160 - 40
-            assertEquals(GooFraction.of(20), result.exact(GooTypes.YORE));    // 40 / 2
+            assertEquals(GooFraction.of(20), result.exact(GooTypes.OSSEOUS));    // 40 / 2
         }
 
         /**
-         * 2x oxidation on metal=160: removes 80, adds 40 yore (simultaneous).
+         * 2x oxidation on metal=160: removes 80, adds 40 osseous (simultaneous).
          */
         @Test
         void doubleApplicationSimultaneous() {
-            GooConversion.Formula oxidation = GooConversion.parseFormula("metal / 4 -> yore / 2");
+            GooConversion.Formula oxidation = GooConversion.parseFormula("metal / 4 -> osseous / 2");
             GooValue copper = goo(GooTypes.METAL, 160);
 
             GooValue result = GooConversion.apply(copper, oxidation, 2);
             assertEquals(GooFraction.of(80), result.exact(GooTypes.METAL));  // 160 - 2*40
-            assertEquals(GooFraction.of(40), result.exact(GooTypes.YORE));    // 2 * (40/2)
+            assertEquals(GooFraction.of(40), result.exact(GooTypes.OSSEOUS));    // 2 * (40/2)
         }
 
         /**
-         * 3x oxidation on metal=160: removes 120, adds 60 yore.
+         * 3x oxidation on metal=160: removes 120, adds 60 osseous.
          */
         @Test
         void tripleApplicationSimultaneous() {
-            GooConversion.Formula oxidation = GooConversion.parseFormula("metal / 4 -> yore / 2");
+            GooConversion.Formula oxidation = GooConversion.parseFormula("metal / 4 -> osseous / 2");
             GooValue copper = goo(GooTypes.METAL, 160);
 
             GooValue result = GooConversion.apply(copper, oxidation, 3);
             assertEquals(GooFraction.of(40), result.exact(GooTypes.METAL));  // 160 - 3*40
-            assertEquals(GooFraction.of(60), result.exact(GooTypes.YORE));    // 3 * (40/2)
+            assertEquals(GooFraction.of(60), result.exact(GooTypes.OSSEOUS));    // 3 * (40/2)
         }
 
         /**
@@ -167,12 +167,12 @@ class GooConversionTest {
          */
         @Test
         void otherTypesPreserved() {
-            GooConversion.Formula oxidation = GooConversion.parseFormula("metal / 4 -> yore / 2");
+            GooConversion.Formula oxidation = GooConversion.parseFormula("metal / 4 -> osseous / 2");
             GooValue copper = goo(GooTypes.METAL, 160, GooTypes.ROCK, 50);
 
             GooValue result = GooConversion.apply(copper, oxidation, 1);
             assertEquals(GooFraction.of(120), result.exact(GooTypes.METAL));
-            assertEquals(GooFraction.of(20), result.exact(GooTypes.YORE));
+            assertEquals(GooFraction.of(20), result.exact(GooTypes.OSSEOUS));
             assertEquals(GooFraction.of(50), result.exact(GooTypes.ROCK)); // untouched
         }
 
@@ -181,13 +181,13 @@ class GooConversionTest {
          */
         @Test
         void missingSourceTypeNoOp() {
-            GooConversion.Formula oxidation = GooConversion.parseFormula("metal / 4 -> yore / 2");
+            GooConversion.Formula oxidation = GooConversion.parseFormula("metal / 4 -> osseous / 2");
             GooValue noMetal = goo(GooTypes.ROCK, 100);
 
             GooValue result = GooConversion.apply(noMetal, oxidation, 1);
             assertEquals(GooFraction.of(100), result.exact(GooTypes.ROCK));
             assertEquals(GooFraction.of(0), result.exact(GooTypes.METAL));
-            assertEquals(GooFraction.of(0), result.exact(GooTypes.YORE));
+            assertEquals(GooFraction.of(0), result.exact(GooTypes.OSSEOUS));
         }
 
         /**
@@ -196,11 +196,11 @@ class GooConversionTest {
          */
         @Test
         void sourceDivisionWithARemainderMovesTheExactShare() {
-            GooConversion.Formula f = GooConversion.parseFormula("metal / 3 -> yore / 1");
+            GooConversion.Formula f = GooConversion.parseFormula("metal / 3 -> osseous / 1");
             GooValue result = GooConversion.apply(goo(GooTypes.METAL, 100), f, 1);
 
             assertEquals(GooFraction.of(200, 3), result.exact(GooTypes.METAL));
-            assertEquals(GooFraction.of(100, 3), result.exact(GooTypes.YORE));
+            assertEquals(GooFraction.of(100, 3), result.exact(GooTypes.OSSEOUS));
         }
 
         /**
@@ -209,11 +209,11 @@ class GooConversionTest {
          */
         @Test
         void targetDivisionWithARemainderAddsTheExactShare() {
-            GooConversion.Formula f = GooConversion.parseFormula("metal / 4 -> yore / 3");
+            GooConversion.Formula f = GooConversion.parseFormula("metal / 4 -> osseous / 3");
             GooValue result = GooConversion.apply(goo(GooTypes.METAL, 160), f, 1);
 
             assertEquals(GooFraction.of(120), result.exact(GooTypes.METAL));
-            assertEquals(GooFraction.of(40, 3), result.exact(GooTypes.YORE));
+            assertEquals(GooFraction.of(40, 3), result.exact(GooTypes.OSSEOUS));
         }
     }
 
@@ -228,7 +228,7 @@ class GooConversionTest {
         @Test
         void parseFullBlock() {
             Map<String, String> entries = new LinkedHashMap<>();
-            entries.put("oxidation", "metal / 4 -> yore / 2");
+            entries.put("oxidation", "metal / 4 -> osseous / 2");
             entries.put("exposed", "@oxidation");
             entries.put("weathered", "2 @oxidation");
             entries.put("oxidized", "3 @oxidation");
@@ -246,7 +246,7 @@ class GooConversionTest {
         @Test
         void deniedAssignmentSkipped() {
             Map<String, String> entries = new LinkedHashMap<>();
-            entries.put("oxidation", "metal / 4 -> yore / 2");
+            entries.put("oxidation", "metal / 4 -> osseous / 2");
             entries.put("exposed", "@oxidation");
             entries.put("#copper_stuff", "@exposed");
             entries.put("#iron_stuff", "denied");
@@ -280,7 +280,7 @@ class GooConversionTest {
         @Test
         void parseScaleWithChain() {
             Map<String, String> entries = new LinkedHashMap<>();
-            entries.put("decay", "leaf / 2 -> yore / 4");
+            entries.put("decay", "leaf / 2 -> osseous / 4");
             entries.put("#wood", "#logs * 3 / 4 @decay");
 
             GooConversion.ParsedConversions parsed = GooConversion.parseBlock(entries);
@@ -297,7 +297,7 @@ class GooConversionTest {
         @Test
         void deniedFormulaRemoved() {
             Map<String, String> entries = new LinkedHashMap<>();
-            entries.put("oxidation", "metal / 4 -> yore / 2");
+            entries.put("oxidation", "metal / 4 -> osseous / 2");
             entries.put("oxidation", "denied"); // override removes it
 
             GooConversion.ParsedConversions parsed = GooConversion.parseBlock(entries);
@@ -319,7 +319,7 @@ class GooConversionTest {
             effective.put(id("minecraft:weathered_copper"), goo(GooTypes.METAL, 160, GooTypes.ROCK, 50));
             effective.put(id("minecraft:weathered_cut_copper"), goo(GooTypes.METAL, 160));
 
-            GooConversion.Formula oxidation = GooConversion.parseFormula("metal / 4 -> yore / 2");
+            GooConversion.Formula oxidation = GooConversion.parseFormula("metal / 4 -> osseous / 2");
             GooConversion.Stack weatheredStack = new GooConversion.Stack("oxidation", 2);
             Map<String, GooConversion.Formula> formulas = Map.of("oxidation", oxidation);
 
@@ -333,7 +333,7 @@ class GooConversionTest {
 
             GooValue copper = effective.get(id("minecraft:weathered_copper"));
             assertEquals(GooFraction.of(80), copper.exact(GooTypes.METAL));
-            assertEquals(GooFraction.of(40), copper.exact(GooTypes.YORE));
+            assertEquals(GooFraction.of(40), copper.exact(GooTypes.OSSEOUS));
             assertEquals(GooFraction.of(50), copper.exact(GooTypes.ROCK));
         }
 
@@ -349,7 +349,7 @@ class GooConversionTest {
             effective.put(id("minecraft:exposed_copper"), GooValue.EMPTY);
             effective.put(id("minecraft:exposed_cut_copper"), GooValue.EMPTY);
 
-            GooConversion.Formula oxidation = GooConversion.parseFormula("metal / 4 -> yore / 2");
+            GooConversion.Formula oxidation = GooConversion.parseFormula("metal / 4 -> osseous / 2");
             Map<String, GooConversion.Formula> formulas = Map.of("oxidation", oxidation);
 
             java.util.List<Identifier> sources = java.util.List.of(
@@ -365,12 +365,12 @@ class GooConversionTest {
             // copper_block (160 metal) copied to exposed_copper, then 1x oxidation
             GooValue exposed = effective.get(id("minecraft:exposed_copper"));
             assertEquals(GooFraction.of(120), exposed.exact(GooTypes.METAL)); // 160 - 40
-            assertEquals(GooFraction.of(20), exposed.exact(GooTypes.YORE));    // 40 / 2
+            assertEquals(GooFraction.of(20), exposed.exact(GooTypes.OSSEOUS));    // 40 / 2
 
             // cut_copper (80 metal) copied to exposed_cut_copper, then 1x oxidation
             GooValue exposedCut = effective.get(id("minecraft:exposed_cut_copper"));
             assertEquals(GooFraction.of(60), exposedCut.exact(GooTypes.METAL)); // 80 - 20
-            assertEquals(GooFraction.of(10), exposedCut.exact(GooTypes.YORE));   // 20 / 2
+            assertEquals(GooFraction.of(10), exposedCut.exact(GooTypes.OSSEOUS));   // 20 / 2
         }
 
         /**
@@ -466,18 +466,16 @@ class GooConversionTest {
         }
 
         /**
-         * The metal reaction consumes one each of crystal, rock, deep and opulent and yields four metal,
-         * so metal renews by reactor with opulent gating the plentiful deep
-         * (decision goo-reactions-reviewed-against-the-new-types).
+         * The metal reaction consumes one each of crystal and rock and yields two metal, one for one.
+         * decision metal-reacts-from-crystal-and-rock-alone
          */
         @Test
-        void metalReactionConsumesDeepAndOpulent() throws IOException {
-            JsonObject reaction = loadReaction("metal_from_crystal_rock_deep_opulent");
-            assertEquals(List.of(GooTypes.CRYSTAL, GooTypes.ROCK, GooTypes.DEEP, GooTypes.OPULENT),
-                    gooTypesOf(reaction.getAsJsonArray("inputs")));
+        void metalReactionTakesCrystalAndRockOneForOne() throws IOException {
+            JsonObject reaction = loadReaction("metal_from_crystal_rock");
+            assertEquals(List.of(GooTypes.CRYSTAL, GooTypes.ROCK), gooTypesOf(reaction.getAsJsonArray("inputs")));
             assertEquals(List.of(GooTypes.METAL), gooTypesOf(reaction.getAsJsonArray("outputs")));
-            assertEquals(4, totalAmount(reaction.getAsJsonArray("inputs")));
-            assertEquals(4, totalAmount(reaction.getAsJsonArray("outputs")));
+            assertEquals(2, totalAmount(reaction.getAsJsonArray("inputs")));
+            assertEquals(2, totalAmount(reaction.getAsJsonArray("outputs")));
         }
 
         // GooReaction's codec reaches BuiltInRegistries, which a unit test cannot initialize,

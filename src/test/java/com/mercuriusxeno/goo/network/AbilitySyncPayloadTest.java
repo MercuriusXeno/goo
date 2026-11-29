@@ -21,8 +21,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import java.util.List;
 import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The abilities synced to the client for the glove's radial carry each one's cost formula.
@@ -84,7 +82,7 @@ class AbilitySyncPayloadTest {
     void poseRoundTripsThroughTheSyncCodec(ArmPose pose) {
         AbilitySyncPayload sent = new AbilitySyncPayload(List.of(new AbilitySyncPayload.Entry("goo:rock_throw",
                 "rock", "rock_throw", "", 0, List.of(), List.of(), 0, Delivery.ARC, AbilityBadge.WORLD, List.of(),
-                AbilityArea.NONE, IndicatorShowing.HELD, List.of(), 0, DistancePrice.NONE, List.of(), pose)));
+                AbilityArea.NONE, IndicatorShowing.HELD, List.of(), 0, DistancePrice.NONE, pose)));
         FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
 
         AbilitySyncPayload.STREAM_CODEC.encode(buf, sent);
@@ -98,24 +96,24 @@ class AbilitySyncPayloadTest {
      */
     @Test
     void descriptionReachesTheClientAbility() {
-        String json = AbilityJson.read("rock_spire").replaceFirst("\\{",
-                "{ \"description\": \"goo.ability.rock.spire.lifted\",");
-        AbilityDefinition definition = AbilityJson.decodeText("rock_spire", json);
+        String json = AbilityJson.read("rock_build").replaceFirst("\\{",
+                "{ \"description\": \"goo.ability.rock.build.lifted\",");
+        AbilityDefinition definition = AbilityJson.decodeText("rock_build", json);
 
         ClientAbility client = ClientAbility.fromEntry(roundTrip(definition));
 
         assertEquals(definition.description(), client.description());
-        assertEquals("goo.ability.rock.spire.lifted", client.description());
+        assertEquals("goo.ability.rock.build.lifted", client.description());
     }
 
-    /** Knives' shoulder cast reaches the client from its shipped JSON. */
+    /** Knives' resting pose reaches the client from its shipped JSON. */
     @Test
     void knivesPoseRoundTripsFromItsJson() {
-        assertEquals(ArmPose.SHOULDER_CAST, roundTrip(AbilityJson.decode("crystal_knives")).pose());
+        assertEquals(ArmPose.RESTING, roundTrip(AbilityJson.decode("crystal_knives")).pose());
     }
 
     /**
-     * Knives' charge reaches the client whole, so the client's aim lines fan the count and cone the server slings.
+     * Knives' charge reaches the client whole, so the client's charge reads the count and cone the server slings.
      */
     @Test
     void knivesChargeRoundTripsWhole() {
@@ -144,22 +142,4 @@ class AbilitySyncPayloadTest {
     void eachShippedAreaRoundTripsThroughTheSyncCodec(AbilityDefinition definition) {
         assertEquals(definition.area(), roundTrip(definition).area(), definition.id().toString());
     }
-
-    /**
-     * Bulb, a world ability carrying its beacon as an on_prism reaction,
-     * reaches the client with that reaction, so its petal wears the world
-     * badge and the prism badge beside it.
-     * decision on-prism-reaction-wears-the-prism-badge
-     */
-    @Test
-    void bulbReachesTheClientWithItsPrismReaction() {
-        AbilityDefinition bulb = AbilityJson.decode("glow_bulb");
-        AbilitySyncPayload.Entry synced = roundTrip(bulb);
-
-        assertEquals(AbilityBadge.WORLD, bulb.badge());
-        assertFalse(bulb.onPrism().isEmpty(), "bulb's on_prism reaction");
-        assertEquals(bulb.onPrism(), synced.onPrism());
-        assertTrue(ClientAbility.fromEntry(synced).reactsToPrisms());
-    }
-
 }

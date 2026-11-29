@@ -75,41 +75,28 @@ public enum HeartKind {
         }
     },
     /**
-     * Iceborn's frozen hearts: over present hearts, worth half a heart against
-     * a physical hit, crawling over each further present heart at bark's pace
-     * while held, and thawed all at once by fire, which ends the effect.
-     * Appended last, since ordinals are synced.
-     * iceborn-frozen-hearts-thaw-on-fire
-     */
-    ICEBORN(1.0f, false) {
-        @Override
-        long regrowInterval(int shieldHalves) {
-            // heart-effects-crawl-while-held: frost crawls at bark's pace, a frozen heart every 5 seconds
-            return (long) BARK_REGROW_SECONDS * TICKS_PER_SECOND / HALVES_PER_HEART;
-        }
-    },
-    /**
-     * Crystal Scales: crystal over present hearts, crawling over each further
+     * Osseous Chitin: bone plating over present hearts, crawling over each further
      * present heart at bark's pace while held, taking every hit at a heart's
-     * worth before real health. Crystal is diamond skin, with no weakness by
-     * design (operator ruling 2026-10-10). Appended last, since ordinals are synced.
+     * worth before real health, with no weakness by design. Appended last, since
+     * ordinals are synced.
      * scales-crystal-hearts-diamond-blue-overlay
+     * chitin-is-scales-moved-from-crystal
      */
-    SCALES(1.0f, false) {
+    CHITIN(1.0f, false) {
         @Override
         long regrowInterval(int shieldHalves) {
-            // heart-effects-crawl-while-held: crystal crawls at bark's pace, a crystal heart every 5 seconds
+            // heart-effects-crawl-while-held: chitin crawls at bark's pace, a plated heart every 5 seconds
             return (long) BARK_REGROW_SECONDS * TICKS_PER_SECOND / HALVES_PER_HEART;
         }
     },
     /**
-     * Yore Ancient: lays no shield, and marks the bar so the HUD draws the
-     * leftmost heart, the last one lost, as the ancient heart. As a heart
+     * Dire Undying: lays no shield, and marks the bar so the HUD draws the
+     * leftmost heart, the last one lost, as the undying heart. As a heart
      * overlay it ends, and is ended by, every other heart effect
      * (decision one-heart-overlay-at-a-time). Appended last, since ordinals are synced.
-     * hud-draws-the-leftmost-heart-as-ancient
+     * undying-spends-dire-to-survive-a-killing-blow
      */
-    ANCIENT(1.0f, false) {
+    UNDYING(1.0f, false) {
         @Override
         long regrowInterval(int shieldHalves) {
             return 0L;

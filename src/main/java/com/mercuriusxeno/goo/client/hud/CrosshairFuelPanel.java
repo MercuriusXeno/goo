@@ -2,12 +2,14 @@ package com.mercuriusxeno.goo.client.hud;
 
 import com.mercuriusxeno.goo.Goo;
 import com.mercuriusxeno.goo.ability.GloveSelection;
+import com.mercuriusxeno.goo.ability.ShownFace;
 import com.mercuriusxeno.goo.client.ability.ClientRoomEdges;
 import com.mercuriusxeno.goo.client.network.AbilitySyncHandler;
 import com.mercuriusxeno.goo.client.network.AbilitySyncHandler.ClientAbility;
 import com.mercuriusxeno.goo.client.network.AffordedCount;
 import com.mercuriusxeno.goo.client.network.StandingUpkeep;
 import com.mercuriusxeno.goo.client.throwing.GloveThrowSender;
+import com.mercuriusxeno.goo.item.GooCasters;
 import com.mercuriusxeno.goo.item.GooSourceScanner;
 import com.mercuriusxeno.goo.item.ReagentScanner;
 import com.mercuriusxeno.goo.registry.GooAttachments;
@@ -22,6 +24,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -31,6 +34,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.function.ToIntFunction;
 
 /**
  * A nine-slice panel at the bottom right of the screen while a glove with a
@@ -128,7 +132,8 @@ public final class CrosshairFuelPanel {
      */
     public static List<FuelCell> rowCells(ResourceKey<GooTypeDefinition> type, ClientAbility ability, int holdings,
                                           int reagentSets, StandingUpkeep standing, String aimedCostLabel) {
-        return rowCells(type, ability, holdings, reagentSets, standing, OptionalDouble.empty(), aimedCostLabel);
+        return rowCells(type, ability, holdings, reagentSets, standing, OptionalDouble.empty(), aimedCostLabel,
+                Level.OVERWORLD);
     }
 
     /**
@@ -144,13 +149,16 @@ public final class CrosshairFuelPanel {
      * @param standing       the upkeep already standing on the type
      * @param roomExtent     the extent of the Zone room the player stands in, empty outside the pocket
      * @param aimedCostLabel the live cost at the aim, which a dynamic ability's row reads
+     * @param standingIn     the dimension the player stands in, whose face the ability shows
+     *                       (decision lunar-reads-as-terran-while-you-are-on-the-moon)
      * @return the row's cells, left to right
      */
     public static List<FuelCell> rowCells(ResourceKey<GooTypeDefinition> type, ClientAbility ability, int holdings,
                                           int reagentSets, StandingUpkeep standing, OptionalDouble roomExtent,
-                                          String aimedCostLabel) {
-        List<FuelCell> cells = new ArrayList<>(List.of(new TypeIcon(type), new AbilityName(ability.displayName()),
-                new AbilityIcon(ability.iconTexture())));
+                                          String aimedCostLabel, ResourceKey<Level> standingIn) {
+        ShownFace shown = ability.shownIn(standingIn);
+        List<FuelCell> cells = new ArrayList<>(List.of(new TypeIcon(type), new AbilityName(shown.displayName()),
+                new AbilityIcon(shown.icon())));
         // dynamic-costs-keep-the-mb-quantity: a dynamic ability's row reads the live mB at the aim
         cells.add(new Count(AffordedCount.reckon(ability, holdings, reagentSets, standing, roomExtent)
                 .map(AffordedCount::label).orElse(aimedCostLabel)));
@@ -171,13 +179,13 @@ public final class CrosshairFuelPanel {
     private static void render(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
-        if (player != null && !mc.options.hideGui && mc.screen == null) {
+        if (player != null && !mc.gui.hud.isHidden() && mc.gui.screen() == null) {
             renderFor(graphics, mc.font, player);
         }
     }
 
     private static void renderFor(GuiGraphicsExtractor graphics, Font font, LocalPlayer player) {
-        GloveSelection selection = GloveThrowSender.heldSelection(player);
+        GloveSelection selection = GooCasters.heldSelection(player);
         ResourceKey<GooTypeDefinition> type = selection == null ? null : selection.getGooType();
         ClientAbility ability = selection == null ? null : AbilitySyncHandler.findAbility(selection.abilityId());
         Optional<String> cost = GloveThrowSender.aimedCostLabel(player);
@@ -187,7 +195,7 @@ public final class CrosshairFuelPanel {
         int holdings = GooSourceScanner.aggregateAvailable(player).getOrDefault(type, 0);
         List<FuelCell> cells = rowCells(type, ability, holdings, ReagentScanner.setsHeld(player, ability.consumes()),
                 StandingUpkeep.on(player.getData(GooAttachments.HELD_EFFECTS), type),
-                ClientRoomEdges.extentWhereStanding(player.level().dimension()), cost.get());
+                ClientRoomEdges.extentWhereStanding(player.level().dimension()), cost.get(), player.level().dimension());
         paint(graphics, font, cells, graphics.guiWidth(), graphics.guiHeight());
     }
 
@@ -218,20 +226,44 @@ public final class CrosshairFuelPanel {
     }
 
     /**
-     * A cell's width in gui pixels.
+     * A cell's width in gui pixels, a count's the width its mixed number's respacing makes it.
+     * every-mixed-number-takes-the-spacing-rule
      *
-     * @param font the font text cells measure in
-     * @param cell the cell
+     * @param cell      the cell
+     * @param textWidth the width in pixels the font gives a string
      * @return the width
      */
-    private static int cellWidth(Font font, FuelCell cell) {
+    static int cellWidth(FuelCell cell, ToIntFunction<String> textWidth) {
         return switch (cell) {
             case TypeIcon ignored -> TYPE_ICON_SIZE;
-            case AbilityName name -> font.width(Component.translatable(name.translationKey()));
-            case Count count -> font.width(count.text());
+            case AbilityName name -> textWidth.applyAsInt(Component.translatable(name.translationKey()).getString());
+            case Count count -> countLabel(count, textWidth).fullWidth();
             case AbilityIcon ignored -> ITEM_SIZE;
             case ItemIcon ignored -> ITEM_SIZE;
         };
+    }
+
+    /**
+     * The row's width in gui pixels: its cells with a gap between each.
+     *
+     * @param cells     the row's cells, left to right
+     * @param textWidth the width in pixels the font gives a string
+     * @return the width
+     */
+    static int rowWidth(List<FuelCell> cells, ToIntFunction<String> textWidth) {
+        return cells.stream().mapToInt(cell -> cellWidth(cell, textWidth)).sum() + (cells.size() - 1) * ICON_GAP;
+    }
+
+    /**
+     * A count's text laid out, its mixed number by the spacing rule.
+     * every-mixed-number-takes-the-spacing-rule
+     *
+     * @param count     the count cell
+     * @param textWidth the width in pixels the font gives a string
+     * @return the count's pieces and width
+     */
+    static MixedNumberLabel countLabel(Count count, ToIntFunction<String> textWidth) {
+        return MixedNumberLabel.lay(count.text(), textWidth);
     }
 
     private static void paintCell(GuiGraphicsExtractor graphics, Font font, FuelCell cell, int x, int rowTop) {
@@ -242,7 +274,8 @@ public final class CrosshairFuelPanel {
                     TYPE_ICON_SIZE, TYPE_ICON_SIZE, TYPE_ICON_SIZE, TYPE_ICON_SIZE);
             case AbilityName name -> graphics.text(font, Component.translatable(name.translationKey()), x, textTop,
                     PanelPainter.TEXT_COLOR);
-            case Count count -> graphics.text(font, count.text(), x, textTop, PanelPainter.TEXT_COLOR);
+            case Count count -> countLabel(count, font::width).draw(graphics, font, x, textTop,
+                    PanelPainter.TEXT_COLOR, true);
             case AbilityIcon abilityIcon -> graphics.blit(RenderPipelines.GUI_TEXTURED, abilityIcon.texture(),
                     x, rowTop, 0.0f, 0.0f, ITEM_SIZE, ITEM_SIZE, ITEM_SIZE, ITEM_SIZE);
             case ItemIcon itemIcon -> graphics.item(BuiltInRegistries.ITEM.getValue(itemIcon.item()).getDefaultInstance(),
@@ -252,15 +285,14 @@ public final class CrosshairFuelPanel {
 
     private static void paint(GuiGraphicsExtractor graphics, Font font, List<FuelCell> cells, int guiWidth,
             int guiHeight) {
-        int rowWidth = cells.stream().mapToInt(cell -> cellWidth(font, cell)).sum() + (cells.size() - 1) * ICON_GAP;
-        PanelRectangle rect = bottomRightAnchor(guiWidth, guiHeight, BORDER + rowWidth + BORDER,
+        PanelRectangle rect = bottomRightAnchor(guiWidth, guiHeight, BORDER + rowWidth(cells, font::width) + BORDER,
                 BORDER + ITEM_SIZE + BORDER);
         NineSlice.blit(graphics, rect);
         int x = Math.round(rect.x()) + BORDER;
         int rowTop = Math.round(rect.y()) + BORDER;
         for (FuelCell cell : cells) {
             paintCell(graphics, font, cell, x, rowTop);
-            x += cellWidth(font, cell) + ICON_GAP;
+            x += cellWidth(cell, font::width) + ICON_GAP;
         }
     }
 }

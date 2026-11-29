@@ -2,6 +2,7 @@ package com.mercuriusxeno.goo.ability.program;
 
 import com.mercuriusxeno.goo.Goo;
 import com.mercuriusxeno.goo.ability.AbilityPrice;
+import com.mercuriusxeno.goo.ability.GooHitCredit;
 import com.mercuriusxeno.goo.data.GooFraction;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
@@ -25,9 +26,9 @@ import java.util.stream.Stream;
 /**
  * Hurts the host's target and finishes. On the struck entity host the
  * target is the entity the goo hit, so the metal Dart is one
- * {@code damage amount=8 source=magic} step. The metal trap's impale is
+ * {@code damage amount=8 source=magic} step. Spikes' impale is
  * {@code damage amount=6 source=stalagmite knockback=false}, pinning the
- * target where the spike caught it; the Shatter cloud's shred is
+ * mob where the metal goo's spikes caught it; the Shatter cloud's shred is
  * {@code damage amount=1 source=cactus invulnerable_ticks=1}, leaving the
  * target open to the next shred a tick later, beside a crit particles
  * step that shows each shred land. The step clears the
@@ -40,8 +41,8 @@ import java.util.stream.Stream;
  * @param invulnerableTicks the immunity ticks the hit leaves, when set; none otherwise
  * @param iFrames           whether the hit respects the target's i-frames, landing only as vanilla lets a hit land
  *                          and leaving vanilla's immunity behind, rather than clearing it on both sides
- * @param healsUndead       whether an undead target is healed by the amount instead, as Decay's bite and Hive's
- *                          strike heal it; a hit respecting i-frames heals no faster than it would land, and a
+ * @param healsUndead       whether an undead target is healed by the amount instead, as Decay's bite heals
+ *                          it; a hit respecting i-frames heals no faster than it would land, and a
  *                          living caster the hit reaches takes nothing
  * @param hitCost           the mB each hit that lands pays, a heal in its place included, through the host's
  *                          placement price; zero for a hit the cost or the ticks held already pay for
@@ -51,17 +52,10 @@ public record DamageStep(Expr amount, DamageKind source, boolean knockback,
         implements Step {
 
     /**
-     * Expire's damage type, which the vanilla bypass tags name.
-     * expire-kills-the-struck-mob
-     */
-    public static final ResourceKey<DamageType> EXPIRE =
-            ResourceKey.create(Registries.DAMAGE_TYPE, Identifier.fromNamespaceAndPath(Goo.MODID, "expire"));
-
-    /**
-     * Urchin's impale, goo's own copy of vanilla's stalagmite carrying its
+     * Spikes' impale, goo's own copy of vanilla's stalagmite carrying its
      * death message. Vanilla's is_fall tag holds minecraft:stalagmite, so
      * every mob in the fall_damage_immune tag, a chicken, a cat, a bee, a
-     * blaze, took Urchin's stab and no damage; goo:stalagmite stands in no
+     * blaze, would take the impale and no damage; goo:stalagmite stands in no
      * fall tag.
      * urchin-rests-bristled-and-spears
      */
@@ -170,7 +164,7 @@ public record DamageStep(Expr amount, DamageKind source, boolean knockback,
         if (healsUndead && (UndeadInversion.inverts(target) || UndeadInversion.sparesCaster(target, host.thrower()))) {
             return healedInPlace(target, context);
         }
-        return hurt(target, host.thrower(), context);
+        return hurt(host, context);
     }
 
     /**
@@ -189,49 +183,71 @@ public record DamageStep(Expr amount, DamageKind source, boolean knockback,
     }
 
     /**
-     * Hurts the target by the amount.
+     * Hurts the host's target by the amount, naming the entity behind the hit.
      *
-     * @param target  the entity the hit reaches
-     * @param thrower the entity whose hit it is, or null
+     * @param host    the target's host
      * @param context the tick's scope
      * @return true where the hurt landed
      */
-    private boolean hurt(LivingEntity target, @Nullable Entity thrower, StepContext context) {
-        // A goo hit clears damage immunity on both sides, so a touch and the melee hit of the same
-        // attack-key press both land in full, in either order; a held bite respecting i-frames leaves it be.
+    private boolean hurt(TargetHost host, StepContext context) {
+        LivingEntity target = host.target();
+        // A goo hit clears damage immunity on both sides, so it lands in full through a hit the target just
+        // took, a melee hit or another goo hit; a held bite respecting i-frames leaves it be.
         // decision attack-key-touches-plus-punches
         // decision decay-gnats-degrade-each-block-once
         if (!iFrames) {
-            target.invulnerableTime = 0;
+            target.damageCooldownTime = 0;
         }
         Vec3 before = target.getDeltaMovement();
-        boolean hurt = target.hurtServer((ServerLevel) target.level(), damageSource(target, thrower),
+        boolean hurt = target.hurtServer((ServerLevel) target.level(), damageSource(target, causeOf(host)),
                 amount.evaluateFloat(context));
         if (!knockback) {
             // An attacker's hit knocks back on the server, so no knockback restores the motion the hit found.
             target.setDeltaMovement(before);
-            target.hurtMarked = false;
+            target.syncVelocity = false;
         }
         if (!iFrames) {
-            target.invulnerableTime = invulnerableTicks.map(ticks -> ticks.evaluateInt(context)).orElse(0);
+            target.damageCooldownTime = invulnerableTicks.map(ticks -> ticks.evaluateInt(context)).orElse(0);
         }
         return hurt;
     }
 
     /**
-     * Maps the step's damage kind to the target's damage source.
+     * The entity the step's hit names: the player a hit of its kind credits,
+     * a standing field's placer among them, or, for an attack, the thrower
+     * alone, since an attack naming a placer would turn a generic hit into
+     * that player's attack.
+     * standing-goo-thing-credits-whoever-placed-it
+     * goo-hit-keeps-its-kind-and-names-the-player-behind-it
      *
-     * @param target the entity being hurt
+     * @param host the host bound to the target
+     * @return the entity behind the hit, or null for none
+     */
+    private @Nullable Entity causeOf(TargetHost host) {
+        return source == DamageKind.ATTACK ? host.thrower() : host.creditedTo();
+    }
+
+    /**
+     * Maps the step's damage kind to the target's damage source: the
+     * thrower's attack, or the kind's own type naming the player who threw.
+     * direct-goo-hit-credits-its-caster
+     * goo-hit-keeps-its-kind-and-names-the-player-behind-it
+     *
+     * @param target  the entity being hurt
+     * @param thrower the entity that threw the goo, or null
      * @return the damage source
      */
     private DamageSource damageSource(LivingEntity target, @Nullable Entity thrower) {
-        Optional<ResourceKey<DamageType>> owned = gooTypeOf(source);
-        if (owned.isPresent()) {
-            return new DamageSource(target.level().registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE)
-                    .getOrThrow(owned.get()));
-        }
         DamageSources sources = target.damageSources();
-        return source == DamageKind.ATTACK ? attackBy(sources, thrower) : sourceOfItsOwn(sources);
+        if (source == DamageKind.ATTACK) {
+            return attackBy(sources, thrower);
+        }
+        Optional<ResourceKey<DamageType>> owned = gooTypeOf(source);
+        DamageSource uncredited = owned.isPresent()
+                ? new DamageSource(target.level().registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE)
+                        .getOrThrow(owned.get()))
+                : sourceOfItsOwn(sources);
+        return GooHitCredit.credit(uncredited, target, thrower);
     }
 
     /**
@@ -243,14 +259,13 @@ public record DamageStep(Expr amount, DamageKind source, boolean knockback,
      */
     static Optional<ResourceKey<DamageType>> gooTypeOf(DamageKind kind) {
         return switch (kind) {
-            case EXPIRE -> Optional.of(EXPIRE);
             case STALAGMITE -> Optional.of(STALAGMITE);
             case MAGIC, FREEZE, CACTUS, FORCE, ATTACK -> Optional.empty();
         };
     }
 
     /**
-     * The source of a kind that names its own, owing nothing to the thrower.
+     * The source of a vanilla kind, naming no one.
      *
      * @param sources the level's damage sources
      * @return the damage source
@@ -260,7 +275,7 @@ public record DamageStep(Expr amount, DamageKind source, boolean knockback,
             case MAGIC -> sources.magic();
             case FREEZE -> sources.freeze();
             case CACTUS -> sources.cactus();
-            case FORCE, ATTACK, EXPIRE, STALAGMITE -> sources.generic();
+            case FORCE, ATTACK, STALAGMITE -> sources.generic();
         };
     }
 

@@ -1,7 +1,7 @@
 package com.mercuriusxeno.goo.client.ability;
 
 import com.mercuriusxeno.goo.ability.AbilityDefinition;
-import com.mercuriusxeno.goo.ability.AbilityJson;
+import com.mercuriusxeno.goo.ability.FieldEffectFixture;
 import com.mercuriusxeno.goo.ability.ChargeSize;
 import com.mercuriusxeno.goo.item.GooFormat;
 import org.junit.jupiter.api.Test;
@@ -18,23 +18,23 @@ class HeldGhostTest {
     /** unstable_blast.json's cost, the price of the reference radius. */
     private static final int BLAST_COST = 1000;
 
-    private static HeldGhost ghostOf(HeldGhostVisual visual, String name) {
-        AbilityDefinition definition = AbilityJson.decode(name);
+    private static HeldGhost ghostOf(HeldGhostVisual visual, AbilityDefinition definition) {
         return visual.ghost(definition.area(), definition.behaviors());
     }
 
+    /** prismatic-voronoi-code-stays-and-is-unplugged-from-shatter: the unplugged voronoi dome still ghosts a field */
     @Test
-    void razorRingsOutwardToItsDome() {
-        HeldGhost ghost = ghostOf(CrystalExplosionVisual.INSTANCE, "crystal_shatter");
-        float synced = (float) AbilityJson.decode("crystal_shatter").area().size();
+    void theVoronoiDomeRingsOutwardToAFieldsDome() {
+        HeldGhost ghost = ghostOf(CrystalExplosionVisual.INSTANCE, FieldEffectFixture.definition());
+        float synced = (float) FieldEffectFixture.definition().area().size();
         assertEquals(synced, ghost.domeRadius(), TOLERANCE);
         assertEquals(ghost.domeRadius(), ghost.ringRadius(), TOLERANCE);
     }
 
     @Test
-    void urchinRingsOutwardToItsDome() {
-        HeldGhost ghost = ghostOf(MetalExplosionVisual.INSTANCE, "metal_urchin");
-        assertEquals((float) AbilityJson.decode("metal_urchin").area().size(), ghost.domeRadius(), TOLERANCE);
+    void theFieldEffectRingsOutwardToItsDome() {
+        HeldGhost ghost = ghostOf(MetalExplosionVisual.INSTANCE, FieldEffectFixture.definition());
+        assertEquals((float) FieldEffectFixture.definition().area().size(), ghost.domeRadius(), TOLERANCE);
         assertEquals(ghost.domeRadius(), ghost.ringRadius(), TOLERANCE);
     }
 
@@ -49,8 +49,8 @@ class HeldGhostTest {
     }
 
     @Test
-    void fireballRingsOutwardToItsBlastReach() {
-        HeldGhost ghost = ghostOf(UnstableExplosionVisual.INSTANCE, "unstable_lurker");
+    void anUnstableGhostRingsOutwardToItsDome() {
+        HeldGhost ghost = ghostOf(UnstableExplosionVisual.INSTANCE, FieldEffectFixture.definition());
         assertEquals(ghost.domeRadius(), ghost.ringRadius(), TOLERANCE);
     }
 }

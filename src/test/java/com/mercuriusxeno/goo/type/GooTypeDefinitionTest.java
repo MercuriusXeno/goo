@@ -9,12 +9,16 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.material.MapColor;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -40,7 +44,9 @@ class GooTypeDefinitionTest {
     private static final String ALL_COLORS =
             ", \"wheel\": \"112233\", \"bright\": \"445566\", \"highlight\": \"778899\", \"edge\": \"AABBCC\"";
     private static final String WATER_LIKE_FLUID =
-            ", \"density\": 1000, \"viscosity\": 1000, \"elasticity\": 0.5, \"temperature\": 300, \"extinguishes\": false,"
+            ", \"density\": 1000, \"viscosity\": 1000, \"elasticity\": 0.5, \"cohesion\": \"runny\", \"adhesion\": \"tops\","
+            + " \"temperature\": 300,"
+            + " \"extinguishes\": false,"
             + " \"map_color\": \"stone\"";
     private static final String FLIGHT = ", \"levity\": 1.0, \"base_flight_time\": 3";
     private static final String BODY_BEFORE_FLIGHT = "{\"light_level\": 8, \"saturation_fill\": 0.5" + ALL_COLORS
@@ -54,6 +60,43 @@ class GooTypeDefinitionTest {
     private static final int BLAZE_VISCOSITY = 800;
     private static final int BLAZE_TEMPERATURE = 1300;
     private static final int FROST_TEMPERATURE = 200;
+    private static final Pattern COHESION_FIELD = Pattern.compile("\"cohesion\": [^,]+");
+    private static final Pattern ADHESION_FIELD = Pattern.compile("\"adhesion\": [^,]+");
+    private static final Cohesion WEIRD_COHESION = Cohesion.THICK;
+    /** Jelly's cohesion, the thick rung, the top of the ladder. */
+    private static final Cohesion JELLY_COHESION = Cohesion.THICK;
+    /** Metal's cohesion, the soft rung, so a Spikes coat keeps some thickness where it lands (operator ruling 2026-11-17). */
+    private static final Cohesion METAL_COHESION = Cohesion.SOFT;
+    /**
+     * Leaf's cohesion, the thick rung Jelly holds. Yarn starts from leaf's, its
+     * residual to be the animal equivalent of leaf.
+     */
+    private static final Cohesion LEAF_COHESION = Cohesion.THICK;
+    private static final Adhesion WEIRD_ADHESION = Adhesion.CLINGS;
+    private static final Adhesion LEAF_ADHESION = Adhesion.CLINGS;
+    private static final Adhesion GLOW_ADHESION = Adhesion.HANGS;
+    private static final Adhesion JELLY_ADHESION = Adhesion.CLINGS;
+    private static final Cohesion BLAZE_COHESION = Cohesion.THICK;
+    private static final Adhesion BLAZE_ADHESION = Adhesion.HANGS;
+    private static final Adhesion COMMON_ADHESION = Adhesion.TOPS;
+    /** Pulse's goo is thick and clings to an underside; its network signals at its highest layer. */
+    private static final Cohesion PULSE_COHESION = Cohesion.THICK;
+    private static final Adhesion PULSE_ADHESION = Adhesion.HANGS;
+    /** Nether's goo pours past two layers of step, the soft rung (operator ruling 2026-11-17). */
+    private static final Cohesion NETHER_COHESION = Cohesion.SOFT;
+    /** Nether's goo holds a block's side where it strikes, the clings rung (operator ruling 2026-11-17). */
+    private static final Adhesion NETHER_ADHESION = Adhesion.CLINGS;
+    /** Astral's goo pours past one layer of step, the loose rung (decision astral-goo-hangs-and-is-loose). */
+    private static final Cohesion ASTRAL_COHESION = Cohesion.LOOSE;
+    /** Astral's goo holds a block's underside where it strikes, the hangs rung (decision astral-goo-hangs-and-is-loose). */
+    private static final Adhesion ASTRAL_ADHESION = Adhesion.HANGS;
+    /**
+     * Rock's goo hangs, the adhesion ladder's top rung, and is thick, the cohesion ladder's top rung, so Mortar
+     * clings to sides and keeps its shape.
+     * rock-goo-has-max-adhesion-and-thick-cohesion
+     */
+    private static final Adhesion ROCK_ADHESION = Adhesion.HANGS;
+    private static final Cohesion ROCK_COHESION = Cohesion.THICK;
 
     static Stream<ResourceKey<GooTypeDefinition>> bundledKeys() {
         return GooTypes.BUNDLED.stream();
@@ -263,6 +306,124 @@ class GooTypeDefinitionTest {
         GooTypeDefinition type = decodeBundled(key);
         assertEquals(expectedLevity(key), type.levity(), key::toString);
         assertEquals(COMMON_BASE_FLIGHT_TIME, type.baseFlightTime(), key::toString);
+    }
+
+    /**
+     * Every bundled type names a cohesion rung: weird, blaze, jelly, leaf, yarn, rock and pulse thick,
+     * metal, nether and zombie soft, astral loose, and every other type, kinetic among them, runny; zombie
+     * starts from nether's physical values.
+     * cohesion-is-the-step-the-goo-holds
+     * blaze-goo-is-adhesion-four-and-cohesion-five
+     * pulse-goo-network-signals-at-its-highest-layer
+     * astral-goo-hangs-and-is-loose
+     * operator ruling 2026-11-17: nether's cohesion is soft
+     */
+    @ParameterizedTest
+    @MethodSource("bundledKeys")
+    void bundledCohesionMatchesDecision(ResourceKey<GooTypeDefinition> key) throws Exception {
+        Map<ResourceKey<GooTypeDefinition>, Cohesion> stated = Map.ofEntries(
+                Map.entry(GooTypes.WEIRD, WEIRD_COHESION), Map.entry(GooTypes.BLAZE, BLAZE_COHESION),
+                Map.entry(GooTypes.JELLY, JELLY_COHESION), Map.entry(GooTypes.PULSE, PULSE_COHESION),
+                Map.entry(GooTypes.METAL, METAL_COHESION), Map.entry(GooTypes.NETHER, NETHER_COHESION),
+                Map.entry(GooTypes.LEAF, LEAF_COHESION), Map.entry(GooTypes.YARN, LEAF_COHESION),
+                Map.entry(GooTypes.ZOMBIE, NETHER_COHESION), Map.entry(GooTypes.ROCK, ROCK_COHESION),
+                Map.entry(GooTypes.ASTRAL, ASTRAL_COHESION));
+        assertEquals(stated.getOrDefault(key, Cohesion.RUNNY), decodeBundled(key).cohesion(), key::toString);
+    }
+
+    /**
+     * A type naming a cohesion rung decodes to that rung's threshold in layers.
+     * cohesion-is-the-step-the-goo-holds
+     */
+    @ParameterizedTest
+    @CsvSource({"runny, 0", "loose, 1", "soft, 2", "thick, 4"})
+    void aCohesionRungDecodesToItsThreshold(String rung, int layers) {
+        assertEquals(layers, decode(withCohesion("\"" + rung + "\"")).cohesion().threshold(), rung);
+    }
+
+    /**
+     * A cohesion stated as a number is refused, so a type names its rung.
+     */
+    @Test
+    void refusesCohesionAsANumber() {
+        assertTrue(parse(withCohesion("4")).isError());
+    }
+
+    /**
+     * A type naming the stiff or firm rung fails to load, as any rung off the ladder does.
+     * cohesion-is-the-step-the-goo-holds
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"stiff", "firm"})
+    void refusesARungOffTheLadder(String rung) {
+        assertTrue(parse(withCohesion("\"" + rung + "\"")).isError(), rung);
+    }
+
+    /**
+     * A cohesion naming no rung of the six is refused.
+     */
+    @Test
+    void refusesCohesionOffTheRungs() {
+        assertTrue(parse(withCohesion("\"gooey\"")).isError());
+    }
+
+    /**
+     * Every bundled type names an adhesion rung: kinetic slips, weird, jelly, nether, zombie and leaf cling,
+     * glow, blaze, pulse, rock and astral hang, and every other type holds tops.
+     * adhesion-is-a-ladder-of-holds
+     * pulse-goo-network-signals-at-its-highest-layer
+     * nectar-is-the-sticky-goo-you-climb-that-nerfs-jumping-and-speed
+     * vines-goo-on-walls-places-goologged-vines-and-depletes
+     * blaze-goo-is-adhesion-four-and-cohesion-five
+     * astral-goo-hangs-and-is-loose
+     * operator ruling 2026-11-17: nether clings
+     */
+    @ParameterizedTest
+    @MethodSource("bundledKeys")
+    void bundledAdhesionMatchesDecision(ResourceKey<GooTypeDefinition> key) throws Exception {
+        Map<ResourceKey<GooTypeDefinition>, Adhesion> stated = Map.ofEntries(
+                Map.entry(GooTypes.KINETIC, Adhesion.SLIPS), Map.entry(GooTypes.WEIRD, WEIRD_ADHESION),
+                Map.entry(GooTypes.GLOW, GLOW_ADHESION), Map.entry(GooTypes.BLAZE, BLAZE_ADHESION),
+                Map.entry(GooTypes.JELLY, JELLY_ADHESION), Map.entry(GooTypes.PULSE, PULSE_ADHESION),
+                Map.entry(GooTypes.NETHER, NETHER_ADHESION), Map.entry(GooTypes.LEAF, LEAF_ADHESION),
+                Map.entry(GooTypes.YARN, LEAF_ADHESION), Map.entry(GooTypes.ZOMBIE, NETHER_ADHESION),
+                Map.entry(GooTypes.ROCK, ROCK_ADHESION), Map.entry(GooTypes.ASTRAL, ASTRAL_ADHESION));
+        Adhesion expected = stated.getOrDefault(key, COMMON_ADHESION);
+        assertEquals(expected, decodeBundled(key).adhesion(), key::toString);
+    }
+
+    /**
+     * A type naming an adhesion rung decodes to that rung's level on the ladder.
+     * adhesion-is-a-ladder-of-holds
+     */
+    @ParameterizedTest
+    @CsvSource({"slips, 0", "tops, 1", "gels, 2", "clings, 3", "hangs, 4"})
+    void anAdhesionRungDecodesToItsLevel(String rung, int level) {
+        assertEquals(level, decode(withAdhesion("\"" + rung + "\"")).adhesion().level(), rung);
+    }
+
+    /**
+     * An adhesion stated as a number is refused, so a type names its rung.
+     */
+    @Test
+    void refusesAdhesionAsANumber() {
+        assertTrue(parse(withAdhesion("3")).isError());
+    }
+
+    /**
+     * An adhesion naming no rung of the five is refused.
+     */
+    @Test
+    void refusesAdhesionOffTheRungs() {
+        assertTrue(parse(withAdhesion("\"sticky\"")).isError());
+    }
+
+    private static String withAdhesion(String spelled) {
+        return ADHESION_FIELD.matcher(BODY_BEFORE_FLIGHT).replaceFirst("\"adhesion\": " + spelled) + FLIGHT + "}";
+    }
+
+    private static String withCohesion(String spelled) {
+        return COHESION_FIELD.matcher(BODY_BEFORE_FLIGHT).replaceFirst("\"cohesion\": " + spelled) + FLIGHT + "}";
     }
 
     private static float expectedLevity(ResourceKey<GooTypeDefinition> key) {

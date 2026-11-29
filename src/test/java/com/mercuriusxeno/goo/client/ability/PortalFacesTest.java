@@ -1,9 +1,10 @@
 package com.mercuriusxeno.goo.client.ability;
 
+import com.mercuriusxeno.goo.ability.quantum.PortalColor;
 import com.mercuriusxeno.goo.ability.quantum.Gate;
 import com.mercuriusxeno.goo.ability.quantum.GatePassage;
 import com.mercuriusxeno.goo.ability.quantum.Portal;
-import com.mercuriusxeno.goo.ability.quantum.QuantumPortals;
+import com.mercuriusxeno.goo.client.SortRoute;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.core.BlockPos;
@@ -18,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Answers;
 import org.mockito.ArgumentCaptor;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Function;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -48,10 +50,7 @@ class PortalFacesTest {
     private static final int[] THIRTY_TWO_BY_FORTY_EIGHT = {32, 48};
     /** A wall portal on the north face of (0, 64, 0), its frame (0, 64, 0) to (1, 66, 1). */
     private static final Portal WALL_PORTAL = new Portal(GlobalPos.of(Level.OVERWORLD, new BlockPos(0, 64, 0)),
-            Direction.NORTH, Direction.UP);
-    /** The portal it links to, the entry of the pair. */
-    private static final Portal OTHER_PORTAL = new Portal(GlobalPos.of(Level.OVERWORLD, new BlockPos(9, 64, 0)),
-            Direction.NORTH, Direction.UP);
+            Direction.NORTH, Direction.UP, PortalColor.BLUE);
     /** A drawn gate's box as its blocks stand, grown full open. */
     private static final Function<PortalFaces.Drawn, AABB> BLOCKS_OF = drawn -> drawn.gate().blocks();
 
@@ -74,7 +73,7 @@ class PortalFacesTest {
     }
 
     /**
-     * A hole's mouth draws through the same oval, each corner carrying the
+     * A tunnel's mouth draws through the same oval, each corner carrying the
      * count of its own box: a 3x3 mouth 48 by 48, a 1x2 mouth 16 by 32 and a
      * 1x1 mouth 16 by 16.
      */
@@ -134,10 +133,7 @@ class PortalFacesTest {
 
         /** A wall portal on the north face of (0, 64, 0), its frame (0, 64, 0) to (1, 66, 1). */
         private static final Portal WALL = new Portal(GlobalPos.of(Level.OVERWORLD, new BlockPos(0, 64, 0)),
-                Direction.NORTH, Direction.UP);
-        /** The portal it links to, the entry of the pair. */
-        private static final Portal ENTRY = new Portal(GlobalPos.of(Level.OVERWORLD, new BlockPos(9, 64, 0)),
-                Direction.NORTH, Direction.UP);
+                Direction.NORTH, Direction.UP, PortalColor.BLUE);
         /** The frame's corners on x, half a block out each side. */
         private static final float[] XS = {-0.5F, 1.5F};
         /** The frame's corners on y, half a block out each end. */
@@ -146,17 +142,17 @@ class PortalFacesTest {
         private static final float FACE_Z = -0.01F;
 
         @Test
-        void aWaitingPortalsHaloReachesTheMarginPastItsFrameInBlue() {
-            int rgb = PortalFaces.colorOf(WALL, List.of());
+        void aBluePortalsHaloReachesTheMarginPastItsFrameInBlue() {
+            int rgb = PortalFaces.colorOf(WALL);
 
-            assertHaloAround(rgb, ARGB.color(PortalFaces.CLEAN_EDGE, PortalFaces.BLUE_RGB));
+            assertHaloAround(rgb, ARGB.opaque(PortalFaces.BLUE_RGB));
         }
 
         @Test
-        void aLinkedExitsHaloReachesTheMarginPastItsFrameInOrange() {
-            int rgb = PortalFaces.colorOf(WALL, List.of(new QuantumPortals.Link(ENTRY, WALL)));
+        void anOrangePortalsHaloReachesTheMarginPastItsFrameInOrange() {
+            int rgb = PortalFaces.colorOf(WALL.withColor(PortalColor.ORANGE));
 
-            assertHaloAround(rgb, ARGB.color(PortalFaces.CLEAN_EDGE, PortalFaces.ORANGE_RGB));
+            assertHaloAround(rgb, ARGB.opaque(PortalFaces.ORANGE_RGB));
         }
 
         private void assertHaloAround(int rgb, int color) {
@@ -193,10 +189,13 @@ class PortalFacesTest {
         private static final float FACE_Z = -0.01F;
         /** How far a vertex may stand from where the test reckons it, float rounding only. */
         private static final float NEAR = 1.0e-4F;
-        /** The rim's 4.84 blocks around a one by two oval and the arch's two texels across, at sixteen a block. */
-        private static final int[] AROUND_BY_UP = {78, 2};
-        /** The band's line on the frame's oval: half a texel inside its edge each way. */
-        private static final double[] LINE = {0.5 - PortalFaces.BAND_INSET, 1 - PortalFaces.BAND_INSET};
+        /** The rim's 4.84 blocks around a one by two oval and the arch's one texel across, at sixteen a block. */
+        private static final int[] AROUND_BY_UP = {78, 1};
+        /** The frame's oval, the face's own edge: half its one by two blocks each way. */
+        private static final double[] FACE_EDGE = {0.5, 1};
+        /** Where the band's arch peaks: midway across it, half its width outside the face's edge. */
+        private static final double[] PEAK = {FACE_EDGE[0] + PortalFaces.BAND_OUTSIDE / 2,
+            FACE_EDGE[1] + PortalFaces.BAND_OUTSIDE / 2};
 
         /**
          * The band's sleeve, the half behind the face, is a ring at the band's
@@ -221,21 +220,48 @@ class PortalFacesTest {
             assertEquals(FACE_Z - (float) PortalFaces.BAND_SLEEVE, zs.getAllValues().stream().min(Float::compare)
                     .orElseThrow(), NEAR, "The sleeve should run the named depth back from the face");
             for (int i = 0; i < vertices; i++) {
-                assertTrue(onOval(xs.getAllValues().get(i) - 0.5F, ys.getAllValues().get(i) - 65F, LINE[0],
-                        LINE[1]), "Every vertex of the sleeve should stand on the band's line");
+                assertTrue(onOval(xs.getAllValues().get(i) - 0.5F, ys.getAllValues().get(i) - 65F, FACE_EDGE[0],
+                        FACE_EDGE[1]), "Every vertex of the sleeve should stand on the face's edge");
             }
-            verify(consumer, times(vertices)).setColor(ARGB.color(PortalFaces.CLEAN_EDGE, PortalFaces.ORANGE_RGB));
+            verify(consumer, times(vertices)).setColor(ARGB.opaque(PortalFaces.ORANGE_RGB));
+        }
+
+        /**
+         * The band's inner edge lies on the face's own edge, so the two meet
+         * from any angle, and the band lands outside it on the wall.
+         */
+        @Test
+        void aPortalsSwirlBandLandsOnTheFacesEdgeAndOutsideIt() {
+            VertexConsumer consumer = mock(VertexConsumer.class, Answers.RETURNS_SELF);
+            PoseStack.Pose pose = new PoseStack().last();
+            ArgumentCaptor<Float> xs = ArgumentCaptor.forClass(Float.class);
+            ArgumentCaptor<Float> ys = ArgumentCaptor.forClass(Float.class);
+            ArgumentCaptor<Float> zs = ArgumentCaptor.forClass(Float.class);
+
+            PortalFaces.emitSwirlBands(pose, consumer, List.of(new PortalFaces.Drawn(FRAME, PortalFaces.BLUE_RGB,
+                    false)), BLOCKS_OF);
+
+            verify(consumer, atLeastOnce()).addVertex(eq(pose), xs.capture(), ys.capture(), zs.capture());
+            for (int i = 0; i < zs.getAllValues().size(); i++) {
+                float x = xs.getAllValues().get(i) - 0.5F;
+                float y = ys.getAllValues().get(i) - 65F;
+                if (Math.abs(zs.getAllValues().get(i) - FACE_Z) < NEAR) {
+                    assertTrue(onOval(x, y, FACE_EDGE[0], FACE_EDGE[1]) || onOval(x, y,
+                            FACE_EDGE[0] + PortalFaces.BAND_OUTSIDE, FACE_EDGE[1] + PortalFaces.BAND_OUTSIDE),
+                            "A vertex on the face should land on the face's edge or the named distance outside it, "
+                                    + "lands at " + x + ", " + y);
+                }
+            }
         }
 
         @Test
-        void aWaitingPortalsSwirlBandArchesOverItsRimToTheNamedDepthInBlue() {
-            assertSwirlBandOff(PortalFaces.colorOf(WALL_PORTAL, List.of()), PortalFaces.BLUE_RGB);
+        void aBluePortalsSwirlBandArchesOverItsRimToTheNamedDepthInBlue() {
+            assertSwirlBandOff(PortalFaces.colorOf(WALL_PORTAL), PortalFaces.BLUE_RGB);
         }
 
         @Test
-        void aLinkedExitsSwirlBandArchesOverItsRimToTheNamedDepthInOrange() {
-            assertSwirlBandOff(PortalFaces.colorOf(WALL_PORTAL, List.of(new QuantumPortals.Link(OTHER_PORTAL,
-                    WALL_PORTAL))), PortalFaces.ORANGE_RGB);
+        void anOrangePortalsSwirlBandArchesOverItsRimToTheNamedDepthInOrange() {
+            assertSwirlBandOff(PortalFaces.colorOf(WALL_PORTAL.withColor(PortalColor.ORANGE)), PortalFaces.ORANGE_RGB);
         }
 
         private void assertSwirlBandOff(int rgb, int expectedRgb) {
@@ -258,19 +284,38 @@ class PortalFacesTest {
                 float x = xs.getAllValues().get(i);
                 float y = ys.getAllValues().get(i);
                 float z = zs.getAllValues().get(i);
-                if (Math.abs(z - FACE_Z) < NEAR) {
-                    assertTrue(onOval(x - 0.5F, y - 65F, LINE[0] - PortalFaces.BAND_INSIDE,
-                            LINE[1] - PortalFaces.BAND_INSIDE) || onOval(x - 0.5F, y - 65F,
-                            LINE[0] + PortalFaces.BAND_OUTSIDE, LINE[1] + PortalFaces.BAND_OUTSIDE),
-                            "A vertex on the face should land the named distance inside or outside the band's line, "
-                                    + "lands at " + x + ", " + y);
-                } else if (Math.abs(z - farthest) < NEAR) {
-                    assertTrue(onOval(x - 0.5F, y - 65F, LINE[0], LINE[1]), "The band's peak should stand on its line, "
-                            + "stands at " + x + ", " + y);
+                if (Math.abs(z - farthest) < NEAR) {
+                    assertTrue(onOval(x - 0.5F, y - 65F, PEAK[0], PEAK[1]), "The band's peak should stand midway "
+                            + "across it, stands at " + x + ", " + y);
                 }
             }
-            verify(consumer, times(vertices)).setColor(ARGB.color(PortalFaces.CLEAN_EDGE, expectedRgb));
+            verify(consumer, times(vertices)).setColor(ARGB.opaque(expectedRgb));
             verify(consumer, times(vertices)).setUv2(AROUND_BY_UP[0], AROUND_BY_UP[1]);
+        }
+    }
+
+    /**
+     * Under improved transparency a gate's face, its view or idle swirl, draws with the opaque faces before the OIT
+     * phase, so the composite's depth lands after it; with improved transparency off it draws after its halo and band
+     * as before (decision diagnose-and-correct-the-swirl-bands-depth-under-improved-transparency).
+     */
+    @Nested
+    class ByImprovedTransparency {
+
+        @Test
+        void underImprovedTransparencyTheFacesDrawWithTheOpaqueFacesAndTheGlowsFarToNear() {
+            assertEquals(Set.of(PortalFaces.Part.FACES),
+                    PortalFaces.partsOn(SortRoute.ON_OPAQUE_FACES, true));
+            assertEquals(Set.of(PortalFaces.Part.GLOWS),
+                    PortalFaces.partsOn(SortRoute.FAR_TO_NEAR, true));
+        }
+
+        @Test
+        void withImprovedTransparencyOffEveryPartDrawsFarToNear() {
+            assertEquals(Set.of(),
+                    PortalFaces.partsOn(SortRoute.ON_OPAQUE_FACES, false));
+            assertEquals(Set.of(PortalFaces.Part.GLOWS, PortalFaces.Part.FACES),
+                    PortalFaces.partsOn(SortRoute.FAR_TO_NEAR, false));
         }
     }
 
@@ -334,113 +379,90 @@ class PortalFacesTest {
     }
 
     /**
-     * The surface glow wraps onto any full solid block face forming a tight
-     * corner around the mouth: a side wall, a floor or a ceiling standing in
-     * front of the gate's wall and bordering its box, each lit in the gate's
-     * own color; where no such block stands, none is lit
-     * (decision glow-wraps-onto-corner-faces).
+     * A Tunnel mouth draws its rim through the portals' drawing, its oval
+     * standing two texels inside its blocks each way across the face: its
+     * halo, swirl band and sleeve emit what a Portal's on that oval's box do,
+     * in its own color
+     * (decision tunnel-drops-its-crisp-wiggly-outline-and-looks-like-the-portals).
      */
     @Nested
-    class CornerGlow {
+    class TunnelMouth {
 
-        /** A wall portal on the north face of (0, 64, 0) to (1, 66, 1), its wall the plane z 0. */
-        private static final Gate FRAME = new Gate(Level.OVERWORLD, new AABB(0, 64, 0, 1, 66, 1), Direction.NORTH,
-                new Vec3(0, 1, 0));
-        /** How far a vertex may stand from where the test reckons it, float rounding only. */
-        private static final float NEAR = 1.0e-4F;
-        /** The corner face's lift off its block toward the mouth. */
-        private static final float LIFT = 0.01F;
+        /** A three by three mouth on the north face of (0, 64, 0) to (3, 67, 1). */
+        private static final Gate WALL_MOUTH = new Gate(Level.OVERWORLD, new AABB(0, 64, 0, 3, 67, 1),
+                Direction.NORTH, new Vec3(0, 1, 0));
+        /** A one by two mouth on the floor of (5, 63, 0) to (6, 64, 2). */
+        private static final Gate FLOOR_MOUTH = new Gate(Level.OVERWORLD, new AABB(5, 63, 0, 6, 64, 2),
+                Direction.UP, new Vec3(0, 0, 1));
+
+        /** A drawn gate's box as its oval fills it, grown full open. */
+        private static final Function<PortalFaces.Drawn, AABB> OVAL_OF = PortalFaces.Drawn::ovalBox;
 
         @Test
-        void aBlockBesideTheMouthTakesGlowOnItsFaceTowardIt() {
-            Captured lit = emitCorners(new PortalFaces.Drawn(FRAME, PortalFaces.BLUE_RGB, false),
-                    java.util.Set.of(new BlockPos(1, 64, -1)));
+        void aMouthsOvalStandsTwoTexelsInsideItsBlocksEachWayAcrossTheFace() {
+            double in = 2.0 / 16;
+            assertEquals(new AABB(in, 64 + in, 0, 3 - in, 67 - in, 1),
+                    new PortalFaces.Drawn(WALL_MOUTH, PortalFaces.BLUE_RGB, true).ovalBox(), "A wall mouth");
+            assertEquals(new AABB(5 + in, 63, in, 6 - in, 64, 2 - in),
+                    new PortalFaces.Drawn(FLOOR_MOUTH, PortalFaces.ORANGE_RGB, true).ovalBox(), "A floor mouth");
+        }
 
-            assertOnFace(lit, 0, 1F - LIFT, "x");
-            verify(lit.consumer(), times(CORNERS)).setColor(ARGB.color(PortalFaces.CLEAN_EDGE, PortalFaces.BLUE_RGB));
+        /**
+         * A Portal's oval stands the mouth inset inside its blocks each way
+         * across the face and spans them whole along the normal, the box a
+         * Tunnel mouth on the same blocks takes
+         * (decision portal-mouths-draw-shy-of-their-edges-like-tunnels).
+         */
+        @Test
+        void aPortalsOvalStandsTwoTexelsInsideItsBlocksAsATunnelMouthsDoes() {
+            double in = PortalFaces.MOUTH_INSET;
+            assertEquals(2.0 / 16, in, "The mouth inset is two texels");
+            assertEquals(new AABB(in, 64 + in, 0, 3 - in, 67 - in, 1),
+                    new PortalFaces.Drawn(WALL_MOUTH, PortalFaces.BLUE_RGB, false).ovalBox(), "A wall portal");
+            assertEquals(new AABB(5 + in, 63, in, 6 - in, 64, 2 - in),
+                    new PortalFaces.Drawn(FLOOR_MOUTH, PortalFaces.ORANGE_RGB, false).ovalBox(), "A floor portal");
+            for (Gate gate : List.of(WALL_MOUTH, FLOOR_MOUTH)) {
+                assertEquals(new PortalFaces.Drawn(gate, PortalFaces.BLUE_RGB, true).ovalBox(),
+                        new PortalFaces.Drawn(gate, PortalFaces.BLUE_RGB, false).ovalBox(),
+                        "A portal's oval should be the box a Tunnel mouth on " + gate.blocks() + " takes");
+            }
         }
 
         @Test
-        void aFloorBelowTheMouthTakesGlowOnItsTopFace() {
-            Captured lit = emitCorners(new PortalFaces.Drawn(FRAME, PortalFaces.BLUE_RGB, false),
-                    java.util.Set.of(new BlockPos(0, 63, -1)));
-
-            assertOnFace(lit, 1, 64F + LIFT, "y");
+        void aWallMouthDrawsItsRimAsAPortalOnItsOvalsBoxDoes() {
+            assertDrawsAsAPortal(WALL_MOUTH, PortalFaces.BLUE_RGB);
         }
 
         @Test
-        void aCeilingAboveTheMouthTakesGlowOnItsUnderFace() {
-            Captured lit = emitCorners(new PortalFaces.Drawn(FRAME, PortalFaces.ORANGE_RGB, false),
-                    java.util.Set.of(new BlockPos(0, 66, -1)));
-
-            assertOnFace(lit, 1, 66F - LIFT, "y");
-            verify(lit.consumer(), times(CORNERS)).setColor(ARGB.color(PortalFaces.CLEAN_EDGE,
-                    PortalFaces.ORANGE_RGB));
+        void aFloorMouthDrawsItsRimAsAPortalOnItsOvalsBoxDoes() {
+            assertDrawsAsAPortal(FLOOR_MOUTH, PortalFaces.ORANGE_RGB);
         }
 
-        @Test
-        void noBlockAroundTheMouthLightsNothing() {
-            VertexConsumer consumer = mock(VertexConsumer.class, Answers.RETURNS_SELF);
-
-            PortalFaces.emitCornerGlows(new PoseStack().last(), consumer,
-                    List.of(new PortalFaces.Drawn(FRAME, PortalFaces.BLUE_RGB, false)), BLOCKS_OF, (pos, face) -> false);
-
-            verify(consumer, org.mockito.Mockito.never()).addVertex(org.mockito.ArgumentMatchers.any(PoseStack.Pose.class),
-                    org.mockito.ArgumentMatchers.anyFloat(), org.mockito.ArgumentMatchers.anyFloat(),
-                    org.mockito.ArgumentMatchers.anyFloat());
-        }
-
-        /** A hole's mouth lights a corner face in its own color with the torn edge's mark. */
-        @Test
-        void aMouthLightsItsCornerInItsColorWithTheTornMark() {
-            Captured lit = emitCorners(new PortalFaces.Drawn(FRAME, PortalFaces.ORANGE_RGB, true),
-                    java.util.Set.of(new BlockPos(-1, 65, -1)));
-
-            assertOnFace(lit, 0, 0F + LIFT, "x");
-            verify(lit.consumer(), times(CORNERS)).setColor(ARGB.color(PortalFaces.TORN_EDGE, PortalFaces.ORANGE_RGB));
-        }
-
-        private Captured emitCorners(PortalFaces.Drawn gate, java.util.Set<BlockPos> solid) {
-            VertexConsumer consumer = mock(VertexConsumer.class, Answers.RETURNS_SELF);
+        private void assertDrawsAsAPortal(Gate gate, int rgb) {
+            PortalFaces.Drawn mouth = new PortalFaces.Drawn(gate, rgb, true);
+            PortalFaces.Drawn portal = new PortalFaces.Drawn(new Gate(gate.dimension(), mouth.ovalBox(), gate.face(),
+                    gate.up()), rgb, false);
             PoseStack.Pose pose = new PoseStack().last();
-            ArgumentCaptor<Float> xs = ArgumentCaptor.forClass(Float.class);
-            ArgumentCaptor<Float> ys = ArgumentCaptor.forClass(Float.class);
-            ArgumentCaptor<Float> zs = ArgumentCaptor.forClass(Float.class);
-
-            PortalFaces.emitCornerGlows(pose, consumer, List.of(gate), BLOCKS_OF, (pos, face) -> solid.contains(pos));
-
-            verify(consumer, times(CORNERS)).addVertex(eq(pose), xs.capture(), ys.capture(), zs.capture());
-            return new Captured(consumer, List.of(xs.getAllValues(), ys.getAllValues(), zs.getAllValues()));
+            assertEquals(emitted(pose, portal, BLOCKS_OF), emitted(pose, mouth, OVAL_OF),
+                    "A Tunnel mouth's halo, swirl band and sleeve should emit what a Portal's on its oval's box do");
         }
 
-        /**
-         * Asserts every corner of the quad lies on the block face's plane on
-         * the given axis, and stands from the wall out to the glow's margin.
-         */
-        private void assertOnFace(Captured lit, int axis, float plane, String name) {
-            assertTrue(lit.coords().get(axis).stream().allMatch(at -> Math.abs(at - plane) < NEAR),
-                    "The quad should lie on the block's face toward the mouth, " + name + " " + plane + ", lies at "
-                            + lit.coords().get(axis));
-            List<Float> off = lit.coords().get(2);
-            assertTrue(off.stream().anyMatch(z -> Math.abs(z) < NEAR)
-                    && off.stream().anyMatch(z -> Math.abs(z + (float) PortalFaces.HALO_MARGIN) < NEAR),
-                    "The quad should stand from the wall out to the glow's margin, stands at " + off);
-        }
-
-        /**
-         * A corner quad's captured corners.
-         *
-         * @param consumer the consumer
-         * @param coords   each corner's x, then y, then z
-         */
-        private record Captured(VertexConsumer consumer, List<List<Float>> coords) {
+        /** Every call the halo, swirl band and sleeve emitters make for one gate, in order. */
+        private List<String> emitted(PoseStack.Pose pose, PortalFaces.Drawn drawn,
+                Function<PortalFaces.Drawn, AABB> boxOf) {
+            VertexConsumer consumer = mock(VertexConsumer.class, Answers.RETURNS_SELF);
+            PortalFaces.emitHalos(pose, consumer, List.of(drawn), boxOf);
+            PortalFaces.emitSwirlBands(pose, consumer, List.of(drawn), boxOf);
+            PortalFaces.emitSleeves(pose, consumer, List.of(drawn), boxOf);
+            return org.mockito.Mockito.mockingDetails(consumer).getInvocations().stream()
+                    .map(call -> call.getMethod().getName() + java.util.Arrays.toString(call.getArguments()))
+                    .toList();
         }
     }
 
     /**
      * Each of a wormhole's two mouths wears the portals' halo, the same
-     * margin past its own box, in the mouth's own color, its edge marked
-     * torn so the halo starts at the tear
+     * margin past its own box, in the mouth's own color
      * (decision hole-mouths-wear-the-portal-halo).
      */
     @Nested
@@ -466,7 +488,7 @@ class PortalFacesTest {
                     verify(consumer).addVertex(pose, x, y, -0.01F);
                 }
             }
-            verify(consumer, times(CORNERS)).setColor(ARGB.color(PortalFaces.TORN_EDGE, PortalFaces.BLUE_RGB));
+            verify(consumer, times(CORNERS)).setColor(ARGB.opaque(PortalFaces.BLUE_RGB));
             verify(consumer, times(CORNERS)).setUv2(64, 64);
         }
 
@@ -483,126 +505,8 @@ class PortalFacesTest {
                     verify(consumer).addVertex(pose, x, 64.01F, z);
                 }
             }
-            verify(consumer, times(CORNERS)).setColor(ARGB.color(PortalFaces.TORN_EDGE, PortalFaces.ORANGE_RGB));
+            verify(consumer, times(CORNERS)).setColor(ARGB.opaque(PortalFaces.ORANGE_RGB));
             verify(consumer, times(CORNERS)).setUv2(THIRTY_TWO_BY_FORTY_EIGHT[0], THIRTY_TWO_BY_FORTY_EIGHT[1]);
-        }
-    }
-
-    /**
-     * Each of a wormhole's two mouths wears the portals' swirl band beside its
-     * surface glow, arching off the face along its normal to the same named
-     * depth, in the mouth's own color, its edge marked torn and its arch
-     * straddling the middle of the tear, for the shader to start it at the
-     * tear (decision hole-mouths-wear-the-tornadic-halo).
-     */
-    @Nested
-    class MouthSwirlBand {
-
-        /** A three by three mouth on the north face of (0, 64, 0) to (3, 67, 1), its face the plane z 0. */
-        private static final Gate WALL_MOUTH = new Gate(Level.OVERWORLD, new AABB(0, 64, 0, 3, 67, 1),
-                Direction.NORTH, new Vec3(0, 1, 0));
-        /** A one by two mouth on the floor of (5, 63, 0) to (6, 64, 2), its face the plane y 64. */
-        private static final Gate FLOOR_MOUTH = new Gate(Level.OVERWORLD, new AABB(5, 63, 0, 6, 64, 2),
-                Direction.UP, new Vec3(0, 0, 1));
-        /** How far a vertex may stand from where the test reckons it, float rounding only. */
-        private static final float NEAR = 1.0e-4F;
-        /** The middle of a mouth's tear, as a share of the oval's radius. */
-        private static final double TORN_MIDDLE = 0.92;
-
-        /** A three by three mouth's arch: 8.67 blocks around the tear's middle and two texels across. */
-        @Test
-        void aThreeByThreeMouthsSwirlBandArchesOverItsTearToTheNamedDepthInItsColor() {
-            Captured band = emitBoth(new PortalFaces.Drawn(WALL_MOUTH, PortalFaces.BLUE_RGB, true));
-
-            assertSpans(band.normals(), -0.01F, -0.01F - (float) PortalFaces.BAND_DEPTH);
-            assertStraddlesTheTear(band.atTheFace(-0.01F), new float[] {1.5F, 65.5F}, new double[] {1.5, 1.5});
-            verify(band.consumer(), times(band.vertices()))
-                    .setColor(ARGB.color(PortalFaces.TORN_EDGE, PortalFaces.BLUE_RGB));
-            verify(band.consumer(), times(band.vertices())).setUv2(139, 2);
-        }
-
-        /** A one by two floor mouth's arch: 4.46 blocks around the tear's middle and two texels across. */
-        @Test
-        void aOneByTwoMouthsSwirlBandArchesOverItsTearToTheNamedDepthInItsColor() {
-            Captured band = emitBoth(new PortalFaces.Drawn(FLOOR_MOUTH, PortalFaces.ORANGE_RGB, true));
-
-            assertSpans(band.normals(), 64.01F, 64.01F + (float) PortalFaces.BAND_DEPTH);
-            assertStraddlesTheTear(band.atTheFace(64.01F), new float[] {5.5F, 1F}, new double[] {0.5, 1});
-            verify(band.consumer(), times(band.vertices()))
-                    .setColor(ARGB.color(PortalFaces.TORN_EDGE, PortalFaces.ORANGE_RGB));
-            verify(band.consumer(), times(band.vertices())).setUv2(71, 2);
-        }
-
-        private void assertStraddlesTheTear(List<float[]> atTheFace, float[] middle, double[] half) {
-            assertTrue(!atTheFace.isEmpty() && atTheFace.stream().allMatch(at -> onOval(at[0] - middle[0],
-                    at[1] - middle[1], half[0] * TORN_MIDDLE - PortalFaces.BAND_INSET - PortalFaces.BAND_INSIDE,
-                    half[1] * TORN_MIDDLE - PortalFaces.BAND_INSET - PortalFaces.BAND_INSIDE) || onOval(at[0] - middle[0], at[1] - middle[1],
-                    half[0] * TORN_MIDDLE - PortalFaces.BAND_INSET + PortalFaces.BAND_OUTSIDE,
-                    half[1] * TORN_MIDDLE - PortalFaces.BAND_INSET + PortalFaces.BAND_OUTSIDE)),
-                    "Every vertex on the face should land the named distance inside or outside the tear's middle");
-        }
-
-        /**
-         * Emits a mouth's surface glow and its swirl band into one consumer, as
-         * the frame does, and captures the swirl band's vertices.
-         */
-        private Captured emitBoth(PortalFaces.Drawn mouth) {
-            VertexConsumer glow = mock(VertexConsumer.class, Answers.RETURNS_SELF);
-            PoseStack.Pose pose = new PoseStack().last();
-            PortalFaces.emitHalos(pose, glow, List.of(mouth), BLOCKS_OF);
-            ArgumentCaptor<Float> xs = ArgumentCaptor.forClass(Float.class);
-            ArgumentCaptor<Float> ys = ArgumentCaptor.forClass(Float.class);
-            ArgumentCaptor<Float> zs = ArgumentCaptor.forClass(Float.class);
-            VertexConsumer band = mock(VertexConsumer.class, Answers.RETURNS_SELF);
-            PortalFaces.emitSwirlBands(pose, band, List.of(mouth), BLOCKS_OF);
-            verify(band, atLeastOnce()).addVertex(eq(pose), xs.capture(), ys.capture(), zs.capture());
-            verify(glow, times(CORNERS)).setColor(ARGB.color(PortalFaces.TORN_EDGE, mouth.rgb()));
-            return new Captured(band, mouth.gate().face(), xs.getAllValues(), ys.getAllValues(),
-                    zs.getAllValues());
-        }
-
-        private void assertSpans(List<Float> normals, float face, float far) {
-            assertEquals(face, normals.stream().min((a, b) -> Float.compare(Math.abs(a - face), Math.abs(b - face)))
-                    .orElseThrow(), NEAR, "The swirl band should land on the face");
-            assertEquals(far, normals.stream().min((a, b) -> Float.compare(Math.abs(a - far), Math.abs(b - far)))
-                    .orElseThrow(), NEAR, "The swirl band should peak off the face at the named depth");
-            float low = Math.min(face, far) - NEAR;
-            float high = Math.max(face, far) + NEAR;
-            assertTrue(normals.stream().allMatch(at -> at >= low && at <= high),
-                    "Every vertex should stand between the face and the named depth");
-        }
-
-        /**
-         * A swirl band's captured vertices.
-         *
-         * @param consumer the swirl band's consumer
-         * @param side     the face
-         * @param xs       each vertex's x
-         * @param ys       each vertex's y
-         * @param zs       each vertex's z
-         */
-        private record Captured(VertexConsumer consumer, Direction side, List<Float> xs,
-                List<Float> ys, List<Float> zs) {
-
-            int vertices() {
-                return zs.size();
-            }
-
-            List<Float> normals() {
-                return side.getAxis() == Direction.Axis.Y ? ys : zs;
-            }
-
-            /** Each vertex on the face, by its two coordinates across the face. */
-            List<float[]> atTheFace(float face) {
-                List<float[]> points = new java.util.ArrayList<>();
-                for (int i = 0; i < vertices(); i++) {
-                    if (Math.abs(normals().get(i) - face) < NEAR) {
-                        points.add(side.getAxis() == Direction.Axis.Y ? new float[] {xs.get(i), zs.get(i)}
-                                : new float[] {xs.get(i), ys.get(i)});
-                    }
-                }
-                return points;
-            }
         }
     }
 }

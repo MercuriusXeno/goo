@@ -19,7 +19,7 @@ import java.util.Locale;
  *                       reaches {@code peakLight}
  * @param wheel          RGB of the type's radial menu segment
  * @param bright         RGB of the segment while hovered
- * @param highlight      RGB of the aim arc, ghost fill and fade walls
+ * @param highlight      RGB of the ghost fill and fade walls
  * @param edge           RGB of wireframe contours and outlines
  * @param density        fluid density on the water = 1000 scale
  * @param viscosity      fluid viscosity on the water = 1000 scale, higher is thicker
@@ -37,11 +37,16 @@ import java.util.Locale;
  * @param hueCycle       how the color channels drift around the hue wheel, {@link HueCycle#NONE} for a still type
  * @param elasticity     the share of its speed into a block face a fleck of the type keeps rebounding off it,
  *                       0 landing dead to 1 keeping all of it
+ * @param cohesion       the rung naming the step in layers the type's world goo holds over a neighbour
+ *                       before pouring, runny levelling flat to thick holding four layers
+ * @param adhesion       the rung of the adhesion ladder the type's world goo clings at, slips clinging to
+ *                       nothing to hangs holding a block's underside where it strikes
  */
 public record GooTypeDefinition(int peakLight, float saturationFill, int wheel, int bright, int highlight, int edge,
                                 int density, int viscosity, int temperature, boolean extinguishes, MapColor mapColor,
                                 float levity, int baseFlightTime, GooTypeTextures textures,
-                                int vesselSourcePerMb, HueCycle hueCycle, float elasticity) {
+                                int vesselSourcePerMb, HueCycle hueCycle, float elasticity, Cohesion cohesion,
+                                Adhesion adhesion) {
 
     /**
      * JSON key of {@link #peakLight}.
@@ -109,6 +114,18 @@ public record GooTypeDefinition(int peakLight, float saturationFill, int wheel, 
      */
     public static final String ELASTICITY = "elasticity";
     /**
+     * JSON key for the step in layers the type's world goo holds before pouring.
+     * goo-types-carry-adhesion-and-cohesion
+     * cohesion-is-the-step-the-goo-holds
+     */
+    public static final String COHESION = "cohesion";
+    /**
+     * JSON key for the rung of the adhesion ladder the type's world goo clings at.
+     * goo-types-carry-adhesion-and-cohesion
+     * adhesion-is-a-ladder-of-holds
+     */
+    public static final String ADHESION = "adhesion";
+    /**
      * The rate of a type whose JSON leaves {@link #VESSEL_SOURCE_PER_MB} out.
      */
     public static final int NO_VESSEL_SOURCE = 0;
@@ -162,24 +179,30 @@ public record GooTypeDefinition(int peakLight, float saturationFill, int wheel, 
                        extinguishes, mapColor, levity, baseFlightTime, textures, vesselSourcePerMb, tail) ->
             new GooTypeDefinition(peakLight, saturationFill, wheel, bright, highlight, edge, density, viscosity,
                     temperature, extinguishes, mapColor, levity, baseFlightTime, textures, vesselSourcePerMb,
-                    tail.hueCycle(), tail.elasticity())));
+                    tail.hueCycle(), tail.elasticity(), tail.cohesion(), tail.adhesion())));
 
     /**
-     * The type JSON's last fields, the hue cycle's and the elasticity, read as one
-     * group so the record's codec stays within the sixteen fields a group holds.
+     * The type JSON's last fields, the hue cycle's, the elasticity, the
+     * cohesion and the adhesion, read as one group so the record's codec
+     * stays within the sixteen fields a group holds.
      *
      * @param hueCycle   how the color channels drift around the hue wheel
      * @param elasticity the share of its speed a fleck keeps rebounding off a block face
+     * @param cohesion   the rung naming the step in layers the type's world goo holds before pouring
+     * @param adhesion   the rung of the adhesion ladder the type's world goo clings at
      */
-    private record Tail(HueCycle hueCycle, float elasticity) {
+    private record Tail(HueCycle hueCycle, float elasticity, Cohesion cohesion, Adhesion adhesion) {
 
         static final MapCodec<Tail> MAP_CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
                 HueCycle.MAP_CODEC.forGetter(Tail::hueCycle),
-                Codec.floatRange(0f, 1f).fieldOf(ELASTICITY).forGetter(Tail::elasticity)
+                Codec.floatRange(0f, 1f).fieldOf(ELASTICITY).forGetter(Tail::elasticity),
+                Cohesion.CODEC.fieldOf(COHESION).forGetter(Tail::cohesion),
+                Adhesion.CODEC.fieldOf(ADHESION).forGetter(Tail::adhesion)
         ).apply(instance, Tail::new));
 
         static Tail of(GooTypeDefinition definition) {
-            return new Tail(definition.hueCycle(), definition.elasticity());
+            return new Tail(definition.hueCycle(), definition.elasticity(), definition.cohesion(),
+                    definition.adhesion());
         }
     }
 

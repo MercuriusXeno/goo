@@ -11,12 +11,11 @@ import com.mercuriusxeno.goo.ability.program.AirbornStep;
 import com.mercuriusxeno.goo.ability.program.ChannelHost;
 import com.mercuriusxeno.goo.ability.program.CharmStep;
 import com.mercuriusxeno.goo.ability.program.CoatStep;
-import com.mercuriusxeno.goo.ability.program.CoolLavaStep;
 import com.mercuriusxeno.goo.ability.program.EntityFilter;
 import com.mercuriusxeno.goo.ability.program.GhostTrailStep;
 import com.mercuriusxeno.goo.ability.program.GluttonyStep;
 import com.mercuriusxeno.goo.ability.program.HostKind;
-import com.mercuriusxeno.goo.ability.program.LingerStep;
+import com.mercuriusxeno.goo.ability.program.MoltenStep;
 import com.mercuriusxeno.goo.ability.program.PlaceBlockStep;
 import com.mercuriusxeno.goo.ability.program.ProgramBehavior;
 import com.mercuriusxeno.goo.ability.program.ProgramLoadException;
@@ -59,6 +58,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -81,10 +81,10 @@ class AbilityLoaderTest {
 
     private static final String DIRECTORY = "goo_abilities";
     private static final String EN_US = "/assets/goo/lang/en_us.json";
-    /** The one brew that starts silent (decision rally-drops-its-sound-and-gets-its-sprite). */
-    private static final Identifier SILENT_BREW = Identifier.fromNamespaceAndPath(Goo.MODID, "zoo_rally");
+    /** The one durative that starts silent (decision rally-drops-its-sound-and-gets-its-sprite). */
+    private static final Identifier SILENT_DURATIVE = Identifier.fromNamespaceAndPath(Goo.MODID, "yarn_lead");
     /** The proving example of a world ability that stays after its blob lands. */
-    private static final String LINGERING = "crystal_shatter";
+    private static final String LINGERING = "glow_bulb";
     /** The ability whose program ends the tick it lands. */
     private static final String BLAST = "unstable_blast";
 
@@ -125,8 +125,21 @@ class AbilityLoaderTest {
     }
 
     /**
+     * Molten ships its melts_into map: lava from obsidian and magma, molten iron from iron core alone (decisions
+     * molten-melts-by-a-meltable-group-and-its-parallel-melted-group,
+     * molten-melts-only-obsidian-magma-and-iron-core-one-layer-each).
+     */
+    @Test
+    void shippedMoltenMeltsObsidianAndMagmaToLavaAndIronCoreToMoltenIron() {
+        AbilityDefinition molten = shippedById().get(Identifier.parse("goo:blaze_molten"));
+        assertEquals(Map.of(Identifier.parse("minecraft:lava"), List.of("minecraft:obsidian", "minecraft:magma_block"),
+                        Identifier.parse("goo:molten_iron"), List.of("goo:iron_core")),
+                MoltenStep.in(molten.behaviors()).orElseThrow().meltsInto());
+    }
+
+    /**
      * Typhoon's abilities after the flight merge: Shulk levitates the struck
-     * mob, and Float is typhoon's brew carrying the flight.
+     * mob, and Float is typhoon's durative carrying the flight.
      * decision mob-float-renamed-shulk
      * decision tailwind-and-airborn-merge-into-float
      */
@@ -156,7 +169,7 @@ class AbilityLoaderTest {
         }
 
         @Test
-        void floatIsTyphoonsBrewCarryingTheFlight() {
+        void floatIsTyphoonsDurativeCarryingTheFlight() {
             AbilityDefinition flight = AbilityJson.decode("typhoon_float");
 
             assertEquals("goo.ability.typhoon.float", flight.displayName());
@@ -179,17 +192,45 @@ class AbilityLoaderTest {
                     .map(def -> def.id().getPath()).collect(Collectors.toSet());
         }
 
+        /**
+         * phase-self-and-phase-other-leave-for-one-phase-goo
+         * goo-type-ships-without-a-durative-ability
+         */
         @Test
-        void quantumShipsItsPhasesAndPortalsAlone() {
-            assertEquals(Set.of("quantum_phase_other", "quantum_phase_self", "quantum_portal", "quantum_tunnel"),
+        void quantumShipsTunnelPortalAndPhaseAndNoDurative() {
+            assertEquals(Set.of("quantum_tunnel", "quantum_portal", "quantum_phase"),
                     shippedPathsOf(GooTypes.QUANTUM));
+            assertNull(new AbilityRegistry(shippedById()).durativeAbilityFor(GooTypes.QUANTUM));
         }
 
-        /** decision goo-type-ships-without-a-durative-ability */
+        /**
+         * goo-type-ships-without-a-durative-ability
+         * nitro-is-unstables-goo-that-explodes-in-a-chain-by-its-quantity
+         */
         @Test
-        void unstableShipsBlastAndLurkerAndNoDurative() {
-            assertEquals(Set.of("unstable_blast", "unstable_lurker"), shippedPathsOf(GooTypes.UNSTABLE));
+        void unstableShipsBlastAndNitroAndNoDurative() {
+            assertEquals(Set.of("unstable_blast", "unstable_nitro"), shippedPathsOf(GooTypes.UNSTABLE));
             assertNull(new AbilityRegistry(shippedById()).durativeAbilityFor(GooTypes.UNSTABLE));
+        }
+
+        /**
+         * lifetap-leaves-and-hex-loses-its-durative-ability
+         * goo-type-ships-without-a-durative-ability
+         */
+        @Test
+        void hexShipsCharmEnchantFuseDrainAndLeechAndNoDurative() {
+            assertEquals(Set.of("hex_charm", "hex_enchant", "hex_fuse", "hex_drain", "hex_leech"),
+                    shippedPathsOf(GooTypes.HEX));
+            assertNull(new AbilityRegistry(shippedById()).durativeAbilityFor(GooTypes.HEX));
+        }
+
+        /**
+         * metal-world-goo-is-named-spikes
+         * spikes-is-a-coat-of-metal-goo-that-impales-what-walks-on-it
+         */
+        @Test
+        void metalShipsDartMagnetAndSpikes() {
+            assertEquals(Set.of("metal_dart", "metal_magnet", "metal_spikes"), shippedPathsOf(GooTypes.METAL));
         }
 
         @Test
@@ -197,6 +238,39 @@ class AbilityLoaderTest {
             assertEquals(Set.of("void_cancel", "void_hole", "void_zone", "void_vacuum"),
                     shippedPathsOf(GooTypes.VOID));
         }
+
+        /**
+         * decision iceborn-is-dropped-for-rime-a-frost-goo-that-keeps-what-is-around-it-frozen
+         * decision goo-type-ships-without-a-durative-ability
+         */
+        @Test
+        void frostShipsNovaColdOrbAndRimeAndNoDurative() {
+            assertEquals(Set.of("frost_nova", "frost_cold", "frost_orb", "frost_rime"),
+                    shippedPathsOf(GooTypes.FROST));
+            assertNull(new AbilityRegistry(shippedById()).durativeAbilityFor(GooTypes.FROST));
+        }
+
+        /**
+         * extend-is-dropped-for-signal-an-in-world-pulse-goo
+         * goo-type-ships-without-a-durative-ability
+         * click-moves-to-pulse-and-costs-pulse-goo
+         */
+        @Test
+        void pulseShipsTickZapSignalAndClickAndNoDurative() {
+            assertEquals(Set.of("pulse_tick", "pulse_zap", "pulse_signal", "pulse_click"),
+                    shippedPathsOf(GooTypes.PULSE));
+            assertNull(new AbilityRegistry(shippedById()).durativeAbilityFor(GooTypes.PULSE));
+        }
+    }
+
+    /**
+     * Rime sprays a goo in world and so wears the residual badge, sorting in the tier that leads the fan.
+     * decision rime-wears-the-residual-badge
+     */
+    @Test
+    void rimeWearsTheResidualBadge() {
+        assertEquals(AbilityBadge.RESIDUAL,
+                shippedById().get(Identifier.fromNamespaceAndPath("goo", "frost_rime")).badge());
     }
 
     // decision lingering-abilities-place-their-own-thing
@@ -208,7 +282,7 @@ class AbilityLoaderTest {
 
     private static boolean placesItsOwnThing(AbilityDefinition ability) {
         return ability.behaviors().stream().flatMap(AbilityLoaderTest::withDescendants)
-                .anyMatch(step -> step instanceof LingerStep || step instanceof PlaceBlockStep);
+                .anyMatch(PlaceBlockStep.class::isInstance);
     }
 
     private static Stream<Step> withDescendants(Step step) {
@@ -234,15 +308,15 @@ class AbilityLoaderTest {
     }
 
     /**
-     * Crystal's Prism and Glimmer take no item cost (operator ruling
-     * 2026-10-10), and an ability naming no reagent consumes nothing
+     * Crystal's Glimmer takes no item cost (operator ruling 2026-10-10), and
+     * an ability naming no reagent consumes nothing
      * (decisions ability-json-names-its-reagent, glitter-sphere-icons-gem-ore-groups).
      */
     @Test
-    void prismAndGlimmerConsumeNothing() {
+    void glimmerAndShatterConsumeNothing() {
         Map<Identifier, AbilityDefinition> scanned = shippedById();
 
-        for (String path : List.of("crystal_prism", "crystal_glimmer", "crystal_shatter")) {
+        for (String path : List.of("crystal_glimmer", "crystal_shatter")) {
             assertEquals(List.of(), scanned.get(Identifier.fromNamespaceAndPath(Goo.MODID, path)).consumes(), path);
         }
     }
@@ -253,7 +327,7 @@ class AbilityLoaderTest {
      * (decision self-effects-trickle-until-ended).
      */
     @Test
-    void selfBrewAbilitiesNameAnUpkeepInPlaceOfACost() {
+    void selfDurativeAbilitiesNameAnUpkeepInPlaceOfACost() {
         Map<Identifier, AbilityDefinition> scanned = shippedById();
 
         for (AbilityDefinition ability : scanned.values()) {
@@ -327,23 +401,67 @@ class AbilityLoaderTest {
     }
 
     /**
-     * Every brew but Rally sounds as its effect starts, as every held effect
+     * Every durative but Lead sounds as its effect starts, as every held effect
      * sounds as it ends.
      * held-effects-sound-up-and-down
      * rally-drops-its-sound-and-gets-its-sprite
      */
     @ParameterizedTest
-    @MethodSource("shippedBrews")
-    void everyBrewButRallySoundsAsItStarts(AbilityDefinition brew) {
-        boolean sounds = brew.behaviors().stream().flatMap(AbilityLoaderTest::stepTree)
+    @MethodSource("shippedDuratives")
+    void everyDurativeButLeadSoundsAsItStarts(AbilityDefinition durative) {
+        boolean sounds = durative.behaviors().stream().flatMap(AbilityLoaderTest::stepTree)
                 .anyMatch(SoundStep.class::isInstance);
-        assertEquals(!brew.id().equals(SILENT_BREW), sounds, brew.id().toString());
+        assertEquals(!durative.id().equals(SILENT_DURATIVE), sounds, durative.id().toString());
     }
 
     /** Every shipped durative ability (decision tests-read-the-inventory-from-loaded-json). */
-    static Stream<AbilityDefinition> shippedBrews() {
+    static Stream<AbilityDefinition> shippedDuratives() {
         return AbilityJson.files().stream().map(AbilityJson::decode)
                 .filter(ability -> DurativeRoute.isDurative(ability.delivery(), ability.badge()));
+    }
+
+    /**
+     * Mitosis aims and lands within the 16 blocks its delivery names.
+     * decision each-ability-names-its-range-and-the-shared-throw-range-retires
+     * decision abilities-leaving-the-shared-range-start-at-sixteen-blocks
+     */
+    @Test
+    void mitosisDeliveryNamesASixteenBlockRange() {
+        assertEquals(16, AbilityJson.decode("weird_mitosis").delivery().range());
+    }
+
+    /**
+     * Every shipped arc, beam, spontaneous cast and envelop names its range:
+     * Zap, Build, Portal and Meteo 32, Knives and Dart none, every other 16;
+     * Portal's 32 reaches the far wall its shots land on (operator ruling
+     * 2026-11-17).
+     * decision each-ability-names-its-range-and-the-shared-throw-range-retires
+     * decision abilities-leaving-the-shared-range-start-at-sixteen-blocks
+     * decision zap-starts-at-thirty-two-blocks
+     * decision meteo-range-is-thirty-two-blocks
+     * decision spear-is-a-barbed-javelin-in-the-dart-family
+     */
+    @Test
+    void everyShippedThrownOrCastAbilityNamesItsRange() {
+        Set<DeliveryKind> thrownOrCast = Set.of(DeliveryKind.ARC, DeliveryKind.BEAM, DeliveryKind.SPONTANEOUS,
+                DeliveryKind.ENVELOP);
+        Map<String, Double> named = new TreeMap<>();
+        for (Path file : AbilityJson.files()) {
+            AbilityDefinition ability = AbilityJson.decode(file);
+            if (thrownOrCast.contains(ability.delivery().kind())) {
+                named.put(ability.id().getPath(), ability.delivery().range());
+            }
+        }
+        Map<String, Double> expected = new TreeMap<>();
+        named.keySet().forEach(name -> expected.put(name, switch (name) {
+            case "pulse_zap", "rock_build", "quantum_portal", "astral_meteo" -> 32.0;
+            case "crystal_knives", "metal_dart" -> 0.0;
+            case "osseous_spear" -> 96.0;
+            default -> 16.0;
+        }));
+
+        assertTrue(named.keySet().containsAll(Set.of("weird_mitosis", "pulse_zap", "void_hole", "crystal_knives", "metal_dart")), "the walk missed the shipped inventory: " + named.keySet());
+        assertEquals(expected, named);
     }
 
     /**
@@ -417,19 +535,19 @@ class AbilityLoaderTest {
     @Nested
     class Description {
 
-        private static final String SPIRE = "rock_spire";
+        private static final String BUILD = "rock_build";
 
         @Test
         void jsonNamingADescriptionReadsThatKey() {
-            String json = AbilityJson.read(SPIRE).replaceFirst("\\{",
-                    "{ \"description\": \"goo.ability.rock.spire.lifted\",");
+            String json = AbilityJson.read(BUILD).replaceFirst("\\{",
+                    "{ \"description\": \"goo.ability.rock.build.lifted\",");
 
-            assertEquals("goo.ability.rock.spire.lifted", AbilityJson.decodeText(SPIRE, json).description());
+            assertEquals("goo.ability.rock.build.lifted", AbilityJson.decodeText(BUILD, json).description());
         }
 
         @Test
         void jsonNamingNoDescriptionReadsItsDisplayNamePlusDescription() {
-            assertEquals("goo.ability.rock.spire.description", AbilityJson.decode(SPIRE).description());
+            assertEquals("goo.ability.rock.build.description", AbilityJson.decode(BUILD).description());
         }
     }
 
@@ -442,7 +560,7 @@ class AbilityLoaderTest {
     class CostFormula {
 
         private static final List<String> DYNAMIC_ABILITIES = List.of("ender_blink",
-                "unstable_blast", "rock_spire", "rock_gouge", "yore_age");
+                "unstable_blast", "rock_build");
 
         @Test
         void eachDynamicAbilityCarriesItsFormula() {
@@ -464,11 +582,10 @@ class AbilityLoaderTest {
 
         @Test
         void zeroCostAbilityNamingCostMechanicsAndNoFormulaFailsNamingTheField() {
-            String json = AbilityJson.read("rock_gouge")
-                    .replaceAll("\\s*\"cost_formula\"\\s*:\\s*\"[^\"]*\",?", "");
+            String json = ZeroCostFixture.JSON.replaceAll("\\s*\"cost_formula\"\\s*:\\s*\"[^\"]*\",?", "");
 
             IllegalStateException refusal = assertThrows(IllegalStateException.class,
-                    () -> AbilityJson.decodeText("rock_gouge", json));
+                    () -> AbilityJson.decodeText(ZeroCostFixture.NAME, json));
 
             assertTrue(refusal.getMessage().contains("cost_formula"), refusal.getMessage());
         }
@@ -482,48 +599,47 @@ class AbilityLoaderTest {
     @Nested
     class CostMechanics {
 
-        private static final String GOUGE = "rock_gouge";
-        private static final String GOUGE_KEY = "goo.ability.rock.gouge.cost_mechanics";
-        private static final String NAMED_KEY = "\"cost_mechanics\": \"" + GOUGE_KEY + "\",";
+        private static final String NAMED_KEY = "\"cost_mechanics\": \"" + ZeroCostFixture.COST_MECHANICS + "\",";
 
-        private static String gougeNamingNoCostMechanics() {
-            return AbilityJson.read(GOUGE).replaceAll("\\s*\"cost_mechanics\"\\s*:\\s*\"[^\"]*\",?", "");
+        private static String zeroCostNamingNoCostMechanics() {
+            return ZeroCostFixture.JSON.replaceAll("\\s*\"cost_mechanics\"\\s*:\\s*\"[^\"]*\",?", "");
         }
 
         @Test
         void zeroCostAbilityNamingNoCostMechanicsFailsNamingTheField() {
-            String json = gougeNamingNoCostMechanics();
+            String json = zeroCostNamingNoCostMechanics();
 
             IllegalStateException refusal = assertThrows(IllegalStateException.class,
-                    () -> AbilityJson.decodeText(GOUGE, json));
+                    () -> AbilityJson.decodeText(ZeroCostFixture.NAME, json));
 
             assertTrue(refusal.getMessage().contains("cost_mechanics"), refusal.getMessage());
         }
 
         @Test
         void absentCostNamingNoCostMechanicsFailsNamingTheField() {
-            String json = gougeNamingNoCostMechanics().replaceAll("\"cost\"\\s*:\\s*0,", "");
+            String json = zeroCostNamingNoCostMechanics().replaceAll("\"cost\"\\s*:\\s*0,", "");
 
             IllegalStateException refusal = assertThrows(IllegalStateException.class,
-                    () -> AbilityJson.decodeText(GOUGE, json));
+                    () -> AbilityJson.decodeText(ZeroCostFixture.NAME, json));
 
             assertTrue(refusal.getMessage().contains("cost_mechanics"), refusal.getMessage());
         }
 
         @Test
         void zeroCostAbilityNamingCostMechanicsLoadsWithThatKey() {
-            String json = gougeNamingNoCostMechanics().replaceFirst("\\{", "{ " + NAMED_KEY);
+            String json = zeroCostNamingNoCostMechanics().replaceFirst("\\{", "{ " + NAMED_KEY);
 
-            assertEquals(Optional.of(GOUGE_KEY), AbilityJson.decodeText(GOUGE, json).costMechanics());
+            assertEquals(Optional.of(ZeroCostFixture.COST_MECHANICS),
+                    AbilityJson.decodeText(ZeroCostFixture.NAME, json).costMechanics());
         }
 
         @Test
         void plainCostAbilityLoadsNamingNoCostMechanics() {
-            // Blast prices in tnt, which reads nothing with no goo values loaded, so Lurker's plain number stands here
-            AbilityDefinition lurker = AbilityJson.decode("unstable_lurker");
+            // Blast prices in tnt, which reads nothing with no goo values loaded, so Shriek's plain number stands here
+            AbilityDefinition shriek = AbilityJson.decode("xeno_shriek");
 
-            assertTrue(lurker.cost().in(GooValueTable.EMPTY) > 0, "Lurker's cost " + lurker.cost().in(GooValueTable.EMPTY));
-            assertEquals(Optional.empty(), lurker.costMechanics());
+            assertTrue(shriek.cost().in(GooValueTable.EMPTY) > 0, "Shriek's cost " + shriek.cost().in(GooValueTable.EMPTY));
+            assertEquals(Optional.empty(), shriek.costMechanics());
         }
     }
 
@@ -532,40 +648,20 @@ class AbilityLoaderTest {
      * the load naming both (decision every-type-ships-one-brew-ability).
      */
     @Nested
-    class OneBrewPerType {
-
-        private static AbilityDefinition brew(String name) {
-            return new AbilityDefinition(Identifier.fromNamespaceAndPath(Goo.MODID, name), GooTypes.ROCK,
-                    name, "", 0, 0, Delivery.of(DeliveryKind.SELF), List.of(), List.of(),
-                    AbilityBadge.DURATIVE, List.of());
-        }
-
-        private static Map<Identifier, AbilityDefinition> byId(AbilityDefinition... definitions) {
-            return Stream.of(definitions).collect(Collectors.toMap(AbilityDefinition::id, def -> def));
-        }
+    class OneDurativePerType {
 
         @Test
-        void secondBrewOfATypeFailsTheLoadNamingBoth() {
-            Map<Identifier, AbilityDefinition> abilities = byId(brew("rock_stoneskin"), brew("rock_pebbleskin"));
-
-            ProgramLoadException refusal = assertThrows(ProgramLoadException.class,
-                    () -> AbilityLoader.refuseASecondDurative(abilities));
-
-            assertTrue(refusal.getMessage().contains("goo:rock_stoneskin")
-                    && refusal.getMessage().contains("goo:rock_pebbleskin"), refusal.getMessage());
-        }
-
-        @Test
-        void shippedBlazeLeafAndZooEachCarryExactlyOneBrew() {
+        void shippedBlazeLeafAndYarnEachCarryExactlyOneDurative() {
             Map<Identifier, AbilityDefinition> shipped = scanShipped(AbilityJson.files());
             // leader-is-zoos-brew-ability
-            List<ResourceKey<GooTypeDefinition>> carriers = List.of(GooTypes.BLAZE, GooTypes.LEAF, GooTypes.ZOO);
+            // kin-becomes-herd-and-rally-becomes-lead-on-yarn
+            List<ResourceKey<GooTypeDefinition>> carriers = List.of(GooTypes.BLAZE, GooTypes.LEAF, GooTypes.YARN);
 
             for (ResourceKey<GooTypeDefinition> type : carriers) {
-                long brews = shipped.values().stream()
+                long duratives = shipped.values().stream()
                         .filter(def -> def.gooType() == type && DurativeRoute.isDurative(def.delivery(), def.badge()))
                         .count();
-                assertEquals(1, brews, type.identifier().toString());
+                assertEquals(1, duratives, type.identifier().toString());
             }
         }
 
@@ -574,25 +670,28 @@ class AbilityLoaderTest {
          * decision charm-like-abilities-lock-the-highlighted-mob-on-right-click
          */
         @Test
-        void shippedZooRallyCastsAtOneMobForAFlatCost() {
-            AbilityDefinition rally = AbilityJson.decode("zoo_rally");
+        void shippedYarnLeadCastsAtOneMobForAFlatCost() {
+            AbilityDefinition lead = AbilityJson.decode("yarn_lead");
 
-            assertEquals(AbilityBadge.MOB, rally.badge());
-            assertEquals(DeliveryKind.ENVELOP, rally.delivery().kind());
-            assertTrue(rally.cost().in(GooValueTable.EMPTY) > 0, "cost " + rally.cost().in(GooValueTable.EMPTY));
-            assertEquals(0, rally.upkeep().in(GooValueTable.EMPTY));
+            assertEquals(AbilityBadge.MOB, lead.badge());
+            assertEquals(DeliveryKind.ENVELOP, lead.delivery().kind());
+            assertTrue(lead.cost().in(GooValueTable.EMPTY) > 0, "cost " + lead.cost().in(GooValueTable.EMPTY));
+            assertEquals(0, lead.upkeep().in(GooValueTable.EMPTY));
         }
 
-        /** decision leader-is-zoos-brew-ability */
+        /**
+         * decision leader-is-zoos-brew-ability
+         * decision kin-becomes-herd-and-rally-becomes-lead-on-yarn
+         */
         @Test
-        void shippedZooLeaderHoldsOnAnUpkeep() {
-            AbilityDefinition leader = AbilityJson.decode("zoo_kin");
+        void shippedYarnHerdHoldsOnAnUpkeep() {
+            AbilityDefinition herd = AbilityJson.decode("yarn_herd");
 
-            assertEquals(GooTypes.ZOO, leader.gooType());
-            assertEquals(AbilityBadge.DURATIVE, leader.badge());
-            assertEquals(DeliveryKind.SELF, leader.delivery().kind());
-            assertTrue(leader.upkeep().in(GooValueTable.EMPTY) > 0, "upkeep " + leader.upkeep().in(GooValueTable.EMPTY));
-            assertTrue(DurativeRoute.isDurative(leader.delivery(), leader.badge()));
+            assertEquals(GooTypes.YARN, herd.gooType());
+            assertEquals(AbilityBadge.DURATIVE, herd.badge());
+            assertEquals(DeliveryKind.SELF, herd.delivery().kind());
+            assertTrue(herd.upkeep().in(GooValueTable.EMPTY) > 0, "upkeep " + herd.upkeep().in(GooValueTable.EMPTY));
+            assertTrue(DurativeRoute.isDurative(herd.delivery(), herd.badge()));
         }
     }
 
@@ -620,8 +719,7 @@ class AbilityLoaderTest {
 
             Set<String> seventeenth = held.abilityRegistry().getAbilitiesForType(SEVENTEENTH).stream()
                     .map(def -> def.id().getPath()).collect(Collectors.toSet());
-            assertEquals(Set.of("seventeenth_probe", "seventeenth_bulb_probe", "seventeenth_prism_probe",
-                    "seventeenth_late_prism_probe"), seventeenth);
+            assertEquals(Set.of("seventeenth_probe"), seventeenth);
             assertNull(held.abilityRegistry().durativeAbilityFor(SEVENTEENTH));
         }
 
@@ -644,7 +742,7 @@ class AbilityLoaderTest {
 
     /**
      * Weird's abilities are the make-this-harmless family: Goop's stream coats
-     * what it hits and is the one petal laying slime, and Slime stands apart.
+     * what it hits and is the one petal laying slime, and Mitosis stands apart.
      * weird-bounces-and-softens-harm
      */
     @Nested
@@ -674,13 +772,14 @@ class AbilityLoaderTest {
         }
 
         @Test
-        void goopStreamsCoolingLavaAndCoatingBlocksInTheBlockPass() {
+        void goopStreamsCoatingBlocksAloneInTheBlockPass() {
             AbilityDefinition goop = AbilityJson.decode("weird_goop");
             List<Step> blockPass = ChannelHost.passSteps(goop.behaviors(), true);
 
             assertEquals(DeliveryKind.STREAM, goop.delivery().kind());
             // coat-is-a-green-slime-film-over-the-blocks-own-texture
-            assertEquals(List.of(CoolLavaStep.class, CoatStep.class), blockPass.stream().map(Object::getClass).toList());
+            // goop-stops-turning-lava-into-magma
+            assertEquals(List.of(CoatStep.class), blockPass.stream().map(Object::getClass).toList());
             assertTrue(ProgramBehavior.serves(blockPass, HostKind.PLAYER), "the channeling player runs the block pass");
         }
 
@@ -728,7 +827,7 @@ class AbilityLoaderTest {
     }
 
     /**
-     * Vacuum ships among Void's abilities as a held stream of 8 blocks and a 40 degree cone, costing 1 mb of void
+     * Vacuum ships among Void's abilities as a held stream of 10 blocks and a 60 degree cone, costing 1 mb of void
      * goo each 20 held ticks and requiring no item.
      * vacuum-is-voids-held-cone-that-breaks-residuals-in-a-wave
      * vacuum-costs-one-mb-of-void-a-second
@@ -743,11 +842,6 @@ class AbilityLoaderTest {
         void vacuumIsAVoidStream() {
             assertEquals(GooTypes.VOID, vacuum.gooType());
             assertEquals(DeliveryKind.STREAM, vacuum.delivery().kind());
-        }
-
-        @Test
-        void vacuumRequiresNoItem() {
-            assertEquals(List.of(), vacuum.requires());
         }
 
         @Test

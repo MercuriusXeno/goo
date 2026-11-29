@@ -1,44 +1,38 @@
 package com.mercuriusxeno.goo.client.hole;
 
-import com.mercuriusxeno.goo.Goo;
 import com.mercuriusxeno.goo.ability.hole.HoleFrame;
 import com.mercuriusxeno.goo.client.GooRenderTypes;
+import com.mercuriusxeno.goo.client.ImmediateBuffers;
+import com.mercuriusxeno.goo.client.StagePass;
+import com.mercuriusxeno.goo.client.TranslucentVisual.LevelFrame;
+import com.mercuriusxeno.goo.client.TranslucentVisual.SortedDraw;
 import com.mercuriusxeno.goo.network.PortableHolesSyncPayload;
-import com.mojang.blaze3d.buffers.GpuBuffer;
-import com.mojang.blaze3d.buffers.GpuBufferSlice;
-import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.pipeline.TextureTarget;
-import com.mojang.blaze3d.systems.GpuDevice;
-import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.device.GpuDevice;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
-import java.util.OptionalDouble;
-import java.util.OptionalInt;
+import java.util.function.Consumer;
 
 /**
  * Opens the space behind each portable hole's mouth, once the world's opaque
@@ -50,12 +44,10 @@ import java.util.OptionalInt;
  * holding their own depth, hide them everywhere else, at any footprint.
  * decision hole-items-are-a-three-dimensional-soup-sunk-in-the-hole
  */
-@EventBusSubscriber(modid = Goo.MODID, value = Dist.CLIENT)
 public final class HolePits {
 
     private static final String CARVE_PASS = "Goo portable hole carve";
     private static final String CARVE_BUFFER = "Goo portable hole carve ovals";
-    private static final String DEPTH_COPY = "Goo portable hole depth";
     private static final String TRANSFORMS_UNIFORM = "DynamicTransforms";
     private static final Vector4f WHITE = new Vector4f(1, 1, 1, 1);
     /** How far the carved oval stands off its face, so the face it lies on never hides it. */
@@ -68,18 +60,21 @@ public final class HolePits {
     /** The pit's color at its floor, near black. */
     private static final int FLOOR_RGB = 0x030006;
 
-    private static @Nullable TextureTarget depthCopy;
-
     private HolePits() {
     }
 
     /**
-     * Carves and fills every drawn mouth's pit.
+     * Hands the shared path every drawn mouth's pit, carved then filled, as
+     * one draw with the opaque blocks: the carve and the pit write the depth
+     * the items and every translucent thing drawn later sort against, so it
+     * sorts by nothing.
+     * decision translucent-goo-visuals-draw-through-one-checked-sorting-path
+     * decision hole-items-are-a-three-dimensional-soup-sunk-in-the-hole
      *
-     * @param event the level render stage event
+     * @param frame the frame being drawn
+     * @param draws where the pits' draw goes
      */
-    @SubscribeEvent
-    public static void onAfterOpaqueBlocks(RenderLevelStageEvent.AfterOpaqueBlocks event) {
+    public static void collect(LevelFrame frame, Consumer<SortedDraw> draws) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) {
             return;
@@ -90,14 +85,22 @@ public final class HolePits {
         if (drawn.isEmpty()) {
             return;
         }
-        Vec3 camera = mc.gameRenderer.getMainCamera().position();
-        carve(drawn, time, camera, event.getModelViewMatrix());
-        fill(mc, event.getPoseStack().last(), drawn, camera);
+        Vec3 camera = mc.gameRenderer.mainCamera().position();
+        draws.accept(new SortedDraw(0, () -> drawPits(mc, frame, drawn, time, camera)));
+    }
+
+    private static void drawPits(Minecraft mc, LevelFrame frame, List<PortableHolesSyncPayload.Mouth> drawn,
+                                 float time, Vec3 camera) {
+        carve(drawn, time, camera, frame.modelView());
+        fill(mc, frame.poseStack().last(), drawn, camera);
     }
 
     /**
      * Pushes the depth to the far plane across each mouth's oval wherever the
-     * oval is the nearest thing seen, reading a copy of the world's depth.
+     * oval is the nearest thing seen: the mark sets the hole's stencil bit
+     * there, then the carve opens the depth on that bit and clears it, both in
+     * the opaque stage's open pass, where Minecraft 26.3 takes no depth copy.
+     * decision minecraft-26-3-update-is-a-port-to-parity
      *
      * @param drawn     the mouths drawn this frame
      * @param time      the client's game time, partial tick included
@@ -106,42 +109,31 @@ public final class HolePits {
      */
     private static void carve(List<PortableHolesSyncPayload.Mouth> drawn, float time, Vec3 camera,
                               Matrix4fc modelView) {
-        RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
-        TextureTarget copy = depthCopySizedTo(main);
-        copy.copyDepthFrom(main);
         GpuDevice device = RenderSystem.getDevice();
         int quads = drawn.size() * SEGMENTS;
         try (ByteBufferBuilder bytes = new ByteBufferBuilder(quads * CORNERS
                 * DefaultVertexFormat.POSITION_COLOR.getVertexSize())) {
             MeshData mesh = ovalsOf(drawn, time, camera, bytes);
             GpuBuffer vertices = device.createBuffer(() -> CARVE_BUFFER, GpuBuffer.USAGE_VERTEX, mesh.vertexBuffer());
-            RenderSystem.AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS);
+            RenderSystem.AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
             GpuBufferSlice transform = RenderSystem.getDynamicUniforms().writeTransform(new Matrix4f(modelView),
                     WHITE, new Vector3f(), new Matrix4f());
-            try (RenderPass pass = device.createCommandEncoder().createRenderPass(() -> CARVE_PASS,
-                    main.getColorTextureView(), OptionalInt.empty(), main.getDepthTextureView(),
-                    OptionalDouble.empty())) {
-                pass.setPipeline(GooRenderTypes.PORTABLE_HOLE_CARVE);
-                RenderSystem.bindDefaultUniforms(pass);
-                pass.setUniform(TRANSFORMS_UNIFORM, transform);
-                pass.bindTexture(GooRenderTypes.PORTABLE_HOLE_DEPTH_SAMPLER, copy.getDepthTextureView(),
-                        RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
-                pass.setVertexBuffer(0, vertices);
-                pass.setIndexBuffer(indices.getBuffer(quads * INDICES_PER_QUAD), indices.type());
-                pass.drawIndexed(0, 0, quads * INDICES_PER_QUAD, 1);
+            try (StagePass stage = StagePass.onMain(() -> CARVE_PASS)) {
+                GpuBuffer indexBuffer = indices.getBuffer(quads * INDICES_PER_QUAD);
+                for (RenderPipeline pipeline : List.of(GooRenderTypes.PORTABLE_HOLE_MARK,
+                        GooRenderTypes.PORTABLE_HOLE_CARVE)) {
+                    RenderPass pass = stage.pass();
+                    pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
+                    RenderSystem.bindDefaultUniforms(pass);
+                    pass.setUniform(TRANSFORMS_UNIFORM, transform);
+                    pass.setVertexBuffer(0, vertices.slice());
+                    pass.setIndexBuffer(indexBuffer, indices.type());
+                    pass.drawIndexed(quads * INDICES_PER_QUAD, 1, 0, 0, 0);
+                }
             }
             mesh.close();
             vertices.close();
         }
-    }
-
-    private static TextureTarget depthCopySizedTo(RenderTarget main) {
-        if (depthCopy == null) {
-            depthCopy = new TextureTarget(DEPTH_COPY, main.width, main.height, true);
-        } else if (depthCopy.width != main.width || depthCopy.height != main.height) {
-            depthCopy.resize(main.width, main.height);
-        }
-        return depthCopy;
     }
 
     /**
@@ -156,7 +148,7 @@ public final class HolePits {
      */
     private static MeshData ovalsOf(List<PortableHolesSyncPayload.Mouth> drawn, float time, Vec3 camera,
                                     ByteBufferBuilder bytes) {
-        BufferBuilder builder = new BufferBuilder(bytes, VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+        BufferBuilder builder = new BufferBuilder(bytes, PrimitiveTopology.QUADS, DefaultVertexFormat.POSITION_COLOR);
         int black = ARGB.opaque(FLOOR_RGB);
         for (PortableHolesSyncPayload.Mouth mouth : drawn) {
             Direction face = mouth.face();
@@ -232,7 +224,7 @@ public final class HolePits {
      */
     private static void fill(Minecraft mc, PoseStack.Pose pose, List<PortableHolesSyncPayload.Mouth> drawn,
                              Vec3 camera) {
-        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        ImmediateBuffers buffers = ImmediateBuffers.shared();
         VertexConsumer consumer = buffers.getBuffer(GooRenderTypes.PORTABLE_HOLE_PIT_TYPE);
         for (PortableHolesSyncPayload.Mouth mouth : drawn) {
             HoleFrame.Pit pit = HoleFrame.pitOf(mouth.footprint(), mouth.face());

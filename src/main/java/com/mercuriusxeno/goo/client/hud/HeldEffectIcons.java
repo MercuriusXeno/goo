@@ -5,8 +5,8 @@ import com.mercuriusxeno.goo.ability.HeldEffectIcon;
 import com.mercuriusxeno.goo.registry.GooMobEffects;
 import com.mercuriusxeno.goo.type.GooTypeDefinition;
 import com.mercuriusxeno.goo.type.GooTypes;
-import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.Hud;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
@@ -27,18 +27,12 @@ import java.util.Map;
  * Each held effect's icon on the HUD and in the inventory effect list: the icon of the
  * ability its type grants, drawn at 16px in the middle of the slot vanilla draws an effect
  * icon in. A type granting none draws nothing of its own, so vanilla draws the effect's tile.
- * Shroom's effect is Sight's eye, which draws Sight's icon in the inventory.
  * decision every-brew-effect-draws-its-abilitys-icon
- * decision shroom-hud-eye-stays-and-its-inventory-icon-is-sights
  * decision ability-icons-read-16x16
  */
 @EventBusSubscriber(modid = Goo.MODID, value = Dist.CLIENT)
 public final class HeldEffectIcons {
 
-    /** Where vanilla draws a HUD effect's icon inside its background. */
-    static final int HUD_INSET = 3;
-    /** How far below the inventory card's top vanilla draws its effect icon; the x arrives inset. */
-    static final int INVENTORY_INSET = 7;
     /** An effect icon slot's size, as vanilla draws it. */
     private static final int SLOT_SIZE = 18;
     /** An ability icon's size, source and drawn alike. */
@@ -63,8 +57,7 @@ public final class HeldEffectIcons {
     }
 
     /**
-     * The icon extension of each type's held effect: Sight's eye for shroom, and the granted
-     * ability's icon for every other.
+     * The icon extension of each type's held effect: the granted ability's icon.
      *
      * @param types the goo types whose held effects draw
      * @return each type's extension, in the types' order
@@ -73,7 +66,7 @@ public final class HeldEffectIcons {
             Collection<ResourceKey<GooTypeDefinition>> types) {
         Map<ResourceKey<GooTypeDefinition>, IClientMobEffectExtensions> extensions = new LinkedHashMap<>();
         for (ResourceKey<GooTypeDefinition> type : types) {
-            extensions.put(type, GooTypes.SHROOM.equals(type) ? new SightEyeIcon() : new AbilityIconExtension(type));
+            extensions.put(type, new AbilityIconExtension(type));
         }
         return extensions;
     }
@@ -105,11 +98,11 @@ public final class HeldEffectIcons {
      * @param graphics the graphics to draw into
      * @param texture  the icon texture, null for none
      * @param x        the slot's left edge, as the inventory hands it
-     * @param y        the card's top edge
+     * @param y        the slot's top edge, as the inventory hands it
      * @return true when an icon drew, false for none so vanilla draws its own
      */
     static boolean drawInventoryIcon(GuiGraphicsExtractor graphics, @Nullable Identifier texture, int x, int y) {
-        return drawAbilityIcon(graphics, texture, x, y + INVENTORY_INSET, FULL_ALPHA);
+        return drawAbilityIcon(graphics, texture, x, y, FULL_ALPHA);
     }
 
     /**
@@ -132,15 +125,17 @@ public final class HeldEffectIcons {
             return HeldEffectIcon.of(type);
         }
 
+        // Both hooks hand the icon slot itself, vanilla's inset already taken, and the HUD's fade as a color.
         @Override
-        public boolean renderGuiIcon(MobEffectInstance instance, Gui gui, GuiGraphicsExtractor graphics, int x, int y,
-                                     float z, float alpha) {
-            return drawAbilityIcon(graphics, iconTexture(), x + HUD_INSET, y + HUD_INSET, alpha);
+        public boolean extractHudIcon(MobEffectInstance instance, Hud hud, GuiGraphicsExtractor graphics, int x, int y,
+                                      int width, int height, int color) {
+            return drawAbilityIcon(graphics, iconTexture(), x, y, ARGB.alphaFloat(color));
         }
 
         @Override
-        public boolean renderInventoryIcon(MobEffectInstance instance, AbstractContainerScreen<?> screen,
-                                           GuiGraphicsExtractor graphics, int x, int y, int blitOffset) {
+        public boolean extractInventoryIcon(MobEffectInstance instance, AbstractContainerScreen<?> screen,
+                                            GuiGraphicsExtractor graphics, int x, int y, int width, int height,
+                                            int color) {
             return drawInventoryIcon(graphics, iconTexture(), x, y);
         }
     }

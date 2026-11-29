@@ -12,20 +12,20 @@ class ConversionFormulaParserTest {
 
     @Test
     void mixedTargetMultipliesAndDivides() {
-        assertEquals(new GooConversion.Formula(GooTypes.METAL, 4, GooTypes.YORE, 3, 2),
-                ConversionFormulaParser.parseFormula("metal / 4 -> yore * 2 / 3"));
+        assertEquals(new GooConversion.Formula(GooTypes.METAL, 4, GooTypes.OSSEOUS, 3, 2),
+                ConversionFormulaParser.parseFormula("metal / 4 -> osseous * 2 / 3"));
     }
 
     @Test
     void multipliedTargetDividesByOne() {
-        assertEquals(new GooConversion.Formula(GooTypes.METAL, 4, GooTypes.YORE, 1, 2),
-                ConversionFormulaParser.parseFormula("metal / 4 -> yore * 2"));
+        assertEquals(new GooConversion.Formula(GooTypes.METAL, 4, GooTypes.OSSEOUS, 1, 2),
+                ConversionFormulaParser.parseFormula("metal / 4 -> osseous * 2"));
     }
 
     @Test
     void dividedTargetMultipliesByOne() {
-        assertEquals(new GooConversion.Formula(GooTypes.METAL, 4, GooTypes.YORE, 3, 1),
-                ConversionFormulaParser.parseFormula("metal/4->yore/3"));
+        assertEquals(new GooConversion.Formula(GooTypes.METAL, 4, GooTypes.OSSEOUS, 3, 1),
+                ConversionFormulaParser.parseFormula("metal/4->osseous/3"));
     }
 
     @Test

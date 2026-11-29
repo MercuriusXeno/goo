@@ -1,18 +1,22 @@
 package com.mercuriusxeno.goo.client.ability;
 
-import com.mercuriusxeno.goo.ability.program.SimpleParticles;
-import com.mercuriusxeno.goo.client.particle.BlendPalette;
+import com.mercuriusxeno.goo.ability.AbilityJson;
 import com.mercuriusxeno.goo.ability.Delivery;
+import com.mercuriusxeno.goo.ability.program.SimpleParticles;
 import com.mercuriusxeno.goo.client.model.GloveSpecialRenderer;
+import com.mercuriusxeno.goo.client.particle.BlendPalette;
 import com.mercuriusxeno.goo.client.particle.SporeParticle;
 import com.mercuriusxeno.goo.client.particle.SprayDripParticle;
-import com.mercuriusxeno.goo.network.GooStreamHandler;
+import com.mercuriusxeno.goo.item.GooCasters;
 import com.mercuriusxeno.goo.item.GooGloveItem;
-import com.mercuriusxeno.goo.type.GooTypes;
-import com.mercuriusxeno.goo.network.KnifeRainSling;
+import com.mercuriusxeno.goo.item.SprayerNozzle;
+import com.mercuriusxeno.goo.network.GooStreamHandler;
 import com.mercuriusxeno.goo.network.StreamMotesPayload;
 import com.mercuriusxeno.goo.throwing.CoatRay;
+import com.mercuriusxeno.goo.throwing.ConeShape;
 import com.mercuriusxeno.goo.throwing.DripArc;
+import com.mercuriusxeno.goo.throwing.StreamCone;
+import com.mercuriusxeno.goo.type.GooTypes;
 import net.minecraft.client.Camera;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
@@ -91,7 +95,15 @@ class StreamMotesTest {
     private static final double THROW_SPEED = 0.84;
     /** The spray's axis, south and down. */
     private static final Vec3 SPRAY_AXIS = new Vec3(0, -0.5, 1).normalize();
-    private static final double CONE_DEGREES = 16;
+    /** Goop's delivery, whose cone the drips land in. */
+    private static final Delivery GOOP = AbilityJson.decode("weird_goop").delivery();
+    private static final double CONE_DEGREES = GOOP.coneDegrees();
+    /** How far from the eye the spray's cone lands, in blocks. */
+    private static final double SPRAY_LANDS = 3;
+    /** The hold's tick the spray tick is sent on, which seeds the tick's drips' places in the cone. */
+    private static final int SPRAY_HELD = 9;
+    /** The drips the server throws on the spray tick. */
+    private static final int SPRAY_DRIPS = 6;
     /** How far a drawn drip's launch may stray from its share's: double rounding. */
     private static final double SAME_LAUNCH = 1e-9;
     /** A sprint-jumping player's average speed, about 7.1 blocks a second, in blocks a tick. */
@@ -192,14 +204,114 @@ class StreamMotesTest {
         ArgumentCaptor<Double> z = ArgumentCaptor.forClass(Double.class);
         verify(minecraft.particleEngine, atLeastOnce()).createParticle(any(), anyDouble(), anyDouble(), anyDouble(),
                 x.capture(), y.capture(), z.capture());
-        List<Vec3> shareLaunches = CoatRay.coneFan().stream()
-                .map(share -> DripArc.launch(SPRAY_AXIS, CONE_DEGREES, share, THROW_SPEED)).toList();
+        List<Vec3> shareLaunches = CoatRay.scatteredShares(SPRAY_HELD, SPRAY_DRIPS).stream()
+                .map(share -> serverLaunch(sprayTick(caster), share)).toList();
         for (int i = 0; i < x.getAllValues().size(); i++) {
             Vec3 drawn = new Vec3(x.getAllValues().get(i), y.getAllValues().get(i), z.getAllValues().get(i));
             assertTrue(shareLaunches.stream().anyMatch(launch -> launch.distanceTo(drawn) <= SAME_LAUNCH),
                     "a drawn drip should launch at its share's launch, one of " + shareLaunches + ", launches at "
                             + drawn);
         }
+    }
+
+    /**
+     * operator UAT 2026-11-17: every drawn drip lands; a drip you see splat lays its layer where it splats
+     */
+    @Test
+    void everyDrawnDripFliesOneOfTheServersDripsArcsOnceEach() {
+        Caster caster = moving(Vec3.ZERO);
+        Minecraft minecraft = clientDrawing(new ArrayList<>(), caster, true, new double[] {0});
+        whileDrawing(minecraft, new ArrayList<>(), () -> StreamMotes.handle(sprayTick(caster), runningAtOnce()));
+
+        ArgumentCaptor<Double> x = ArgumentCaptor.forClass(Double.class);
+        ArgumentCaptor<Double> y = ArgumentCaptor.forClass(Double.class);
+        ArgumentCaptor<Double> z = ArgumentCaptor.forClass(Double.class);
+        verify(minecraft.particleEngine, atLeastOnce()).createParticle(any(), anyDouble(), anyDouble(), anyDouble(),
+                x.capture(), y.capture(), z.capture());
+        List<Vec3> unmatched = new ArrayList<>(CoatRay.scatteredShares(SPRAY_HELD, SPRAY_DRIPS).stream()
+                .map(share -> serverLaunch(sprayTick(caster), share)).toList());
+        List<Vec3> strays = new ArrayList<>();
+        for (int i = 0; i < x.getAllValues().size(); i++) {
+            Vec3 drawn = new Vec3(x.getAllValues().get(i), y.getAllValues().get(i), z.getAllValues().get(i));
+            if (!unmatched.removeIf(launch -> launch.distanceTo(drawn) <= SAME_LAUNCH)) {
+                strays.add(drawn);
+            }
+        }
+        assertTrue(unmatched.isEmpty() && strays.isEmpty(), "the drawn drips should fly the server's "
+                + SPRAY_DRIPS + " arcs once each; unmatched server arcs " + unmatched + ", drawn drips the server"
+                + " throws none on " + strays);
+    }
+
+    /**
+     * A tick carrying a nozzle's shape draws each drip on the launch the server throws it at under that nozzle.
+     * spray-item-takes-different-nozzles-doing-different-things
+     */
+    @Test
+    void drawnDripsTakeTheNozzlesShape() {
+        Caster caster = moving(Vec3.ZERO);
+        ConeShape fan = SprayerNozzle.LINE.shape(CONE_DEGREES);
+        StreamMotesPayload tick = shapedSprayTick(caster, fan);
+        Minecraft minecraft = clientDrawing(new ArrayList<>(), caster, true, new double[] {0});
+        whileDrawing(minecraft, new ArrayList<>(), () -> StreamMotes.handle(tick, runningAtOnce()));
+
+        ArgumentCaptor<Double> x = ArgumentCaptor.forClass(Double.class);
+        ArgumentCaptor<Double> y = ArgumentCaptor.forClass(Double.class);
+        ArgumentCaptor<Double> z = ArgumentCaptor.forClass(Double.class);
+        verify(minecraft.particleEngine, atLeastOnce()).createParticle(any(), anyDouble(), anyDouble(), anyDouble(),
+                x.capture(), y.capture(), z.capture());
+        List<Vec3> unmatched = new ArrayList<>(CoatRay.scatteredShares(SPRAY_HELD, SPRAY_DRIPS).stream()
+                .map(share -> GooStreamHandler.dripLaunch(new GooStreamHandler.DripThrow(tick.apex(), tick.cone(),
+                        tick.throwSpeed(), DripArc.GRAVITY), fan, share)).toList());
+        List<Vec3> strays = new ArrayList<>();
+        for (int i = 0; i < x.getAllValues().size(); i++) {
+            Vec3 drawn = new Vec3(x.getAllValues().get(i), y.getAllValues().get(i), z.getAllValues().get(i));
+            if (!unmatched.removeIf(launch -> launch.distanceTo(drawn) <= SAME_LAUNCH)) {
+                strays.add(drawn);
+            }
+        }
+        assertTrue(unmatched.isEmpty() && strays.isEmpty(), "the drawn drips should fly the fan's arcs the server"
+                + " throws; unmatched server arcs " + unmatched + ", drawn drips off them " + strays);
+    }
+
+    /**
+     * residual-spray-cone-centers-on-the-look-from-the-blob: every drip leaves the blob, and the client draws the
+     * drips the server throws
+     */
+    @Test
+    void drawnDripsLeaveTheBlobOnTheServersLaunches() {
+        Caster caster = moving(Vec3.ZERO);
+        double[] now = {-LIFTED_FOR};
+        List<SprayDripParticle> drips = new ArrayList<>();
+        Minecraft minecraft = clientDrawing(drips, caster, true, now);
+        whileDrawing(minecraft, new ArrayList<>(), () -> {
+            for (long tick = (long) -LIFTED_FOR; tick <= 0; tick++) {
+                now[0] = tick;
+                LiftedPalmBlob.held(CASTER, sourceOf(caster, tick), tick);
+            }
+            Vec3 blob = LiftedPalmBlob.placeOf(CASTER, 0f).orElseThrow();
+            StreamMotesPayload tick = sprayTickFrom(blob, EYE);
+            StreamMotes.handle(tick, runningAtOnce());
+            now[0] = FIRST_TICK;
+
+            List<CoatRay.ConeShare> shares = CoatRay.scatteredShares(SPRAY_HELD, SPRAY_DRIPS);
+            assertEquals(shares.size(), drips.size(), "the client should draw each drip the server threw");
+            ArgumentCaptor<Double> x = ArgumentCaptor.forClass(Double.class);
+            ArgumentCaptor<Double> y = ArgumentCaptor.forClass(Double.class);
+            ArgumentCaptor<Double> z = ArgumentCaptor.forClass(Double.class);
+            verify(minecraft.particleEngine, atLeastOnce()).createParticle(any(), anyDouble(), anyDouble(),
+                    anyDouble(), x.capture(), y.capture(), z.capture());
+            for (int i = 0; i < drips.size(); i++) {
+                Vec3 server = serverLaunch(tick, shares.get(i));
+                Vec3 drawn = new Vec3(x.getAllValues().get(i), y.getAllValues().get(i), z.getAllValues().get(i));
+                assertTrue(drawn.distanceTo(server) <= SAME_LAUNCH, "a drawn drip should launch as the server's"
+                        + " drip for its share, " + server + ", launches at " + drawn);
+                drips.get(i).tick();
+                Vec3 onItsArc = arcFrom(tick.apex(), server, (double) i / shares.size());
+                Vec3 left = drawnAt(drips.get(i), 0f);
+                assertTrue(left.distanceTo(onItsArc) <= LEFT_THE_BLOB, "a drawn drip should leave the spray source "
+                        + tick.apex() + " on its arc at " + onItsArc + ", left from " + left);
+            }
+        });
     }
 
     @Test
@@ -276,6 +388,35 @@ class StreamMotesTest {
         }
     }
 
+    /**
+     * The client launches every spore of a cast through a cone wide across and thin up and down inside that shape,
+     * at the speed that rests it at the cast's reach
+     * (decision cone-style-abilities-are-reviewed-for-consistency).
+     */
+    @Test
+    void everySporeOfAShapedCastLaunchesInsideItsShapeToRestAtItsReach() {
+        Caster caster = moving(Vec3.ZERO);
+        ConeShape wideAndThin = new ConeShape(70, 10, false);
+        double reach = 5.5;
+        StreamMotesPayload tick = GooStreamHandler.motesOf(CASTER, sourceOf(caster, -1), SPRAY_AXIS,
+                Identifier.fromNamespaceAndPath("goo", "spore"), new GooStreamHandler.SprayedCone(wideAndThin, reach),
+                Delivery.NO_THROW_SPEED);
+        Minecraft minecraft = clientDrawing(new ArrayList<>(), caster, true, new double[] {0});
+        whileDrawing(minecraft, new ArrayList<>(), () -> StreamMotes.handle(tick, runningAtOnce()));
+        ArgumentCaptor<Double> x = ArgumentCaptor.forClass(Double.class);
+        ArgumentCaptor<Double> y = ArgumentCaptor.forClass(Double.class);
+        ArgumentCaptor<Double> z = ArgumentCaptor.forClass(Double.class);
+        verify(minecraft.particleEngine, atLeastOnce()).createParticle(any(), anyDouble(), anyDouble(), anyDouble(),
+                x.capture(), y.capture(), z.capture());
+        for (int i = 0; i < x.getAllValues().size(); i++) {
+            Vec3 launch = new Vec3(x.getAllValues().get(i), y.getAllValues().get(i), z.getAllValues().get(i));
+            assertTrue(StreamCone.contains(Vec3.ZERO, SPRAY_AXIS, reach, wideAndThin, launch.normalize()),
+                    "a spore launches along " + launch + ", outside the shape");
+            assertEquals(reach, launch.length() / GooStreamHandler.restingSpeed(1), 1e-9,
+                    "a spore's flight ends off the reach");
+        }
+    }
+
     /** Asserts no spore a frame draws stands behind the glove along the caster's run, south. */
     private static void assertNoneBehindTheGlove(List<SporeParticle> spores, Vec3 glove) {
         for (SporeParticle spore : spores) {
@@ -307,14 +448,32 @@ class StreamMotesTest {
     /** Mycosis's tick as the server sends it, its glove a tick behind, its spores sprayed to rest three blocks off. */
     private static StreamMotesPayload sporeTick(Caster caster) {
         return new StreamMotesPayload(CASTER, sourceOf(caster, -1), SPRAY_AXIS,
-                Identifier.fromNamespaceAndPath("goo", "spore"), 50, GooStreamHandler.restingSpeed(3),
-                Delivery.NO_THROW_SPEED, false);
+                Identifier.fromNamespaceAndPath("goo", "spore"), ConeShape.round(50), GooStreamHandler.restingSpeed(3),
+                Delivery.NO_THROW_SPEED, false, 0, 0, sourceOf(caster, -1), 0);
     }
 
     /** The stream's tick as the server sends it for a caster, its glove a tick before the tick reaches the client. */
     private static StreamMotesPayload sprayTick(Caster caster) {
-        return new StreamMotesPayload(CASTER, sourceOf(caster, -1), SPRAY_AXIS,
-                Identifier.fromNamespaceAndPath("goo", "goop_spray_drip"), CONE_DEGREES, 0, THROW_SPEED, false);
+        return sprayTickFrom(sourceOf(caster, -1), caster.eye().apply(-1));
+    }
+
+    /** The stream's tick as the server sends it, its drips leaving a place onto a cone from an eye. */
+    private static StreamMotesPayload sprayTickFrom(Vec3 blob, Vec3 eye) {
+        return new StreamMotesPayload(CASTER, blob, SPRAY_AXIS, Identifier.fromNamespaceAndPath("goo",
+                "goop_spray_drip"), ConeShape.round(CONE_DEGREES), 0, THROW_SPEED, false, SPRAY_HELD, SPRAY_DRIPS, eye, SPRAY_LANDS);
+    }
+
+    /** The stream's tick as the server sends it for a caster, its drips thrown in a cone of a shape. */
+    private static StreamMotesPayload shapedSprayTick(Caster caster, ConeShape shape) {
+        return new StreamMotesPayload(CASTER, sourceOf(caster, -1), SPRAY_AXIS, Identifier.fromNamespaceAndPath("goo",
+                "goop_spray_drip"), shape, 0, THROW_SPEED, false, SPRAY_HELD, SPRAY_DRIPS, caster.eye().apply(-1),
+                SPRAY_LANDS);
+    }
+
+    /** The launch the server's drip takes for a share of a tick: from the tick's blob onto the tick's cone. */
+    private static Vec3 serverLaunch(StreamMotesPayload tick, CoatRay.ConeShare share) {
+        return GooStreamHandler.dripLaunch(new GooStreamHandler.DripThrow(tick.apex(), tick.cone(), tick.throwSpeed(),
+                DripArc.GRAVITY), GOOP, share);
     }
 
     /**
@@ -327,18 +486,18 @@ class StreamMotesTest {
              MockedStatic<SimpleParticles> particles = mockStatic(SimpleParticles.class);
              MockedStatic<CoatRay> rays = mockStatic(CoatRay.class, CALLS_REAL_METHODS);
              MockedStatic<DripArc> arcs = mockStatic(DripArc.class, CALLS_REAL_METHODS);
-             MockedStatic<KnifeRainSling> sling = mockStatic(KnifeRainSling.class);
+             MockedStatic<GooCasters> casters = mockStatic(GooCasters.class, CALLS_REAL_METHODS);
              MockedStatic<GooGloveItem> gloves = mockStatic(GooGloveItem.class)) {
             mc.when(Minecraft::getInstance).thenReturn(minecraft);
-            gloves.when(() -> GooGloveItem.getSelectedType(any())).thenReturn(GooTypes.ZOO);
+            gloves.when(() -> GooGloveItem.getSelectedType(any())).thenReturn(GooTypes.ZOMBIE);
             particles.when(() -> SimpleParticles.resolve(any())).thenReturn(Optional.of(mock(SimpleParticleType.class)));
             rays.when(() -> CoatRay.clipping(any())).thenReturn((CoatRay.BlockClip) (from, to) -> Optional.empty());
-            arcs.when(() -> DripArc.launch(any(), anyDouble(), any(), anyDouble())).thenAnswer(call -> {
+            arcs.when(() -> DripArc.launchOnto(any(), any(), anyDouble(), anyDouble())).thenAnswer(call -> {
                 Vec3 launch = (Vec3) call.callRealMethod();
                 launches.add(launch);
                 return launch;
             });
-            sling.when(() -> KnifeRainSling.gloveOnTheRight(any())).thenReturn(true);
+            casters.when(() -> GooCasters.casterOnTheRight(any())).thenReturn(true);
             body.run();
         }
     }
@@ -428,7 +587,7 @@ class StreamMotesTest {
                 0f));
         when(camera.getFov()).thenReturn(WORLD_FOV);
         GameRenderer renderer = mock(GameRenderer.class);
-        when(renderer.getMainCamera()).thenReturn(camera);
+        when(renderer.mainCamera()).thenReturn(camera);
         SprayingClient.setRenderState(renderer);
         Options options = mock(Options.class);
         when(options.getCameraType()).thenReturn(CameraType.FIRST_PERSON);

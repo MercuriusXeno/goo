@@ -2,42 +2,43 @@ package com.mercuriusxeno.goo.network;
 
 import com.mercuriusxeno.goo.ability.AbilityDefinition;
 import com.mercuriusxeno.goo.ability.AbilityRegistry;
+import com.mercuriusxeno.goo.ability.AbilityRegistrySource;
 import com.mercuriusxeno.goo.ability.hex.CharmEvents;
 import com.mercuriusxeno.goo.ability.seal.SealEvents;
+import com.mercuriusxeno.goo.gametest.GooTestFunctions;
+import com.mercuriusxeno.goo.gametest.KnownRecipes;
+import com.mercuriusxeno.goo.gametest.RegistersGameTests;
 import com.mercuriusxeno.goo.gametest.SurvivalPlayers;
 import com.mercuriusxeno.goo.network.GooEffectScheduler.PendingEffect;
 import com.mercuriusxeno.goo.registry.GooAttachments;
+import com.mercuriusxeno.goo.type.GooTypes;
 import net.minecraft.core.BlockPos;
-import net.minecraft.server.level.ServerPlayer;
-import org.jspecify.annotations.Nullable;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.Mob;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.monster.Slime;
-import net.minecraft.world.entity.projectile.arrow.Arrow;
-import net.minecraft.world.entity.animal.cow.Cow;
-import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.cubemob.Slime;
+import net.minecraft.world.entity.projectile.arrow.Arrow;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.registries.RegisterEvent;
+import org.jspecify.annotations.Nullable;
+import java.util.Map;
 import java.util.function.Consumer;
-import com.mercuriusxeno.goo.gametest.GooTestFunctions;
-import com.mercuriusxeno.goo.gametest.KnownRecipes;
-import com.mercuriusxeno.goo.gametest.RegistersGameTests;
-import com.mercuriusxeno.goo.type.GooTypes;
 
 /**
  * Gametests for the mob abilities: each test spawns a mob, lands a goo of
@@ -49,7 +50,6 @@ import com.mercuriusxeno.goo.type.GooTypes;
  */
 @RegistersGameTests
 public final class MobEffectTests {
-    private static final String ALLURE_COURTS = "allure_courts_the_struck_animal";
     private static final String FLOAT_LEVITATES_A_ZOMBIE = "float_levitates_a_zombie";
     private static final String CHARM_TURNS_ZOMBIE = "charm_turns_zombie_on_skeleton";
     private static final String CHARMED_SLIME_SPARES = "charmed_slime_spares_its_charmer";
@@ -70,7 +70,6 @@ public final class MobEffectTests {
      * @param registrar the test function registrar
      */
     public static void register(RegisterEvent.RegisterHelper<Consumer<GameTestHelper>> registrar) {
-        GooTestFunctions.registerTest(registrar, ALLURE_COURTS, MobEffectTests::allureCourtsTheStruckAnimal);
         GooTestFunctions.registerTest(registrar, FLOAT_LEVITATES_A_ZOMBIE, MobEffectTests::floatLevitatesAZombie);
         GooTestFunctions.registerTest(registrar, CHARM_TURNS_ZOMBIE, MobEffectTests::charmTurnsZombieOnSkeleton);
         GooTestFunctions.registerTest(registrar, CHARMED_SLIME_SPARES, MobEffectTests::charmedSlimeSparesItsCharmer);
@@ -139,14 +138,25 @@ public final class MobEffectTests {
     /** The gametests' own thrown blast, today's Blast before it was drag-sized, struck at a mob. */
     private static final String ABILITY_UNSTABLE_BLAST = "goo:test_blast";
     private static final String ABILITY_HEX_CHARM = "goo:hex_charm";
-    private static final String ABILITY_ZOO_ALLURE = "goo:zoo_allure";
     private static final String ABILITY_ENDER_SEAL = "goo:ender_seal";
     /** Well above Seal's radius, so the player sets nothing off until the test walks it in. */
     private static final double PLAYER_OUT_OF_REACH_ABOVE = 20.0;
+    private static final String SEAL_STEP = "seal";
+    private static final String SEAL_RADIUS = "radius";
+    private static final String SEAL_RANGE = "range";
+    /** A curse radius only a player standing on the zombie falls inside. */
+    private static final double IN_BAY_RADIUS = 1.0;
+    /** A warp range rolling spots two blocks either way, inside the six-block bay around the zombie. */
+    private static final double IN_BAY_RANGE = 4.0;
+    /**
+     * The seed the cursed zombie's warp rolls draw from, so its warp lands on
+     * the same spot every run rather than once a roll lands on open floor.
+     * operator ruling 2026-11-19: seed the drawing random
+     */
+    private static final long SEAL_WARP_SEED = 0L;
     private static final String SHOULD_BE_CURSED = "The zombie should carry the curse after the first Seal";
     private static final String SHOULD_WARP = "The cursed zombie should warp away from the player standing on it";
     private static final String SHOULD_BE_EXILED = "A second Seal should exile the cursed zombie";
-    private static final String SHOULD_BE_IN_LOVE = "A cow struck by Allure should be in love";
     /** Beside the cow, inside test_blast.json's blast of power 3. */
     private static final BlockPos BLAST_DIRT_POS = SPAWN_POS.south();
 
@@ -183,21 +193,6 @@ public final class MobEffectTests {
     }
 
     /**
-     * Allure courts the struck animal: a grown cow hit by the blob is in love
-     * (decision allure-courts-the-struck-animal).
-     *
-     * @param helper the gametest helper
-     */
-    public static void allureCourtsTheStruckAnimal(GameTestHelper helper) {
-        Cow cow = helper.spawnWithNoFreeWill(EntityType.COW, SPAWN_POS);
-        helper.runAfterDelay(SETTLE_TICKS, () -> {
-            strike(helper, cow, ABILITY_ZOO_ALLURE);
-            helper.assertTrue(cow.isInLove(), SHOULD_BE_IN_LOVE);
-            helper.succeed();
-        });
-    }
-
-    /**
      * Typhoon float lifts a zombie with levitation that shows no particles,
      * marks it floating until the levitation's last tick, and drops the mark
      * when the levitation is removed (decision float-blob-levitates-the-mob).
@@ -205,7 +200,7 @@ public final class MobEffectTests {
      * @param helper the gametest helper
      */
     public static void floatLevitatesAZombie(GameTestHelper helper) {
-        Mob zombie = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, SPAWN_POS);
+        Mob zombie = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, SPAWN_POS);
         helper.runAfterDelay(SETTLE_TICKS, () -> {
             strike(helper, zombie, ABILITY_TEST_FLOAT);
             MobEffectInstance levitation = zombie.getEffect(MobEffects.LEVITATION);
@@ -231,8 +226,8 @@ public final class MobEffectTests {
      */
     public static void charmTurnsZombieOnSkeleton(GameTestHelper helper) {
         ServerPlayer charmer = SurvivalPlayers.placeIn(helper);
-        Mob zombie = charmable(helper.spawnWithNoFreeWill(EntityType.ZOMBIE, SPAWN_POS));
-        Mob skeleton = helper.spawnWithNoFreeWill(EntityType.SKELETON, BYSTANDER_POS);
+        Mob zombie = charmable(helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, SPAWN_POS));
+        Mob skeleton = helper.spawnWithNoFreeWill(EntityTypes.SKELETON, BYSTANDER_POS);
         // spawnWithNoFreeWill leaves the target goals, which can lock the skeleton onto the survival
         // charmer on its first tick; the test stands a skeleton that has not aggressed
         skeleton.targetSelector.removeAllGoals(goal -> true);
@@ -258,7 +253,7 @@ public final class MobEffectTests {
      */
     public static void charmHoldsThroughASave(GameTestHelper helper) {
         ServerPlayer charmer = SurvivalPlayers.placeIn(helper);
-        Mob zombie = charmable(helper.spawnWithNoFreeWill(EntityType.ZOMBIE, SPAWN_POS));
+        Mob zombie = charmable(helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, SPAWN_POS));
         helper.runAfterDelay(SETTLE_TICKS, () -> {
             strike(helper, zombie, ABILITY_HEX_CHARM, charmer);
             TagValueOutput saved = TagValueOutput.createWithContext(ProblemReporter.DISCARDING,
@@ -284,7 +279,7 @@ public final class MobEffectTests {
      */
     public static void charmBreaksOnTheCharmersHit(GameTestHelper helper) {
         ServerPlayer charmer = SurvivalPlayers.placeIn(helper);
-        Mob zombie = charmable(helper.spawnWithNoFreeWill(EntityType.ZOMBIE, SPAWN_POS));
+        Mob zombie = charmable(helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, SPAWN_POS));
         helper.runAfterDelay(SETTLE_TICKS, () -> {
             strike(helper, zombie, ABILITY_HEX_CHARM, charmer);
             helper.assertTrue(zombie.hasData(GooAttachments.CHARMED), ZOMBIE_SHOULD_BE_CHARMED);
@@ -304,14 +299,14 @@ public final class MobEffectTests {
      */
     public static void charmedSlimeSparesItsCharmer(GameTestHelper helper) {
         ServerPlayer charmer = SurvivalPlayers.placeIn(helper);
-        Slime charmed = charmable(helper.spawnWithNoFreeWill(EntityType.SLIME, SPAWN_POS));
-        Slime wild = helper.spawnWithNoFreeWill(EntityType.SLIME, BYSTANDER_POS);
+        Slime charmed = charmable(helper.spawnWithNoFreeWill(EntityTypes.SLIME, SPAWN_POS));
+        Slime wild = helper.spawnWithNoFreeWill(EntityTypes.SLIME, BYSTANDER_POS);
         helper.runAfterDelay(SETTLE_TICKS, () -> {
             strike(helper, charmed, ABILITY_HEX_CHARM, charmer);
             float before = charmer.getHealth();
             charmer.hurtServer(helper.getLevel(), charmer.damageSources().mobAttack(charmed), SLIME_HIT);
             helper.assertTrue(charmer.getHealth() == before, CHARMED_SLIME_SHOULD_SPARE);
-            charmer.invulnerableTime = 0;
+            charmer.damageCooldownTime = 0;
             charmer.hurtServer(helper.getLevel(), charmer.damageSources().mobAttack(wild), SLIME_HIT);
             helper.assertTrue(charmer.getHealth() < before, WILD_SLIME_SHOULD_HURT);
             helper.getLevel().getServer().getPlayerList().remove(charmer);
@@ -329,8 +324,8 @@ public final class MobEffectTests {
      */
     public static void charmedZombieSparesACharmedZombie(GameTestHelper helper) {
         ServerPlayer charmer = SurvivalPlayers.placeIn(helper);
-        Mob striker = sunproof(charmable(helper.spawn(EntityType.ZOMBIE, SPAWN_POS)));
-        Mob struck = sunproof(charmable(helper.spawn(EntityType.ZOMBIE, BYSTANDER_POS)));
+        Mob striker = sunproof(charmable(helper.spawn(EntityTypes.ZOMBIE, SPAWN_POS)));
+        Mob struck = sunproof(charmable(helper.spawn(EntityTypes.ZOMBIE, BYSTANDER_POS)));
         helper.runAfterDelay(SETTLE_TICKS, () -> {
             strike(helper, striker, ABILITY_HEX_CHARM, charmer);
             strike(helper, struck, ABILITY_HEX_CHARM, charmer);
@@ -361,7 +356,7 @@ public final class MobEffectTests {
         AbilityDefinition charm = AbilityRegistry.of(helper.getLevel()).getAbility(charmId);
         helper.assertTrue(charm != null, ABILITIES_REQUIRED);
         KnownRecipes.teachRequires(caster, charm);
-        Mob zombie = charmable(helper.spawnWithNoFreeWill(EntityType.ZOMBIE, SPAWN_POS));
+        Mob zombie = charmable(helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, SPAWN_POS));
         helper.runAfterDelay(SETTLE_TICKS, () -> {
             GooThrowHandler.execute(caster, new GooThrowPayload(GooTypes.id(GooTypes.HEX), zombie.getId(),
                     BlockPos.ZERO, NO_FACE, false, ABILITY_HEX_CHARM, caster.getEyePosition(),
@@ -384,8 +379,8 @@ public final class MobEffectTests {
      */
     public static void charmedZombiesHitLandsNothingOnACharmedZombie(GameTestHelper helper) {
         ServerPlayer charmer = SurvivalPlayers.placeIn(helper);
-        Mob striker = sunproof(charmable(helper.spawnWithNoFreeWill(EntityType.ZOMBIE, SPAWN_POS)));
-        Mob struck = sunproof(charmable(helper.spawnWithNoFreeWill(EntityType.ZOMBIE, BYSTANDER_POS)));
+        Mob striker = sunproof(charmable(helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, SPAWN_POS)));
+        Mob struck = sunproof(charmable(helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, BYSTANDER_POS)));
         helper.runAfterDelay(SETTLE_TICKS, () -> {
             strike(helper, striker, ABILITY_HEX_CHARM, charmer);
             strike(helper, struck, ABILITY_HEX_CHARM, charmer);
@@ -408,8 +403,8 @@ public final class MobEffectTests {
      */
     public static void charmedSkeletonsArrowLandsNothingOnACharmedZombie(GameTestHelper helper) {
         ServerPlayer charmer = SurvivalPlayers.placeIn(helper);
-        Mob skeleton = charmable(helper.spawnWithNoFreeWill(EntityType.SKELETON, SPAWN_POS));
-        Mob zombie = sunproof(charmable(helper.spawnWithNoFreeWill(EntityType.ZOMBIE, BYSTANDER_POS)));
+        Mob skeleton = charmable(helper.spawnWithNoFreeWill(EntityTypes.SKELETON, SPAWN_POS));
+        Mob zombie = sunproof(charmable(helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, BYSTANDER_POS)));
         helper.runAfterDelay(SETTLE_TICKS, () -> {
             strike(helper, skeleton, ABILITY_HEX_CHARM, charmer);
             strike(helper, zombie, ABILITY_HEX_CHARM, charmer);
@@ -460,24 +455,48 @@ public final class MobEffectTests {
      */
     @SuppressWarnings("removal") // vanilla marks the mock server player helper for removal and names no replacement
     public static void sealWarpsThenExiles(GameTestHelper helper) {
-        Mob zombie = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, SPAWN_POS);
+        Mob zombie = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, SPAWN_POS);
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         player.setPos(zombie.getX(), zombie.getY() + PLAYER_OUT_OF_REACH_ABOVE, zombie.getZ());
         helper.runAfterDelay(SETTLE_TICKS, () -> {
-            strike(helper, zombie, ABILITY_ENDER_SEAL);
+            strikeWithAWarpInTheBay(helper, zombie);
             helper.assertTrue(SealEvents.curseOf(zombie) != null, SHOULD_BE_CURSED);
             Vec3 home = zombie.position();
+            zombie.getRandom().setSeed(SEAL_WARP_SEED);
             player.setPos(home);
-            // The assertion runs each tick until the warp lands, then brings the zombie home, where the
-            // test's chunks keep it ticking, and lands the second Seal on it.
-            helper.succeedWhen(() -> {
-                helper.assertFalse(zombie.position().equals(home), SHOULD_WARP);
+            // the warp lands on the zombie's next tick, then the zombie is brought home, where the test's chunks
+            // keep it ticking, and the second Seal lands on it
+            helper.runAfterDelay(1, () -> {
+                helper.assertTrue(zombie.position().distanceTo(home) > IN_BAY_RADIUS, SHOULD_WARP);
                 player.setPos(home.add(0, PLAYER_OUT_OF_REACH_ABOVE, 0));
                 zombie.teleportTo(home.x, home.y, home.z);
                 strike(helper, zombie, ABILITY_ENDER_SEAL);
                 helper.assertTrue(zombie.isRemoved(), SHOULD_BE_EXILED);
+                helper.succeed();
             });
         });
+    }
+
+    /**
+     * Lands Seal's first hit with its curse's radius and range held small for
+     * the call, so the warps it rolls land inside the test's own bay rather
+     * than on whatever the bays around it hold.
+     * gametests-waiting-on-a-random-draw-are-found-and-made-deterministic
+     *
+     * @param helper the gametest helper
+     * @param zombie the zombie struck
+     */
+    private static void strikeWithAWarpInTheBay(GameTestHelper helper, Mob zombie) {
+        AbilityRegistrySource held = (AbilityRegistrySource) helper.getLevel().getServer().getServerResources()
+                .managers();
+        AbilityRegistry shipped = held.abilityRegistry();
+        held.holdAbilityRegistry(HeldAbilitySteps.withStepFields(shipped, Identifier.parse(ABILITY_ENDER_SEAL),
+                SEAL_STEP, Map.of(SEAL_RADIUS, IN_BAY_RADIUS, SEAL_RANGE, IN_BAY_RANGE)));
+        try {
+            strike(helper, zombie, ABILITY_ENDER_SEAL);
+        } finally {
+            held.holdAbilityRegistry(shipped);
+        }
     }
 
     /**
@@ -488,7 +507,7 @@ public final class MobEffectTests {
      */
     public static void unstableExplode(GameTestHelper helper) {
         helper.setBlock(BLAST_DIRT_POS, Blocks.DIRT);
-        Mob mob = helper.spawnWithNoFreeWill(EntityType.COW, SPAWN_POS);
+        Mob mob = helper.spawnWithNoFreeWill(EntityTypes.COW, SPAWN_POS);
         float before = mob.getHealth();
         helper.runAfterDelay(SETTLE_TICKS, () -> {
             strike(helper, mob, ABILITY_UNSTABLE_BLAST);

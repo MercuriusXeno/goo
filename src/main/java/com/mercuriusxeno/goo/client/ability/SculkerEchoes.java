@@ -1,6 +1,6 @@
 package com.mercuriusxeno.goo.client.ability;
 
-import com.mercuriusxeno.goo.ability.deep.SculkerHearing;
+import com.mercuriusxeno.goo.ability.sculk.SculkerHearing;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
@@ -30,8 +30,8 @@ import java.util.function.Predicate;
  * makes a sound outlines for as long as its rank holds, three seconds at
  * rank 10. What is heard draws fainter the farther the player stands from it,
  * down to a fifth at the edge of render distance and not at all past it;
- * the brew's end forgets every face. The faces whose light runs out soonest
- * give way once the memory holds its most, so a loud dive never outgrows it
+ * the held effect's end forgets every face. The faces whose light runs out soonest
+ * give way once the memory holds its most, so a loud swim submerged never outgrows it
  * and weak sounds never push out what a strong one lit.
  * decision sculker-sight-persists-where-echoes-have-touched
  * decision sculker-echo-intensity-follows-vibration-rank
@@ -275,20 +275,36 @@ public final class SculkerEchoes {
      * @param echoesOff whether an echo lights a block: one that lights, beside a block sound passes through
      */
     void advanceEchoing(long now, Predicate<BlockPos> echoesOff) {
+        SculkerEchoSections.profiled(SculkerEchoSections.RINGS, () -> growRings(now, echoesOff));
+        SculkerEchoSections.profiled(SculkerEchoSections.FADE, () -> forgetTheFaded(now));
+        SculkerEchoSections.profiled(SculkerEchoSections.FAINTEST, this::forgetTheFaintest);
+    }
+
+    private void growRings(long now, Predicate<BlockPos> echoesOff) {
+        int walked = 0;
+        int lit = 0;
         for (Ripple ripple : ripples) {
             if (ripple.startTick() >= now) {
                 continue;
             }
-            for (BlockPos cell : ScryReveal.shell(ripple.source(), ripple.swept(), ripple.radiusAt(now))) {
+            List<BlockPos> shell = ScryReveal.shell(ripple.source(), ripple.swept(), ripple.radiusAt(now));
+            walked += shell.size();
+            for (BlockPos cell : shell) {
                 if (echoesOff.test(cell)) {
                     light(cell.immutable(), now, ripple.lightAt(cell), ripple.adds());
+                    lit++;
                 }
             }
         }
         ripples.replaceAll(ripple -> ripple.grownTo(now));
         ripples.removeIf(ripple -> ripple.radiusAt(now) >= ripple.reach());
+        SculkerEchoSections.count(SculkerEchoSections.SHELL_CELLS_COUNTER, walked);
+        SculkerEchoSections.count(SculkerEchoSections.FACES_LIT_COUNTER, lit);
+    }
+
+    private void forgetTheFaded(long now) {
+        SculkerEchoSections.count(SculkerEchoSections.FADE_WEIGHED_COUNTER, remembered.size());
         remembered.entrySet().removeIf(face -> now >= face.getValue().fadedAt() && leftItsSection(face.getKey()));
-        forgetTheFaintest();
     }
 
     /**
@@ -336,8 +352,10 @@ public final class SculkerEchoes {
     private void forgetTheFaintest() {
         int over = remembered.size() - mostFaces;
         if (over <= 0) {
+            SculkerEchoSections.count(SculkerEchoSections.FAINTEST_SORTED_COUNTER, 0);
             return;
         }
+        SculkerEchoSections.count(SculkerEchoSections.FAINTEST_SORTED_COUNTER, remembered.size());
         remembered.entrySet().stream()
                 .sorted(Comparator.comparingLong(entry -> entry.getValue().fadedAt()))
                 .limit(over)
@@ -414,7 +432,7 @@ public final class SculkerEchoes {
         return Collections.unmodifiableList(ripples);
     }
 
-    /** Forgets every face and ripple, as the brew's end does. */
+    /** Forgets every face and ripple, as the held effect's end does. */
     public void clear() {
         remembered.clear();
         bySection.clear();

@@ -2,11 +2,15 @@ package com.mercuriusxeno.goo.network;
 
 import com.mercuriusxeno.goo.Goo;
 import com.mercuriusxeno.goo.ability.AbilityDefinition;
+import com.mercuriusxeno.goo.ability.AbilityPrice;
+import com.mercuriusxeno.goo.ability.AbilityRegistry;
 import com.mercuriusxeno.goo.ability.AbilityTags;
 import com.mercuriusxeno.goo.ability.Delivery;
 import com.mercuriusxeno.goo.ability.HealReport;
 import com.mercuriusxeno.goo.ability.HeldRoute;
 import com.mercuriusxeno.goo.ability.StreamSound;
+import com.mercuriusxeno.goo.ability.end.EndAvailability;
+import com.mercuriusxeno.goo.ability.end.EndWayBack;
 import com.mercuriusxeno.goo.ability.program.ChannelAim;
 import com.mercuriusxeno.goo.ability.program.ChannelHost;
 import com.mercuriusxeno.goo.ability.program.DripLanding;
@@ -15,6 +19,8 @@ import com.mercuriusxeno.goo.ability.program.FloorReach;
 import com.mercuriusxeno.goo.ability.program.HostKind;
 import com.mercuriusxeno.goo.ability.program.LeafStep;
 import com.mercuriusxeno.goo.ability.program.LeafSteps;
+import com.mercuriusxeno.goo.ability.program.LevelStep;
+import com.mercuriusxeno.goo.ability.program.MiasmaVortexStep;
 import com.mercuriusxeno.goo.ability.program.PlacementPrice;
 import com.mercuriusxeno.goo.ability.program.PlayerHost;
 import com.mercuriusxeno.goo.ability.program.ProgramBehavior;
@@ -24,18 +30,32 @@ import com.mercuriusxeno.goo.ability.program.SoundKind;
 import com.mercuriusxeno.goo.ability.program.SoundPlays;
 import com.mercuriusxeno.goo.ability.program.Step;
 import com.mercuriusxeno.goo.ability.program.StepHost;
+import com.mercuriusxeno.goo.ability.program.TartarusStep;
 import com.mercuriusxeno.goo.ability.spray.SprayPrograms;
+import com.mercuriusxeno.goo.ability.tartarus.TartarusCast;
+import com.mercuriusxeno.goo.ability.tartarus.TartarusHolds;
+import com.mercuriusxeno.goo.block.ability.FluidFooting;
 import com.mercuriusxeno.goo.block.ability.SlickLayPace;
+import com.mercuriusxeno.goo.block.ability.VolumeCellBlock;
+import com.mercuriusxeno.goo.data.GooFraction;
 import com.mercuriusxeno.goo.data.GooValues;
+import com.mercuriusxeno.goo.item.CanisterItem;
 import com.mercuriusxeno.goo.item.GooSourceScanner;
 import com.mercuriusxeno.goo.item.ReagentScanner;
+import com.mercuriusxeno.goo.item.SprayerItem;
+import com.mercuriusxeno.goo.item.SprayerSetting;
 import com.mercuriusxeno.goo.registry.GooServerState;
 import com.mercuriusxeno.goo.throwing.CoatRay;
+import com.mercuriusxeno.goo.throwing.ConeShape;
+import com.mercuriusxeno.goo.throwing.ConvergingCone;
 import com.mercuriusxeno.goo.throwing.DripArc;
+import com.mercuriusxeno.goo.throwing.LookAim;
 import com.mercuriusxeno.goo.throwing.StreamCone;
 import com.mercuriusxeno.goo.throwing.ThrowArc;
+import com.mercuriusxeno.goo.throwing.VortexCone;
 import com.mercuriusxeno.goo.type.GooTypeDefinition;
 import com.mercuriusxeno.goo.type.GooTypes;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
@@ -44,6 +64,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -66,8 +87,9 @@ import java.util.stream.Stream;
  * (decision flatten-disc-cursor-breaks-above-the-plane). A stream whose
  * program needs the channel runs a block pass instead of striking entities:
  * its programs run on the player, aimed at the end of its reach along the
- * look, Bore's reach being its caster's block reach
- * (decisions bore-vortex-with-a-worldspace-shake, bore-reaches-as-far-as-your-block-reach).
+ * look, Bore's reach being its own range, three blocks, whatever its caster's block reach, since
+ * rock_bore.json sets no reaches_block_reach (decision bore-vortex-with-a-worldspace-shake; operator ruling
+ * 2026-11-14, replacing decision bore-reaches-as-far-as-your-block-reach).
  */
 public final class GooStreamHandler {
 
@@ -81,6 +103,15 @@ public final class GooStreamHandler {
     public static final double LAUNCH_SPEED_PER_BLOCK = 0.1;
     /** Below this squared gap the crosshair sits on the hand and the look aims instead. */
     private static final double MIN_AIM_LENGTH_SQUARED = 1e-6;
+    /** The drips a tick of motes off the arc carries: none. */
+    private static final int NO_DRIPS = 0;
+    /**
+     * How far Mist's mist reaches from the eye, in blocks: short, a tuning value.
+     * operator ruling 2026-11-18: Mist is short range
+     */
+    static final double MIST_REACH = 5;
+    /** Spots a mister's mist reaches a tick for each drip the residual throws a tick at that flow. */
+    private static final int MIST_SPOTS_PER_DRIP = 4;
     /** Rays the spray casts each tick to find the floors it lands on. */
     private static final int FLOOR_RAYS_PER_TICK = 12;
     /** Reads which living things a tick's program healed. */
@@ -114,7 +145,7 @@ public final class GooStreamHandler {
      */
     public static void streamTick(ServerPlayer player, GooStreamPayload payload) {
         ResourceKey<GooTypeDefinition> gooType = GooTypes.known(payload.gooTypeId());
-        if (gooType == null || !GooThrowHandler.validateGlove(player)) {
+        if (gooType == null || !GooThrowHandler.validateCaster(player, gooType)) {
             return;
         }
         AbilityDefinition ability = heldAbility(player, payload, gooType);
@@ -123,7 +154,8 @@ public final class GooStreamHandler {
         if (held == 0) {
             return;
         }
-        runHeldTick(player, payload, gooType, ability, held);
+        setDownLevelsCarryUnless(player, ability);
+        runHeldTick(player, payload, ability, held);
         // every-ability-casts-from-the-lifted-palm-blob: each held tick the server runs keeps the blob lifted
         PalmBlobChargePayload.sendLift(player);
         // mycosis-spore-stream-buds-and-poisons
@@ -132,23 +164,93 @@ public final class GooStreamHandler {
     }
 
     /**
-     * Runs a paid tick of a held ability: a channel runs on the player, a
-     * stream converting a prism charges it, and any other stream strikes its cone.
+     * Runs one tick of a sprayer's hold: the residual of its fitted canister's goo sprays through the path the
+     * glove's residuals run, paying from that canister alone. The sprayer checks for no glove and no recipe
+     * knowledge, since a residual is its goo type's resting behavior.
+     * decision spray-item-sprays-residuals-beside-the-glove
+     * decision sprayer-holds-a-canister-sideways-like-a-caulk-gun
+     *
+     * @param player the spraying player
+     * @param origin the sprayer's nozzle end, where the drips leave
+     */
+    public static void sprayerTick(ServerPlayer player, Vec3 origin) {
+        ItemStack sprayer = SprayerItem.heldSprayer(player);
+        SprayerSetting setting = SprayerItem.settingOf(sprayer);
+        // sprayer-wheel-picks-nozzle-flow-and-goo-type: the type picked on the wheel sprays where the canister holds it
+        Optional<AbilityDefinition> residual = SprayerItem.sprayedResidual(
+                CanisterItem.getFluidContent(SprayerItem.fittedCanister(sprayer)), setting.pickedType(),
+                AbilityRegistry.of(player.level())::residualAbilityFor);
+        if (residual.isEmpty()) {
+            return;
+        }
+        AbilityDefinition ability = residual.get();
+        int held = sprayerShare(player, ability);
+        if (Goo.LOGGER.isDebugEnabled()) {
+            Goo.LOGGER.debug(LOG_HELD_TICK, ability.id(), player.getName().getString(), held);
+        }
+        if (held == 0) {
+            return;
+        }
+        setDownLevelsCarryUnless(player, ability);
+        strikeCone(player, origin, ability, held, new HeldSpray(PaysFrom.SPRAYER_CANISTER, setting.flow().rate(),
+                setting.nozzle()));
+        ability.delivery().sound().filter(sound -> sound.playsOn(held))
+                .ifPresent(sound -> playStreamSound(player, sound));
+    }
+
+    /**
+     * Advances a sprayer's hold and pays this tick's share from its canister; a residual draining on placement
+     * takes nothing for the tick, paying as what it lays lands.
+     *
+     * @param player  the spraying player
+     * @param ability the sprayed residual
+     * @return the hold's tick count, or 0 for a second tick in one server tick or a share the canister cannot pay
+     */
+    private static int sprayerShare(ServerPlayer player, AbilityDefinition ability) {
+        MinecraftServer server = player.level().getServer();
+        int held = GooServerState.of(server).streamHolds().advance(player.getUUID(), server.getTickCount());
+        if (held == 0 || ability.delivery().drainsOnPlacement()) {
+            return held;
+        }
+        AbilityPrice cost = ability.cost().forCasterIn(player.level().dimension(), ability.behaviors());
+        int share = StreamHolds.shareAt(cost.exactIn(GooValues.of(player.level())),
+                ability.delivery().ticksPerCharge(), held);
+        return AbilityCharges.charge(player, PaysFrom.SPRAYER_CANISTER, ability.gooType(), GooFraction.of(share))
+                ? held : 0;
+    }
+
+    /**
+     * Sets down the Mortar Level's disc carries once the hold runs an ability
+     * that is no Level: a hold continues across a change of ability, so this
+     * tick is Level let go, as a lapse is.
+     * carried-mortar-stops-being-a-block-on-the-level-plane
+     *
+     * @param player  the holding player
+     * @param ability the ability this held tick runs
+     */
+    private static void setDownLevelsCarryUnless(ServerPlayer player, AbilityDefinition ability) {
+        if (ability.behaviors().stream().noneMatch(LevelStep.class::isInstance)) {
+            GooServerState.of(player.level().getServer()).streamHolds().marks(player.getUUID()).mortarCarry()
+                    .release();
+        }
+    }
+
+    /**
+     * Runs a paid tick of a held ability: a channel runs on the player, and
+     * a stream strikes its cone.
      *
      * @param player  the holding player
      * @param payload the held tick
-     * @param gooType the ability's goo type
      * @param ability the held ability
      * @param held    the hold's tick count, 1 on its first tick
      */
-    private static void runHeldTick(ServerPlayer player, GooStreamPayload payload,
-                                    ResourceKey<GooTypeDefinition> gooType, AbilityDefinition ability, int held) {
+    private static void runHeldTick(ServerPlayer player, GooStreamPayload payload, AbilityDefinition ability,
+                                    int held) {
         if (HeldRoute.channelsOnSelf(ability.delivery(), ability.badge())) {
             channelOnPlayer(player, new ChannelAim(payload.aimPoint(), payload.plane(), 0, held, true,
                     payload.targetEntityId()), ability);
-            StreamPrismCharge.chargeByRay(player, payload.aimPoint(), gooType, ability);
-        } else if (!StreamPrismCharge.charges(player, payload.origin(), gooType, ability)) {
-            strikeCone(player, payload.origin(), ability, held);
+        } else {
+            strikeCone(player, payload.origin(), ability, held, HeldSpray.GLOVE);
         }
     }
 
@@ -165,20 +267,64 @@ public final class GooStreamHandler {
     }
 
     /**
-     * Plays one beat of the held ability's sound at the player, its pitch strayed a little.
+     * Where a stream's cone opens and the way it runs.
+     *
+     * @param apex the cone's apex
+     * @param axis the cone's unit axis
+     */
+    record StrikeLine(Vec3 apex, Vec3 axis) {
+    }
+
+    /**
+     * The line a stream's cone strikes along: from the origin the client
+     * sent, kept within reach, along the look, or, for a stream drawing the
+     * vortex, along the drawn vortex's axis at what the look intersects, so
+     * the server drains what the vortex is drawn reaching.
+     *
+     * @param ability  the stream ability
+     * @param origin   where the client sent the cast leaving
+     * @param eye      the caster's eye
+     * @param look     the caster's unit look
+     * @param scale    the caster's scale, which widens the hand's reach
+     * @param delivery the stream's delivery as it reaches for the caster this tick
+     * @param clip     what the look can meet
+     * @return the strike line
+     */
+    static StrikeLine strikeLineOf(AbilityDefinition ability, Vec3 origin, Vec3 eye, Vec3 look, double scale,
+                                   Delivery delivery, LookAim.LookClip clip) {
+        Vec3 apex = ThrowArc.clampToReach(eye, origin, ThrowArc.HAND_REACH * scale);
+        if (!MiasmaVortexStep.drawnIn(ability.behaviors())) {
+            return new StrikeLine(apex, look);
+        }
+        // ability-goes-where-the-look-intersects
+        return new StrikeLine(apex, VortexCone.aimed(apex, eye, look, delivery.range(), delivery.coneDegrees(), clip)
+                .axis());
+    }
+
+    /**
+     * Plays one beat of the held ability's sound at the player, its pitch
+     * strayed a little: everyone near hears it at the holder's eye, and the
+     * holder hears it at the listener, or, for a looped sound, hears their
+     * own fading loop instead.
      *
      * @param player the streaming player
      * @param sound  the stream's sound
      */
     private static void playStreamSound(ServerPlayer player, StreamSound sound) {
-        float pitch = sound.pitchFor(player.getRandom().nextFloat());
-        // decay-gnats-degrade-each-block-once: a looped sound's holder hears its own fading loop instead
-        SoundPlays.playExcept(player.level(), sound.loop() ? player : null, player.getEyePosition(),
-                new SoundCue(sound.sound(), SoundKind.PLAYERS, sound.volume(), pitch));
+        SoundCue cue = new SoundCue(sound.sound(), SoundKind.PLAYERS, sound.volume(),
+                sound.pitchFor(player.getRandom().nextFloat()));
+        if (sound.loop()) {
+            // decay-gnats-degrade-each-block-once
+            SoundPlays.playExcept(player.level(), player, player.getEyePosition(), cue);
+        } else {
+            // diagnose-and-correct-the-spray-squelch-playing-in-one-ear
+            SoundPlays.playAtListener(player.level(), player, player.getEyePosition(), cue);
+        }
     }
 
     /**
-     * The ability the payload names, where the player may use it and it runs while held.
+     * The ability the payload names, where the player may use it, it stands available to them and it runs while
+     * held: End grayed out in the End runs nothing and drains nothing.
      *
      * @param player  the holding player
      * @param payload the held tick
@@ -188,7 +334,11 @@ public final class GooStreamHandler {
     private static @Nullable AbilityDefinition heldAbility(ServerPlayer player, GooStreamPayload payload,
                                                             ResourceKey<GooTypeDefinition> gooType) {
         AbilityDefinition ability = GooThrowHandler.usableAbility(player, payload.abilityId(), gooType);
-        return ability != null && HeldRoute.runsWhileHeld(ability.delivery(), ability.badge()) ? ability : null;
+        // decision end-is-grayed-out-in-the-end-unless-you-came-by-the-ability
+        boolean grayedOut = ability != null && EndAvailability.graysOut(ability.behaviors(),
+                player.level().dimension(), EndWayBack.heldBy(player).stands());
+        return ability != null && !grayedOut && HeldRoute.runsWhileHeld(ability.delivery(), ability.badge())
+                ? ability : null;
     }
 
     /**
@@ -213,20 +363,30 @@ public final class GooStreamHandler {
      * @param gooType the ability's goo type
      * @param ability the stream ability
      * @return the hold's tick count, or 0 when the tick runs nothing: a second stream tick in one
-     *         server tick, or a share the player cannot pay, which stops the stream
+     *         server tick, a share the player cannot pay, which stops the stream, or a Tartarus hold
+     *         its first tick refused, which drains and consumes nothing
      */
     private static int drainShare(ServerPlayer player, ResourceKey<GooTypeDefinition> gooType,
                                       AbilityDefinition ability) {
         MinecraftServer server = player.level().getServer();
         int held = GooServerState.of(server).streamHolds().advance(player.getUUID(), server.getTickCount());
-        if (held == 0 || !paysReagents(player, ability, held)) {
+        if (held == 0) {
+            return 0;
+        }
+        // decision tartarus-sets-you-on-the-nearest-safe-floor-at-the-scaled-spot-or-refuses
+        Optional<TartarusCast> tartarus = TartarusStep.in(ability.behaviors())
+                .map(step -> TartarusHolds.castFor(player, step.reach(), held));
+        if (tartarus.filter(TartarusCast::refused).isPresent() || !paysReagents(player, ability, held)) {
             return 0;
         }
         if (ability.delivery().drainsOnPlacement()) {
             return held;
         }
-        int share = StreamHolds.shareAt(ability.cost().exactIn(GooValues.of(player.level())),
+        // decision end-gate-in-the-end-is-free-and-returns-you-where-you-portalled-in
+        AbilityPrice cost = ability.cost().forCasterIn(player.level().dimension(), ability.behaviors());
+        int tickShare = StreamHolds.shareAt(cost.exactIn(GooValues.of(player.level())),
                 ability.delivery().ticksPerCharge(), held);
+        int share = tartarus.map(cast -> cast.charged(tickShare)).orElse(tickShare);
         if (!GooSourceScanner.hasEnough(player, gooType, share)) {
             return 0;
         }
@@ -266,17 +426,21 @@ public final class GooStreamHandler {
      * @param origin  the glove hand the client sent
      * @param ability the stream ability
      * @param held    the hold's tick count, 1 on its first tick
+     * @param spray   where what the tick lays pays from and how much it throws
      */
-    private static void strikeCone(ServerPlayer player, Vec3 origin, AbilityDefinition ability, int held) {
+    private static void strikeCone(ServerPlayer player, Vec3 origin, AbilityDefinition ability, int held,
+                                   HeldSpray spray) {
         ServerLevel level = player.level();
-        // bore-reaches-as-far-as-your-block-reach
+        // a stream setting reaches_block_reach reaches its caster's block reach; Bore sets none, so keeps its range
         Delivery delivery = ability.delivery().reachingTo(player.blockInteractionRange());
-        Vec3 apex = coneApex(player, origin);
-        Vec3 axis = player.getLookAngle();
-        CastOn cast = new CastOn(level, player, ability.id());
+        StrikeLine line = strikeLineOf(ability, origin, player.getEyePosition(), player.getLookAngle(),
+                player.getScale(), delivery, LookAim.blocksAndLivingSeenBy(player));
+        Vec3 apex = line.apex();
+        Vec3 axis = line.axis();
+        CastOn cast = new CastOn(level, player, ability.id(), spray);
         List<Step> entitySteps = channelSteps(ability.behaviors(), false);
         TickHeals heals = new TickHeals(new ArrayList<>(), new ArrayList<>());
-        PlacementPrice price = placementPrice(player, ability);
+        PlacementPrice price = placementPrice(player, ability, spray.paysFrom());
         if (delivery.range() > 0 || delivery.throwsDrips()) {
             // reserve-hearts-sit-behind-the-bar: a stream reaching nothing runs only on its caster
             List<LivingEntity> struck = sprayAndStrike(cast, apex, axis, ability, delivery, held);
@@ -341,9 +505,7 @@ public final class GooStreamHandler {
         if (delivery.throwsDrips()) {
             // goop-wobbles-a-mob-its-drip-strikes: a stream throwing drips strikes the living its drips strike, not
             // the living in its cone
-            runBlockPass(cast, apex, axis, delivery, ability, held, true);
-            boolean strikesLiving = throwDrips(player, apex, axis, ability, held);
-            sprayParticles(player, apex, axis, delivery, 0, strikesLiving);
+            sprayResidual(cast, apex, axis, ability, delivery, held);
             return List.of();
         }
         // decay-gnats-degrade-each-block-once: what the stream strikes follows the look; only its motes
@@ -355,46 +517,197 @@ public final class GooStreamHandler {
             SwarmStrike.send(player, apex, aim, delivery, struck, crosshair);
             return SwarmStrike.reached(player, apex, struck, held);
         }
-        sprayParticles(player, apex, aim, delivery,
-                crosshairSpeed(delivery.range(), apex.distanceTo(crosshair.getLocation())));
+        sprayParticles(player, apex, aim, delivery, new SprayedCone(gloveShapeOf(delivery),
+                crosshairReach(delivery.range(), apex.distanceTo(crosshair.getLocation()))));
         return struck;
     }
 
     /**
-     * Throws a stream's drips into flight from the cone's apex, as many as
-     * the delivery throws a tick, each along its share of the cone's fan at
-     * the delivery's throw speed alone; each lands what the program's
-     * landing step lays where its arc strikes, during the hold or after it,
-     * and a drip of a program striking the living ends on the first living
-     * thing it meets.
+     * Throws a stream's drips into flight from the blob, as many as the
+     * delivery throws a tick, each onto its share's spot of the cone at the
+     * exit speed alone; each lands what the program's landing step lays where
+     * its arc strikes, during the hold or after it, and a drip of a program
+     * striking the living ends on the first living thing it meets.
      * goop-and-slick-coat-lands-where-each-drip-arc-strikes
      * goop-drains-per-cubic-meter-of-slime-placed: the spray's pace is how many drips land a tick, each a layer
      * goop-wobbles-a-mob-its-drip-strikes
      * goop-and-slick-drips-add-none-of-the-players-movement
      *
-     * @param player  the spraying player
-     * @param apex    the cone's apex
-     * @param axis    the cone's axis
+     * @param cast    the tick's cast, naming who sprays and where they pay from
+     * @param apex    where the drips leave, the lifted blob
+     * @param cone    the cone the drips land in
      * @param ability the stream ability
-     * @param held    the hold's tick count, which picks the tick's shares of the fan
+     * @param held    the hold's tick count, which picks the tick's places in the cone
      * @return true where the drips strike the living they meet
      */
-    private static boolean throwDrips(ServerPlayer player, Vec3 apex, Vec3 axis, AbilityDefinition ability,
+    private static boolean throwDrips(CastOn cast, Vec3 apex, ConvergingCone cone, AbilityDefinition ability,
                                       int held) {
+        ServerPlayer player = cast.player();
         Optional<DripLanding> landing = DripLanding.in(channelSteps(ability.behaviors(), true));
         boolean strikesLiving = !channelSteps(ability.behaviors(), false).isEmpty();
         if (landing.isEmpty() && !strikesLiving) {
             return false;
         }
         DripFlights.Thrower thrower = new DripFlights.Thrower(player.level().dimension(), player.getUUID(),
-                player.getId(), ability, landing, strikesLiving);
+                player.getId(), ability, landing, strikesLiving, cast.spray().paysFrom());
         Delivery delivery = ability.delivery();
         DripFlights flights = GooServerState.of(player.level().getServer()).dripFlights();
-        for (CoatRay.ConeShare share : CoatRay.scatteredShares(held, dripsThisTick(player, delivery, landing, held))) {
-            flights.launch(new DripFlights.Flight(thrower, apex, DripArc.launch(axis, delivery.coneDegrees(), share,
-                    exitSpeedOf(player, delivery))));
-        }
+        // spray-item-takes-different-nozzles-doing-different-things: the sprayer's nozzle shapes the cone
+        flightsOf(thrower, new DripThrow(apex, cone, exitSpeedOf(cast, delivery),
+                DripArc.gravityIn(player.level().dimension())), cast.spray().shapeOf(delivery),
+                CoatRay.scatteredShares(held, dripsThisTick(player, delivery, landing, held, cast.spray().dripRate())))
+                .forEach(flights::launch);
         return strikesLiving;
+    }
+
+    /**
+     * Sprays a stream throwing drips: a mister's mist lays and shows over the cone, and any other spray runs its
+     * block pass, throws its drips and shows them.
+     *
+     * @param cast    the tick's cast
+     * @param apex    where the drips leave, the lifted blob
+     * @param axis    the look
+     * @param ability  the stream ability
+     * @param delivery the stream's delivery as it reaches for the caster this tick
+     * @param held     the hold's tick count
+     */
+    private static void sprayResidual(CastOn cast, Vec3 apex, Vec3 axis, AbilityDefinition ability, Delivery delivery,
+                                      int held) {
+        ServerPlayer player = cast.player();
+        // residual-spray-cone-centers-on-the-look-from-the-blob: the drips, the block pass and the drawn drips
+        // all leave the blob onto one cone centered on the look, whatever block the crosshair meets
+        // nectar-is-sprayed-goo-with-a-guided-throw-near-a-mob: an aim near a mob centers the cone on it
+        double exitSpeed = exitSpeedOf(cast, delivery);
+        DripArc.Flight flight = dripFlightIn(player.level(), ability);
+        ConvergingCone cone = NectarThrows.guidedCone(player, channelSteps(ability.behaviors(), true))
+                .orElseGet(() -> ConvergingCone.along(player.getEyePosition(), axis, exitSpeed, flight));
+        if (cast.spray().mists()) {
+            // mister-draws-mist-and-lays-one-layer-on-bare-spots: the mist lays and shows, no drip flies
+            layMist(cast, cone, ability, held);
+            sprayDrips(cast, apex, cone, ability, false, held);
+            return;
+        }
+        runBlockPass(cast, dripsEnd(apex, cone, delivery, exitSpeed, flight), delivery, ability, held, true);
+        sprayDrips(cast, apex, cone, ability, throwDrips(cast, apex, cone, ability, held), held);
+    }
+
+    /**
+     * Lays a mister's tick: the cone's rays reach out from the eye as far as the mist reaches, and each cell a ray
+     * meets that holds no layer takes one through the residual's own landing, paid for as it lands, so a covered
+     * spot takes nothing and costs nothing, and adhesion, cohesion and the residual's own cell stay its own. The
+     * flow scales how many spots a tick the mist reaches.
+     * mister-draws-mist-and-lays-one-layer-on-bare-spots
+     * mister-nozzle-applies-one-layer-at-most
+     *
+     * @param cast    the tick's cast
+     * @param cone    the cone the mist covers, from the eye along the look
+     * @param ability the sprayed residual
+     * @param held    the hold's tick count, which picks the tick's spots in the cone
+     */
+    private static void layMist(CastOn cast, ConvergingCone cone, AbilityDefinition ability, int held) {
+        Optional<DripLanding> landing = DripLanding.in(channelSteps(ability.behaviors(), true));
+        if (landing.isEmpty()) {
+            return;
+        }
+        ServerPlayer player = cast.player();
+        ServerLevel level = cast.level();
+        Delivery delivery = ability.delivery();
+        ConeShape shape = cast.spray().shapeOf(delivery);
+        ChannelHost host = PlayerHost.paying(level, player, placementPrice(player, ability, cast.spray().paysFrom()));
+        CoatRay.BlockClip clip = CoatRay.clippingFor(level, landing.get().fluidFooting());
+        int spots = MIST_SPOTS_PER_DRIP * dripsThisTick(player, delivery, landing, held, cast.spray().dripRate());
+        for (CoatRay.ConeShare share : CoatRay.scatteredShares(held, spots)) {
+            Vec3 ray = StreamCone.launchDirection(cone.axis(), shape, share.tilt(), share.turn());
+            clip.firstHit(cone.eye(), cone.eye().add(ray.scale(MIST_REACH)))
+                    .flatMap(strike -> landing.get().cellFed(host, strike))
+                    .filter(fed -> VolumeCellBlock.layersOf(level.getBlockState(fed.cell())) == 0)
+                    .ifPresent(fed -> landing.get().feed(host, fed));
+        }
+    }
+
+    /**
+     * Where a tick's drips leave and what they are thrown onto.
+     *
+     * @param apex      where the drips leave, the lifted blob
+     * @param cone      the cone they land in
+     * @param exitSpeed their exit speed, blocks per tick
+     * @param gravity   the pull on them each tick
+     */
+    public record DripThrow(Vec3 apex, ConvergingCone cone, double exitSpeed, double gravity) {
+    }
+
+    /**
+     * A tick's drip flights: each leaves the blob at its share's launch.
+     * residual-spray-cone-centers-on-the-look-from-the-blob: every drip leaves the blob
+     *
+     * @param thrower  who threw them
+     * @param thrown   where they leave and what they are thrown onto
+     * @param delivery the stream delivery
+     * @param shares   the tick's places in the cone, one a drip
+     * @return the flights, one a share
+     */
+    static List<DripFlights.Flight> flightsOf(DripFlights.Thrower thrower, DripThrow thrown, Delivery delivery,
+                                              List<CoatRay.ConeShare> shares) {
+        return flightsOf(thrower, thrown, ConeShape.round(delivery.coneDegrees()), shares);
+    }
+
+    /**
+     * A tick's drip flights in a cone of a shape.
+     * spray-item-takes-different-nozzles-doing-different-things
+     *
+     * @param thrower who threw them
+     * @param thrown  where they leave and what they are thrown onto
+     * @param shape   the cone's widths across and up and down
+     * @param shares  the tick's places in the cone, one a drip
+     * @return the flights, one a share
+     */
+    static List<DripFlights.Flight> flightsOf(DripFlights.Thrower thrower, DripThrow thrown, ConeShape shape,
+                                              List<CoatRay.ConeShare> shares) {
+        return shares.stream().map(share -> new DripFlights.Flight(thrower, thrown.apex(),
+                dripLaunch(thrown, shape, share))).toList();
+    }
+
+    /**
+     * One server drip's launch velocity for its share of the cone, the
+     * launch its drawn drip takes from the same blob onto the same cone.
+     * residual-spray-cone-centers-on-the-look-from-the-blob
+     *
+     * @param thrown   where the drip leaves and what it is thrown onto
+     * @param delivery the stream delivery
+     * @param share    the drip's place in the cone
+     * @return the launch velocity, blocks per tick
+     */
+    public static Vec3 dripLaunch(DripThrow thrown, Delivery delivery, CoatRay.ConeShare share) {
+        return dripLaunch(thrown, ConeShape.round(delivery.coneDegrees()), share);
+    }
+
+    /**
+     * One server drip's launch for its share of a cone of a shape, the launch its drawn drip takes.
+     * spray-item-takes-different-nozzles-doing-different-things
+     *
+     * @param thrown where the drip leaves and what it is thrown onto
+     * @param shape  the cone's widths across and up and down
+     * @param share  the drip's place in the cone
+     * @return the launch velocity, blocks per tick
+     */
+    public static Vec3 dripLaunch(DripThrow thrown, ConeShape shape, CoatRay.ConeShare share) {
+        return thrown.cone().launchFrom(thrown.apex(), shape, share, thrown.exitSpeed(), thrown.gravity());
+    }
+
+    /**
+     * What a stream's drips fly against in a level: its blocks, stopping at
+     * the fluid sources the drips' landing names, under the level's gravity.
+     * rime-drips-stop-at-a-water-or-lava-surface
+     *
+     * @param level   the level the drips fly in
+     * @param ability the stream ability
+     * @return the flight, meeting no living thing
+     */
+    private static DripArc.Flight dripFlightIn(ServerLevel level, AbilityDefinition ability) {
+        FluidFooting footing = DripLanding.in(channelSteps(ability.behaviors(), true))
+                .map(DripLanding::fluidFooting).orElse(FluidFooting.NONE);
+        return new DripArc.Flight(CoatRay.clippingFor(level, footing), DripArc.NO_LIVING,
+                DripFlights.airspaceOf(level), DripArc.gravityIn(level.dimension()));
     }
 
     /**
@@ -407,32 +720,44 @@ public final class GooStreamHandler {
      * @param level   the level the drip struck in
      * @param caster  the player who threw the drip
      * @param living  the living thing struck
-     * @param ability the stream ability
+     * @param ability  the stream ability
+     * @param paysFrom where the drip's thrower pays from
      */
-    static void strikeLiving(ServerLevel level, ServerPlayer caster, LivingEntity living, AbilityDefinition ability) {
-        runSteps(EntityHost.paying(level, living, caster, placementPrice(caster, ability)), HostKind.ENTITY,
-                channelSteps(ability.behaviors(), false), new CastOn(level, caster, ability.id()));
+    static void strikeLiving(ServerLevel level, ServerPlayer caster, LivingEntity living, AbilityDefinition ability,
+                             PaysFrom paysFrom) {
+        runSteps(EntityHost.paying(level, living, caster, placementPrice(caster, ability, paysFrom)),
+                HostKind.ENTITY, channelSteps(ability.behaviors(), false), new CastOn(level, caster, ability.id()));
     }
 
     /**
-     * Where a stream's block pass reaches along the look: the end of its
-     * range, or, for a stream throwing drips, where its axis drip's arc ends.
-     * goop-and-slick-coat-lands-where-each-drip-arc-strikes
+     * Where a stream's block pass reaches along the look: the end of its range.
      *
-     * @param player the streaming player
-     * @param apex   the cone's apex
-     * @param axis   the look
+     * @param player   the streaming player
+     * @param axis     the look
      * @param delivery the stream's delivery
      * @return the point the block pass aims at
      */
-    static Vec3 reachEnd(ServerPlayer player, Vec3 apex, Vec3 axis, Delivery delivery) {
-        if (!delivery.throwsDrips()) {
-            return player.getEyePosition().add(axis.scale(delivery.range()));
-        }
-        ServerLevel level = player.level();
-        return DripArc.flyToItsEnd(apex, DripArc.launch(axis, delivery.coneDegrees(), CoatRay.coneFan().getFirst(),
-                exitSpeedOf(player, delivery)), CoatRay.clipping(level), DripFlights.airspaceOf(level))
-                .position();
+    private static Vec3 rangeEnd(ServerPlayer player, Vec3 axis, Delivery delivery) {
+        return player.getEyePosition().add(axis.scale(delivery.range()));
+    }
+
+    /**
+     * Where a stream throwing drips aims its block pass: where the arc of
+     * the drip thrown from the blob onto the cone's axis ends.
+     * goop-and-slick-coat-lands-where-each-drip-arc-strikes
+     * residual-spray-cone-centers-on-the-look-from-the-blob
+     *
+     * @param apex      where the drips leave, the lifted blob
+     * @param cone      the cone the drips land in
+     * @param delivery  the stream's delivery
+     * @param exitSpeed the drips' exit speed, blocks per tick
+     * @param flight    what a drip's flight runs against
+     * @return the point the block pass aims at
+     */
+    private static Vec3 dripsEnd(Vec3 apex, ConvergingCone cone, Delivery delivery, double exitSpeed,
+                                 DripArc.Flight flight) {
+        return DripArc.flyToItsEnd(apex, cone.launchFrom(apex, delivery.coneDegrees(), CoatRay.coneFan().getFirst(),
+                exitSpeed, flight.gravity()), flight).position();
     }
 
 
@@ -469,8 +794,20 @@ public final class GooStreamHandler {
      * @param level     the server level
      * @param player    the holding player
      * @param abilityId the ability's id, for a refusal's log
+     * @param spray     where what the tick lays pays from and how much it throws
      */
-    private record CastOn(ServerLevel level, ServerPlayer player, Identifier abilityId) {
+    private record CastOn(ServerLevel level, ServerPlayer player, Identifier abilityId, HeldSpray spray) {
+
+        /**
+         * A glove's cast, paying from the goo the inventory carries.
+         *
+         * @param level     the server level
+         * @param player    the holding player
+         * @param abilityId the ability's id
+         */
+        CastOn(ServerLevel level, ServerPlayer player, Identifier abilityId) {
+            this(level, player, abilityId, HeldSpray.GLOVE);
+        }
     }
 
     /**
@@ -520,7 +857,7 @@ public final class GooStreamHandler {
         }
         ServerLevel level = player.level();
         SprayPrograms.runOnFloors(level, FloorReach.struckInCone(level, player, apex, axis, delivery.range(),
-                delivery.coneDegrees(), FLOOR_RAYS_PER_TICK, level.getRandom()), apex, ability);
+                gloveShapeOf(delivery), FLOOR_RAYS_PER_TICK, level.getRandom()), apex, ability);
     }
 
     /**
@@ -530,24 +867,22 @@ public final class GooStreamHandler {
      * (decisions bore-vortex-with-a-worldspace-shake, petrify-stone-encasement-and-calcify-map).
      *
      * @param cast     the tick's cast
-     * @param apex     the cone's apex
-     * @param axis     the look
+     * @param reachEnd the point the pass aims at
      * @param delivery the stream's delivery this tick
      * @param ability  the stream ability
      * @param held     the hold's tick count, which a wave front grows by
      * @param reaching whether the pass reaches new blocks, false while a mob-first stream bites
      */
-    private static void runBlockPass(CastOn cast, Vec3 apex, Vec3 axis, Delivery delivery, AbilityDefinition ability,
+    private static void runBlockPass(CastOn cast, Vec3 reachEnd, Delivery delivery, AbilityDefinition ability,
                                      int held, boolean reaching) {
         List<Step> blockSteps = channelSteps(ability.behaviors(), true);
         if (blockSteps.isEmpty()) {
             return;
         }
         ServerPlayer player = cast.player();
-        ChannelAim aim = new ChannelAim(reachEnd(player, apex, axis, delivery), null, delivery.coneDegrees(), held,
-                reaching);
-        runSteps(PlayerHost.channeling(player.level(), player, aim, placementPrice(player, ability)), HostKind.PLAYER,
-                blockSteps, cast);
+        ChannelAim aim = new ChannelAim(reachEnd, null, gloveShapeOf(delivery), held, reaching);
+        runSteps(PlayerHost.channeling(player.level(), player, aim, placementPrice(player, ability, cast.spray().paysFrom())),
+                HostKind.PLAYER, blockSteps, cast);
     }
 
     /**
@@ -557,12 +892,14 @@ public final class GooStreamHandler {
      * goop-drains-per-cubic-meter-of-slime-placed
      * decay-pays-per-block-degraded-and-bite
      *
-     * @param player  the streaming player
-     * @param ability the stream ability
+     * @param player   the streaming player
+     * @param ability  the stream ability
+     * @param paysFrom where the price is paid from
      * @return the placement price
      */
-    static PlacementPrice placementPrice(ServerPlayer player, AbilityDefinition ability) {
-        return ability.delivery().drainsOnPlacement() ? new StreamPrice(player, ability) : PlacementPrice.FREE;
+    static PlacementPrice placementPrice(ServerPlayer player, AbilityDefinition ability, PaysFrom paysFrom) {
+        return ability.delivery().drainsOnPlacement() ? new StreamPrice(player, ability, paysFrom)
+                : PlacementPrice.FREE;
     }
 
     /**
@@ -604,38 +941,50 @@ public final class GooStreamHandler {
      * rewind-fills-while-held: the glove's cone runs parallel to the look a hand's width aside, so a
      * narrow cone alone misses the mob under the crosshair
      *
-     * @param level    the server level
-     * @param player   the streaming player
-     * @param apex     the cone's apex at the glove
-     * @param axis     the cone's axis
-     * @param delivery the stream delivery
+     * @param level  the server level
+     * @param player the streaming player
+     * @param apex   the cone's apex at the glove
+     * @param axis   the cone's axis
+     * @param shape  the cone's widths across and up and down
+     * @param reach  how far the stream reaches the living
      * @return the entities the stream reaches
      */
     static List<LivingEntity> livingInCone(ServerLevel level, ServerPlayer player, Vec3 apex, Vec3 axis,
-                                           Delivery delivery) {
+                                           ConeShape shape, double reach) {
         Vec3 eye = player.getEyePosition();
-        double living = delivery.livingReach();
-        AABB reach = new AABB(apex, apex).inflate(living).minmax(new AABB(eye, eye).inflate(living));
-        return level.getEntitiesOfClass(LivingEntity.class, reach, entity -> entity != player && entity.isAlive()
-                && (inCone(apex, axis, delivery, entity) || inCone(eye, axis, delivery, entity)));
+        AABB around = new AABB(apex, apex).inflate(reach).minmax(new AABB(eye, eye).inflate(reach));
+        return level.getEntitiesOfClass(LivingEntity.class, around, entity -> entity != player && entity.isAlive()
+                && (inCone(apex, axis, shape, reach, entity) || inCone(eye, axis, shape, reach, entity)));
     }
 
     /**
      * Whether a living entity stands inside the stream's cone cast from an
      * apex, out to how far the stream reaches the living, or crosses the
      * cone's axis within that reach.
+     * decision cone-style-abilities-are-reviewed-for-consistency: the cone is the shape handed, by the shared test
      *
-     * @param apex     the cone's apex
-     * @param axis     the cone's axis
-     * @param delivery the stream delivery
-     * @param living   the candidate
+     * @param apex   the cone's apex
+     * @param axis   the cone's axis
+     * @param shape  the cone's widths across and up and down
+     * @param reach  how far the stream reaches the living
+     * @param living the candidate
      * @return true when the stream reaches the entity from the apex
      */
-    static boolean inCone(Vec3 apex, Vec3 axis, Delivery delivery, LivingEntity living) {
-        // decay-gnats-degrade-each-block-once: a stream may seek the living past the blocks it works
-        double reach = delivery.livingReach();
-        return StreamCone.contains(apex, axis, reach, delivery.coneDegrees(), living.getBoundingBox().getCenter())
+    static boolean inCone(Vec3 apex, Vec3 axis, ConeShape shape, double reach, LivingEntity living) {
+        return StreamCone.containsTheMiddleOf(apex, axis, reach, shape, living.getBoundingBox())
                 || living.getBoundingBox().clip(apex, apex.add(axis.normalize().scale(reach))).isPresent();
+    }
+
+    /**
+     * The cone the glove's stream strikes through: the round cone of its delivery's angle, so each coned stream
+     * strikes from the glove what it struck before, a nozzle's shape coming in its place.
+     * decision cone-style-abilities-are-reviewed-for-consistency
+     *
+     * @param delivery the stream's delivery
+     * @return the cone's shape
+     */
+    static ConeShape gloveShapeOf(Delivery delivery) {
+        return ConeShape.round(delivery.coneDegrees());
     }
 
     /**
@@ -655,12 +1004,15 @@ public final class GooStreamHandler {
      */
     private static List<LivingEntity> runPasses(CastOn cast, Vec3 apex, Vec3 axis, AbilityDefinition ability,
                                                 Delivery delivery, int held) {
-        List<LivingEntity> inCone = livingInCone(cast.level(), cast.player(), apex, axis, delivery);
+        // decay-gnats-degrade-each-block-once: a stream may seek the living past the blocks it works
+        List<LivingEntity> inCone = livingInCone(cast.level(), cast.player(), apex, axis, gloveShapeOf(delivery),
+                delivery.livingReach());
         // decay-gnats-degrade-each-block-once: a mob in the cone takes the swarm, else the blocks do;
         // the operator's ruling: blocks already painted keep stepping while the swarm bites
         boolean mobFirst = ability.hasTag(AbilityTags.MOB_FIRST);
         List<LivingEntity> struck = mobFirst ? mostAlignedMob(inCone, cast.player().getEyePosition(), axis) : inCone;
-        runBlockPass(cast, apex, axis, delivery, ability, held, !mobFirst || struck.isEmpty());
+        runBlockPass(cast, rangeEnd(cast.player(), axis, delivery), delivery, ability, held,
+                !mobFirst || struck.isEmpty());
         return struck;
     }
 
@@ -697,30 +1049,120 @@ public final class GooStreamHandler {
      * @param player   the spraying player
      * @param apex     the cone's apex
      * @param axis     the cone's axis
-     * @param delivery the stream delivery
-     * @param speed    each mote's launch speed along its heading, blocks per tick
+     * @param delivery the stream delivery, whose particle the motes are
+     * @param cone     the cone the motes fly through and how far off they rest
      */
-    static void sprayParticles(ServerPlayer player, Vec3 apex, Vec3 axis, Delivery delivery, double speed) {
-        sprayParticles(player, apex, axis, delivery, speed, false);
+    static void sprayParticles(ServerPlayer player, Vec3 apex, Vec3 axis, Delivery delivery, SprayedCone cone) {
+        delivery.particle().ifPresent(particle -> EntityVisuals.sendToWatchers(player, motesOf(player.getId(), apex,
+                axis, particle, cone, exitSpeedOf(player, delivery))));
     }
 
     /**
-     * Tells the caster's watchers to launch this tick's motes, naming whether
-     * a drawn drip ends on a living thing it meets.
-     * goop-wobbles-a-mob-its-drip-strikes
+     * The cone a stream's motes fly through, its shape and reach together, so a mote launches inside the shape and
+     * rests at the reach.
+     * decision cone-style-abilities-are-reviewed-for-consistency
      *
-     * @param player        the spraying player
-     * @param apex          the cone's apex
-     * @param axis          the cone's axis
-     * @param delivery      the stream delivery
-     * @param speed         each mote's launch speed along its heading, blocks per tick
-     * @param strikesLiving whether the stream's drips end on the living they meet
+     * @param shape the cone's widths across and up and down
+     * @param reach how far off the motes rest, in blocks
      */
-    private static void sprayParticles(ServerPlayer player, Vec3 apex, Vec3 axis, Delivery delivery, double speed,
-                                       boolean strikesLiving) {
-        delivery.particle().ifPresent(particle -> EntityVisuals.sendToWatchers(player, new StreamMotesPayload(
-                player.getId(), apex, axis, particle, delivery.coneDegrees(), speed,
-                exitSpeedOf(player, delivery), strikesLiving)));
+    public record SprayedCone(ConeShape shape, double reach) {
+    }
+
+    /**
+     * Tells the caster's watchers to draw this tick's drips, the very drips
+     * the server threw this tick, each on its own arc onto the cone, naming
+     * whether a drawn drip ends on a living thing it meets.
+     * goop-wobbles-a-mob-its-drip-strikes
+     * residual-spray-cone-centers-on-the-look-from-the-blob
+     * operator UAT 2026-11-17: every drawn drip lands; a drip you see splat lays its layer where it splats
+     *
+     * @param cast          the tick's cast, naming who sprays and how much a tick
+     * @param apex          where the drips leave, the lifted blob
+     * @param cone          the cone the drips land in
+     * @param ability       the stream ability
+     * @param strikesLiving whether the stream's drips end on the living they meet
+     * @param held          the hold's tick count, which seeds the tick's drips' places in the cone
+     */
+    private static void sprayDrips(CastOn cast, Vec3 apex, ConvergingCone cone, AbilityDefinition ability,
+                                   boolean strikesLiving, int held) {
+        ServerPlayer player = cast.player();
+        Delivery delivery = ability.delivery();
+        int drips = dripsThisTick(player, delivery, DripLanding.in(channelSteps(ability.behaviors(), true)), held,
+                cast.spray().dripRate());
+        delivery.particle().ifPresent(particle -> EntityVisuals.sendToWatchers(player, sprayPayloadOf(player.getId(),
+                apex, cone, particle, new DrawnDrips(exitSpeedOf(cast, delivery), strikesLiving, held,
+                        drips, cast.spray().shapeOf(delivery)), cast.spray().mists(), ability.gooType())));
+    }
+
+    /**
+     * What a tick's spray shows the watchers: a mister's mist over the cone in the goo's colours, or the drips any
+     * other spray threw, each on its own arc.
+     * mister-draws-mist-and-lays-one-layer-on-bare-spots
+     *
+     * @param casterId the caster's entity id
+     * @param apex     where the drips leave, the lifted blob
+     * @param cone     the cone the spray lands in
+     * @param particle the goo's spray particle
+     * @param drawn    how the tick's drawn drips fly, in the cone's shape
+     * @param mists    whether the spray mists
+     * @param gooType  the sprayed goo type
+     * @return the payload
+     */
+    static CustomPacketPayload sprayPayloadOf(int casterId, Vec3 apex, ConvergingCone cone, Identifier particle,
+                                              DrawnDrips drawn, boolean mists,
+                                              ResourceKey<GooTypeDefinition> gooType) {
+        return mists ? new SprayMistPayload(casterId, apex, cone.axis(), drawn.shape(), particle, gooType,
+                MIST_REACH) : dripMotesOf(casterId, apex, cone, particle, drawn);
+    }
+
+    /**
+     * How a tick's drawn drips fly.
+     *
+     * @param exitSpeed     a drawn drip's exit speed, blocks per tick
+     * @param strikesLiving whether a drawn drip ends on the living it meets
+     * @param held          the hold's tick count, which seeds the tick's drips' places in the cone
+     * @param drips         the drips the server threw this tick
+     * @param shape         the cone the drips are thrown in, the sprayer's nozzle's shape
+     */
+    record DrawnDrips(double exitSpeed, boolean strikesLiving, int held, int drips, ConeShape shape) {
+    }
+
+    /**
+     * The payload that draws a tick's drips for a stream throwing them: each
+     * drawn drip leaves the blob onto its spot of the cone at the exit
+     * speed, its heading speed unused.
+     * residual-spray-cone-centers-on-the-look-from-the-blob
+     *
+     * @param casterId the caster's entity id
+     * @param apex     where the drips leave, the lifted blob
+     * @param cone     the cone the drips land in
+     * @param particle the drip's particle
+     * @param drawn    how the tick's drawn drips fly, in the cone's shape
+     * @return the payload
+     */
+    static StreamMotesPayload dripMotesOf(int casterId, Vec3 apex, ConvergingCone cone, Identifier particle,
+                                          DrawnDrips drawn) {
+        return new StreamMotesPayload(casterId, apex, cone.axis(), particle, drawn.shape(), 0,
+                drawn.exitSpeed(), drawn.strikesLiving(), drawn.held(), drawn.drips(), cone.eye(), cone.lands());
+    }
+
+    /**
+     * The payload that launches a tick's drawn motes off the arc about an axis.
+     *
+     * decision cone-style-abilities-are-reviewed-for-consistency: the motes fly the cone's shape and rest at its reach
+     *
+     * @param casterId  the caster's entity id
+     * @param apex      the cone's apex
+     * @param axis      the cone's axis
+     * @param particle  the mote's particle
+     * @param cone      the cone the motes fly through and how far off they rest
+     * @param exitSpeed a drawn drip's exit speed, blocks per tick
+     * @return the payload
+     */
+    public static StreamMotesPayload motesOf(int casterId, Vec3 apex, Vec3 axis, Identifier particle,
+                                             SprayedCone cone, double exitSpeed) {
+        return new StreamMotesPayload(casterId, apex, axis, particle, cone.shape(), restingSpeed(cone.reach()),
+                exitSpeed, false, 0, NO_DRIPS, apex, 0);
     }
 
     /**
@@ -734,15 +1176,30 @@ public final class GooStreamHandler {
      * @param delivery the stream delivery
      * @param landing  what the stream's drips lay, empty where they lay nothing
      * @param held     the hold's tick count
+     * @param flowRate the multiple of the delivery's drips the spray throws, one for the glove
      * @return the tick's drips
      */
-    static int dripsThisTick(ServerPlayer player, Delivery delivery, Optional<DripLanding> landing, int held) {
+    static int dripsThisTick(ServerPlayer player, Delivery delivery, Optional<DripLanding> landing, int held,
+                             double flowRate) {
+        // spray-item-sprays-more-or-less-per-tick: the sprayer's flow scales the tick's drips, the glove's is one
         if (landing.filter(DripLanding::throwsFasterBySpeed).isEmpty()) {
-            return delivery.dripsPerTick();
+            return SlickLayPace.dripsThisTick(delivery.dripsPerTick(), flowRate, held);
         }
         double walk = SlickLayPace.unadjustedSpeed(player.getAttributeBaseValue(Attributes.MOVEMENT_SPEED));
         double factor = SlickLayPace.factor(player.getKnownMovement().horizontalDistance(), walk);
-        return SlickLayPace.dripsThisTick(delivery.dripsPerTick(), factor, held);
+        return SlickLayPace.dripsThisTick(delivery.dripsPerTick(), factor * flowRate, held);
+    }
+
+    /**
+     * The speed a tick's drips leave at, the nozzle carrying them farther.
+     * operator ruling 2026-11-18: Thin goes farther and Jet farther still
+     *
+     * @param cast     the tick's cast, naming the caster and the nozzle
+     * @param delivery the stream delivery
+     * @return the exit speed, blocks per tick
+     */
+    private static double exitSpeedOf(CastOn cast, Delivery delivery) {
+        return exitSpeedOf(cast.player(), delivery) * cast.spray().reachScale();
     }
 
     /**
@@ -772,16 +1229,15 @@ public final class GooStreamHandler {
     }
 
     /**
-     * The launch speed of a mote: it rests as far off as the
-     * crosshair lands, or at the stream's range past it
+     * How far off a mote rests: as far off as the crosshair lands, or at the stream's range past it
      * (decision mycosis-spore-stream-buds-and-poisons).
      *
      * @param range             the stream's reach in blocks
      * @param crosshairDistance the distance from the glove to where the crosshair lands
-     * @return the launch speed, blocks per tick
+     * @return the distance the mote rests at, in blocks
      */
-    static double crosshairSpeed(double range, double crosshairDistance) {
-        return restingSpeed(Math.min(range, crosshairDistance));
+    static double crosshairReach(double range, double crosshairDistance) {
+        return Math.min(range, crosshairDistance);
     }
 
     /**
@@ -793,7 +1249,7 @@ public final class GooStreamHandler {
      * @return the launch velocity, blocks per tick
      */
     public static Vec3 moteLaunch(StreamMotesPayload motes, CoatRay.ConeShare share) {
-        return moteLaunch(StreamCone.launchDirection(motes.axis(), motes.coneDegrees(), share.tilt(), share.turn()),
+        return moteLaunch(StreamCone.launchDirection(motes.axis(), motes.coneShape(), share.tilt(), share.turn()),
                 motes.speed());
     }
 

@@ -2,7 +2,9 @@ package com.mercuriusxeno.goo.ability;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mercuriusxeno.goo.type.GooTypeDefinition;
 import com.mercuriusxeno.goo.type.GooTypes;
+import net.minecraft.resources.ResourceKey;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import java.io.IOException;
@@ -16,9 +18,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 /**
- * Hole is the one Void ability named Hole, and Nether ships Decay and Undead alone; reads the
- * shipped ability files and en_us.json through the classpath.
+ * Hole is the one Void ability named Hole, Nether ships Grudge and Tartarus, and Zombie ships Decay, Infest and Undead;
+ * reads the shipped ability files and en_us.json through the classpath.
  * decision anti-moves-from-nether-to-void
+ * decision tartarus-summons-a-gate-to-the-nether-like-end-and-zone
  */
 class VoidAndNetherAbilitiesTest {
 
@@ -47,13 +50,32 @@ class VoidAndNetherAbilitiesTest {
         assertEquals(Map.of(HOLE_KEY, "Hole"), namedHole);
     }
 
+    /**
+     * Tartarus stays on nether, Grudge and Invert join it, and Gloom is
+     * nether's residual.
+     * decision zombie-goo-is-the-undead-and-takes-the-decay-abilities
+     * decision grudge-is-a-charged-crimson-nova-dealing-your-missing-health
+     * decision nether-keeps-its-name-and-takes-inversion-as-its-theme
+     * decision gloom-spawns-regardless-of-light-and-mobs-on-it-ignore-daylight
+     */
     @Test
-    void netherShipsDecayAndUndead() {
-        Set<String> nether = AbilityJson.files().stream().map(AbilityJson::decode)
-                .filter(ability -> ability.gooType() == GooTypes.NETHER)
+    void netherShipsGloomGrudgeTartarusAndInvert() {
+        assertEquals(Set.of("nether_gloom", "nether_grudge", "nether_tartarus", "nether_invert"),
+                shippedPathsOf(GooTypes.NETHER));
+    }
+
+    /**
+     * decision zombie-goo-is-the-undead-and-takes-the-decay-abilities
+     */
+    @Test
+    void zombieShipsDecayInfestAndUndead() {
+        assertEquals(Set.of("zombie_decay", "zombie_infest", "zombie_undead"), shippedPathsOf(GooTypes.ZOMBIE));
+    }
+
+    private static Set<String> shippedPathsOf(ResourceKey<GooTypeDefinition> type) {
+        return AbilityJson.files().stream().map(AbilityJson::decode)
+                .filter(ability -> ability.gooType() == type)
                 .map(ability -> ability.id().getPath())
                 .collect(Collectors.toSet());
-
-        assertEquals(Set.of("nether_decay", "nether_undead"), nether);
     }
 }

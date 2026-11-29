@@ -1,0 +1,20 @@
+{
+  "gooType": "dire",
+  "displayName": "goo.ability.dire.ominous",
+  "badge": "instant",
+  "order": 30,
+  "cost": 2000,
+  "delivery": { "kind": "self" },
+  "behaviors": [
+    {
+      "type": "entities",
+      "radius": 16,
+      "where": ["mob"],
+      "steps": [
+        { "type": "ominous", "health": 0.5, "attack": 0.5, "armor": 4, "loot_rolls": 2 }
+      ]
+    },
+    { "type": "sound", "id": "minecraft:block.trial_spawner.ominous_activate", "at": "target", "source": "players", "volume": 1.0, "pitch": 0.8 }
+  ],
+  "tags": ["self"]
+}

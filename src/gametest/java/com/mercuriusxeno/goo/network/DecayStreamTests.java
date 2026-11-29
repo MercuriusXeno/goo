@@ -7,7 +7,9 @@ import com.mercuriusxeno.goo.ability.program.DamageStep;
 import com.mercuriusxeno.goo.ability.program.DegradeStep;
 import com.mercuriusxeno.goo.data.GooFraction;
 import com.mercuriusxeno.goo.data.GooValues;
+import com.mercuriusxeno.goo.gametest.GooTestFunctions;
 import com.mercuriusxeno.goo.gametest.KnownRecipes;
+import com.mercuriusxeno.goo.gametest.RegistersGameTests;
 import com.mercuriusxeno.goo.item.GooSourceScanner;
 import com.mercuriusxeno.goo.item.GooStacks;
 import com.mercuriusxeno.goo.registry.GooItems;
@@ -18,7 +20,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
@@ -28,11 +30,9 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import java.util.function.Consumer;
-import com.mercuriusxeno.goo.gametest.GooTestFunctions;
-import com.mercuriusxeno.goo.gametest.RegistersGameTests;
 
 /**
- * Gametests for nether decay: a held stream of gnats paints the stone it
+ * Gametests for zombie decay: a held stream of gnats paints the stone it
  * reaches, which keeps stepping toward cobblestone while the hold lasts
  * though the aim has left it, finishes alone once past nine tenths of its step even
  * after release, and within one hold steps no further than cobblestone
@@ -67,7 +67,7 @@ public final class DecayStreamTests {
 
     /**
      * A Decay hold with goo to spare degrades one stone, then turns onto a
-     * second and degrades it: the player's nether goo falls by the block
+     * second and degrades it: the player's zombie goo falls by the block
      * price for each block degraded, and nothing for the ticks held.
      * decay-pays-per-block-degraded-and-bite
      *
@@ -76,20 +76,20 @@ public final class DecayStreamTests {
     public static void decayPaysABlocksPricePerBlockDegraded(GameTestHelper helper) {
         ServerPlayer player = decayerOverStone(helper);
         BlockPos second = layStone(helper, SECOND_TARGET_POS);
-        int before = netherHeld(player);
+        int before = zombieHeld(player);
         int ended = holdOnEachInTurn(helper, player, second, 1);
         helper.runAfterDelay(ended, () -> {
             helper.getLevel().getServer().getPlayerList().remove(player);
             int degraded = cobbled(helper, TARGET_POS) + cobbled(helper, second);
             helper.assertTrue(degraded > 0, SHOULD_DEGRADE);
-            assertDrained(helper, blockPrice(helper).times(degraded), before - netherHeld(player));
+            assertDrained(helper, blockPrice(helper).times(degraded), before - zombieHeld(player));
             helper.succeed();
         });
     }
 
     /**
      * A Decay hold on a vindicator two blocks out bites it while the hold
-     * lasts: the player's nether goo falls by the bite price for each bite
+     * lasts: the player's zombie goo falls by the bite price for each bite
      * that lands, a landed bite being one the vindicator's health fell by.
      * decay-pays-per-block-degraded-and-bite
      *
@@ -97,10 +97,10 @@ public final class DecayStreamTests {
      */
     public static void decayPaysABitesPricePerBiteLanded(GameTestHelper helper) {
         helper.setBlock(IN_THE_CONE.below(), Blocks.BEDROCK);
-        Mob vindicator = helper.spawnWithNoFreeWill(EntityType.VINDICATOR, IN_THE_CONE);
+        Mob vindicator = helper.spawnWithNoFreeWill(EntityTypes.VINDICATOR, IN_THE_CONE);
         ServerPlayer player = decayer(helper);
         player.lookAt(EntityAnchorArgument.Anchor.EYES, vindicator.getBoundingBox().getCenter());
-        int before = netherHeld(player);
+        int before = zombieHeld(player);
         int[] bites = {0};
         float[] health = {vindicator.getHealth()};
         helper.onEachTick(() -> {
@@ -113,14 +113,14 @@ public final class DecayStreamTests {
         helper.runAfterDelay(BITING_TICKS + SETTLE_TICKS, () -> {
             helper.getLevel().getServer().getPlayerList().remove(player);
             helper.assertTrue(bites[0] > 0, SHOULD_BITE);
-            assertDrained(helper, bitePrice(helper).times(bites[0]), before - netherHeld(player));
+            assertDrained(helper, bitePrice(helper).times(bites[0]), before - zombieHeld(player));
             helper.succeed();
         });
     }
 
     /**
      * A Decay hold aimed at the open sky for several seconds degrades no
-     * block and bites no mob, and leaves the player's nether goo as it
+     * block and bites no mob, and leaves the player's zombie goo as it
      * started.
      * decay-pays-per-block-degraded-and-bite
      *
@@ -129,11 +129,11 @@ public final class DecayStreamTests {
     public static void decayPaysNothingDegradingAndBitingNothing(GameTestHelper helper) {
         ServerPlayer player = decayer(helper);
         player.setXRot(LOOKING_AT_SKY);
-        int before = netherHeld(player);
+        int before = zombieHeld(player);
         hold(helper, player, 1, OPEN_AIR_TICKS);
         helper.runAfterDelay(OPEN_AIR_TICKS + SETTLE_TICKS, () -> {
             helper.getLevel().getServer().getPlayerList().remove(player);
-            assertDrained(helper, GooFraction.ZERO, before - netherHeld(player));
+            assertDrained(helper, GooFraction.ZERO, before - zombieHeld(player));
             helper.succeed();
         });
     }
@@ -141,7 +141,7 @@ public final class DecayStreamTests {
     /**
      * A player holding exactly one block price holds Decay at the open sky
      * for a second, then on one stone and then a second: the first degrades,
-     * the second stays stone, and the nether goo runs out. The second at the
+     * the second stays stone, and the zombie goo runs out. The second at the
      * sky first spends what a hold paying by the tick would, so the one
      * price reaches the stone only where nothing is charged for time.
      * decay-pays-per-block-degraded-and-bite
@@ -151,7 +151,7 @@ public final class DecayStreamTests {
     public static void decayDegradesNoBlockItCannotPayFor(GameTestHelper helper) {
         ServerPlayer player = decayerOverStone(helper);
         BlockPos second = layStone(helper, SECOND_TARGET_POS);
-        GooSourceScanner.deplete(player, GooTypes.NETHER, netherHeld(player) - blockPrice(helper).ceiling());
+        GooSourceScanner.deplete(player, GooTypes.ZOMBIE, zombieHeld(player) - blockPrice(helper).ceiling());
         player.setXRot(LOOKING_AT_SKY);
         hold(helper, player, 1, SKY_LEAD_IN_TICKS);
         helper.runAfterDelay(SKY_LEAD_IN_TICKS, () -> player.setXRot(LOOKING_AT_BLOCK));
@@ -160,7 +160,7 @@ public final class DecayStreamTests {
             helper.getLevel().getServer().getPlayerList().remove(player);
             helper.assertBlockPresent(Blocks.COBBLESTONE, TARGET_POS);
             helper.assertBlockPresent(Blocks.STONE, second);
-            helper.assertTrue(netherHeld(player) == 0, SHOULD_RUN_OUT + netherHeld(player));
+            helper.assertTrue(zombieHeld(player) == 0, SHOULD_RUN_OUT + zombieHeld(player));
             helper.succeed();
         });
     }
@@ -207,7 +207,7 @@ public final class DecayStreamTests {
      * @return the exact price in mb
      */
     private static GooFraction blockPrice(GameTestHelper helper) {
-        AbilityDefinition decay = AbilityRegistry.of(helper.getLevel()).getAbility(NETHER_DECAY);
+        AbilityDefinition decay = AbilityRegistry.of(helper.getLevel()).getAbility(ZOMBIE_DECAY);
         helper.assertTrue(decay != null, ABILITY_REQUIRED);
         return decay.cost().exactIn(GooValues.of(helper.getLevel()));
     }
@@ -219,15 +219,15 @@ public final class DecayStreamTests {
      * @return the exact price in mb
      */
     private static GooFraction bitePrice(GameTestHelper helper) {
-        AbilityDefinition decay = AbilityRegistry.of(helper.getLevel()).getAbility(NETHER_DECAY);
+        AbilityDefinition decay = AbilityRegistry.of(helper.getLevel()).getAbility(ZOMBIE_DECAY);
         helper.assertTrue(decay != null, ABILITY_REQUIRED);
         DamageStep bite = decay.behaviors().stream().filter(DamageStep.class::isInstance).map(DamageStep.class::cast)
                 .findFirst().orElseThrow();
         return AbilityPrice.exactUnitPrice(bite.hitCost());
     }
 
-    private static int netherHeld(ServerPlayer player) {
-        return GooSourceScanner.aggregateAvailable(player).getOrDefault(GooTypes.NETHER, 0);
+    private static int zombieHeld(ServerPlayer player) {
+        return GooSourceScanner.aggregateAvailable(player).getOrDefault(GooTypes.ZOMBIE, 0);
     }
 
     /**
@@ -252,7 +252,7 @@ public final class DecayStreamTests {
     public static void decayHealsAWoundedZombie(GameTestHelper helper) {
         BlockPos zombiePos = TARGET_POS.east();
         helper.setBlock(zombiePos.below(), Blocks.BEDROCK);
-        Mob zombie = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, zombiePos);
+        Mob zombie = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, zombiePos);
         // the helmet keeps the noon sun off the zombie, so only the swarm touches its health
         zombie.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.LEATHER_HELMET));
         zombie.setHealth(WOUNDED_ZOMBIE_HEALTH);
@@ -269,7 +269,7 @@ public final class DecayStreamTests {
     }
 
     /**
-     * A wounded player under nether's Undead holds decay at the open sky:
+     * A wounded player under zombie's Undead holds decay at the open sky:
      * the spray takes its caster in, and its bite heals the undead caster.
      * undead-player-counts-as-undead-for-heal-and-decay
      *
@@ -318,14 +318,14 @@ public final class DecayStreamTests {
      * @return the health the caster was wounded to
      */
     private static float holdDecayWounded(GameTestHelper helper, ServerPlayer caster) {
-        AbilityDefinition decay = AbilityRegistry.of(helper.getLevel()).getAbility(NETHER_DECAY);
+        AbilityDefinition decay = AbilityRegistry.of(helper.getLevel()).getAbility(ZOMBIE_DECAY);
         helper.assertTrue(decay != null, ABILITY_REQUIRED);
         Vec3 stand = Vec3.atBottomCenterOf(helper.absolutePos(STAND_POS));
         caster.setPos(stand.x, stand.y, stand.z);
         caster.setYRot(FACING_EAST);
         caster.setXRot(LOOKING_AT_SKY);
         caster.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(GooItems.GOO_GLOVE.get()));
-        caster.getInventory().add(GooStacks.createForOutput(GooTypes.NETHER, HELD_GOO * GooStacks.THOUSAND));
+        caster.getInventory().add(GooStacks.createForOutput(GooTypes.ZOMBIE, HELD_GOO * GooStacks.THOUSAND));
         KnownRecipes.teachRequires(caster, decay);
         // a fed player regenerates, which would heal the caster whatever the spray does
         caster.getFoodData().setFoodLevel(UNFED_FOOD);
@@ -341,7 +341,7 @@ public final class DecayStreamTests {
      * @return the step's ticks
      */
     private static int stepTicks(GameTestHelper helper) {
-        AbilityDefinition decay = AbilityRegistry.of(helper.getLevel()).getAbility(NETHER_DECAY);
+        AbilityDefinition decay = AbilityRegistry.of(helper.getLevel()).getAbility(ZOMBIE_DECAY);
         helper.assertTrue(decay != null, ABILITY_REQUIRED);
         return decay.behaviors().stream().filter(DegradeStep.class::isInstance).map(DegradeStep.class::cast)
                 .findFirst().orElseThrow().ticks();
@@ -384,8 +384,8 @@ public final class DecayStreamTests {
     private static final double PAST_NINE_TENTHS_SHARE = 0.95;
     /** Ticks past the step a block is given to finish it. */
     private static final int FINISH_MARGIN = 10;
-    private static final Identifier NETHER_DECAY = Identifier.parse("goo:nether_decay");
-    private static final String ABILITY_REQUIRED = "Ability registry must hold nether_decay";
+    private static final Identifier ZOMBIE_DECAY = Identifier.parse("goo:zombie_decay");
+    private static final String ABILITY_REQUIRED = "Ability registry must hold zombie_decay";
     private static final String SHOULD_BITE = "Decay's swarm should bite the vindicator in its cone";
     private static final String DECAY_HEALS_ZOMBIE = "decay_heals_a_wounded_zombie";
     private static final String DECAY_HEALS_UNDEAD_CASTER = "decay_heals_its_undead_caster";
@@ -423,8 +423,8 @@ public final class DecayStreamTests {
     /** Ticks after a hold ends before its reading, so a last tick's charge and hit both stand. */
     private static final int SETTLE_TICKS = 3;
     private static final String SHOULD_DEGRADE = "Decay should degrade at least one of the two stones";
-    private static final String SHOULD_RUN_OUT = "The player should hold no nether goo, holds ";
-    private static final String DRAINED_WRONG = "The hold should drain %s mb of nether goo, drained %d";
+    private static final String SHOULD_RUN_OUT = "The player should hold no zombie goo, holds ";
+    private static final String DRAINED_WRONG = "The hold should drain %s mb of zombie goo, drained %d";
 
     private DecayStreamTests() {
     }
@@ -484,7 +484,7 @@ public final class DecayStreamTests {
         hold(helper, player, 1, BRUSH_TICKS + finish);
         Mob[] vindicator = new Mob[1];
         helper.runAfterDelay(BRUSH_TICKS + 1, () -> {
-            vindicator[0] = helper.spawnWithNoFreeWill(EntityType.VINDICATOR, IN_THE_CONE);
+            vindicator[0] = helper.spawnWithNoFreeWill(EntityTypes.VINDICATOR, IN_THE_CONE);
         });
         helper.runAfterDelay(BRUSH_TICKS + finish + 1, () -> {
             helper.getLevel().getServer().getPlayerList().remove(player);
@@ -515,7 +515,7 @@ public final class DecayStreamTests {
      * @param ticks  how many ticks it lasts
      */
     private static void hold(GameTestHelper helper, ServerPlayer player, int from, int ticks) {
-        GooStreamPayload tick = GooStreamPayload.unplaned(GooTypes.id(GooTypes.NETHER), NETHER_DECAY.toString(),
+        GooStreamPayload tick = GooStreamPayload.unplaned(GooTypes.id(GooTypes.ZOMBIE), ZOMBIE_DECAY.toString(),
                 player.getEyePosition(), player.getEyePosition());
         for (int held = 0; held < ticks; held++) {
             helper.runAfterDelay(from + held, () -> GooStreamHandler.streamTick(player, tick));
@@ -524,7 +524,7 @@ public final class DecayStreamTests {
 
     @SuppressWarnings("removal") // vanilla marks the mock server player helper for removal and names no replacement
     private static ServerPlayer decayer(GameTestHelper helper) {
-        AbilityDefinition decay = AbilityRegistry.of(helper.getLevel()).getAbility(NETHER_DECAY);
+        AbilityDefinition decay = AbilityRegistry.of(helper.getLevel()).getAbility(ZOMBIE_DECAY);
         helper.assertTrue(decay != null, ABILITY_REQUIRED);
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         Vec3 stand = Vec3.atBottomCenterOf(helper.absolutePos(STAND_POS));
@@ -532,7 +532,7 @@ public final class DecayStreamTests {
         player.setYRot(FACING_EAST);
         player.setXRot(LOOKING_AT_BLOCK);
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(GooItems.GOO_GLOVE.get()));
-        player.getInventory().add(GooStacks.createForOutput(GooTypes.NETHER, HELD_GOO * GooStacks.THOUSAND));
+        player.getInventory().add(GooStacks.createForOutput(GooTypes.ZOMBIE, HELD_GOO * GooStacks.THOUSAND));
         KnownRecipes.teachRequires(player, decay);
         return player;
     }

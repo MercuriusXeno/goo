@@ -1,26 +1,37 @@
 package com.mercuriusxeno.goo.network;
 
 import com.mercuriusxeno.goo.Goo;
-import net.minecraft.network.FriendlyByteBuf;
+import com.mercuriusxeno.goo.ability.TravelForm;
+import com.mercuriusxeno.goo.ability.program.SoundCue;
+import io.netty.buffer.ByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.NonNull;
+import java.util.Optional;
 
 /**
- * Server-to-client payload: one of Knives' glass knives left the hand, for
- * every client watching to fly along the same arc to where it ends
- * (decision knives-sling-then-morph-to-flechettes).
+ * Server-to-client payload: one of Knives' glass knives, or Dart's javelin, left its hover slot,
+ * for every client watching to fly it along the same projectile flight the
+ * server flies it on.
+ * decision knives-sling-then-morph-to-flechettes
+ * decision knives-and-dart-function-as-projectiles
  *
- * @param start    where it left the hand
- * @param velocity its velocity leaving the hand, in blocks a tick
- * @param ticks    the ticks it flies before it ends
- * @param end      where it ends: in a block, in a mob, or in the air once spent
- * @param ending   how it ends, a {@link Ending} ordinal
+ * @param throwerId the thrower's entity id, whom the knife passes through
+ * @param start     where it left its hover slot
+ * @param velocity  its launch velocity, blocks per tick
+ * @param javelinType the goo type id of a javelin, which draws in that goo, or {@link #GLASS} for a glass knife
+ * @param form        the form a javelin draws in, Dart's or Spear's, the blob for a glass knife
+ * @param thrownSound the sound the throw makes as it leaves, empty for none
+ * decision knives-and-javelins-sound-as-each-forms-and-is-thrown
  */
-public record GlassKnifePayload(Vec3 start, Vec3 velocity, int ticks, Vec3 end, int ending)
-        implements CustomPacketPayload {
+public record GlassKnifePayload(int throwerId, Vec3 start, Vec3 velocity, String javelinType, TravelForm form,
+                                Optional<SoundCue> thrownSound) implements CustomPacketPayload {
+
+    /** The javelin type of a glass knife, which is no javelin. */
+    public static final String GLASS = "";
 
     /** How a knife's flight ends. */
     public enum Ending {
@@ -28,7 +39,7 @@ public record GlassKnifePayload(Vec3 start, Vec3 velocity, int ticks, Vec3 end, 
         STUCK,
         /** It strikes a mob and shatters. */
         STRUCK,
-        /** It flew its whole flight and shatters in the air. */
+        /** Its flight ran out, or it left the world, and it shatters in the air. */
         SPENT
     }
 
@@ -37,33 +48,17 @@ public record GlassKnifePayload(Vec3 start, Vec3 velocity, int ticks, Vec3 end, 
             new Type<>(Identifier.fromNamespaceAndPath(Goo.MODID, "glass_knife"));
 
     /** Stream codec for encoding/decoding. */
-    public static final StreamCodec<FriendlyByteBuf, GlassKnifePayload> STREAM_CODEC =
-            StreamCodec.of(GlassKnifePayload::encode, GlassKnifePayload::decode);
+    public static final StreamCodec<ByteBuf, GlassKnifePayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.VAR_INT, GlassKnifePayload::throwerId,
+            Vec3.STREAM_CODEC, GlassKnifePayload::start,
+            Vec3.STREAM_CODEC, GlassKnifePayload::velocity,
+            ByteBufCodecs.STRING_UTF8, GlassKnifePayload::javelinType,
+            TravelForm.STREAM_CODEC, GlassKnifePayload::form,
+            ByteBufCodecs.optional(SoundCue.STREAM_CODEC), GlassKnifePayload::thrownSound,
+            GlassKnifePayload::new);
 
     @Override
     public @NonNull Type<? extends CustomPacketPayload> type() {
         return TYPE;
-    }
-
-    private static void encode(FriendlyByteBuf buf, GlassKnifePayload payload) {
-        buf.writeDouble(payload.start.x);
-        buf.writeDouble(payload.start.y);
-        buf.writeDouble(payload.start.z);
-        buf.writeDouble(payload.velocity.x);
-        buf.writeDouble(payload.velocity.y);
-        buf.writeDouble(payload.velocity.z);
-        buf.writeVarInt(payload.ticks);
-        buf.writeDouble(payload.end.x);
-        buf.writeDouble(payload.end.y);
-        buf.writeDouble(payload.end.z);
-        buf.writeVarInt(payload.ending);
-    }
-
-    private static GlassKnifePayload decode(FriendlyByteBuf buf) {
-        Vec3 start = new Vec3(buf.readDouble(), buf.readDouble(), buf.readDouble());
-        Vec3 velocity = new Vec3(buf.readDouble(), buf.readDouble(), buf.readDouble());
-        int ticks = buf.readVarInt();
-        Vec3 end = new Vec3(buf.readDouble(), buf.readDouble(), buf.readDouble());
-        return new GlassKnifePayload(start, velocity, ticks, end, buf.readVarInt());
     }
 }

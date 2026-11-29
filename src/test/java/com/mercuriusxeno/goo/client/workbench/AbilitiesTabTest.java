@@ -130,7 +130,7 @@ class AbilitiesTabTest {
 
         @Test
         void decaysBlockPriceAndBitePriceAreItsCostFields() {
-            assertEquals(List.of("cost", "hit_cost"), priceFieldsOf("nether_decay"));
+            assertEquals(List.of("cost", "hit_cost"), priceFieldsOf("zombie_decay"));
         }
 
         /** petrify-pays-per-block-calcified-and-gauge-point */

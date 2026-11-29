@@ -1,5 +1,6 @@
 package com.mercuriusxeno.goo.ability.program;
 
+import com.mercuriusxeno.goo.block.ability.VolumeCellBlock;
 import com.mercuriusxeno.goo.network.BlockTransformPayload;
 import com.mercuriusxeno.goo.registry.GooServerState;
 import com.mercuriusxeno.goo.registry.GooSounds;
@@ -10,10 +11,10 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.Vec3;
@@ -25,7 +26,7 @@ import org.jspecify.annotations.Nullable;
  * blob's landing (decisions flatten-disc-cursor-breaks-above-the-plane,
  * bore-vortex-with-a-worldspace-shake, crush-blob-breaks-along-its-strike).
  */
-public interface BlockBreakHost extends StepHost {
+public interface BlockBreakHost extends StepHost, BlockFinishHost {
 
     /** Chunks of debris one broken block throws. */
     int DEBRIS_CHUNKS = 12;
@@ -33,15 +34,20 @@ public interface BlockBreakHost extends StepHost {
     double DEBRIS_SPREAD = 0.3;
     /** How fast its debris flies out. */
     double DEBRIS_SPEED = 0.3;
+    /** How far from a cell's middle a quiet break's particles scatter across it, each way: a quarter block. */
+    double BREAK_SPREAD = 0.25;
+    /** The share of a broken state's height its break particles center at: its middle. */
+    double BREAK_MIDDLE_SHARE = 0.5;
+    /** The share of a broken state's height its break particles scatter up and down from the middle. */
+    double BREAK_RISE_SHARE = 0.25;
+    /** The share of a block's sound pitch vanilla plays its break sound at. */
+    float BREAK_PITCH = 0.8f;
+    /** Vanilla plays a break sound at its sound type's volume lifted by this, then shared by the next. */
+    float BREAK_VOLUME_LIFT = 1f;
+    /** The share of the lifted volume vanilla plays a break sound at. */
+    float BREAK_VOLUME_SHARE = 0.5f;
     /** The highest breaker id a block's cracks travel under, below every entity's id. */
     int HIGHEST_CRACKER_ID = -1;
-
-    /**
-     * The level the host's blocks stand in.
-     *
-     * @return the server level
-     */
-    ServerLevel level();
 
     /**
      * The entity breaking the blocks, which their loot and break event credit.
@@ -94,18 +100,6 @@ public interface BlockBreakHost extends StepHost {
     }
 
     /**
-     * Transforms the block at a position into another, which every watching
-     * client draws as the old block mingling into the new
-     * (decision petrify-stone-encasement-and-calcify-map).
-     *
-     * @param pos the position
-     * @param to  the state it becomes
-     */
-    default void transformBlock(BlockPos pos, BlockState to) {
-        transform(level(), pos, to);
-    }
-
-    /**
      * Throws a block's debris up and out of it as it breaks: chunks of the
      * block flung from its center (decision crush-blob-breaks-along-its-strike).
      *
@@ -116,6 +110,35 @@ public interface BlockBreakHost extends StepHost {
         level().sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, level().getBlockState(pos)),
                 center.x, center.y, center.z, DEBRIS_CHUNKS, DEBRIS_SPREAD, DEBRIS_SPREAD, DEBRIS_SPREAD,
                 DEBRIS_SPEED);
+    }
+
+    /**
+     * Scatters a few break particles of a state over the lower part of its
+     * cell, where a block broken quietly stood, seen by every player near.
+     *
+     * @param pos    the cell
+     * @param state  the state whose texture the particles take
+     * @param count  how many particles
+     * @param height how high the state stood in its cell, in blocks
+     */
+    default void scatterBreakParticles(BlockPos pos, BlockState state, int count, double height) {
+        Vec3 floor = Vec3.atBottomCenterOf(pos);
+        level().sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, state), floor.x,
+                floor.y + height * BREAK_MIDDLE_SHARE, floor.z, count, BREAK_SPREAD, height * BREAK_RISE_SHARE,
+                BREAK_SPREAD, 0);
+    }
+
+    /**
+     * Plays a state's own break sound at its cell, as vanilla does when the
+     * block breaks, heard by everyone near.
+     *
+     * @param pos   the cell
+     * @param state the state broken there
+     */
+    default void playBreakSound(BlockPos pos, BlockState state) {
+        SoundType sound = state.getSoundType(level(), pos, breaker());
+        level().playSound(null, pos, sound.getBreakSound(), SoundSource.BLOCKS,
+                (sound.getVolume() + BREAK_VOLUME_LIFT) * BREAK_VOLUME_SHARE, sound.getPitch() * BREAK_PITCH);
     }
 
     /**
@@ -159,20 +182,6 @@ public interface BlockBreakHost extends StepHost {
     }
 
     /**
-     * Leaves an item at rest at a point, unthrown, where a cooked block's
-     * result stands in the cell it emptied
-     * (decision blocks-that-cook-into-items-cook-like-blocks).
-     *
-     * @param at    the point
-     * @param stack the item
-     */
-    default void restItem(Vec3 at, ItemStack stack) {
-        ItemEntity item = new ItemEntity(level(), at.x, at.y, at.z, stack, 0, 0, 0);
-        item.setDefaultPickUpDelay();
-        level().addFreshEntity(item);
-    }
-
-    /**
      * Whether a block is finishing its step on its own.
      *
      * @param pos the block
@@ -207,20 +216,6 @@ public interface BlockBreakHost extends StepHost {
     }
 
     /**
-     * Tells the watching clients a block stepped from one state to another,
-     * as a transform does, for a step that set the block some other way; a
-     * cell the clients drew melting away stops drawing the melt.
-     * vacuumed-residuals-decay-through-mingle-noise-before-breaking
-     *
-     * @param pos  the block
-     * @param from the state it was
-     * @param to   the state it is now
-     */
-    default void sendTransform(BlockPos pos, BlockState from, BlockState to) {
-        new BlockTransformPayload(pos, Block.getId(from), Block.getId(to)).sendToTracking(level());
-    }
-
-    /**
      * Plays a slurp at a block's middle, heard by everyone near.
      * vacuum-sounds-a-suction-wind-and-rising-slurps
      *
@@ -243,9 +238,11 @@ public interface BlockBreakHost extends StepHost {
 
     /**
      * Breaks a block, dropping its loot as a pickaxe harvests it, with no
-     * break particles or break sound: Bore's particles spit only from where
-     * its vortex meets the block, and its rumble is its sound.
+     * break particles or break sound, so a caller plays whichever of them it
+     * wants: Bore plays the block's break sound alone, its particles spitting
+     * from where its vortex meets the block.
      * decision bore-shows-a-big-drill-from-the-glove
+     * decision each-block-bore-breaks-plays-its-own-break-sound
      *
      * @param pos the block
      */
@@ -259,6 +256,23 @@ public interface BlockBreakHost extends StepHost {
         Block.dropResources(state, level, pos, level.getBlockEntity(pos), breaker, new ItemStack(Items.IRON_PICKAXE));
         level.setBlock(pos, level.getFluidState(pos).createLegacyBlock(), Block.UPDATE_ALL);
         level.gameEvent(GameEvent.BLOCK_DESTROY, pos, GameEvent.Context.of(breaker, state));
+    }
+
+    /**
+     * Takes one layer off the world goo cell at a position, dropping the goo
+     * that layer gives back; a cell on its last layer, or a block holding no
+     * layers, breaks quietly with its drops.
+     * vacuum-breaks-a-cell-the-tick-the-wave-reaches-it
+     *
+     * @param pos the cell
+     */
+    default void takeLayer(BlockPos pos) {
+        BlockState state = stateAt(pos);
+        if (state.getBlock() instanceof VolumeCellBlock cell && VolumeCellBlock.layersOf(state) > 1) {
+            cell.takeTopLayer(level(), pos, state);
+        } else {
+            breakBlockQuietly(pos);
+        }
     }
 
     /**

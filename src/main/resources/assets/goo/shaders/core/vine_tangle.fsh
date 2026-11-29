@@ -1,9 +1,11 @@
 #version 330
+#extension GL_ARB_separate_shader_objects : require
 
-#moj_import <minecraft:fog.glsl>
-#moj_import <minecraft:dynamictransforms.glsl>
-#moj_import <minecraft:globals.glsl>
-#moj_import "mingle_noise.glsl"
+#include <minecraft:fog.glsl>
+#include <minecraft:dynamictransforms.glsl>
+#include <minecraft:oit.glsl>
+#include <minecraft:globals.glsl>
+#include <goo:mingle_noise.glsl>
 
 // Vines tangled over a rooted mob (decision vines-unpack-root-and-thorn):
 // vanilla's vine texture laid over the model's skin coordinates, its gaps left
@@ -13,17 +15,22 @@
 
 uniform sampler2D Sampler0;
 
-in float sphericalVertexDistance;
-in float cylindricalVertexDistance;
-in vec4 vineColor;
-in vec4 lightMapColor;
-in vec2 skinCoord;
-in vec3 skinNormal;
+layout(location = 0) in float sphericalVertexDistance;
+layout(location = 1) in float cylindricalVertexDistance;
+layout(location = 2) in vec4 vineColor;
+layout(location = 3) in vec4 lightMapColor;
+layout(location = 4) in vec2 skinCoord;
+layout(location = 5) in vec3 skinNormal;
 // The skin's texels across and down, which the vine tile and the patch field lay their grid on
 // (decision diagnose-and-correct-vines-and-ailment-overlay-assuming-a-square-skin).
-flat in vec2 skinTexels;
+layout(location = 6) flat in vec2 skinTexels;
 
-out vec4 fragColor;
+// Under improved transparency the depth bounds and transmittance phases take the alpha alone, and the
+// accumulate phase weights the color by the transmittance in front of it
+// (decision goo-translucency-draws-through-order-independent-transparency).
+#ifndef OIT_ALPHA_ONLY
+layout(location = 0) out vec4 fragColor;
+#endif
 
 // Noise cells across the skin's coordinates: a handful of patches over a body.
 const float PATCH_CELLS = 6.0;
@@ -48,6 +55,17 @@ void main() {
     }
     float shade = 0.7 + 0.3 * abs(normalize(skinNormal).y);
     vec3 lit = vine.rgb * vineColor.rgb * shade * lightMapColor.rgb;
-    fragColor = apply_fog(vec4(lit, 1.0), sphericalVertexDistance, cylindricalVertexDistance,
-            FogEnvironmentalStart, FogEnvironmentalEnd, FogRenderDistanceStart, FogRenderDistanceEnd, FogColor);
+    vec4 color = vec4(lit, 1.0);
+#ifdef OIT_ALPHA_ONLY
+    executeAlphaOnlyPhase(gl_FragCoord.z, color.a);
+#else
+    #ifdef OIT_ACCUMULATE
+    color = sampleColorForAccumulation(color);
+    vec4 fogColor = vec4(FogColor.rgb * color.a, FogColor.a);
+    #else
+    vec4 fogColor = FogColor;
+    #endif
+    fragColor = apply_fog(color, sphericalVertexDistance, cylindricalVertexDistance,
+            FogEnvironmentalStart, FogEnvironmentalEnd, FogRenderDistanceStart, FogRenderDistanceEnd, fogColor);
+#endif
 }

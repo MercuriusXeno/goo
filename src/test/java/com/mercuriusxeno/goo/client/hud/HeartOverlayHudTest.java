@@ -103,67 +103,59 @@ class HeartOverlayHudTest {
         assertEquals(198, HeartOverlayHud.reserveY(200));
     }
 
-    // iceborn-frozen-hearts-thaw-on-fire: frozen hearts lie over present hearts only
     @Test
-    void icebornLaysFrostOverPresentHalvesOnly() {
-        assertEquals(List.of("goo:hud/heart/ice_full"), sprites(HeartKind.ICEBORN, 2, 2));
-        assertEquals(List.of("goo:hud/heart/ice_half"), sprites(HeartKind.ICEBORN, 2, 1));
-    }
-
-    @Test
-    void icebornsCrawlPaintsFrost() {
-        assertEquals("goo:hud/heart/ice_full", HeartOverlayHud.crawlSprite(HeartKind.ICEBORN).toString());
+    void stoneskinsCrawlPaintsStone() {
         assertEquals("goo:hud/heart/stone_full", HeartOverlayHud.crawlSprite(HeartKind.STONESKIN).toString());
     }
 
-    // scales-crystal-hearts-diamond-blue-overlay: crystal hearts lie over present hearts only
+    // chitin-is-scales-moved-from-crystal: bone-plated hearts lie over present hearts only
     @Test
-    void scalesLaysCrystalOverPresentHalvesAndCrawlsCrystal() {
-        assertEquals(List.of("goo:hud/heart/crystal_full"), sprites(HeartKind.SCALES, 2, 2));
-        assertEquals(List.of("goo:hud/heart/crystal_half"), sprites(HeartKind.SCALES, 2, 1));
-        assertEquals("goo:hud/heart/crystal_full", HeartOverlayHud.crawlSprite(HeartKind.SCALES).toString());
-    }
-
-    // hud-draws-the-leftmost-heart-as-ancient: the leftmost heart, the last one lost, reads ancient
-    @Test
-    void ancientDrawsTheLeftmostHeartAsTheAncientHeart() {
-        assertEquals(List.of("goo:hud/heart/ancient_full"), slotSprites(HeartKind.ANCIENT, 0, 2));
-        assertEquals(List.of("goo:hud/heart/ancient_half"), slotSprites(HeartKind.ANCIENT, 0, 1));
-    }
-
-    @Test
-    void ancientLeavesEveryOtherHeartToVanilla() {
-        assertTrue(slotSprites(HeartKind.ANCIENT, 1, 2).isEmpty());
-        assertTrue(slotSprites(HeartKind.ANCIENT, 9, 1).isEmpty());
+    void chitinLaysBoneOverPresentHalvesAndCrawlsBone() {
+        assertEquals(List.of("goo:hud/heart/chitin_full"), sprites(HeartKind.CHITIN, 2, 2));
+        assertEquals(List.of("goo:hud/heart/chitin_half"), sprites(HeartKind.CHITIN, 2, 1));
+        assertEquals("goo:hud/heart/chitin_full", HeartOverlayHud.crawlSprite(HeartKind.CHITIN).toString());
     }
 
     // undead-normal-hearts-become-the-zombie-heart: the real hearts read zombie, the missing ones nether
     @Test
     void undeadDrawsItsPresentHalvesAsTheZombieHeart() {
-        assertEquals(List.of("goo:hud/heart/zombie_full"), slotSprites(HeartKind.UNDEAD, 0, 0, 2));
-        assertEquals(List.of("goo:hud/heart/zombie_half"), slotSprites(HeartKind.UNDEAD, 4, 0, 1));
+        assertEquals(List.of("goo:hud/heart/zombie_full"), slotSprites(HeartKind.UNDEAD, 0, 2));
+        assertEquals(List.of("goo:hud/heart/zombie_half"), slotSprites(HeartKind.UNDEAD, 0, 1));
     }
 
     @Test
     void undeadStillFillsItsMissingHalvesWithNether() {
-        assertEquals(List.of("goo:hud/heart/nether_full"), slotSprites(HeartKind.UNDEAD, 6, 2, 0));
-        assertEquals(List.of("goo:hud/heart/nether_half"), slotSprites(HeartKind.UNDEAD, 6, 1, 0));
+        assertEquals(List.of("goo:hud/heart/nether_full"), slotSprites(HeartKind.UNDEAD, 2, 0));
+        assertEquals(List.of("goo:hud/heart/nether_half"), slotSprites(HeartKind.UNDEAD, 1, 0));
     }
 
     /** The nether beside a zombie half draws as the nether sprite's right columns, past the half heart. */
     @Test
     void undeadHalfHeartBesideNetherDrawsTheZombieHalf() {
-        assertEquals(List.of("goo:hud/heart/zombie_half"), slotSprites(HeartKind.UNDEAD, 4, 1, 1));
+        assertEquals(List.of("goo:hud/heart/zombie_half"), slotSprites(HeartKind.UNDEAD, 1, 1));
         assertTrue(HeartOverlayHud.stoneBesideHalfHeart(HeartKind.UNDEAD, 1, 1));
+    }
+
+    // undying-spends-dire-to-survive-a-killing-blow: the leftmost heart, the last one lost, reads undying
+    @Test
+    void undyingDrawsTheLeftmostHeartAsTheUndyingHeart() {
+        assertEquals(List.of("goo:hud/heart/undying_full"), undyingSlotSprites(0, 2));
+        assertEquals(List.of("goo:hud/heart/undying_half"), undyingSlotSprites(0, 1));
+    }
+
+    @Test
+    void undyingLeavesEveryOtherHeartToVanilla() {
+        assertTrue(undyingSlotSprites(1, 2).isEmpty());
+        assertTrue(undyingSlotSprites(9, 1).isEmpty());
     }
 
     @Test
     void stoneBesideAHalfHeartLaysNoWholeSprite() {
-        assertTrue(slotSprites(HeartKind.STONESKIN, 4, 1, 1).isEmpty());
+        assertTrue(slotSprites(HeartKind.STONESKIN, 1, 1).isEmpty());
     }
 
     @Test
-    void otherKindsDrawEverySlotAlike() {
+    void otherKindsDrawTheirHeartSprites() {
         assertEquals(sprites(HeartKind.BARKSKIN, 2, 2),
                 HeartOverlayHud.slotSprites(HeartKind.BARKSKIN, 0, 2, 2).stream().map(Object::toString).toList());
     }
@@ -238,12 +230,13 @@ class HeartOverlayHudTest {
         }
     }
 
-    private static List<String> slotSprites(HeartKind kind, int slot, int realHalves) {
-        return slotSprites(kind, slot, 0, realHalves);
+    private static List<String> slotSprites(HeartKind kind, int shieldHalves, int realHalves) {
+        return HeartOverlayHud.slotSprites(kind, 0, shieldHalves, realHalves).stream().map(Object::toString)
+                .toList();
     }
 
-    private static List<String> slotSprites(HeartKind kind, int slot, int shieldHalves, int realHalves) {
-        return HeartOverlayHud.slotSprites(kind, slot, shieldHalves, realHalves).stream().map(Object::toString)
+    private static List<String> undyingSlotSprites(int slot, int realHalves) {
+        return HeartOverlayHud.slotSprites(HeartKind.UNDYING, slot, 0, realHalves).stream().map(Object::toString)
                 .toList();
     }
 

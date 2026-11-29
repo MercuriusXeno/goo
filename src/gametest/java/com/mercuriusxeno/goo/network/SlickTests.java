@@ -7,24 +7,26 @@ import com.mercuriusxeno.goo.block.ability.SlickLayPace;
 import com.mercuriusxeno.goo.block.ability.VolumeCellBlock;
 import com.mercuriusxeno.goo.data.GooFraction;
 import com.mercuriusxeno.goo.gametest.GooTestFunctions;
-import com.mercuriusxeno.goo.item.GooSourceScanner;
 import com.mercuriusxeno.goo.gametest.KnownRecipes;
 import com.mercuriusxeno.goo.gametest.RegistersGameTests;
+import com.mercuriusxeno.goo.item.GooSourceScanner;
 import com.mercuriusxeno.goo.item.GooStacks;
 import com.mercuriusxeno.goo.registry.GooBlocks;
 import com.mercuriusxeno.goo.registry.GooServerState;
 import com.mercuriusxeno.goo.throwing.CoatRay;
+import com.mercuriusxeno.goo.throwing.ConvergingCone;
 import com.mercuriusxeno.goo.throwing.DripArc;
 import com.mercuriusxeno.goo.type.GooTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket;
+import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -176,7 +178,7 @@ public final class SlickTests {
             "slick_drips_drain_a_layers_price_each_and_unpaid_drips_lay_nothing";
     /** The drips the drain test lands, over two ticks. */
     private static final int COUNTED_DRIPS = 4;
-    private static final String SLICK_SETTLES_SOONER = "a_full_slick_cell_settles_sooner_than_a_full_slime_cell";
+    private static final String SLICK_POURS_FASTER = "a_full_slick_cell_pours_faster_than_a_full_slime_cell";
     /** The middles of the slick's and the slime's crosses of open floor in the light bay. */
     private static final BlockPos SLICK_CROSS = new BlockPos(4, 1, 4);
     private static final BlockPos SLIME_CROSS = new BlockPos(10, 1, 4);
@@ -184,10 +186,32 @@ public final class SlickTests {
     private static final int SETTLE_WATCH_TICKS = 90;
     /** Ticks a cross must stand unchanged at the watch's end to read as settled. */
     private static final int STILL_TICKS = 20;
-    private static final String NOT_SOONER = "Full slick should settle sooner than full slime: slick last changed"
-            + " on tick %d, slime on tick %d";
+    private static final String NOT_FASTER = "Full slick should pour faster than full slime: the first %d pours"
+            + " ended on tick %d for slick, on tick %d for slime";
     private static final String NEVER_SETTLED = "Both crosses should stand still the last %d watched ticks: slick"
-            + " last changed on tick %d, slime on tick %d";
+            + " changed on ticks %s, slime on ticks %s";
+    private static final String SLICK_MOUND_LEVELS = "slick_mound_levels_on_open_floor";
+    private static final String ONE_SLICK_LAYER_RUNS_OFF = "one_slick_layer_runs_off_a_drop";
+    private static final String SLICK_RUNS_TO_THE_FOOT = "slick_held_at_a_wall_runs_to_its_foot";
+    private static final String RUN_OFF_FALLS = "slick_run_off_an_edge_lands_when_its_drip_arrives";
+    private static final String WALL_END_FALLS = "slick_running_off_the_end_of_a_wall_lands_when_its_drip_arrives";
+    /** Ticks a fall is watched, past any three-block fall's arrival. */
+    private static final int FALL_WATCH_TICKS = 40;
+    /**
+     * The wall Slick is held at, two blocks east of the streamer, so a level
+     * hold's drips strike its side before any falls to the floor, and its
+     * foot holds only goo that ran down it.
+     */
+    private static final int RUN_WALL_EAST = 2;
+    private static final int RUN_WALL_HEIGHT = 3;
+    private static final String NOT_RUN_DOWN = "Slick held at a wall should end as fill at its foot and open air"
+            + " above: the foot cells hold %s layers, goo stands above at %s";
+    /** The open floor's middle cell the mound test raises, clear of the streamer's stand. */
+    private static final BlockPos MOUND_CELL = new BlockPos(3, 1, 3);
+    /** The drips landed on the mound's cell. */
+    private static final int MOUND_DRIPS = 10;
+    private static final String MOUND_NOT_LEVEL = "Ten Slick drips on open floor should rest with no side two layers"
+            + " below the middle, rest as %s, the middle first";
     private static final String SPRINT_RIDES_THE_TRACK = "slick_lays_a_track_a_sprinter_rides";
     /** A sprinting player's speed east, in blocks a tick, and the small fall each tick that keeps it grounded. */
     private static final Vec3 SPRINT_STEP = new Vec3(0.28, -0.08, 0);
@@ -612,7 +636,8 @@ public final class SlickTests {
         ServerPlayer runner = slickStreamerAt(helper, RUNNER_CELL);
         // the client accepts the teleport it joined with, as a client does, so its moves are read
         for (int teleport = 0; teleport <= JOIN_TELEPORTS; teleport++) {
-            runner.connection.handleAcceptTeleportPacket(new ServerboundAcceptTeleportationPacket(teleport));
+            runner.connection.handleAcceptTeleportPacket(new ServerboundAcceptTeleportationPacket(teleport,
+                    runner.getX(), runner.getY(), runner.getZ(), runner.getYRot(), runner.getXRot()));
         }
         Vec3 stand = Vec3.atBottomCenterOf(helper.absolutePos(RUNNER_CELL));
         runner.setPos(stand.x, stand.y, stand.z);
@@ -620,6 +645,8 @@ public final class SlickTests {
         runner.setPos(runner.getX(), clientTop, runner.getZ());
         runner.connection.markClientLoaded();
         runner.connection.handleMovePlayer(new ServerboundMovePlayerPacket.Pos(runner.position(), true, false));
+        // the client ends its tick before its next move, as 26.3 takes one position from a client a tick
+        runner.connection.handleClientTickEnd(ServerboundClientTickEndPacket.INSTANCE);
         // the drip lands on the server; the client has not had the cell's update when it moves the runner on
         helper.setBlock(ahead, slickOf(3));
         Vec3 target = Vec3.atBottomCenterOf(helper.absolutePos(ahead)).add(0, clientTop
@@ -652,7 +679,7 @@ public final class SlickTests {
                 helper.setBlock(FAR_STREAMER_POS.east(east), GooBlocks.KINETIC_SLICK.get());
             }
         }
-        Mob pig = helper.spawnWithNoFreeWill(EntityType.PIG, FAR_STREAMER_POS);
+        Mob pig = helper.spawnWithNoFreeWill(EntityTypes.PIG, FAR_STREAMER_POS);
         Vec3 start = Vec3.atBottomCenterOf(helper.absolutePos(FAR_STREAMER_POS));
         pig.setPos(start.x, start.y + ONE_LAYER, start.z);
         ServerPlayer streamer = slickStreamerAt(helper, FAR_STREAMER_POS);
@@ -715,7 +742,7 @@ public final class SlickTests {
         helper.setBlock(left.west(), Blocks.STONE);
         helper.setBlock(RAISED_CELL.east(), Blocks.STONE);
         // a carpet fills the dip, so neither raised cell pours into it, and stands under the falling slider's feet
-        helper.setBlock(dip, Blocks.WHITE_CARPET);
+        helper.setBlock(dip, Blocks.CARPET.white());
         helper.setBlock(left, slickOf(LANE_LAYERS));
         helper.setBlock(RAISED_CELL, slickOf(LANE_LAYERS));
         double cellTop = helper.absolutePos(RAISED_CELL).getY() + (double) LANE_LAYERS / WHOLE_BLOCK_LAYERS;
@@ -766,7 +793,7 @@ public final class SlickTests {
                 helper.setBlock(cell, Blocks.AIR);
             }
         }
-        Mob pig = helper.spawnWithNoFreeWill(EntityType.PIG, new BlockPos(1, 1, row));
+        Mob pig = helper.spawnWithNoFreeWill(EntityTypes.PIG, new BlockPos(1, 1, row));
         Vec3 start = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(1, 1, row)));
         pig.setPos(start.x, start.y + (double) LANE_LAYERS / WHOLE_BLOCK_LAYERS, start.z);
         double westEdge = helper.absolutePos(new BlockPos(0, 1, row)).getX();
@@ -986,7 +1013,7 @@ public final class SlickTests {
         GooTestFunctions.registerTest(registrar, SLICK_FILLS_AND_RAMPS_ALIKE,
                 SlickTests::slickFillsToFifteenAndRampsTheSameAtAnyHeight);
         GooTestFunctions.registerTest(registrar, DRIPS_DRAIN_A_LAYER_EACH, SlickTests::slickDripsDrainALayersPriceEach);
-        GooTestFunctions.registerTest(registrar, SLICK_SETTLES_SOONER, SlickTests::aFullSlickCellSettlesSooner);
+        GooTestFunctions.registerTest(registrar, SLICK_POURS_FASTER, SlickTests::aFullSlickCellPoursFasterThanSlime);
         GooTestFunctions.registerTest(registrar, SPRINT_RIDES_THE_TRACK, SlickTests::slickLaysATrackASprinterRides);
         GooTestFunctions.registerTest(registrar, RAMPED_RUNNER_RIDES_THE_TRACK,
                 SlickTests::slickLaysATrackARampedRunnerRides);
@@ -1001,19 +1028,166 @@ public final class SlickTests {
         GooTestFunctions.registerTest(registrar, SPRAYED_AHEAD_KEEPS_MOMENTUM,
                 SlickTests::slickSprayedAheadKeepsASlidersMomentum);
         GooTestFunctions.registerTest(registrar, STEPS_UP_IN_THE_AIR, SlickTests::slickStepsAFallingSliderUpOntoARaisedCell);
+        GooTestFunctions.registerTest(registrar, SLICK_MOUND_LEVELS, SlickTests::slickMoundLevelsOnOpenFloor);
+        GooTestFunctions.registerTest(registrar, ONE_SLICK_LAYER_RUNS_OFF, SlickTests::oneSlickLayerRunsOffADrop);
+        GooTestFunctions.registerTest(registrar, SLICK_RUNS_TO_THE_FOOT, SlickTests::slickHeldAtAWallRunsToItsFoot);
+        GooTestFunctions.registerTest(registrar, RUN_OFF_FALLS, SlickTests::slickRunOffAnEdgeLandsWhenItsDripArrives);
+        GooTestFunctions.registerTest(registrar, WALL_END_FALLS,
+                SlickTests::slickRunningOffTheEndOfAWallLandsWhenItsDripArrives);
+    }
+
+    /**
+     * A streamer on a stone floor holds Slick level at a stone wall three
+     * blocks tall two blocks east, near enough that its drips strike the
+     * wall's side before any reaches the floor: Slick clings to nothing, so every drip striking the wall
+     * runs down it, and once the drips have come down the cells at the
+     * wall's foot hold Slick's fill while every cell above them against the
+     * wall stands open.
+     * runny-goo-runs-down-the-wall-to-the-first-top-below
+     * drip-striking-a-side-sticks-or-runs-by-adhesion
+     *
+     * @param helper the gametest helper
+     */
+    public static void slickHeldAtAWallRunsToItsFoot(GameTestHelper helper) {
+        for (int east = 0; east <= RUN_WALL_EAST; east++) {
+            for (int off = -REACH_ROWS; off <= REACH_ROWS; off++) {
+                helper.setBlock(FAR_STREAMER_POS.below().east(east).south(off), Blocks.STONE);
+                for (int up = 1; up <= RUN_WALL_HEIGHT; up++) {
+                    helper.setBlock(FAR_STREAMER_POS.below().east(east).south(off).above(up),
+                            east == RUN_WALL_EAST ? Blocks.STONE : Blocks.AIR);
+                }
+            }
+        }
+        ServerPlayer streamer = slickStreamerAt(helper, FAR_STREAMER_POS);
+        streamer.setYRot(FACING_EAST);
+        streamer.setXRot(0);
+        holdSlickFor(helper, streamer, REACH_HOLD_TICKS);
+        helper.runAfterDelay(REACH_HOLD_TICKS + FALL_TICKS, () -> {
+            helper.getLevel().getServer().getPlayerList().remove(streamer);
+            List<Integer> foot = new ArrayList<>();
+            List<BlockPos> above = new ArrayList<>();
+            for (int off = -REACH_ROWS; off <= REACH_ROWS; off++) {
+                BlockPos atTheFoot = FAR_STREAMER_POS.east(RUN_WALL_EAST - 1).south(off);
+                foot.add(VolumeCellBlock.layersOf(helper.getBlockState(atTheFoot)));
+                for (int up = 1; up < RUN_WALL_HEIGHT; up++) {
+                    if (!helper.getBlockState(atTheFoot.above(up)).isAir()) {
+                        above.add(atTheFoot.above(up));
+                    }
+                }
+            }
+            helper.assertTrue(foot.stream().anyMatch(layers -> layers > 0) && above.isEmpty(),
+                    String.format(NOT_RUN_DOWN, foot, above));
+            helper.succeed();
+        });
+    }
+
+    /**
+     * One Slick drip landed on a pillar three blocks over a walled floor
+     * cell runs off its open edge in the tick it lands, Slick clinging to
+     * nothing, and the floor cell holds nothing until the fall's arrival
+     * tick and one layer on it.
+     * falling-layer-lands-when-its-drip-arrives
+     * adhesion-is-a-ladder-of-holds
+     *
+     * @param helper the gametest helper
+     */
+    public static void slickRunOffAnEdgeLandsWhenItsDripArrives(GameTestHelper helper) {
+        TallDrop.layPillar(helper);
+        ServerPlayer caster = slickStreamerAt(helper, STREAMER_POS);
+        FallWatch watch = FallWatch.over(helper, FALL_WATCH_TICKS, TallDrop.ON_THE_PILLAR, TallDrop.AT_THE_FOOT);
+        LandedDrips.landOn(helper, caster, slick(helper), TallDrop.ON_THE_PILLAR, 1);
+        helper.getLevel().getServer().getPlayerList().remove(caster);
+        helper.assertBlockPresent(Blocks.AIR, TallDrop.ON_THE_PILLAR);
+        helper.runAfterDelay(FALL_WATCH_TICKS + 1, () -> {
+            int ticks = FallWatch.ticksBetween(TallDrop.ON_THE_PILLAR.getY() + 1.0 / WHOLE_BLOCK_LAYERS,
+                    TallDrop.AT_THE_FOOT.getY());
+            watch.assertLandsOn(1, ticks);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * One Slick drip striking the west face of a lone stone block three
+     * blocks over a stone floor runs down it, and where the wall ends under
+     * it the runny layer falls: its side is bare in the tick it steps, and the
+     * floor cell holds nothing until the fall's arrival tick and one layer on it.
+     * falling-layer-lands-when-its-drip-arrives
+     * runny-goo-runs-down-the-wall-to-the-first-top-below
+     *
+     * @param helper the gametest helper
+     */
+    public static void slickRunningOffTheEndOfAWallLandsWhenItsDripArrives(GameTestHelper helper) {
+        BlockPos floor = TallDrop.layOverOpenAir(helper, TallDrop.LONE_WALL, Direction.WEST);
+        BlockPos beside = TallDrop.LONE_WALL.west();
+        ServerPlayer caster = slickStreamerAt(helper, STREAMER_POS);
+        LandedDrips.landOnSide(helper, caster, slick(helper), TallDrop.LONE_WALL, Direction.WEST, 1);
+        helper.getLevel().getServer().getPlayerList().remove(caster);
+        FallWatch watch = FallWatch.over(helper, FALL_WATCH_TICKS, beside, floor);
+        helper.runAfterDelay(FALL_WATCH_TICKS + 1, () -> {
+            int stepped = watch.firstChange(0);
+            helper.assertTrue(stepped > 0, "The runny layer beside the wall should step off its side");
+            watch.assertLandsOn(1, stepped + FallWatch.ticksBetween(beside.getY(), floor.getY()));
+            helper.succeed();
+        });
+    }
+
+    /**
+     * One Slick drip landed through the real landing on a pillar's top beside
+     * a drop runs off the ledge, since Slick's adhesion clings to nothing,
+     * and ends as one layer of Slick on the top at the foot of the drop.
+     * adhesion-is-a-ladder-of-holds
+     *
+     * @param helper the gametest helper
+     */
+    public static void oneSlickLayerRunsOffADrop(GameTestHelper helper) {
+        LedgeDrop.lay(helper);
+        ServerPlayer caster = slickStreamerAt(helper, STREAMER_POS);
+        LandedDrips.landOn(helper, caster, slick(helper), LedgeDrop.ON_THE_PILLAR, 1);
+        helper.getLevel().getServer().getPlayerList().remove(caster);
+        helper.runAfterDelay(SETTLE_WATCH_TICKS, () -> {
+            helper.assertBlockPresent(Blocks.AIR, LedgeDrop.ON_THE_PILLAR);
+            assertLayers(helper, LedgeDrop.BELOW_THE_DROP, 1);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * Ten Slick drips landed through the real landing on one cell of open
+     * stone floor come to rest level, as Slick's cohesion of 0 asks: no side
+     * cell stands two layers below the cell.
+     * cohesion-is-the-step-the-goo-holds
+     *
+     * @param helper the gametest helper
+     */
+    public static void slickMoundLevelsOnOpenFloor(GameTestHelper helper) {
+        OpenFloor.layAround(helper, MOUND_CELL);
+        ServerPlayer caster = slickStreamerAt(helper, STREAMER_POS);
+        LandedDrips.landOn(helper, caster, slick(helper), MOUND_CELL, MOUND_DRIPS);
+        helper.getLevel().getServer().getPlayerList().remove(caster);
+        helper.runAfterDelay(SETTLE_WATCH_TICKS, () -> {
+            List<Integer> rest = OpenFloor.layersIn(helper, OpenFloor.crossAt(MOUND_CELL));
+            int middle = rest.getFirst();
+            helper.assertTrue(middle > 0 && rest.stream().skip(1).allMatch(side -> side > middle - 2),
+                    String.format(MOUND_NOT_LEVEL, rest));
+            helper.succeed();
+        });
     }
 
     /**
      * A Slick hold aimed straight up at a bottom slab over the streamer's
-     * head, whose top holds no slick, so no cell the stream reaches can take
-     * a layer, lasting three sprays of the whole fan, drains no kinetic goo.
+     * head, clear of the bay's walls, lasting three sprays of the whole fan, over a floor of bottom
+     * slabs: its drips strike the slab's underside and drop, and no top they
+     * fall to holds slick, so no cell takes a layer and the hold drains no kinetic goo.
      * slick-drains-per-film-it-lays
+     * drip-striking-a-ceiling-runs-down-a-wall-or-drops
      *
      * @param helper the gametest helper
      */
     public static void slickLayingNoFilmDrainsNoGoo(GameTestHelper helper) {
-        helper.setBlock(STREAMER_POS.above(OVERHEAD), Blocks.STONE_SLAB);
-        ServerPlayer streamer = slickStreamerAt(helper, STREAMER_POS);
+        BlockPos stand = SlabFloor.CLEAR_STAND;
+        helper.setBlock(stand.above(OVERHEAD), Blocks.STONE_SLAB);
+        SlabFloor.layUnder(helper, stand);
+        ServerPlayer streamer = slickStreamerAt(helper, stand);
         streamer.setYRot(FACING_EAST);
         streamer.setXRot(STRAIGHT_UP);
         int before = kineticHeld(streamer);
@@ -1143,19 +1317,23 @@ public final class SlickTests {
 
     /**
      * A full slick cell and a full slime cell, each at the middle of a cross
-     * of open stone floor walled in, pour level: the slick, thinner, stands
-     * still on an earlier tick than the slime.
+     * of open stone floor walled in, pour until each holds its goo's step:
+     * the slick, thinner, pours at a quicker pace, so its pours reach the
+     * count the slime's pours come to on an earlier tick. The two settle
+     * after different counts of pours, since slime's cohesion holds a step
+     * slick's does not, so the pace is read at the same count.
      * slick-is-a-layered-cell-that-flows-thinner-and-faster-than-slime
+     * cohesion-is-the-step-the-goo-holds
      *
      * @param helper the gametest helper
      */
-    public static void aFullSlickCellSettlesSooner(GameTestHelper helper) {
+    public static void aFullSlickCellPoursFasterThanSlime(GameTestHelper helper) {
         List<BlockPos> slickCross = crossOfOpenFloor(helper, SLICK_CROSS);
         List<BlockPos> slimeCross = crossOfOpenFloor(helper, SLIME_CROSS);
         helper.setBlock(SLICK_CROSS, slickOf(WHOLE_BLOCK_LAYERS));
         helper.setBlock(SLIME_CROSS, GooBlocks.SLIME_COAT.get().defaultBlockState()
                 .setValue(VolumeCellBlock.LAYERS, WHOLE_BLOCK_LAYERS));
-        int[] lastChanged = {0, 0};
+        List<List<Integer>> changedOn = List.of(new ArrayList<>(), new ArrayList<>());
         List<List<Integer>> last = new ArrayList<>(List.of(layersIn(helper, slickCross), layersIn(helper, slimeCross)));
         for (int tick = 1; tick <= SETTLE_WATCH_TICKS; tick++) {
             int now = tick;
@@ -1163,17 +1341,21 @@ public final class SlickTests {
                 List<List<Integer>> crosses = List.of(layersIn(helper, slickCross), layersIn(helper, slimeCross));
                 for (int cross = 0; cross < crosses.size(); cross++) {
                     if (!crosses.get(cross).equals(last.get(cross))) {
-                        lastChanged[cross] = now;
+                        changedOn.get(cross).add(now);
                         last.set(cross, crosses.get(cross));
                     }
                 }
             });
         }
         helper.runAfterDelay(SETTLE_WATCH_TICKS + 1, () -> {
-            helper.assertTrue(Math.max(lastChanged[0], lastChanged[1]) <= SETTLE_WATCH_TICKS - STILL_TICKS,
-                    String.format(NEVER_SETTLED, STILL_TICKS, lastChanged[0], lastChanged[1]));
-            helper.assertTrue(lastChanged[0] < lastChanged[1],
-                    String.format(NOT_SOONER, lastChanged[0], lastChanged[1]));
+            List<Integer> slick = changedOn.get(0);
+            List<Integer> slime = changedOn.get(1);
+            helper.assertTrue(!slick.isEmpty() && !slime.isEmpty()
+                    && Math.max(slick.getLast(), slime.getLast()) <= SETTLE_WATCH_TICKS - STILL_TICKS,
+                    String.format(NEVER_SETTLED, STILL_TICKS, slick, slime));
+            int count = Math.min(slick.size(), slime.size());
+            helper.assertTrue(slick.get(count - 1) < slime.get(count - 1),
+                    String.format(NOT_FASTER, count, slick.get(count - 1), slime.get(count - 1)));
             helper.succeed();
         });
     }
@@ -1288,7 +1470,7 @@ public final class SlickTests {
         helper.setBlock(AT_REST_CELL, slickOf(BROKEN_LAYERS));
         // GameTestHelper.destroyBlock breaks with drops off; the level's own break drops what the block gives
         helper.getLevel().destroyBlock(helper.absolutePos(AT_REST_CELL), true);
-        List<ItemStack> kinetic = helper.getEntities(EntityType.ITEM, AT_REST_CELL, 1.0).stream()
+        List<ItemStack> kinetic = helper.getEntities(EntityTypes.ITEM, AT_REST_CELL, 1.0).stream()
                 .map(ItemEntity::getItem).filter(stack -> GooTypes.KINETIC.equals(GooStacks.keyOf(stack))).toList();
         int dropped = kinetic.stream().mapToInt(GooStacks::volumeOf).sum();
         int owed = ResidualPrices.slickLayersRefund(helper, BROKEN_LAYERS);
@@ -1306,8 +1488,11 @@ public final class SlickTests {
      * @param helper the gametest helper
      */
     public static void slickLandsAboutEightBlocksAhead(GameTestHelper helper) {
+        // a floor one row wider than the rows read, so no film read stands beside a drop it would run off
         for (int east = 0; east <= FAR_STRIP_EAST; east++) {
-            helper.setBlock(FAR_STREAMER_POS.below().east(east), Blocks.STONE);
+            for (int off = -REACH_ROWS - 1; off <= REACH_ROWS + 1; off++) {
+                helper.setBlock(FAR_STREAMER_POS.below().east(east).south(off), Blocks.STONE);
+            }
         }
         ServerPlayer streamer = slickStreamerAt(helper, FAR_STREAMER_POS);
         streamer.setYRot(FACING_EAST);
@@ -1426,18 +1611,25 @@ public final class SlickTests {
             streamer.setKnownMovement(MOVING_AND_RISING);
             List<Vec3> moving = launchedThisTick(helper, streamer, tick);
             helper.getLevel().getServer().getPlayerList().remove(streamer);
-            // operator ruling 2026-11-14: each tick scatters its own places, so the moving tick's drips are read
-            // against that tick's places thrown from rest
-            // goop-and-slick-drips-leave-at-one-exit-speed: the moving tick's drips keep the at-rest headings,
-            // leaving faster by the streamer's horizontal speed alone
+            // spray-drips-scatter-over-the-cone-and-slick-thins: each tick scatters its own places, so the moving
+            // tick's drips are read against that tick's places thrown from rest
+            // goop-and-slick-drips-leave-at-one-exit-speed: the moving tick's drips leave faster by the streamer's
+            // horizontal speed alone
             Delivery delivery = slick(helper).delivery();
             double exitSpeed = delivery.exitSpeedAt(MOVING_AND_RISING.horizontalDistance());
             // slick-resolves-faster-by-speed-over-unadjusted-speed: the moving tick throws its drips by its speed
             int drips = SlickLayPace.dripsThisTick(delivery.dripsPerTick(), SlickLayPace.factor(
                     MOVING_AND_RISING.horizontalDistance(), SlickLayPace.unadjustedSpeed(
                     streamer.getAttributeBaseValue(Attributes.MOVEMENT_SPEED))), 2);
+            // residual-spray-cone-centers-on-the-look-from-the-blob: the drips leave the sent origin onto the cone
+            // centered on the look, from the eye
+            Vec3 eye = streamer.getEyePosition();
+            DripArc.Flight flight = new DripArc.Flight(CoatRay.clipping(helper.getLevel()), DripArc.NO_LIVING,
+                    DripFlights.airspaceOf(helper.getLevel()), DripArc.gravityIn(helper.getLevel().dimension()));
+            GooStreamHandler.DripThrow thrown = new GooStreamHandler.DripThrow(tick.origin(),
+                    ConvergingCone.along(eye, streamer.getLookAngle(), exitSpeed, flight), exitSpeed, flight.gravity());
             List<Vec3> atRest = CoatRay.scatteredShares(2, drips).stream()
-                    .map(share -> DripArc.launch(streamer.getLookAngle(), delivery.coneDegrees(), share, exitSpeed))
+                    .map(share -> GooStreamHandler.dripLaunch(thrown, delivery, share))
                     .toList();
             helper.assertTrue(!atRest.isEmpty() && atRest.size() == moving.size(),
                     String.format(LAUNCHED_UNEVENLY, atRest.size(), moving.size()));
@@ -1570,14 +1762,20 @@ public final class SlickTests {
     }
 
     /**
-     * Lays the strip of stone on bedrock the stream slicks.
+     * Lays the strip of stone on bedrock the stream slicks, ringed by a
+     * stone apron at its level, so no slick cell on the strip stands beside
+     * a drop: Slick clings to nothing and would run off one.
+     * adhesion-is-a-ladder-of-holds
      *
      * @param helper the gametest helper
      */
     private static void layStrip(GameTestHelper helper) {
-        for (int east = STRIP_WEST; east <= STRIP_EAST; east++) {
-            helper.setBlock(SLICKED_STONE.east(east).below(), Blocks.BEDROCK);
-            helper.setBlock(SLICKED_STONE.east(east), Blocks.STONE);
+        for (int east = STRIP_WEST - 1; east <= STRIP_EAST + 1; east++) {
+            for (int off = -1; off <= 1; off++) {
+                BlockPos stone = SLICKED_STONE.east(east).south(off);
+                helper.setBlock(stone.below(), Blocks.BEDROCK);
+                helper.setBlock(stone, Blocks.STONE);
+            }
         }
     }
 
@@ -1616,7 +1814,7 @@ public final class SlickTests {
      * @return the walker
      */
     private static Walker walkTheLane(GameTestHelper helper, BlockPos start, Block slippery) {
-        Mob husk = helper.spawnWithNoFreeWill(EntityType.HUSK, start.west(2).above());
+        Mob husk = helper.spawnWithNoFreeWill(EntityTypes.HUSK, start.west(2).above());
         helper.walkTo(husk, start.east(STRIP_EAST - STRIP_WEST).above(), 1f);
         return new Walker(husk, slippery);
     }

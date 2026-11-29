@@ -1,17 +1,23 @@
 package com.mercuriusxeno.goo.client.ability;
 
 import com.mercuriusxeno.goo.Goo;
+import com.mercuriusxeno.goo.client.ImmediateBuffers;
+import com.mercuriusxeno.goo.client.OitDrawPhase;
+import com.mercuriusxeno.goo.client.StagePass;
+import com.mercuriusxeno.goo.client.TranslucentVisual.LevelFrame;
+import com.mercuriusxeno.goo.client.TranslucentVisual.SortedDraw;
 import com.mercuriusxeno.goo.client.ability.SectionMeshes.Built;
-import com.mojang.blaze3d.buffers.GpuBuffer;
-import com.mojang.blaze3d.buffers.GpuBufferSlice;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.AddressMode;
-import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.vertex.MeshData;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.textures.AddressMode;
+import com.mojang.renderpearl.api.textures.FilterMode;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.renderer.chunk.VisibilitySet;
 import net.minecraft.core.BlockPos;
@@ -24,16 +30,15 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
-import java.util.OptionalDouble;
-import java.util.OptionalInt;
 import java.util.Set;
+import java.util.function.Consumer;
 
 /**
  * Draws the streamed far side of a linked pair inside the portal pass: each
@@ -74,18 +79,49 @@ public final class PartnerMeshes {
      *
      * @param event the level render stage event
      */
-    @SubscribeEvent
-    public static void onAfterTranslucentBlocks(RenderLevelStageEvent.AfterTranslucentBlocks event) {
+    /**
+     * Hands the shared path the partner's solid and cutout terrain while a
+     * portal view draws, rebuilding the meshes first: opaque, writing its
+     * depth, drawn with the opaque blocks.
+     * decision translucent-goo-visuals-draw-through-one-checked-sorting-path
+     *
+     * @param frame the frame being drawn
+     * @param draws where the terrain's draw goes
+     */
+    public static void collectSolid(LevelFrame frame, Consumer<SortedDraw> draws) {
         if (!PortalView.drawing() || !PortalView.drawsStreamed()) {
             return;
         }
         rebuild(PartnerView.CLIENT);
-        Matrix4f view = new Matrix4f(RenderSystem.getModelViewMatrix()).mul(event.getPoseStack().last().pose());
+        draws.accept(new SortedDraw(0, () -> drawLayers(frame, List.of(ChunkSectionLayer.SOLID,
+                ChunkSectionLayer.CUTOUT))));
+    }
+
+    /**
+     * Hands the shared path the partner's translucent terrain while a portal
+     * view draws, which the view's pass draws once its level is drawn,
+     * sorted by the partner's mouth.
+     * decision translucent-goo-visuals-draw-through-one-checked-sorting-path
+     *
+     * @param frame the frame being drawn
+     * @param draws where the terrain's draw goes
+     */
+    public static void collect(LevelFrame frame, Consumer<SortedDraw> draws) {
+        if (!PortalView.drawing() || !PortalView.drawsStreamed()) {
+            return;
+        }
+        draws.accept(new SortedDraw(Vec3.atCenterOf(PortalView.partnerMouth().center())
+                .distanceToSqr(PortalView.cameraPosition()),
+                () -> drawLayers(frame, List.of(ChunkSectionLayer.TRANSLUCENT))));
+    }
+
+    private static void drawLayers(LevelFrame frame, List<ChunkSectionLayer> layers) {
+        Matrix4f view = new Matrix4f(frame.modelView());
         Vec3 camera = PortalView.cameraPosition();
         Map<SectionPos, VisibilitySet> held = new HashMap<>();
         GRAPH.values().forEach(held::putAll);
         Set<SectionPos> seen = PartnerSectionGraph.visible(PortalView.partnerMouth(), held, PortalView::frustumHolds);
-        for (ChunkSectionLayer layer : ChunkSectionLayer.values()) {
+        for (ChunkSectionLayer layer : layers) {
             for (Map<LevelChunkSection[], java.util.List<Built>> chunk : BUILT.values()) {
                 chunk.values().forEach(sections -> sections.stream().filter(built -> seen.contains(built.section()))
                         .forEach(built -> draw(built, layer, view, camera)));
@@ -140,29 +176,44 @@ public final class PartnerMeshes {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
-        RenderPipeline pipeline = SectionMeshes.pipelineOf(layer);
+        OitDrawPhase phase = OitDrawPhase.current();
+        RenderPipeline pipeline = OitDrawPhase.pipelineFor(phase, SectionMeshes.pipelineOf(layer),
+                layer == ChunkSectionLayer.TRANSLUCENT ? RenderPipelines.OIT_TRANSLUCENT_BLOCK : null);
+        if (pipeline == null) {
+            return;
+        }
+        if (phase.stage() != null) {
+            ImmediateBuffers.noteOitIndexCount(mesh.drawState().primitiveTopology(), mesh.drawState().indexCount());
+        }
         BlockPos origin = built.section().origin();
         Matrix4f modelView = new Matrix4f(view).translate((float) (origin.getX() - camera.x()),
                 (float) (origin.getY() - camera.y()), (float) (origin.getZ() - camera.z()));
         GpuBufferSlice transforms = RenderSystem.getDynamicUniforms().writeTransform(modelView,
                 new Vector4f(1F, 1F, 1F, 1F), new Vector3f(), new Matrix4f());
-        GpuBuffer vertices = pipeline.getVertexFormat().uploadImmediateVertexBuffer(mesh.vertexBuffer());
-        RenderSystem.AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(mesh.drawState().mode());
-        RenderTarget target = mc.mainRenderTarget;
-        try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
-                () -> PASS_LABEL, target.getColorTextureView(), OptionalInt.empty(),
-                target.getDepthTextureView(), OptionalDouble.empty())) {
-            pass.setPipeline(pipeline);
+        // The buffer closes after the pass; the device destroys it once its frame ends.
+        try (GpuBuffer vertices = RenderSystem.getDevice().createBuffer(() -> PASS_LABEL, GpuBuffer.USAGE_VERTEX,
+                mesh.vertexBuffer())) {
+            drawPass(mc, pipeline, transforms, vertices, mesh);
+        }
+    }
+
+    private static void drawPass(Minecraft mc, RenderPipeline pipeline, GpuBufferSlice transforms,
+                                 GpuBuffer vertices, MeshData mesh) {
+        RenderSystem.AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(mesh.drawState().primitiveTopology());
+        RenderTarget target = mc.gameRenderer.mainRenderTarget();
+        try (StagePass stage = StagePass.onMain(() -> PASS_LABEL)) {
+            RenderPass pass = stage.pass();
+            pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
             RenderSystem.bindDefaultUniforms(pass);
             pass.setUniform(TRANSFORMS, transforms);
-            pass.bindTexture(BLOCK_ATLAS_SAMPLER, mc.getAtlasManager().getAtlasOrThrow(AtlasIds.BLOCKS)
+            pass.setUniform(BLOCK_ATLAS_SAMPLER, mc.getAtlasManager().getAtlasOrThrow(AtlasIds.BLOCKS)
                     .getTextureView(), RenderSystem.getSamplerCache().getSampler(AddressMode.CLAMP_TO_EDGE,
                     AddressMode.CLAMP_TO_EDGE, FilterMode.LINEAR, FilterMode.NEAREST, true));
-            pass.bindTexture(LIGHTMAP_SAMPLER, mc.gameRenderer.lightmap(), RenderSystem.getSamplerCache()
+            pass.setUniform(LIGHTMAP_SAMPLER, mc.gameRenderer.lightmap(), RenderSystem.getSamplerCache()
                     .getClampToEdge(FilterMode.LINEAR));
-            pass.setVertexBuffer(0, vertices);
+            pass.setVertexBuffer(0, vertices.slice());
             pass.setIndexBuffer(indices.getBuffer(mesh.drawState().indexCount()), indices.type());
-            pass.drawIndexed(0, 0, mesh.drawState().indexCount(), 1);
+            pass.drawIndexed(mesh.drawState().indexCount(), 1, 0, 0, 0);
         }
     }
 

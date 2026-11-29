@@ -1,39 +1,43 @@
 package com.mercuriusxeno.goo.client.radial;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.mercuriusxeno.goo.Goo;
-import com.mercuriusxeno.goo.ability.AbilityBadge;
-import com.mercuriusxeno.goo.ability.IndicatorShowing;
 import com.mercuriusxeno.goo.ability.AbilityArea;
+import com.mercuriusxeno.goo.ability.AbilityBadge;
 import com.mercuriusxeno.goo.ability.AbilityDefinition;
 import com.mercuriusxeno.goo.ability.AbilityJson;
 import com.mercuriusxeno.goo.ability.AbilityTags;
 import com.mercuriusxeno.goo.ability.Delivery;
 import com.mercuriusxeno.goo.ability.DeliveryKind;
-import com.mercuriusxeno.goo.ability.ArmPose;
-import com.mercuriusxeno.goo.ability.DistancePrice;
-import com.mercuriusxeno.goo.ability.program.Step;
+import com.mercuriusxeno.goo.ability.IndicatorShowing;
+import com.mercuriusxeno.goo.client.hud.MixedNumberLabel;
+import com.mercuriusxeno.goo.client.hud.MixedNumberSpacing;
+import com.mercuriusxeno.goo.client.hud.StatedGlyphs;
 import com.mercuriusxeno.goo.client.network.AbilitySyncHandler.ClientAbility;
 import com.mercuriusxeno.goo.client.network.CostMechanicsLookup;
 import com.mercuriusxeno.goo.client.network.OfferedAbility;
-import net.minecraft.world.item.ItemStack;
+import com.mercuriusxeno.goo.client.network.ShippedClientAbilities;
 import com.mercuriusxeno.goo.data.GooValueTable;
+import com.mercuriusxeno.goo.item.MixedNumber;
+import com.mercuriusxeno.goo.lunar.Lunar;
 import com.mercuriusxeno.goo.type.GooTypeDefinition;
 import com.mercuriusxeno.goo.type.GooTypeNames;
 import com.mercuriusxeno.goo.type.GooTypes;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
+import com.mojang.renderpearl.api.textures.GpuSampler;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.render.TextureSetup;
-import com.mojang.blaze3d.textures.GpuSampler;
-import com.mojang.blaze3d.textures.GpuTextureView;
-import org.joml.Matrix3x2fStack;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.ARGB;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import org.joml.Matrix3x2fStack;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
@@ -57,13 +61,11 @@ import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import javax.imageio.ImageIO;
-
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -87,7 +89,7 @@ import static org.mockito.Mockito.when;
 class RadialWheelRendererTest {
 
     private static final String ASSETS_ROOT = "assets/";
-    private static final String TEXTURE_PATH = "textures/goo/ability/unstable_lurker.png";
+    private static final String TEXTURE_PATH = "textures/goo/ability/unstable_nitro.png";
 
     private static ClientAbility clientAbilityOf(AbilityDefinition definition) {
         return new ClientAbility(definition.id(), definition.displayName(), definition.icon(),
@@ -121,8 +123,8 @@ class RadialWheelRendererTest {
     }
 
     private static ClientAbility abilityWithIcon(String icon) {
-        return new ClientAbility(Identifier.fromNamespaceAndPath(Goo.MODID, "unstable_lurker"),
-                "ability.goo.unstable_lurker", icon, 0, List.of(), List.of(), 0, Delivery.ARC, AbilityBadge.WORLD, List.of());
+        return new ClientAbility(Identifier.fromNamespaceAndPath(Goo.MODID, "unstable_nitro"),
+                "ability.goo.unstable_nitro", icon, 0, List.of(), List.of(), 0, Delivery.ARC, AbilityBadge.WORLD, List.of());
     }
 
     /** The badge, not the label, marks the target kind (decision badge-marks-the-target-kind). */
@@ -134,7 +136,7 @@ class RadialWheelRendererTest {
             ClientAbility entity = new ClientAbility(Identifier.fromNamespaceAndPath(Goo.MODID, "hex_charm"),
                     "goo.ability.hex.charm", "", 0, List.of(AbilityTags.ENTITY), List.of(), 0, Delivery.ARC, AbilityBadge.MOB, List.of());
 
-            assertEquals(Component.translatable("goo.ability.hex.charm"), RadialWheelRenderer.buildLabel(entity));
+            assertEquals(Component.translatable("goo.ability.hex.charm"), RadialWheelRenderer.buildLabel(entity, Level.OVERWORLD));
         }
 
         /** decision badges-halve-and-sit-up-right-and-closer */
@@ -186,7 +188,7 @@ class RadialWheelRendererTest {
         @Test
         void everyShippedAbilityIconExistsUnderGooAssets() {
             assertAll(shippedAbilities().stream().map(ability -> (Executable) () -> {
-                Identifier icon = RadialWheelRenderer.resolveAbilityIcon(ability);
+                Identifier icon = RadialWheelRenderer.resolveAbilityIcon(ability, Level.OVERWORLD);
                 assertEquals(Goo.MODID, icon.getNamespace(), ability.id().toString());
                 String resource = ASSETS_ROOT + icon.getNamespace() + "/" + icon.getPath();
                 assertNotNull(RadialWheelRendererTest.class.getClassLoader().getResource(resource),
@@ -208,7 +210,7 @@ class RadialWheelRendererTest {
             Map<String, List<String>> abilitiesByIcon = new HashMap<>();
             List<String> typeIcons = new ArrayList<>();
             for (ClientAbility ability : shippedAbilities()) {
-                Identifier icon = RadialWheelRenderer.resolveAbilityIcon(ability);
+                Identifier icon = RadialWheelRenderer.resolveAbilityIcon(ability, Level.OVERWORLD);
                 String resource = ASSETS_ROOT + icon.getNamespace() + "/" + icon.getPath();
                 byte[] bytes = pngBytes(resource);
                 abilitiesByIcon.computeIfAbsent(HexFormat.of().formatHex(bytes), key -> new ArrayList<>())
@@ -322,7 +324,7 @@ class RadialWheelRendererTest {
 
     /**
      * Each badge, eight pixels square, stands right of the ability's icon without touching it, and the icon and
-     * badges together center on the cluster's point, with and without a prism badge.
+     * badge together center on the cluster's point.
      * decision badges-halve-and-sit-up-right-and-closer
      * decision abilities-replace-the-hovered-type
      */
@@ -338,8 +340,8 @@ class RadialWheelRendererTest {
         private static final int LINE_HEIGHT = 9;
 
         private List<RadialWheelRenderer.IconCluster> clusters() {
-            return List.of(RadialWheelRenderer.clusterAround(CENTER, AbilityBadge.WORLD, false),
-                    RadialWheelRenderer.clusterAround(CENTER, AbilityBadge.WORLD, true));
+            return List.of(RadialWheelRenderer.clusterAround(CENTER, AbilityBadge.WORLD),
+                    RadialWheelRenderer.clusterAround(CENTER, AbilityBadge.MOB));
         }
 
         @Test
@@ -354,7 +356,7 @@ class RadialWheelRendererTest {
         }
 
         /**
-         * Every badge, with or without the prism badge, stands below the name's
+         * Every badge stands below the name's
          * lines placed round the same tip and above the cost line, so none meets
          * the words however wide they run.
          * decision badges-halve-and-sit-up-right-and-closer
@@ -393,109 +395,42 @@ class RadialWheelRendererTest {
     }
 
     /**
-     * Where an ability wears two badges, the prism badge draws first, so behind, fanned up and right of its partner,
-     * which covers only the prism badge's bottom-left corner, at most two pixels each way, and the cursor names each
-     * from its center.
-     * decision prism-badge-sits-behind-and-above-barely-overlapping
+     * A cursor resting on a petal's badge names its kind in a tooltip beside it,
+     * read from the badge's center.
      * decision hovering-a-badge-names-its-kind
      */
     @Nested
-    class PrismBadgeLayout {
+    class BadgeNames {
 
         private static final int[] ICON_CENTER = {200, 120};
-        private static final int MOST_OVERLAP = 2;
 
         private final List<RadialWheelRenderer.BadgeIcon> layout = RadialWheelRenderer.clusterAround(ICON_CENTER,
-                AbilityBadge.WORLD, true).badges();
+                AbilityBadge.WORLD).badges();
 
-        private RadialWheelRenderer.BadgeIcon prism() {
-            return layout.stream().filter(badge -> badge.badge() == AbilityBadge.PRISM).findFirst().orElseThrow();
+        private RadialWheelRenderer.ItemRect own() {
+            return layout.getFirst().rect();
         }
 
-        private RadialWheelRenderer.BadgeIcon partner() {
-            return layout.stream().filter(badge -> badge.badge() == AbilityBadge.WORLD).findFirst().orElseThrow();
-        }
-
-        private static int[] centerOf(RadialWheelRenderer.ItemRect square) {
-            return new int[]{square.left() + square.size() / 2, square.top() + square.size() / 2};
-        }
-
-        @Test
-        void prismBadgeDrawsBeforeItsPartner() {
-            assertEquals(List.of(AbilityBadge.PRISM, AbilityBadge.WORLD),
-                    layout.stream().map(RadialWheelRenderer.BadgeIcon::badge).toList());
-        }
-
-        @Test
-        void prismBadgeFansUpAndRightWithOnlyItsBottomLeftCornerCovered() {
-            RadialWheelRenderer.ItemRect prism = prism().rect();
-            RadialWheelRenderer.ItemRect partner = partner().rect();
-            int across = Math.min(prism.left() + prism.size(), partner.left() + partner.size())
-                    - Math.max(prism.left(), partner.left());
-            int down = Math.min(prism.top() + prism.size(), partner.top() + partner.size())
-                    - Math.max(prism.top(), partner.top());
-            assertAll(
-                    () -> assertTrue(centerOf(prism)[0] > centerOf(partner)[0],
-                            "prism center x " + centerOf(prism)[0] + ", partner's " + centerOf(partner)[0]),
-                    () -> assertTrue(centerOf(prism)[1] < centerOf(partner)[1],
-                            "prism center y " + centerOf(prism)[1] + ", partner's " + centerOf(partner)[1]),
-                    () -> assertTrue(across >= 1 && across <= MOST_OVERLAP && down >= 1 && down <= MOST_OVERLAP,
-                            "overlap " + across + " across, " + down + " down"),
-                    () -> assertEquals(List.of(prism.left(), prism.top() + prism.size()),
-                            List.of(partner.left() + partner.size() - across, partner.top() + down),
-                            "the covered part is the prism badge's bottom-left corner"));
-        }
-
-        /** A pixel of a square that none of the squares drawn over it covers. */
-        private static int[] aPointShowing(RadialWheelRenderer.ItemRect square,
-                                           List<RadialWheelRenderer.ItemRect> covers) {
-            for (int y = square.top(); y < square.top() + square.size(); y++) {
-                for (int x = square.left(); x < square.left() + square.size(); x++) {
-                    int px = x;
-                    int py = y;
-                    if (covers.stream().noneMatch(cover -> cover.contains(px, py))) {
-                        return new int[]{x, y};
-                    }
-                }
-            }
-            throw new AssertionError(square + " lies wholly under " + covers);
-        }
-
-        /**
-         * A cursor resting on a petal's own badge names its kind in a tooltip
-         * beside it, and on the prism badge peeking out under it names Prism.
-         * decision hovering-a-badge-names-its-kind
-         */
         @Test
         void aBadgeUnderTheCursorNamesItsKindInATooltip() {
             RadialWheelRenderer.Hoverables hoverables = new RadialWheelRenderer.Hoverables(List.of(), layout);
-            RadialWheelRenderer.ItemRect own = partner().rect();
+            RadialWheelRenderer.ItemRect own = own();
             int[] onOwn = {own.left() + own.size() / 2, own.top() + own.size() - 1};
-            int[] onPrismBelowOwn = aPointShowing(prism().rect(), List.of(own));
             GuiGraphicsExtractor graphics = mock(GuiGraphicsExtractor.class);
             Font font = mock(Font.class);
 
             RadialWheelRenderer.nameWhatTheCursorRestsOn(graphics, font, hoverables, onOwn[0], onOwn[1]);
-            RadialWheelRenderer.nameWhatTheCursorRestsOn(graphics, font, hoverables, onPrismBelowOwn[0],
-                    onPrismBelowOwn[1]);
 
             verify(graphics).setTooltipForNextFrame(font,
                     Component.translatable("goo.badge." + AbilityBadge.WORLD.getSerializedName()), onOwn[0], onOwn[1]);
-            verify(graphics).setTooltipForNextFrame(font,
-                    Component.translatable("goo.badge." + AbilityBadge.PRISM.getSerializedName()),
-                    onPrismBelowOwn[0], onPrismBelowOwn[1]);
         }
 
         @Test
-        void eachBadgeNamesItsKindFromItsCenter() {
-            int[] prismCenter = centerOf(prism().rect());
-            int[] partnerCenter = centerOf(partner().rect());
-            assertAll(
-                    () -> assertEquals(Component.translatable("goo.badge." + AbilityBadge.PRISM.getSerializedName()),
-                            RadialWheelRenderer.badgeNameUnder(layout, prismCenter[0], prismCenter[1]), "prism"),
-                    () -> assertEquals(Component.translatable("goo.badge." + AbilityBadge.WORLD.getSerializedName()),
-                            RadialWheelRenderer.badgeNameUnder(layout, partnerCenter[0], partnerCenter[1]),
-                            "partner"));
+        void theBadgeNamesItsKindFromItsCenter() {
+            RadialWheelRenderer.ItemRect own = own();
+            assertEquals(Component.translatable("goo.badge." + AbilityBadge.WORLD.getSerializedName()),
+                    RadialWheelRenderer.badgeNameUnder(layout, own.left() + own.size() / 2,
+                            own.top() + own.size() / 2));
         }
     }
 
@@ -695,14 +630,6 @@ class RadialWheelRendererTest {
         private static final int CENTER_X = 1200;
         private static final int CENTER_Y = 1100;
         private static final int RADIUS = 1000;
-        /** A 1080p screen's GUI width at GUI scale 3, and at GUI scale 4. */
-        private static final int SCALE_THREE_WIDTH = 640;
-        private static final int SCALE_FOUR_WIDTH = 480;
-        /** A 16:9 screen's height per width, as units of each. */
-        private static final int GUI_HEIGHT_PER_WIDTH = 9;
-        private static final int GUI_WIDTH_UNITS = 16;
-        /** How far, in square pixels, a whole badge's covered area may stray from its square: float rounding. */
-        private static final double AREA_TOLERANCE = 0.5;
         /** The items the locked ability requires: glass learned, sand and clay not. */
         private static final List<OfferedAbility.RequiredItem> REQUIRED = List.of(
                 new OfferedAbility.RequiredItem(Identifier.withDefaultNamespace("glass"), true),
@@ -896,7 +823,7 @@ class RadialWheelRendererTest {
                     .map(petal -> (Executable) () -> {
                         int[] tip = RadialWheelRenderer.tipCenter(frame, petal);
                         RadialWheelRenderer.IconCluster cluster = RadialWheelRenderer.clusterAround(tip,
-                                AbilityBadge.WORLD, false);
+                                AbilityBadge.WORLD);
                         PetalRenderState iconState = spriteOf(submitted, iconOf(petal));
                         int iconAt = submitted.indexOf(iconState);
                         float[] iconBox = boxOf(iconState);
@@ -913,55 +840,6 @@ class RadialWheelRendererTest {
                         RadialWheelRenderer.ItemRect expected = cluster.badges().getLast().rect();
                         assertEquals(expected.left(), Math.round(badgeBox[0]), petal + " badge's left edge");
                         assertEquals(expected.top(), Math.round(badgeBox[1]), petal + " badge's top edge");
-                    }));
-        }
-
-        /** The screen area quads in the wheel's normalized units cover, at a wheel radius. */
-        private static double screenAreaOf(List<PetalMesh.Quad> quads, int radius) {
-            double area = 0;
-            for (PetalMesh.Quad quad : quads) {
-                List<PetalMesh.Vertex> corners = quad.corners();
-                double twice = 0;
-                for (int corner = 0; corner < corners.size(); corner++) {
-                    PetalMesh.Vertex from = corners.get(corner);
-                    PetalMesh.Vertex to = corners.get((corner + 1) % corners.size());
-                    twice += from.x() * to.y() - to.x() * from.y();
-                }
-                area += Math.abs(twice) / 2;
-            }
-            return area * radius * radius;
-        }
-
-        private static int radiusAt(int guiWidth) {
-            return (int) RadialWheel.outerRadius(guiWidth, guiWidth * GUI_HEIGHT_PER_WIDTH / GUI_WIDTH_UNITS);
-        }
-
-        /**
-         * The prism badge's square, where {@link RadialWheelRenderer#clusterAround}
-         * places it round each petal's tip, lies whole under its petal's face at
-         * the wheel radius a GUI of scale 3 and of scale 4 draws on a 1080p screen.
-         * decision on-prism-reaction-wears-the-prism-badge
-         * decision prism-badge-sits-behind-and-above-barely-overlapping
-         */
-        @ParameterizedTest
-        @ValueSource(ints = {SCALE_THREE_WIDTH, SCALE_FOUR_WIDTH})
-        void prismBadgeLiesWholeUnderItsPetalOnEveryPetal(int guiWidth) {
-            int radius = radiusAt(guiWidth);
-            RadialWheel wheel = openWheel();
-            RadialWheelRenderer.Frame frame = frameOf(wheel, List.of(), radius);
-            int size = RadialWheelRenderer.BADGE_SIZE;
-            double half = size / 2.0;
-
-            assertAll(wheel.displayedLayout(0.0f).stream().filter(RadialWheel.PetalArc::isAbility)
-                    .map(petal -> (Executable) () -> {
-                        RadialWheelRenderer.ItemRect prism = RadialWheelRenderer.clusterAround(
-                                RadialWheelRenderer.tipCenter(frame, petal), AbilityBadge.WORLD, true)
-                                .badges().getFirst().rect();
-                        List<PetalMesh.Quad> shown = PetalMesh.clipSquare(petal.shape(),
-                                (prism.left() + half - CENTER_X) / radius, (prism.top() + half - CENTER_Y) / radius,
-                                half / radius);
-                        assertEquals(size * size, screenAreaOf(shown, radius), AREA_TOLERANCE,
-                                petal + " prism badge shown whole");
                     }));
         }
 
@@ -1220,7 +1098,7 @@ class RadialWheelRendererTest {
         private static final int LINE_HEIGHT = 9;
         private static final int LINE_WIDTH = 40;
         private static final int TEXT_COLOR = 0xFFABCDEF;
-        private final List<Component> name = List.of(Component.literal("Unstable"), Component.literal("Lurker"));
+        private final List<Component> name = List.of(Component.literal("Unstable"), Component.literal("Nitro"));
         private final Component cost = Component.literal("1K | x1");
 
         private List<RadialWheelRenderer.PlacedLine> placed() {
@@ -1238,7 +1116,7 @@ class RadialWheelRendererTest {
         void theNameStandsAboveTheIconAndTheCostBelowItBothCenteredOnTheTip() {
             List<RadialWheelRenderer.PlacedLine> lines = placed();
             RadialWheelRenderer.PlacedLine lastNameLine = lines.get(name.size() - 1);
-            RadialWheelRenderer.ItemRect icon = RadialWheelRenderer.clusterAround(TIP, AbilityBadge.WORLD, false)
+            RadialWheelRenderer.ItemRect icon = RadialWheelRenderer.clusterAround(TIP, AbilityBadge.WORLD)
                     .icon();
 
             assertAll(
@@ -1249,6 +1127,24 @@ class RadialWheelRendererTest {
                                     + ", icon top " + icon.top()),
                     () -> assertTrue(lines.getLast().top() >= icon.top() + icon.size(),
                             "cost top " + lines.getLast().top() + ", icon bottom " + (icon.top() + icon.size())));
+        }
+
+        /** every-mixed-number-takes-the-spacing-rule */
+        @Test
+        void aCostHoldingAMixedNumberLaysItsPartsByTheSpacingRuleAndMeasuresTheRespacedWidth() {
+            String afterTheNumber = " x r³";
+            MixedNumberSpacing.Laid laid = MixedNumberSpacing.lay(new MixedNumber("4", "⁴", "₉"),
+                    StatedGlyphs.VANILLA);
+            List<MixedNumberSpacing.Piece> expected = new ArrayList<>(laid.pieces());
+            expected.add(new MixedNumberSpacing.Piece(afterTheNumber, laid.width()));
+
+            MixedNumberLabel costLine = RadialWheelRenderer.placeWords(name, Component.literal("4⁴⁄₉" + afterTheNumber),
+                    TIP, line -> StatedGlyphs.widthOf(line.getString()), LINE_HEIGHT).getLast().label();
+
+            assertAll(
+                    () -> assertEquals(expected, costLine.pieces()),
+                    () -> assertEquals((int) Math.ceil(laid.width() + StatedGlyphs.widthOf(afterTheNumber)),
+                            costLine.fullWidth()));
         }
 
         @Test
@@ -1333,7 +1229,7 @@ class RadialWheelRendererTest {
         @Test
         void closedLiesOnTheCenterLineWithTheIconAndBadgeOutsideThePetal() {
             int[] center = RadialWheelRenderer.contentCenter(frame, at(0.0));
-            RadialWheelRenderer.IconCluster cluster = RadialWheelRenderer.clusterAround(center, AbilityBadge.WORLD, true);
+            RadialWheelRenderer.IconCluster cluster = RadialWheelRenderer.clusterAround(center, AbilityBadge.WORLD);
             List<RadialWheelRenderer.ItemRect> squares = new ArrayList<>(List.of(cluster.icon()));
             cluster.badges().forEach(badge -> squares.add(badge.rect()));
 
@@ -1420,19 +1316,19 @@ class RadialWheelRendererTest {
         @Test
         void namespacedIconKeepsItsOwnNamespace() {
             assertEquals(Identifier.fromNamespaceAndPath(Goo.MODID, TEXTURE_PATH),
-                    RadialWheelRenderer.resolveAbilityIcon(abilityWithIcon(Goo.MODID + ":" + TEXTURE_PATH)));
+                    RadialWheelRenderer.resolveAbilityIcon(abilityWithIcon(Goo.MODID + ":" + TEXTURE_PATH), Level.OVERWORLD));
         }
 
         @Test
         void bareIconTakesTheGooNamespace() {
             assertEquals(Identifier.fromNamespaceAndPath(Goo.MODID, TEXTURE_PATH),
-                    RadialWheelRenderer.resolveAbilityIcon(abilityWithIcon(TEXTURE_PATH)));
+                    RadialWheelRenderer.resolveAbilityIcon(abilityWithIcon(TEXTURE_PATH), Level.OVERWORLD));
         }
 
         @Test
         void emptyIconFallsBackToTheConventionPath() {
             assertEquals(Identifier.fromNamespaceAndPath(Goo.MODID, TEXTURE_PATH),
-                    RadialWheelRenderer.resolveAbilityIcon(abilityWithIcon("")));
+                    RadialWheelRenderer.resolveAbilityIcon(abilityWithIcon(""), Level.OVERWORLD));
         }
     }
 
@@ -1548,6 +1444,28 @@ class RadialWheelRendererTest {
         void disabledOutweighsHovered() {
             assertEquals(RadialWheelRenderer.computeOverlayTint(false, true),
                     RadialWheelRenderer.computeOverlayTint(true, true));
+        }
+    }
+
+    /**
+     * decision lunar-reads-as-terran-while-you-are-on-the-moon
+     */
+    @Nested
+    class OnTheMoon {
+
+        private static final String TERRAN_KEY = "goo.ability.astral.terran";
+        private static final Identifier TERRAN_ICON = Identifier.parse("goo:textures/goo/ability/astral_terran.png");
+
+        private final ClientAbility lunar = ShippedClientAbilities.of("astral_lunar");
+
+        @Test
+        void thePetalNamesLunarTerran() {
+            assertEquals(Component.translatable(TERRAN_KEY), RadialWheelRenderer.buildLabel(lunar, Lunar.LEVEL));
+        }
+
+        @Test
+        void thePetalDrawsTheTerranIcon() {
+            assertEquals(TERRAN_ICON, RadialWheelRenderer.resolveAbilityIcon(lunar, Lunar.LEVEL));
         }
     }
 }

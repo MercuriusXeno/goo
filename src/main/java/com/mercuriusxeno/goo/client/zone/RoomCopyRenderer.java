@@ -4,20 +4,24 @@ import com.mercuriusxeno.goo.Goo;
 import com.mercuriusxeno.goo.ability.zone.RoomExtent;
 import com.mercuriusxeno.goo.ability.zone.ZoneRooms;
 import com.mercuriusxeno.goo.client.GooRenderTypes;
+import com.mercuriusxeno.goo.client.StagePass;
+import com.mercuriusxeno.goo.client.TranslucentVisual.LevelFrame;
+import com.mercuriusxeno.goo.client.TranslucentVisual.SortedDraw;
 import com.mercuriusxeno.goo.client.ability.ClientRoomEdges;
 import com.mercuriusxeno.goo.client.ability.PortalView;
-import com.mojang.blaze3d.buffers.GpuBuffer;
-import com.mojang.blaze3d.buffers.GpuBufferSlice;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.AddressMode;
-import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.textures.AddressMode;
+import com.mojang.renderpearl.api.textures.FilterMode;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.renderer.culling.Frustum;
@@ -30,15 +34,14 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.SubmitCustomGeometryEvent;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
+import org.jspecify.annotations.Nullable;
 import java.util.Optional;
-import java.util.OptionalDouble;
-import java.util.OptionalInt;
+import java.util.function.Consumer;
 
 /**
  * Draws the copies of the Zone room the player stands in, out to the
@@ -75,36 +78,49 @@ public final class RoomCopyRenderer {
     }
 
     /**
-     * Draws the copies' solid and cutout blocks once the frame's own are drawn.
+     * Hands the shared path the copies' solid and cutout blocks, laying the
+     * room's meshes out afresh first: opaque, writing their depth, drawn
+     * with the opaque blocks, so they sort by nothing.
+     * decision translucent-goo-visuals-draw-through-one-checked-sorting-path
+     * decision room-tiles-to-render-distance-held-to-the-picture
      *
-     * @param event the level stage event
+     * @param frame the frame being drawn
+     * @param draws where the copies' draw goes
      */
-    @SubscribeEvent
-    public static void onAfterOpaqueBlocks(RenderLevelStageEvent.AfterOpaqueBlocks event) {
-        seenCopies(event.getLevelRenderState()).ifPresent(copies -> {
-            try (copies) {
-                drawLayer(copies, ChunkSectionLayer.SOLID, GooRenderTypes.ROOM_COPY_SOLID, event.getModelViewMatrix());
-                drawLayer(copies, ChunkSectionLayer.CUTOUT, GooRenderTypes.ROOM_COPY_CUTOUT,
-                        event.getModelViewMatrix());
-            }
-        });
+    public static void collectSolid(LevelFrame frame, Consumer<SortedDraw> draws) {
+        drawsFor(frame.levelRenderState()).ifPresent(seen -> draws.accept(new SortedDraw(0,
+                () -> drawSolid(frame, seen))));
     }
 
     /**
-     * Draws the copies' translucent blocks once the frame's translucent
-     * blocks are drawn. The copies' floor stars draw with the room's own,
-     * through VoidstoneFaces, from the pocket's floor where each copy stands.
+     * Hands the shared path the copies' translucent blocks, one instanced
+     * batch drawn before every other far-to-near draw. The copies' floor
+     * stars draw with the room's own, through VoidstoneFaces, from the
+     * pocket's floor where each copy stands.
+     * decision translucent-goo-visuals-draw-through-one-checked-sorting-path
+     * decision room-tiles-to-render-distance-held-to-the-picture
      *
-     * @param event the level stage event
+     * @param frame the frame being drawn
+     * @param draws where the copies' draw goes
      */
-    @SubscribeEvent
-    public static void onAfterTranslucentBlocks(RenderLevelStageEvent.AfterTranslucentBlocks event) {
-        seenCopies(event.getLevelRenderState()).ifPresent(copies -> {
-            try (copies) {
-                drawLayer(copies, ChunkSectionLayer.TRANSLUCENT, GooRenderTypes.ROOM_COPY_TRANSLUCENT,
-                        event.getModelViewMatrix());
-            }
-        });
+    public static void collect(LevelFrame frame, Consumer<SortedDraw> draws) {
+        // Vanilla draws its translucent terrain before any goo visual, and the copies are that terrain tiled out, so
+        // they sort as the farthest draw and run first.
+        drawsFor(frame.levelRenderState()).ifPresent(seen -> draws.accept(new SortedDraw(Double.MAX_VALUE,
+                () -> drawTranslucent(frame, seen))));
+    }
+
+    private static void drawSolid(LevelFrame frame, RoomCopyDraws.Draws seen) {
+        try (Copies copies = copiesOf(frame.levelRenderState(), seen)) {
+            drawLayer(copies, ChunkSectionLayer.SOLID, GooRenderTypes.ROOM_COPY_SOLID, frame.modelView());
+            drawLayer(copies, ChunkSectionLayer.CUTOUT, GooRenderTypes.ROOM_COPY_CUTOUT, frame.modelView());
+        }
+    }
+
+    private static void drawTranslucent(LevelFrame frame, RoomCopyDraws.Draws seen) {
+        try (Copies copies = copiesOf(frame.levelRenderState(), seen)) {
+            drawLayer(copies, ChunkSectionLayer.TRANSLUCENT, GooRenderTypes.ROOM_COPY_TRANSLUCENT, frame.modelView());
+        }
     }
 
     /**
@@ -125,7 +141,7 @@ public final class RoomCopyRenderer {
         Vec3 camera = state.cameraRenderState.pos;
         PoseStack poses = event.getPoseStack();
         for (BlockEntity entity : RoomCopyMeshes.blockEntities()) {
-            BlockEntityRenderState extracted = dispatcher.tryExtractRenderState(entity, partial, null, null);
+            BlockEntityRenderState extracted = extractCopy(dispatcher, entity, partial);
             if (extracted == null) {
                 continue;
             }
@@ -165,10 +181,9 @@ public final class RoomCopyRenderer {
         }
     }
 
-    private static Optional<Copies> seenCopies(LevelRenderState state) {
-        return drawsFor(state).map(draws -> new Copies(state.cameraRenderState.pos, draws,
-                RenderSystem.getDevice().createBuffer(() -> TRANSLATIONS_LABEL, GpuBuffer.USAGE_UNIFORM_TEXEL_BUFFER,
-                        draws.translations())));
+    private static Copies copiesOf(LevelRenderState state, RoomCopyDraws.Draws draws) {
+        return new Copies(state.cameraRenderState.pos, draws, RenderSystem.getDevice().createBuffer(
+                () -> TRANSLATIONS_LABEL, GpuBuffer.USAGE_UNIFORM_TEXEL_BUFFER, draws.translations()));
     }
 
     /**
@@ -186,7 +201,7 @@ public final class RoomCopyRenderer {
         }
         RoomCopyMeshes.refresh(mc.level, bounds.get());
         Frustum frustum = PortalView.drawing() ? PortalView.camera().getCullFrustum()
-                : mc.gameRenderer.getMainCamera().getCullFrustum();
+                : mc.gameRenderer.mainCamera().getCullFrustum();
         RoomCopyDraws.Draws draws = RoomCopyDraws.of(bounds.get(),
                 RoomCopies.offsets(bounds.get(), RoomCopies.reachOf(mc.options.getEffectiveRenderDistance())),
                 RoomCopyMeshes.bottom(), RoomCopyMeshes.top(), frustum::isVisible);
@@ -215,27 +230,35 @@ public final class RoomCopyRenderer {
                 (float) (mesh.origin().getY() - copies.camera().y()), (float) (mesh.origin().getZ() - copies.camera().z()));
         GpuBufferSlice transforms = RenderSystem.getDynamicUniforms().writeTransform(new Matrix4f(modelView), WHITE,
                 fromCamera, new Matrix4f());
-        RenderSystem.AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS);
-        RenderTarget target = mc.mainRenderTarget;
-        try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> PASS_LABEL,
-                target.getColorTextureView(), OptionalInt.empty(), target.getDepthTextureView(),
-                OptionalDouble.empty())) {
-            pass.setPipeline(pipeline);
+        RenderSystem.AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
+        RenderTarget target = mc.gameRenderer.mainRenderTarget();
+        try (StagePass stage = StagePass.onMain(() -> PASS_LABEL)) {
+            RenderPass pass = stage.pass();
+            pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
             RenderSystem.bindDefaultUniforms(pass);
             pass.setUniform(TRANSFORMS, transforms);
             pass.setUniform(GooRenderTypes.ROOM_COPY_TRANSLATIONS, copies.translations());
             bindBlockTextures(mc, pass);
-            pass.setVertexBuffer(0, mesh.vertices());
+            pass.setVertexBuffer(0, mesh.vertices().slice());
             pass.setIndexBuffer(indices.getBuffer(mesh.indexCount()), indices.type());
-            pass.drawIndexed(0, 0, mesh.indexCount(), copies.draws().instances());
+            pass.drawIndexed(mesh.indexCount(), copies.draws().instances(), 0, 0, 0);
         }
     }
 
     private static void bindBlockTextures(Minecraft mc, RenderPass pass) {
-        pass.bindTexture(BLOCK_ATLAS_SAMPLER, mc.getAtlasManager().getAtlasOrThrow(AtlasIds.BLOCKS).getTextureView(),
+        pass.setUniform(BLOCK_ATLAS_SAMPLER, mc.getAtlasManager().getAtlasOrThrow(AtlasIds.BLOCKS).getTextureView(),
                 RenderSystem.getSamplerCache().getSampler(AddressMode.CLAMP_TO_EDGE, AddressMode.CLAMP_TO_EDGE,
                         FilterMode.LINEAR, FilterMode.NEAREST, true));
-        pass.bindTexture(LIGHTMAP_SAMPLER, mc.gameRenderer.lightmap(),
+        pass.setUniform(LIGHTMAP_SAMPLER, mc.gameRenderer.lightmap(),
                 RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+    }
+
+    // The dispatcher extracts an off-screen renderer's block entity on a pass of its own and asks which pass
+    // it is; a copy draws every block entity on one, so it answers as each renderer asks.
+    private static @Nullable BlockEntityRenderState extractCopy(BlockEntityRenderDispatcher dispatcher, BlockEntity entity,
+                                                                float partial) {
+        BlockEntityRenderer<BlockEntity, BlockEntityRenderState> renderer = dispatcher.getRenderer(entity);
+        return renderer == null ? null
+                : dispatcher.tryExtractRenderState(entity, partial, null, renderer.shouldRenderOffScreen(), null);
     }
 }

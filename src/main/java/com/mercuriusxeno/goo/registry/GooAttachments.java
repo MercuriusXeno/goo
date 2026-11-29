@@ -1,27 +1,34 @@
 package com.mercuriusxeno.goo.registry;
 
 import com.mercuriusxeno.goo.Goo;
-import com.mercuriusxeno.goo.ability.aging.AgingBlocks;
-import com.mercuriusxeno.goo.ability.deep.Sculker;
+import com.mercuriusxeno.goo.ability.LingeringAppliers;
+import com.mercuriusxeno.goo.ability.astral.LunarArrival;
+import com.mercuriusxeno.goo.ability.astral.LunarFixation;
+import com.mercuriusxeno.goo.ability.astral.WayHome;
+import com.mercuriusxeno.goo.ability.dire.DoomMark;
+import com.mercuriusxeno.goo.ability.dire.Dreading;
+import com.mercuriusxeno.goo.ability.dire.Ominous;
+import com.mercuriusxeno.goo.ability.end.EndWayBack;
 import com.mercuriusxeno.goo.ability.frost.Frozen;
 import com.mercuriusxeno.goo.ability.gluttony.Gluttony;
 import com.mercuriusxeno.goo.ability.hearts.HeartOverlay;
 import com.mercuriusxeno.goo.ability.held.HeldEffects;
 import com.mercuriusxeno.goo.ability.hex.Charmed;
-import com.mercuriusxeno.goo.ability.hex.Lifetap;
 import com.mercuriusxeno.goo.ability.kinetic.GrabHold;
+import com.mercuriusxeno.goo.ability.kinetic.GrabItemLock;
 import com.mercuriusxeno.goo.ability.kinetic.Grabbed;
 import com.mercuriusxeno.goo.ability.nether.Undead;
 import com.mercuriusxeno.goo.ability.petrify.Petrification;
+import com.mercuriusxeno.goo.ability.program.ChunkMycelium;
 import com.mercuriusxeno.goo.ability.program.EntityCounters;
 import com.mercuriusxeno.goo.ability.program.GougeWindUp;
 import com.mercuriusxeno.goo.ability.program.Lux;
-import com.mercuriusxeno.goo.ability.program.Sight;
 import com.mercuriusxeno.goo.ability.pulse.Stunned;
 import com.mercuriusxeno.goo.ability.quantum.OutOfPhase;
 import com.mercuriusxeno.goo.ability.reserve.Reserve;
-import com.mercuriusxeno.goo.ability.rewind.Rewinding;
+import com.mercuriusxeno.goo.ability.revert.Reverting;
 import com.mercuriusxeno.goo.ability.root.Rooted;
+import com.mercuriusxeno.goo.ability.sculk.Sculker;
 import com.mercuriusxeno.goo.ability.seal.Elude;
 import com.mercuriusxeno.goo.ability.seal.SealCurse;
 import com.mercuriusxeno.goo.ability.spray.Spored;
@@ -30,11 +37,13 @@ import com.mercuriusxeno.goo.ability.typhoon.Breath;
 import com.mercuriusxeno.goo.ability.typhoon.Floating;
 import com.mercuriusxeno.goo.ability.weird.Wobbled;
 import com.mercuriusxeno.goo.ability.xeno.Eldritch;
-import com.mercuriusxeno.goo.ability.zoo.Downed;
-import com.mercuriusxeno.goo.ability.zoo.Kin;
-import com.mercuriusxeno.goo.ability.zoo.Rallied;
+import com.mercuriusxeno.goo.ability.yarn.Downed;
+import com.mercuriusxeno.goo.ability.yarn.Herd;
+import com.mercuriusxeno.goo.ability.yarn.Led;
+import com.mercuriusxeno.goo.ability.yarn.Tangled;
 import com.mercuriusxeno.goo.data.GooRemainders;
 import com.mercuriusxeno.goo.data.KnownItems;
+import com.mercuriusxeno.goo.data.PalmBuffers;
 import com.mercuriusxeno.goo.item.SoulBoundStacks;
 import com.mojang.serialization.Codec;
 import net.minecraft.server.level.ServerPlayer;
@@ -56,14 +65,6 @@ public final class GooAttachments {
             DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, Goo.MODID);
 
     /**
-     * The blocks aging in a chunk, saved with the chunk so an aging resumes
-     * when it loads again (decision old-blob-ages-valuables-slowly).
-     */
-    public static final Supplier<AttachmentType<AgingBlocks>> AGING_BLOCKS =
-            ATTACHMENT_TYPES.register("aging_blocks",
-                    () -> AttachmentType.builder(() -> AgingBlocks.NONE).serialize(AgingBlocks.CODEC).build());
-
-    /**
      * The soul-bound stacks a dead player holds until respawn, serialized so a
      * player who leaves before respawning keeps them (decision
      * exorite-kept-through-death).
@@ -73,6 +74,17 @@ public final class GooAttachments {
                     () -> AttachmentType.builder(() -> SoulBoundStacks.NONE).serialize(SoulBoundStacks.CODEC).build());
 
     /**
+     * A chunk's stored mycelium network, saved with the chunk so a load reads
+     * it back rather than scanning the chunk's blocks.
+     * mycelium-networks-are-cached-dags-joined-by-chunk-connectors
+     */
+    public static final Supplier<AttachmentType<ChunkMycelium>> MYCELIUM_NETWORK =
+            ATTACHMENT_TYPES.register("mycelium_network",
+                    () -> AttachmentType.builder(() -> ChunkMycelium.NONE)
+                            .serialize(ChunkMycelium.CODEC)
+                            .build());
+
+    /**
      * The counters a struck entity keeps between goo hits, saved with the
      * entity (decision rewind-fills-while-held).
      */
@@ -80,6 +92,17 @@ public final class GooAttachments {
             ATTACHMENT_TYPES.register("entity_counters",
                     () -> AttachmentType.builder(() -> EntityCounters.EMPTY)
                             .serialize(EntityCounters.CODEC)
+                            .build());
+
+    /**
+     * The players who applied the lingering goo effects an afflicted entity holds, one per effect, saved with the
+     * entity while any stands so each later tick names its applier after a reload.
+     * lingering-goo-effect-credits-whoever-applied-it
+     */
+    public static final Supplier<AttachmentType<LingeringAppliers>> LINGERING_APPLIERS =
+            ATTACHMENT_TYPES.register("lingering_appliers",
+                    () -> AttachmentType.builder(() -> LingeringAppliers.NONE)
+                            .serialize(LingeringAppliers.CODEC, LingeringAppliers::stands)
                             .build());
 
     /**
@@ -156,6 +179,19 @@ public final class GooAttachments {
                             .build());
 
     /**
+     * A player's palm blob buffers, one per ability that stacks what it
+     * throws, saved with the player and kept through death, so the blob
+     * remembers how full it was.
+     * decision each-ability-has-its-own-buffer-that-fills-only-while-held
+     */
+    public static final Supplier<AttachmentType<PalmBuffers>> PALM_BUFFERS =
+            ATTACHMENT_TYPES.register("palm_buffers",
+                    () -> AttachmentType.builder(() -> PalmBuffers.NONE)
+                            .serialize(PalmBuffers.CODEC, buffers -> !buffers.fills().isEmpty())
+                            .copyOnDeath()
+                            .build());
+
+    /**
      * A player's remainders, each goo type's part under 1 mB that a payout
      * leaves and ability costs draw, saved with the player and kept through death.
      * decision every-producer-consumer-and-container-holds-a-remainder-buffer
@@ -178,6 +214,51 @@ public final class GooAttachments {
             ATTACHMENT_TYPES.register("pocket_floor_laid",
                     () -> AttachmentType.builder(() -> false)
                             .serialize(Codec.BOOL.fieldOf("laid"), laid -> laid).build());
+
+    /**
+     * The game time Leech goo last slowed an entity, so a thing caught by
+     * several cells or by both of a cell's hooks in one tick is slowed once,
+     * as soul sand slows it once a move; never saved.
+     * leech-goo-slows-the-way-soul-sand-does
+     */
+    public static final Supplier<AttachmentType<Long>> LEECH_SLOWED_AT =
+            ATTACHMENT_TYPES.register("leech_slowed_at", () -> AttachmentType.builder(() -> -1L).build());
+
+    /**
+     * The game time an entity last touched Nectar goo, so a thing touching
+     * several cells or both of a cell's hooks in one tick is slowed once,
+     * and its next jump knows it stood in the goo; never saved.
+     * nectar-is-the-sticky-goo-you-climb-that-nerfs-jumping-and-speed
+     */
+    public static final Supplier<AttachmentType<Long>> NECTAR_TOUCHED_AT =
+            ATTACHMENT_TYPES.register("nectar_touched_at", () -> AttachmentType.builder(() -> -1L).build());
+
+    /**
+     * The game time an entity was last stuck on a Nectar coated wall, its
+     * gravity off, so the tick after it leaves the coat gives its gravity
+     * back; never saved.
+     * operator UAT 2026-11-17: on Nectar you are temporarily Spider-Man; gravity is off while you are stuck
+     */
+    public static final Supplier<AttachmentType<Long>> NECTAR_STUCK_AT =
+            ATTACHMENT_TYPES.register("nectar_stuck_at", () -> AttachmentType.builder(() -> -1L).build());
+
+    /**
+     * The game time Spikes goo last struck an entity, so a thing walking on
+     * it is struck again only once the spikes step's cooldown has passed,
+     * however many cells it crosses; never saved.
+     * spikes-is-a-coat-of-metal-goo-that-impales-what-walks-on-it
+     */
+    public static final Supplier<AttachmentType<Long>> SPIKES_STRUCK_AT =
+            ATTACHMENT_TYPES.register("spikes_struck_at", () -> AttachmentType.builder(() -> -1L).build());
+
+    /**
+     * The game time Spurs goo last shot a bone spike at an entity, so a thing
+     * walking on it is shot at again only once the spurs step's cooldown has
+     * passed, however many cells it crosses; never saved.
+     * spurs-shoots-bone-spikes-at-walkers
+     */
+    public static final Supplier<AttachmentType<Long>> SPURS_SHOT_AT =
+            ATTACHMENT_TYPES.register("spurs_shot_at", () -> AttachmentType.builder(() -> -1L).build());
 
     /**
      * Where an entity stood before its latest goo teleport, kept for the
@@ -229,6 +310,38 @@ public final class GooAttachments {
                             .build());
 
     /**
+     * The fixation Lunar holds a caster in, synced to the caster's client, which holds the look and brings
+     * the moon or the star to the caster; a fixation an unload interrupts is dropped, and the caster stays where
+     * they stood.
+     * decision gate-fixates-your-view-on-the-moon-until-it-takes-you
+     */
+    public static final Supplier<AttachmentType<LunarFixation>> LUNAR_FIXATION =
+            ATTACHMENT_TYPES.register("lunar_fixation",
+                    () -> AttachmentType.builder(() -> LunarFixation.NONE)
+                            .sync(GooAttachments::syncsToOwner, LunarFixation.STREAM_CODEC)
+                            .build());
+
+    /**
+     * The mark Lunar leaves on a caster it carried, once they stand at the far end, synced to the caster's
+     * client, whose white flood holds over the crossing until the mark arrives and then clears; never saved.
+     * decision gate-fixates-your-view-on-the-moon-until-it-takes-you
+     */
+    public static final Supplier<AttachmentType<LunarArrival>> LUNAR_ARRIVAL =
+            ATTACHMENT_TYPES.register("lunar_arrival",
+                    () -> AttachmentType.builder(() -> LunarArrival.NONE)
+                            .sync(GooAttachments::syncsToOwner, LunarArrival.STREAM_CODEC)
+                            .build());
+
+    /**
+     * Where a caster left the overworld from when the moon took them, saved with the player until the blue planet
+     * carries them back.
+     * decision gate-on-the-blue-star-returns-you-exactly-where-you-left
+     */
+    public static final Supplier<AttachmentType<WayHome>> WAY_HOME =
+            ATTACHMENT_TYPES.register("way_home",
+                    () -> AttachmentType.builder(() -> WayHome.NONE).serialize(WayHome.CODEC, WayHome::kept).build());
+
+    /**
      * A Zap stun's wake, saved with the mob so the stun ends after an unload
      * (decision zap-ticks-the-device-and-stuns).
      */
@@ -236,17 +349,6 @@ public final class GooAttachments {
             ATTACHMENT_TYPES.register("stunned",
                     () -> AttachmentType.builder(() -> Stunned.NONE).serialize(Stunned.CODEC).build());
 
-    /**
-     * The fungal sight a player holds, lengthening Transmit and synced to
-     * the owning client, which outlines fungus through walls while it stands
-     * (decision sight-lengthens-shift-and-outlines-fungus).
-     */
-    public static final Supplier<AttachmentType<Sight>> SIGHT =
-            ATTACHMENT_TYPES.register("sight",
-                    () -> AttachmentType.builder(() -> Sight.NONE)
-                            .serialize(Sight.CODEC)
-                            .sync(GooAttachments::syncsToOwner, Sight.STREAM_CODEC)
-                            .build());
 
     /**
      * A mob's petrify gauge and whether it stands a statue, saved with the mob
@@ -261,14 +363,14 @@ public final class GooAttachments {
                             .build());
 
     /**
-     * A mob Rewind's stream holds: frozen until shortly after the stream lets
+     * A mob Revert's stream holds: frozen until shortly after the stream lets
      * go, or shrinking into its egg, saved with the mob so a reload mid-hold
      * still frees it.
      * rewind-fills-while-held
      */
-    public static final Supplier<AttachmentType<Rewinding>> REWINDING =
-            ATTACHMENT_TYPES.register("rewinding",
-                    () -> AttachmentType.builder(() -> Rewinding.NONE).serialize(Rewinding.CODEC).build());
+    public static final Supplier<AttachmentType<Reverting>> REVERTING =
+            ATTACHMENT_TYPES.register("reverting",
+                    () -> AttachmentType.builder(() -> Reverting.NONE).serialize(Reverting.CODEC).build());
 
     /**
      * An entity Grab holds: suspended until shortly after the channel lets
@@ -285,6 +387,14 @@ public final class GooAttachments {
      */
     public static final Supplier<AttachmentType<GrabHold>> GRAB_HOLD =
             ATTACHMENT_TYPES.register("grab_hold", () -> AttachmentType.builder(() -> GrabHold.NONE).build());
+
+    /**
+     * The item a player's Grab press locked, server side for the length of the press.
+     * grabbed-item-locks-in-and-homes-on-your-current-position
+     */
+    public static final Supplier<AttachmentType<GrabItemLock>> GRAB_ITEM_LOCK =
+            ATTACHMENT_TYPES.register("grab_item_lock",
+                    () -> AttachmentType.builder(() -> GrabItemLock.NONE).build());
 
     /**
      * The warp curse Seal leaves on a mob, saved with the mob while
@@ -321,24 +431,36 @@ public final class GooAttachments {
                             .build());
 
     /**
-     * The rally a peaceful mob holds until its rallier strikes it: the caster
+     * The strands Stitch tangles a hostile in, synced to every client drawing
+     * it, which draws them over its model; they last a few ticks past the
+     * goo's last touch, so they are not saved.
+     * passives-move-through-stitch-and-hostiles-tangle-in-it
+     */
+    public static final Supplier<AttachmentType<Tangled>> TANGLED =
+            ATTACHMENT_TYPES.register("tangled",
+                    () -> AttachmentType.builder(() -> Tangled.NONE)
+                            .sync(GooAttachments::syncsToWatcher, Tangled.STREAM_CODEC)
+                            .build());
+
+    /**
+     * The lead a peaceful mob holds until its leader strikes it: the caster
      * it fights for and its strike damage, saved with the mob and synced to
-     * every client drawing it, which floats the rally fist over its head and
+     * every client drawing it, which floats the lead fist over its head and
      * outlines it.
      * zoo-rally-arms-the-peaceful
      * rallied-mobs-wear-a-red-clenched-fist
      */
-    public static final Supplier<AttachmentType<Rallied>> RALLIED =
-            ATTACHMENT_TYPES.register("rallied",
-                    () -> AttachmentType.builder(() -> Rallied.NONE)
-                            .serialize(Rallied.CODEC)
-                            .sync(GooAttachments::syncsToWatcher, Rallied.STREAM_CODEC)
+    public static final Supplier<AttachmentType<Led>> LED =
+            ATTACHMENT_TYPES.register("led",
+                    () -> AttachmentType.builder(() -> Led.NONE)
+                            .serialize(Led.CODEC)
+                            .sync(GooAttachments::syncsToWatcher, Led.STREAM_CODEC)
                             .build());
 
     /**
-     * The fall a rallied mob takes instead of dying, the game time it went
+     * The fall a led mob takes instead of dying, the game time it went
      * down, saved with the mob so its timers survive a reload and synced to
-     * every client drawing it, which lays it on its side. A rally ending
+     * every client drawing it, which lays it on its side. A lead ending
      * leaves it standing.
      * rallied-mob-falls-downed-instead-of-dying
      */
@@ -363,6 +485,30 @@ public final class GooAttachments {
                             .build());
 
     /**
+     * The doom a mob carries until it is struck, saved with the mob and synced to every client drawing it, which
+     * floats Doom's mark over its head.
+     * doom-makes-the-next-hit-deal-bonus-by-time-doomed
+     */
+    public static final Supplier<AttachmentType<DoomMark>> DOOMED =
+            ATTACHMENT_TYPES.register("doomed",
+                    () -> AttachmentType.builder(() -> DoomMark.NONE)
+                            .serialize(DoomMark.CODEC)
+                            .sync(GooAttachments::syncsToWatcher, DoomMark.STREAM_CODEC)
+                            .build());
+
+    /**
+     * The omen a mob carries for good, saved with the mob and synced to every client drawing it, which shows the
+     * mob ominous.
+     * ominous-turns-nearby-mobs-ominous-for-better-loot
+     */
+    public static final Supplier<AttachmentType<Ominous>> OMINOUS =
+            ATTACHMENT_TYPES.register("ominous",
+                    () -> AttachmentType.builder(() -> Ominous.NONE)
+                            .serialize(Ominous.CODEC)
+                            .sync(GooAttachments::syncsToWatcher, Ominous.STREAM_CODEC)
+                            .build());
+
+    /**
      * The wobble a mob holds and when it fades, saved with the mob while it
      * stands; its attacks knock back rather than harm.
      * weird-bounces-and-softens-harm
@@ -371,17 +517,6 @@ public final class GooAttachments {
             ATTACHMENT_TYPES.register("wobbled",
                     () -> AttachmentType.builder(() -> Wobbled.NONE)
                             .serialize(Wobbled.CODEC, wobbled -> wobbled.expiresAt() > 0L)
-                            .build());
-
-    /**
-     * The lifetap a player holds, its leech fraction and when it fades,
-     * saved with the player while it stands.
-     * lifetap-trades-regen-for-leech
-     */
-    public static final Supplier<AttachmentType<Lifetap>> LIFETAP =
-            ATTACHMENT_TYPES.register("lifetap",
-                    () -> AttachmentType.builder(() -> Lifetap.NONE)
-                            .serialize(Lifetap.CODEC, lifetap -> lifetap.expiresAt() > 0L)
                             .build());
 
     /**
@@ -449,15 +584,25 @@ public final class GooAttachments {
                             .build());
 
     /**
-     * The Kin a player holds, saved while it stands and synced to the
+     * The Herd a player holds, saved while it stands and synced to the
      * owning client, which outlines the mobs it senses.
      * leader-is-zoos-brew-ability
      */
-    public static final Supplier<AttachmentType<Kin>> KIN =
-            ATTACHMENT_TYPES.register("kin",
-                    () -> AttachmentType.builder(() -> Kin.NONE)
-                            .serialize(Kin.CODEC, Kin::stands)
-                            .sync(GooAttachments::syncsToOwner, Kin.STREAM_CODEC)
+    public static final Supplier<AttachmentType<Herd>> HERD =
+            ATTACHMENT_TYPES.register("herd",
+                    () -> AttachmentType.builder(() -> Herd.NONE)
+                            .serialize(Herd.CODEC, Herd::stands)
+                            .sync(GooAttachments::syncsToOwner, Herd.STREAM_CODEC)
+                            .build());
+
+    /**
+     * The Dread a player holds, saved while it stands; the tick subscriber reading it runs the mobs around off.
+     * dread-makes-the-mobs-around-you-run
+     */
+    public static final Supplier<AttachmentType<Dreading>> DREADING =
+            ATTACHMENT_TYPES.register("dreading",
+                    () -> AttachmentType.builder(() -> Dreading.NONE)
+                            .serialize(Dreading.CODEC, Dreading::stands)
                             .build());
 
     /**
@@ -472,6 +617,20 @@ public final class GooAttachments {
                             .serialize(Breath.CODEC, Breath::stands)
                             .sync(GooAttachments::syncsToOwner, Breath.STREAM_CODEC)
                             .build());
+    /**
+     * Where a player the End gate carried to the End portalled in from,
+     * saved with the player so the gate they summon there leads back, and
+     * synced to them, whose client grays End out in the End without it.
+     * decision end-gate-in-the-end-is-free-and-returns-you-where-you-portalled-in
+     * decision end-is-grayed-out-in-the-end-unless-you-came-by-the-ability
+     */
+    public static final Supplier<AttachmentType<EndWayBack>> END_WAY_BACK =
+            ATTACHMENT_TYPES.register("end_way_back",
+                    () -> AttachmentType.builder(() -> EndWayBack.NONE)
+                            .serialize(EndWayBack.CODEC.fieldOf("end_way_back"), EndWayBack::stands)
+                            .sync(GooAttachments::syncsToOwner, EndWayBack.STREAM_CODEC)
+                            .build());
+
     private GooAttachments() {
     }
 

@@ -1,19 +1,21 @@
 package com.mercuriusxeno.goo.client.ability;
 
-import com.mercuriusxeno.goo.Goo;
+import com.mercuriusxeno.goo.client.ImmediateBuffers;
+import com.mercuriusxeno.goo.client.TranslucentVisual.LevelFrame;
+import com.mercuriusxeno.goo.client.TranslucentVisual.SortedDraw;
+import com.mercuriusxeno.goo.client.sound.ListenerSounds;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * The frost novas playing on this client: each is frost's fog ring laid flat
@@ -21,7 +23,6 @@ import java.util.List;
  * charge resolved with a burst of snowflakes riding the edge, then fading.
  * nova-ring-grows-with-the-hold
  */
-@EventBusSubscriber(modid = Goo.MODID, value = Dist.CLIENT)
 public final class NovaRings {
 
     /** The client's novas. */
@@ -90,8 +91,10 @@ public final class NovaRings {
      */
     public void pulse(ClientLevel level, Vec3 center, float reach) {
         live.add(new Ring(center, reach, level.getGameTime(), (float) (level.getRandom().nextDouble() * TWO_PI)));
-        level.playLocalSound(center.x, center.y, center.z, SoundEvents.WIND_CHARGE_BURST.value(), SoundSource.PLAYERS,
-                rushVolume(reach), RUSH_PITCH, false);
+        Player local = Minecraft.getInstance().player;
+        if (local != null) {
+            ListenerSounds.play(rushOf(center, reach, local.getEyePosition()));
+        }
         int snowflakes = Math.max(1, Math.round(reach * SNOWFLAKES_PER_BLOCK));
         for (int i = 0; i < snowflakes; i++) {
             Vec3 velocity = FrostExplosionVisual.snowflakeVelocity(Direction.UP,
@@ -111,6 +114,22 @@ public final class NovaRings {
      */
     static float rushVolume(float reach) {
         return Math.min(RUSH_CEILING, RUSH_FLOOR + RUSH_PER_BLOCK * reach);
+    }
+
+    /**
+     * The rush of air a nova bursts with at its centre: at the listener for
+     * the local player when it bursts about them, a player's nova centring on
+     * their body under the eye, and at the centre for anyone else.
+     * goo-sound-at-the-listener-reaches-both-ears
+     *
+     * @param center   the nova's centre
+     * @param reach    the ring's reach in blocks
+     * @param localEye the local player's eye
+     * @return the rush
+     */
+    static SimpleSoundInstance rushOf(Vec3 center, float reach, Vec3 localEye) {
+        return ListenerSounds.heardAt(SoundEvents.WIND_CHARGE_BURST.value(), SoundSource.PLAYERS, rushVolume(reach),
+                RUSH_PITCH, center, ListenerSounds.besideHead(center, localEye));
     }
 
     /**
@@ -150,12 +169,14 @@ public final class NovaRings {
     }
 
     /**
-     * Draws the live novas after translucent blocks.
+     * Hands the shared path one draw per live nova, dropping the novas that
+     * have played out first, each sorted by the nova's center.
+     * decision translucent-goo-visuals-draw-through-one-checked-sorting-path
      *
-     * @param event the level render stage event
+     * @param frame the frame being drawn
+     * @param draws where each nova's draw goes
      */
-    @SubscribeEvent
-    public static void onAfterTranslucentBlocks(RenderLevelStageEvent.AfterTranslucentBlocks event) {
+    public static void collect(LevelFrame frame, Consumer<SortedDraw> draws) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) {
             return;
@@ -165,12 +186,17 @@ public final class NovaRings {
             return;
         }
         float partialTick = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
-        BurnoutFrame frame = new BurnoutFrame(event.getPoseStack(), mc.renderBuffers().bufferSource(),
-                mc.gameRenderer.getMainCamera().position(), mc.level.getGameTime() + partialTick);
+        Vec3 camera = mc.gameRenderer.mainCamera().position();
+        BurnoutFrame burnout = new BurnoutFrame(frame.poseStack(), ImmediateBuffers.shared(), camera,
+                mc.level.getGameTime() + partialTick);
         for (Ring ring : rings) {
-            float progress = ring.progress(frame.gameTime());
-            FrostExplosionVisual.drawDisc(frame, ring.corner(), Direction.UP, 0f, ring.reach() * spread(progress),
-                    progress, fog(progress), ring.seed());
+            draws.accept(new SortedDraw(ring.center().distanceToSqr(camera), () -> drawRing(burnout, ring)));
         }
+    }
+
+    private static void drawRing(BurnoutFrame frame, Ring ring) {
+        float progress = ring.progress(frame.gameTime());
+        FrostExplosionVisual.drawDisc(frame, ring.corner(), Direction.UP, 0f, ring.reach() * spread(progress),
+                progress, fog(progress), ring.seed());
     }
 }

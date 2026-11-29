@@ -20,7 +20,6 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -35,10 +34,12 @@ class StepCodecTest {
      */
     private static final Map<String, Step> SAMPLES = Map.ofEntries(
             Map.entry("wait", LeafSteps.WAIT.step(Expr.parse("4 + stacks").getOrThrow())),
-            Map.entry("await_entity", new AwaitEntityStep(SelectionShape.CUBE, Expr.literal(3),
-                    List.of(EntityFilter.LIVING, EntityFilter.NOT_ITEM))),
-            Map.entry("watch", new WatchStep(Expr.literal(10), Expr.literal(3),
-                    List.of(EntityFilter.LIVING, EntityFilter.MOB))),
+            Map.entry("undying", new UndyingStep()),
+            Map.entry("doom", new DoomStep(Expr.literal(0.5), Expr.literal(20))),
+            Map.entry("dregs", new DregsStep(0.5f, 20f)),
+            Map.entry("dread", new DreadStep(8, 16, 1.4)),
+            Map.entry("ominous", new OminousStep(Expr.literal(0.5), Expr.literal(0.5), Expr.literal(4),
+                    Expr.literal(2))),
             Map.entry("explode", new ExplodeStep(Expr.parse("2.5 + 1.0 * (stacks - 1)").getOrThrow(),
                     ExplosionMode.NONE)),
             Map.entry("damage", new DamageStep(Expr.parse("health / 2").getOrThrow(), DamageKind.CACTUS)),
@@ -50,18 +51,18 @@ class StepCodecTest {
                     new FrostCurve(300, 0.005f, 0.5f))),
             Map.entry("nova", new NovaStep(Expr.parse("2 + 6 * charge").getOrThrow(),
                     Expr.parse("4 + 12 * charge").getOrThrow(), 0.05f, 0.4f, new FrostCurve(300, 0.005f, 0.5f, 3f))),
+            Map.entry("grudge", new GrudgeStep(Expr.parse("2 + 6 * charge").getOrThrow())),
             Map.entry("freeze_blocks", new FreezeBlocksStep(Expr.literal(2))),
-            Map.entry("cool_lava", new CoolLavaStep()),
             Map.entry("coat", new CoatStep()),
             Map.entry("slick", new SlickStep(1.03, 1.08, 40, 1, 0.3)),
-            Map.entry("vacuum", new VacuumStep(1.25, 5)),
-            Map.entry("vacuum_pull", new VacuumPullStep(1, 0.2, 1.5)),
+            Map.entry("dowse", new DowseStep()),
+            Map.entry("vacuum", new VacuumStep(3, 6, 20)),
+            Map.entry("vacuum_pull", new VacuumPullStep(0.05, 1, 0.2, 1.5)),
             Map.entry("wobble", new WobbleStep(Expr.literal(600))),
             Map.entry("detect_ore", new DetectOreStep(TagKey.create(Registries.BLOCK,
                     Identifier.fromNamespaceAndPath("goo", "gem_ores")), GooTypes.CRYSTAL, 64, 100)),
-            Map.entry("wind", new WindStep(true, Optional.of(new WindStep.Tailwind(6, 30)))),
+            Map.entry("wind", new WindStep(true)),
             Map.entry("miasma_vortex", new MiasmaVortexStep()),
-            Map.entry("glacial", new GlacialStep(5)),
             Map.entry("traveling", new TravelingStep(3f, List.of(new FreezeBlocksStep(Expr.literal(2.5), false)))),
             Map.entry("break_blocks", new BreakBlocksStep(TagKey.create(Registries.BLOCK,
                     Identifier.fromNamespaceAndPath("goo", "foliage")))),
@@ -73,9 +74,15 @@ class StepCodecTest {
                     Expr.parse("1 + random(3)").getOrThrow())),
             Map.entry("ignite", LeafSteps.IGNITE.step(Expr.literal(10))),
             Map.entry("light_fire", LeafSteps.LIGHT_FIRE.step(Unit.INSTANCE)),
-            Map.entry("detonate_explosive", LeafSteps.DETONATE_EXPLOSIVE.step(Expr.literal(2.5))),
-            Map.entry("molten", new MoltenStep(TagKey.create(Registries.BLOCK,
-                    Identifier.fromNamespaceAndPath("goo", "meltable")))),
+            Map.entry("molten", new MoltenStep(Map.of(Identifier.fromNamespaceAndPath("minecraft", "lava"),
+                    List.of("minecraft:obsidian")), 40, 4f, 15)),
+            Map.entry("shatter", new ShatterStep(List.of(EntityFilter.LIVING), Expr.literal(1), List.of(),
+                    Expr.literal(0.02))),
+            Map.entry("creep", new CreepStep(3, 8, 20, 1, Identifier.fromNamespaceAndPath("goo", "spore"), 0.1f)),
+            Map.entry("rime", new RimeStep(3, 20, 1, 4, 1.0F, 20)),
+            Map.entry("leech_goo", new LeechGooStep(0.5, 0.3f, 0.1, 0.01, 10)),
+            Map.entry("vines", new VinesStep(1.5f, 1)),
+            Map.entry("stitch", new StitchStep(1.5f)),
             Map.entry("entities", new EntitiesStep(SelectionShape.SPHERE, Expr.literal(2.5),
                     List.of(EntityFilter.LIVING, EntityFilter.NOT_FIRE_IMMUNE),
                     List.of(LeafSteps.IGNITE.step(Expr.literal(5))))),
@@ -91,7 +98,6 @@ class StepCodecTest {
                     "shape", new StateValue.Named("bump"),
                     "size", new StateValue.Pick(Expr.parse("stacks - 1").getOrThrow(), List.of("tiny", "large"))))),
             Map.entry("set_state", new SetStateStep(Map.of("lit", new StateValue.Named("true")))),
-            Map.entry("linger", new LingerStep(List.of(new ExplodeStep(Expr.literal(2.5), ExplosionMode.TNT)))),
             Map.entry("field_effect", new FieldEffectStep(Expr.literal(3.75),
                     List.of(EntityFilter.LIVING, EntityFilter.NOT_ITEM, EntityFilter.NOT_SNEAKING),
                     Expr.literal(10), Expr.parse("2 - sprinting").getOrThrow(), Expr.literal(2),
@@ -105,10 +111,9 @@ class StepCodecTest {
                     List.of(new DropItemStep(DropItemStep.SPAWN_EGG, Expr.literal(1)), LeafSteps.DISCARD.step(Unit.INSTANCE)),
                     List.of(LeafSteps.SET_AI.step(false)))),
             Map.entry("discard", LeafSteps.DISCARD.step(Unit.INSTANCE)),
-            Map.entry("rewind_hold", LeafSteps.REWIND_HOLD.step(Unit.INSTANCE)),
+            Map.entry("revert_hold", LeafSteps.REVERT_HOLD.step(Unit.INSTANCE)),
             Map.entry("regress", new RegressStep(20)),
-            Map.entry("ancient", new AncientStep()),
-            Map.entry("grab", new GrabStep(8, 3, 1.5, 1, 10)),
+            Map.entry("grab", new GrabStep(8, 3, 1.5, 1, 10, 0.15, 4, 3, 0.4, 0.7)),
             Map.entry("gouge", new GougeStep(6, 1.5, 2.5, 3.5, 1.5, 1000)),
             Map.entry("remote", new RemoteStep(8)),
             Map.entry("set_baby", LeafSteps.SET_BABY.step(true)),
@@ -117,29 +122,28 @@ class StepCodecTest {
             Map.entry("afterimage", new AfterimageStep(GooTypes.HEX, Expr.literal(20))),
             Map.entry("ghost_trail", new GhostTrailStep(GooTypes.ENDER, Expr.literal(30))),
             Map.entry("heart_overlay", new HeartOverlayStep(HeartKind.KINDLE)),
-            Map.entry("spore_host", new SporeHostStep(Identifier.parse("goo:shroom_mycosis"), Expr.literal(3),
+            Map.entry("blade", new BladeStep(7f, 50)),
+            Map.entry("spore_host", new SporeHostStep(Identifier.parse("goo:sculk_mycosis"), Expr.literal(3),
                     Expr.literal(600))),
-            Map.entry("spore", new SporeStep(Expr.literal(3), List.of(LeafSteps.DISCARD.step(Unit.INSTANCE)))),
             Map.entry("floors", new FloorsStep(Expr.literal(2), List.of())),
             Map.entry("transmit", new TransmitStep(Expr.literal(16))),
-            Map.entry("sight", new SightStep(Expr.literal(3))),
             Map.entry("lux", new LuxStep()),
             Map.entry("unveil", new UnveilStep()),
-            Map.entry("wisps", new WispsStep(64, 4000, 1200, 0, true, 0.8, 0.25)),
-            Map.entry("reflector", new ReflectorStep(20)),
-            Map.entry("ray", new RayStep(32, 10, List.of(EntityFilter.LIVING), new RayStep.Refraction(16, 1.5, 0.85),
-                    List.of(new DamageStep(Expr.parse("(4 + 4 * undead) * share").getOrThrow(), DamageKind.MAGIC)),
+            Map.entry("wisps", new WispsStep(0.5, 20, 40, 0.25, 1200)),
+            Map.entry("ray", new RayStep(32, 10, List.of(EntityFilter.LIVING),
+                    List.of(new DamageStep(Expr.parse("4 + 4 * undead").getOrThrow(), DamageKind.MAGIC)),
                     List.of(new SoundStep(Identifier.parse("minecraft:block.beacon.power_select"), FxAnchor.HOST,
                             SoundKind.PLAYERS, Expr.literal(1), Expr.literal(1))))),
             Map.entry("scry", new ScryStep(GooTypes.ASTRAL, 96, List.of(EntityFilter.LIVING),
                     List.of(new AilmentOverlayStep(AilmentKind.ASTRAL, Expr.literal(200))))),
             Map.entry("undead", new UndeadStep(Expr.literal(1))),
+            Map.entry("invert", new InvertStep()),
             Map.entry("level", new LevelStep(TagKey.create(Registries.BLOCK,
                     Identifier.fromNamespaceAndPath("goo", "level_breakable")), new BreakPace(5, 1.5))),
             Map.entry("bore", new BoreStep(TagKey.create(Registries.BLOCK,
                     Identifier.fromNamespaceAndPath("goo", "bore_breakable")), new BreakPace(5, 1.5), new BoreDrillShape(0.6, 3, 10, 1), List.of(),
                     List.of())),
-            Map.entry("spire", new SpireStep()),
+            Map.entry("build", new BuildStep(16, 16)),
             Map.entry("petrify", new PetrifyStep(Expr.literal(2))),
             Map.entry("drain_petrify", new DrainPetrifyStep(Expr.literal(2.5))),
             Map.entry("wake_statue", new WakeStatueStep()),
@@ -147,21 +151,16 @@ class StepCodecTest {
             Map.entry("degrade", new DegradeStep(Identifier.fromNamespaceAndPath("goo", "decay"), 20)),
             Map.entry("flames", new FlamesStep(Expr.literal(1), 2, 5, 40,
                     TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath("goo", "flames_burns")))),
-            Map.entry("heater", new HeaterStep(6, Expr.literal(1), 2, 5, 20)),
             Map.entry("heal", LeafSteps.HEAL.step(new HealPulse(Expr.literal(0.1), 4))),
-            Map.entry("court", LeafSteps.COURT.step(Expr.literal(0.25))),
             Map.entry("power_pulse", LeafSteps.POWER_PULSE.step(Unit.INSTANCE)),
-            Map.entry("age", LeafSteps.AGE.step(Unit.INSTANCE)),
-            Map.entry("metronome", new MetronomeStep()),
-            Map.entry("relay", new RelayStep()),
-            Map.entry("extend", new ExtendStep()),
             Map.entry("stun", LeafSteps.STUN.step(Expr.literal(60))),
             Map.entry("signal_wave", new SignalWaveStep(Expr.literal(8), Expr.literal(40))),
             Map.entry("tick_toggle", new TickToggleStep(Expr.literal(4))),
             Map.entry("gluttony", new GluttonyStep(Expr.literal(20), Expr.literal(20))),
             Map.entry("reserve_drain", new ReserveDrainStep(Expr.literal(0.05), Expr.literal(0.5), Expr.literal(10),
                     Expr.literal(0.5))),
-            Map.entry("nectar", new NectarStep(Expr.literal(12), Expr.literal(100))),
+            Map.entry("nectar", new NectarStep()),
+            Map.entry("nectar_goo", new NectarGooStep(2, 16, 12, 100, 0.5, 0.4, 0.2)),
             Map.entry("seal", new SealStep(Expr.literal(6), Expr.literal(32))),
             Map.entry("elude", new EludeStep(Expr.literal(8))),
             Map.entry("shriek", new ShriekStep(Expr.literal(16), Expr.literal(600))),
@@ -170,14 +169,15 @@ class StepCodecTest {
             Map.entry("scan_visual", new ScanVisualStep("sound_wave",
                     java.util.Optional.of(Identifier.withDefaultNamespace("block.comparator.click")))),
             Map.entry("end", new EndStep(Expr.literal(1200))),
+            Map.entry("tartarus", new TartarusStep(Expr.literal(20), 4)),
             Map.entry("hole_open", new HoleOpenStep(Expr.literal(240), Expr.literal(120))),
             Map.entry("zone", new ZoneStep(Expr.literal(20), Expr.literal(6), Expr.literal(40),
                     Expr.literal(10), Expr.literal(1))),
+            Map.entry("astral_lunar", new AstralLunarStep(Expr.literal(60), Expr.literal(1000))),
             Map.entry("meteor", new MeteorStep(Expr.literal(4), 40)),
             Map.entry("bloom", new BloomStep(Expr.literal(4), Expr.literal(8), Expr.literal(64))),
             Map.entry("tick_plants", new TickPlantsStep()),
             Map.entry("tend_fungi", new TendFungiStep()),
-            Map.entry("verdant", new VerdantStep(Identifier.parse("goo:greening"), 5, 40, 8, 4, 1.5f, 6)),
             Map.entry("toxin",new ToxinStep(Identifier.parse("goo:bio_toxin"), Expr.literal(0.06),
                     Expr.literal(100), 2)),
             Map.entry("slash", new SlashStep(Expr.literal(2), Expr.literal(3), Expr.literal(1), Expr.literal(2),
@@ -185,32 +185,42 @@ class StepCodecTest {
                     Expr.literal(2.6), Expr.literal(0.45), Expr.literal(0.2), Expr.literal(10), Expr.literal(5),
                     Expr.literal(6), Expr.literal(0.5))),
             Map.entry("hasten_regrow", new HastenRegrowStep(Expr.literal(2))),
-            Map.entry("root", new RootStep(Expr.literal(60), Expr.literal(4), Expr.literal(1), Expr.literal(1.5))),
             Map.entry("hit_or_miss", new HitOrMissStep(
-                    List.of(new RootStep(Expr.literal(60), Expr.literal(4), Expr.literal(1), Expr.literal(1.5))),
-                    List.of(new LingerStep(List.of(LeafSteps.DISCARD.step(Unit.INSTANCE)))))),
+                    List.of(LeafSteps.IGNITE.step(Expr.literal(5))),
+                    List.of(LeafSteps.LIGHT_FIRE.step(Unit.INSTANCE)))),
             Map.entry("charm", new CharmStep()),
-            Map.entry("phase", new PhaseStep(Optional.of(Expr.literal(600)))),
             Map.entry("quantum_portal", new PortalStep()),
             Map.entry("wormhole", new WormholeStep(Expr.literal(16), Expr.literal(200))),
             Map.entry("enchant_book", LeafSteps.ENCHANT_BOOK.step(Unit.INSTANCE)),
             Map.entry("fuse_books", new FuseBooksStep(Optional.of(new SoundCue(
                     Identifier.withDefaultNamespace("block.fire.extinguish"), SoundKind.PLAYERS, 0.4f, 1.6f)))),
-            Map.entry("kin", new KinStep(12, 4)),
-            Map.entry("rally", new RallyStep(Expr.literal(6), Expr.literal(1.5), Expr.literal(0.5),
+            Map.entry("herd", new HerdStep(12, 4)),
+            Map.entry("lead", new LeadStep(Expr.literal(6), Expr.literal(1.5), Expr.literal(0.5),
                     Expr.literal(0.5), Expr.literal(4))),
-            Map.entry("transmute_slime", new SlimeTransmuteStep(GooTypes.ZOO, true, 20,
+            Map.entry("transmute_slime", new SlimeTransmuteStep(GooTypes.NETHER, true, 20,
                     List.of(new AilmentOverlayStep(AilmentKind.HEX, Expr.literal(60))))),
-            Map.entry("lifetap", new LifetapStep(Expr.literal(0.3))),
             Map.entry("tome", new TomeStep(TomeKind.FUSE)),
             Map.entry("float", new FloatStep(Expr.literal(100), Expr.literal(1))),
-            Map.entry("lift", new LiftStep(Expr.literal(0.3), Expr.literal(0.2), Expr.literal(32))),
-            Map.entry("updraft", new UpdraftStep(Expr.literal(1), Expr.literal(8), Expr.literal(0.4), Expr.literal(200))),
+            Map.entry("updraft", new UpdraftStep(0.5, 0.4, 16, 0.15, 0.35, 0.15, 10)),
+            Map.entry("signal", new SignalStep()),
+            Map.entry("spikes", new SpikesStep(List.of(EntityFilter.LIVING), 10, 0.25, List.of(),
+                    SoundCue.of(Identifier.parse("minecraft:item.axe.scrape")), 3)),
+            Map.entry("spurs", new SpursStep(List.of(EntityFilter.LIVING), 20, 0.25, 0.6, List.of())),
+            Map.entry("mortar", new MortarStep(Identifier.fromNamespaceAndPath("goo", "calcify"), 10, Expr.literal(2),
+                    20)),
+            Map.entry("infest", new InfestStep(Identifier.fromNamespaceAndPath("goo", "decay"), 20, 2f)),
+            Map.entry("nitro", new NitroStep(1.0, 0.2, 4)),
+            Map.entry("gloom", new GloomStep()),
+            Map.entry("ooze", new OozeStep(8, 20, List.of(new AilmentOverlayStep(AilmentKind.HEX,
+                    Expr.literal(60))))),
+            Map.entry("phase_goo", new PhaseGooStep(2)),
             Map.entry("airborn", new AirbornStep(Expr.literal(0.6), Expr.literal(0.4), Expr.literal(0.2),
                     Expr.literal(0.4), Expr.literal(0.5), Expr.literal(1.2), Expr.literal(0.05))),
             Map.entry("pneuma", new PneumaStep(Expr.literal(30), Expr.literal(300), Expr.literal(60))),
             Map.entry("leech", new LeechStep(Expr.literal(0.5),
-                    List.of(new DamageStep(Expr.literal(2), DamageKind.ATTACK))))
+                    List.of(new DamageStep(Expr.literal(2), DamageKind.ATTACK)),
+                    List.of(new SoundStep(Identifier.parse("minecraft:particle.soul_escape"), FxAnchor.TARGET,
+                            SoundKind.PLAYERS, Expr.literal(0.7), Expr.literal(1)))))
     );
 
     private static Step roundTrip(Step step) {
@@ -254,10 +264,6 @@ class StepCodecTest {
 
     @Test
     void optionalParamsDefault() {
-        Step step = decode("{\"type\": \"await_entity\", \"radius\": 3}").getOrThrow();
-        AwaitEntityStep await = assertInstanceOf(AwaitEntityStep.class, step);
-        assertEquals(SelectionShape.SPHERE, await.shape());
-        assertEquals(List.of(), await.where());
         ExplodeStep explode = assertInstanceOf(ExplodeStep.class,
                 decode("{\"type\": \"explode\", \"power\": 2}").getOrThrow());
         assertEquals(ExplosionMode.TNT, explode.mode());
@@ -284,7 +290,7 @@ class StepCodecTest {
 
     @Test
     void heldEffectStepsDecodeWithNoDuration() {
-        // self-effects-trickle-until-ended: the brew alone names a duration
+        // self-effects-trickle-until-ended: a held effect step names no duration
         assertEquals(new HeartOverlayStep(HeartKind.KINDLE),
                 decode("{\"type\": \"heart_overlay\", \"kind\": \"kindle\"}").getOrThrow());
         // gluttony-overheals-and-overhungers: the step names the caps alone, no clock
@@ -298,16 +304,6 @@ class StepCodecTest {
         DamageStep damage = assertInstanceOf(DamageStep.class, step);
         assertEquals(8.0, damage.amount().evaluate(Variables.NONE));
         assertEquals(DamageKind.MAGIC, damage.source());
-    }
-
-    @Test
-    void proximityMineStepsDecode() {
-        String json = "[{\"type\": \"await_entity\", \"shape\": \"sphere\", \"radius\": 3.0, \"where\": [\"living\"]},"
-                + " {\"type\": \"explode\", \"power\": \"2.5 + 1.0 * (stacks - 1)\"}]";
-        List<Step> steps = StepTypes.LIST_CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(json)).getOrThrow();
-        assertEquals(2, steps.size());
-        assertInstanceOf(AwaitEntityStep.class, steps.get(0));
-        assertInstanceOf(ExplodeStep.class, steps.get(1));
     }
 
     // decision push-direction-enum-deleted
@@ -350,7 +346,8 @@ class StepCodecTest {
         // decision bore-and-flatten-json-carry-two-pace-values
         BoreStep bore = AbilityJson.decode("rock_bore").behaviors().stream().filter(BoreStep.class::isInstance)
                 .map(BoreStep.class::cast).findFirst().orElseThrow();
-        assertNotNull(bore.pace());
+        // decision bore-runs-very-slightly-faster
+        assertEquals(new BreakPace(2, 2), bore.pace());
     }
 
     @Test
@@ -358,7 +355,8 @@ class StepCodecTest {
         // decision bore-and-flatten-json-carry-two-pace-values
         LevelStep levelStep = AbilityJson.decode("rock_level").behaviors().stream()
                 .filter(LevelStep.class::isInstance).map(LevelStep.class::cast).findFirst().orElseThrow();
-        assertNotNull(levelStep.pace());
+        // decision level-runs-slightly-faster
+        assertEquals(new BreakPace(4, 1.5), levelStep.pace());
     }
 
     @Test
@@ -366,9 +364,35 @@ class StepCodecTest {
         assertEquals(new ExtinguishStep(), decode("{\"type\": \"extinguish\"}").getOrThrow());
     }
 
+    // goop-stops-turning-lava-into-magma
+    @Test
+    void aStepListCarryingCoolLavaLoadsTheCoatAlone() {
+        String json = "[{\"type\": \"cool_lava\"}, {\"type\": \"coat\"}]";
+        List<Step> steps = StepTypes.LIST_CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(json)).getOrThrow();
+        assertEquals(List.of(new CoatStep()), steps);
+    }
+
+    // floatstone-lift-leaves-the-mod
+    @Test
+    void aStepTypedLiftRefusesAsUnknown() {
+        assertTrue(decode("{\"type\": \"lift\", \"rise\": 0.3, \"sink\": 0.2, \"cap\": 32}").isError());
+    }
+
     @Test
     void unknownTypeRefuses() {
         assertTrue(decode("{\"type\": \"teleport_everyone\"}").isError());
+    }
+
+    // decision ability-marker-leaves-the-mod-whole
+    @Test
+    void aStepTypedLingerRefusesSinceNoBlockStandsItsBody() {
+        assertTrue(decode("{\"type\": \"linger\", \"steps\": [{\"type\": \"explode\", \"power\": 2.5}]}").isError());
+    }
+
+    // decision ignite-detonate-step-leaves-with-the-ability-block
+    @Test
+    void aDetonateExplosiveStepRefusesSinceIgnitesFireSetsNitroOff() {
+        assertTrue(decode("{\"type\": \"detonate_explosive\", \"power\": 2.5}").isError());
     }
 
     @Test
@@ -387,7 +411,8 @@ class StepCodecTest {
 
     @Test
     void unknownFilterRefuses() {
-        assertTrue(decode("{\"type\": \"await_entity\", \"radius\": 3, \"where\": [\"friendly\"]}").isError());
+        assertTrue(decode("{\"type\": \"entities\", \"radius\": 3, \"where\": [\"friendly\"], \"steps\": []}")
+                .isError());
     }
 
     @Test

@@ -1,13 +1,17 @@
 package com.mercuriusxeno.goo.client.ability;
 
 import com.mercuriusxeno.goo.client.GooRenderTypes;
+import com.mercuriusxeno.goo.client.ImmediateBuffers;
+import com.mercuriusxeno.goo.client.TranslucentVisual.LevelFrame;
+import com.mercuriusxeno.goo.client.TranslucentVisual.SortedDraw;
 import com.mercuriusxeno.goo.client.overlay.FungusXray;
+import com.mercuriusxeno.goo.data.FungusBlocks;
+import com.mercuriusxeno.goo.data.GooValues;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.QuadInstance;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
 import net.minecraft.client.renderer.culling.Frustum;
@@ -20,22 +24,28 @@ import net.minecraft.util.ARGB;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.profiling.Profiler;
 import net.minecraft.util.profiling.ProfilerFiller;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 /**
- * Draws what Sculker's echoes lit: each block an echo touched draws its own
- * model and texture, tinted sculk teal and glowing, on every side open to
- * air, through the x-ray pipeline Fungal Sight draws through so an echo
- * shows through the stone the diver swims in. A block draws as strongly as
- * its strongest lit side, fading as its echo fades and the farther it stands.
+ * Draws what Sculker's echoes lit and what its shroom vision shows: each block an
+ * echo touched, and each sculk and shroom block within the vision's reach, draws
+ * its own model and texture, tinted sculk teal and glowing, on every side open to
+ * air, through the x-ray pipeline so it shows through the stone the submerged player swims
+ * in. An echoed block draws as strongly as its strongest lit side, fading as its
+ * echo fades and the farther it stands; a shroom network block draws at the
+ * vision's own presence, whatever the echoes heard.
  * decision sculker-sight-persists-where-echoes-have-touched
+ * decision sculker-absorbs-sight-as-shroom-vision
  */
 public final class SculkerEchoRenderer {
 
@@ -60,34 +70,96 @@ public final class SculkerEchoRenderer {
     }
 
     /**
-     * Draws every lit block within sight, over the world the vision has
-     * already dimmed, so an echo shows at its own strength wherever it stands.
+     * Hands the shared path every lit block within sight: part of the sense
+     * view, drawn over the world the vision has already dimmed and over the
+     * glass field, so an echo shows at its own strength wherever it stands,
+     * through the stone the submerged player swims in. It registers after
+     * {@link SculkerGlassRenderer#collect} and sorts by nothing, so the path
+     * keeps that order.
+     * decision translucent-goo-visuals-draw-through-one-checked-sorting-path
+     * decision sculker-sight-persists-where-echoes-have-touched
      *
-     * @param event the level render stage event
+     * @param frame the frame being drawn
+     * @param draws where the echoes' draw goes
      */
-    static void draw(RenderLevelStageEvent.AfterTranslucentBlocks event) {
+    public static void collect(LevelFrame frame, Consumer<SortedDraw> draws) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         SculkerEchoes echoes = SculkerSenses.echoes();
-        if (player == null || mc.level == null || echoes.remembered().isEmpty()) {
+        if (player == null || mc.level == null) {
             return;
         }
-        Frustum frustum = mc.gameRenderer.getMainCamera().getCullFrustum();
-        Map<BlockPos, Float> lit = litInView(echoes.bySection(), new FrustumView(frustum),
-                new Sight(player.position(), mc.level.getGameTime(), SculkerSenses.sightReach(),
-                        SculkerVision.presence()));
+        if (SculkerVision.presence() <= 0f) {
+            ShroomVision.forget();
+            return;
+        }
+        draws.accept(new SortedDraw(0, () -> SculkerVision.profiled(SculkerVision.ECHO_DRAW_SECTION,
+                () -> drawEchoes(mc, player, echoes, frame.poseStack()))));
+    }
+
+    private static void drawEchoes(Minecraft mc, LocalPlayer player, SculkerEchoes echoes, PoseStack poseStack) {
+        Frustum frustum = mc.gameRenderer.mainCamera().getCullFrustum();
+        FrustumView view = new FrustumView(frustum);
+        long now = mc.level.getGameTime();
+        float presence = SculkerVision.presence();
+        Set<Block> fungus = FungusBlocks.of(GooValues.of(mc.level));
+        Sight sight = new Sight(player.position(), now, SculkerSenses.sightReach(), presence);
+        Map<BlockPos, Float> lit = drawnThisFrame(echoes, view, sight,
+                new ShroomVision.LevelShroomWorld(mc.level, fungus), player.getEyePosition(),
+                state -> fungus.contains(state.getBlock()));
         ProfilerFiller profiler = Profiler.get();
         profiler.incrementCounter(REMEMBERED_COUNTER, echoes.remembered().size());
         profiler.incrementCounter(DRAWN_COUNTER, lit.size());
         if (lit.isEmpty()) {
             return;
         }
-        Vec3 camera = mc.gameRenderer.getMainCamera().position();
-        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        Vec3 camera = mc.gameRenderer.mainCamera().position();
+        ImmediateBuffers buffers = ImmediateBuffers.shared();
         RenderType echo = GooRenderTypes.fungusXray(mc.getAtlasManager().getAtlasOrThrow(AtlasIds.BLOCKS).location());
-        drawLit(new LevelEchoWorld(mc), SculkerSenses.echoQuads(), event.getPoseStack(), buffers.getBuffer(echo),
+        drawLit(new LevelEchoWorld(mc), SculkerSenses.echoQuads(), poseStack, buffers.getBuffer(echo),
                 camera, lit);
-        buffers.endBatch(echo);
+        SculkerEchoSections.profiled(SculkerEchoSections.BATCH_END, () -> buffers.endBatch(echo));
+    }
+
+    /**
+     * The blocks one frame's sense view draws and how strongly: each lit face
+     * in view at its echo's strength, beside each shroom network block nearby
+     * in view at the vision's presence.
+     * decision diagnose-and-correct-the-lag-on-four-sense-abilities
+     *
+     * @param echoes    what the echoes lit
+     * @param view      the camera's view
+     * @param sight     where and when the echoes are seen from
+     * @param shrooms   the world the shroom vision reads
+     * @param eye       the local player's eyes, the shroom vision's center
+     * @param inNetwork whether a block belongs to the shroom network
+     * @return each block drawn and its strength
+     */
+    static Map<BlockPos, Float> drawnThisFrame(SculkerEchoes echoes, EchoView view, Sight sight,
+                                               ShroomVision.ShroomWorld shrooms, Vec3 eye,
+                                               Predicate<BlockState> inNetwork) {
+        Map<BlockPos, Float> lit = SculkerEchoSections.profiled(SculkerEchoSections.IN_VIEW,
+                () -> litInView(echoes.bySection(), view, sight));
+        Map<BlockPos, BlockState> nearby = ShroomVision.nearby(shrooms, eye, sight.now());
+        return SculkerEchoSections.profiled(SculkerEchoSections.SHROOM_MERGE,
+                () -> ShroomVision.drawn(lit, inView(nearby, view), inNetwork, sight.presence()));
+    }
+
+    /**
+     * The blocks of a map the camera's view may land a pixel of.
+     *
+     * @param blocks each block and what stands there
+     * @param view   the camera's view
+     * @return the blocks in view
+     */
+    static Map<BlockPos, BlockState> inView(Map<BlockPos, BlockState> blocks, EchoView view) {
+        Map<BlockPos, BlockState> seen = new HashMap<>();
+        blocks.forEach((pos, state) -> {
+            if (view.holds(pos)) {
+                seen.put(pos, state);
+            }
+        });
+        return seen;
     }
 
     /**
@@ -173,9 +245,11 @@ public final class SculkerEchoRenderer {
     static Map<BlockPos, Float> litInView(Map<Long, Map<BlockPos, SculkerEchoes.Lit>> sections, EchoView view,
                                           Sight sight) {
         Map<BlockPos, Float> lit = new HashMap<>();
+        int weighed = 0;
         for (Map.Entry<Long, Map<BlockPos, SculkerEchoes.Lit>> section : sections.entrySet()) {
             Sighting seen = view.section(section.getKey());
             if (seen != Sighting.OUT) {
+                weighed += section.getValue().size();
                 section.getValue().forEach((block, lighting) -> {
                     if (seen == Sighting.WHOLLY || view.holds(block)) {
                         float strength = SculkerEchoes.strength(block, lighting, sight.standing(), sight.now(),
@@ -187,6 +261,7 @@ public final class SculkerEchoRenderer {
                 });
             }
         }
+        SculkerEchoSections.count(SculkerEchoSections.IN_VIEW_WEIGHED_COUNTER, weighed);
         return lit;
     }
 
@@ -225,7 +300,7 @@ public final class SculkerEchoRenderer {
      *
      * @param mc the client, its level loaded
      */
-    private record LevelEchoWorld(Minecraft mc) implements EchoWorld {
+    record LevelEchoWorld(Minecraft mc) implements EchoWorld {
 
         @Override
         public BlockState stateAt(BlockPos pos) {
@@ -257,8 +332,13 @@ public final class SculkerEchoRenderer {
      */
     static void drawLit(EchoWorld world, EchoQuads quads, PoseStack poseStack, VertexConsumer consumer, Vec3 camera,
                         Map<BlockPos, Float> lit) {
-        Brush brush = new Brush(poseStack, consumer, camera, FungusXray.instance(0));
-        lit.forEach((pos, strength) -> drawLitSides(brush, quads.at(world, pos), pos, strength));
+        SculkerEchoSections.profiled(SculkerEchoSections.SUBMIT, () -> {
+            Brush brush = new Brush(poseStack, consumer, camera, FungusXray.instance(0));
+            int[] submitted = new int[1];
+            lit.forEach((pos, strength) -> submitted[0] += drawLitSides(brush, quads.at(world, pos), pos, strength));
+            SculkerEchoSections.count(SculkerEchoSections.QUADS_SUBMITTED_COUNTER, submitted[0]);
+            SculkerEchoSections.count(SculkerEchoSections.MODELS_COLLECTED_COUNTER, quads.takeCollected());
+        });
     }
 
     /**
@@ -269,10 +349,11 @@ public final class SculkerEchoRenderer {
      * @param quads    the block's quads, kept from the frame they were collected
      * @param pos      the block
      * @param strength how strongly it draws, zero to one
+     * @return the quads it submitted
      */
-    private static void drawLitSides(Brush brush, List<BakedQuad> quads, BlockPos pos, float strength) {
+    private static int drawLitSides(Brush brush, List<BakedQuad> quads, BlockPos pos, float strength) {
         if (quads.isEmpty()) {
-            return;
+            return 0;
         }
         PoseStack poseStack = brush.poseStack();
         Vec3 camera = brush.camera();
@@ -283,6 +364,7 @@ public final class SculkerEchoRenderer {
             brush.consumer().putBakedQuad(poseStack.last(), quad, brush.look());
         }
         poseStack.popPose();
+        return quads.size();
     }
 
     /**

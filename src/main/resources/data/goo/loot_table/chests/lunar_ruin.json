@@ -1,0 +1,71 @@
+{
+  "pools": [
+    {
+      "rolls": {
+        "max": 5,
+        "min": 2,
+        "type": "minecraft:uniform"
+      },
+      "bonus_rolls": 0,
+      "entries": [
+        {
+          "modifier": {
+            "type": "minecraft:set_count",
+            "count": {
+              "type": "minecraft:uniform",
+              "min": 1,
+              "max": 3
+            }
+          },
+          "name": "goo:astral_crystal",
+          "type": "minecraft:item",
+          "weight": 10
+        },
+        {
+          "modifier": {
+            "type": "minecraft:set_count",
+            "count": {
+              "type": "minecraft:uniform",
+              "min": 1,
+              "max": 2
+            }
+          },
+          "name": "minecraft:ancient_debris",
+          "type": "minecraft:item",
+          "weight": 6
+        },
+        {
+          "modifier": {
+            "type": "minecraft:set_components",
+            "components": {
+              "goo:goo_type": "goo:astral",
+              "goo:goo_volume": 250
+            }
+          },
+          "name": "goo:goo",
+          "type": "minecraft:item",
+          "weight": 8
+        },
+        {
+          "modifier": {
+            "type": "minecraft:set_components",
+            "components": {
+              "goo:goo_type": "goo:xeno",
+              "goo:goo_volume": 250
+            }
+          },
+          "name": "goo:goo",
+          "type": "minecraft:item",
+          "weight": 8
+        },
+        {
+          "name": "goo:moonrock",
+          "type": "minecraft:item",
+          "weight": 1
+        }
+      ]
+    }
+  ],
+  "random_sequence": "goo:chests/lunar_ruin",
+  "type": "minecraft:chest"
+}

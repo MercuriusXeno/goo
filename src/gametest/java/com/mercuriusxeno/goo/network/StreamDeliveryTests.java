@@ -1,13 +1,15 @@
 package com.mercuriusxeno.goo.network;
 
-import com.mercuriusxeno.goo.gametest.KnownRecipes;
-import com.mercuriusxeno.goo.gametest.PayloadRecorder;
 import com.mercuriusxeno.goo.ability.AbilityDefinition;
 import com.mercuriusxeno.goo.ability.AbilityRegistry;
 import com.mercuriusxeno.goo.ability.program.HealPulse;
 import com.mercuriusxeno.goo.ability.program.LeafStep;
 import com.mercuriusxeno.goo.ability.program.LeafSteps;
 import com.mercuriusxeno.goo.ability.program.Variables;
+import com.mercuriusxeno.goo.gametest.GooTestFunctions;
+import com.mercuriusxeno.goo.gametest.KnownRecipes;
+import com.mercuriusxeno.goo.gametest.PayloadRecorder;
+import com.mercuriusxeno.goo.gametest.RegistersGameTests;
 import com.mercuriusxeno.goo.item.GooSourceScanner;
 import com.mercuriusxeno.goo.item.GooStacks;
 import com.mercuriusxeno.goo.registry.GooItems;
@@ -19,7 +21,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -29,8 +31,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import java.util.function.Consumer;
-import com.mercuriusxeno.goo.gametest.GooTestFunctions;
-import com.mercuriusxeno.goo.gametest.RegistersGameTests;
 
 /**
  * Gametest for the stream delivery: holding blaze flames at a zombie runs
@@ -43,7 +43,7 @@ import com.mercuriusxeno.goo.gametest.RegistersGameTests;
 @RegistersGameTests
 public final class StreamDeliveryTests {
     private static final String STREAM_BLAZE_FLAMES = "stream_blaze_flames";
-    private static final String VITALITY_HEALS = "vitality_heals_cow_and_caster";
+    private static final String HEAL_RESTORES = "heal_restores_cow_and_caster";
     private static final String FLAMES_DAMAGES_PER_TICK = "flames_damages_per_tick";
     /** Ten held ticks, enough for the flames' burn to land on the zombie. */
     private static final int FLAMES_HOLD_TICKS = 10;
@@ -56,7 +56,7 @@ public final class StreamDeliveryTests {
      */
     public static void register(RegisterEvent.RegisterHelper<Consumer<GameTestHelper>> registrar) {
         GooTestFunctions.registerTest(registrar, STREAM_BLAZE_FLAMES, StreamDeliveryTests::blazeFlames);
-        GooTestFunctions.registerTest(registrar, VITALITY_HEALS, StreamDeliveryTests::vitalityHealsCowAndCaster);
+        GooTestFunctions.registerTest(registrar, HEAL_RESTORES, StreamDeliveryTests::healRestoresCowAndCaster);
         GooTestFunctions.registerTest(registrar, FLAMES_DAMAGES_PER_TICK, StreamDeliveryTests::flamesDamagesPerTick);
         GooTestFunctions.registerTest(registrar, HEAL_TOUCHES_FULL_COW, StreamDeliveryTests::healTouchesAFullHealthCow);
         GooTestFunctions.registerTest(registrar, HEAL_HARMS_ZOMBIE, StreamDeliveryTests::healHarmsAZombie);
@@ -77,7 +77,7 @@ public final class StreamDeliveryTests {
         AbilityDefinition heal = jellyHeal(helper);
         HealPulse pulse = healPulseOf(heal);
         float amount = amountOf(pulse);
-        Cow cow = helper.spawnWithNoFreeWill(EntityType.COW, ZOMBIE_POS);
+        Cow cow = helper.spawnWithNoFreeWill(EntityTypes.COW, ZOMBIE_POS);
         cow.setHealth(cow.getMaxHealth() - (HELD_PULSES + 1) * amount);
         ServerPlayer player = streamer(helper, GooTypes.JELLY);
         KnownRecipes.teachRequires(player, heal);
@@ -175,7 +175,7 @@ public final class StreamDeliveryTests {
      */
     static AbilityDefinition jellyHeal(GameTestHelper helper) {
         AbilityDefinition heal = AbilityRegistry.of(helper.getLevel()).getAbility(JELLY_HEAL);
-        helper.assertTrue(heal != null, VITALITY_REQUIRED);
+        helper.assertTrue(heal != null, HEAL_REQUIRED);
         return heal;
     }
 
@@ -211,8 +211,8 @@ public final class StreamDeliveryTests {
      */
     public static void healHarmsAZombie(GameTestHelper helper) {
         AbilityDefinition heal = AbilityRegistry.of(helper.getLevel()).getAbility(JELLY_HEAL);
-        helper.assertTrue(heal != null, VITALITY_REQUIRED);
-        Mob zombie = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, ZOMBIE_POS);
+        helper.assertTrue(heal != null, HEAL_REQUIRED);
+        Mob zombie = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, ZOMBIE_POS);
         // the helmet keeps the noon sun off the zombie, so only the stream harms it
         zombie.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.LEATHER_HELMET));
         float healthBefore = zombie.getHealth();
@@ -241,8 +241,8 @@ public final class StreamDeliveryTests {
      */
     public static void healTouchesAFullHealthCow(GameTestHelper helper) {
         AbilityDefinition heal = AbilityRegistry.of(helper.getLevel()).getAbility(JELLY_HEAL);
-        helper.assertTrue(heal != null, VITALITY_REQUIRED);
-        Cow cow = helper.spawnWithNoFreeWill(EntityType.COW, ZOMBIE_POS);
+        helper.assertTrue(heal != null, HEAL_REQUIRED);
+        Cow cow = helper.spawnWithNoFreeWill(EntityTypes.COW, ZOMBIE_POS);
         ServerPlayer player = streamer(helper, GooTypes.JELLY);
         KnownRecipes.teachRequires(player, heal);
         PayloadRecorder<StreamHealedPayload> received = PayloadRecorder.attachTo(player, StreamHealedPayload.class);
@@ -269,7 +269,7 @@ public final class StreamDeliveryTests {
     public static void flamesDamagesPerTick(GameTestHelper helper) {
         AbilityDefinition flames = AbilityRegistry.of(helper.getLevel()).getAbility(BLAZE_FLAMES);
         helper.assertTrue(flames != null, ABILITY_REQUIRED);
-        Mob zombie = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, ZOMBIE_POS);
+        Mob zombie = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, ZOMBIE_POS);
         zombie.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.LEATHER_HELMET));
         float healthBefore = zombie.getHealth();
         ServerPlayer player = streamer(helper, GooTypes.BLAZE);
@@ -308,9 +308,9 @@ public final class StreamDeliveryTests {
     private static final float HURT_COW_HEALTH = 4;
     /** A player stands at twenty health, so ten leaves the caster hurt with room to heal. */
     private static final float HURT_PLAYER_HEALTH = 10;
-    /** One short of the eighteen food natural regeneration needs, so only vitality heals the caster. */
+    /** One short of the eighteen food natural regeneration needs, so only Heal heals the caster. */
     private static final int FOOD_BELOW_REGEN = 17;
-    private static final String VITALITY_REQUIRED = "Ability registry must hold jelly_heal";
+    private static final String HEAL_REQUIRED = "Ability registry must hold jelly_heal";
     private static final String SHOULD_HEAL_COW = "The streamed cow should heal past %.1f, stands at %.2f";
     private static final String SHOULD_HEAL_CASTER = "The caster should heal past %.1f, stands at %.2f";
     private static final String HEAL_TOUCHES_FULL_COW = "heal_touches_a_full_health_cow";
@@ -340,7 +340,7 @@ public final class StreamDeliveryTests {
     public static void blazeFlames(GameTestHelper helper) {
         AbilityDefinition flames = AbilityRegistry.of(helper.getLevel()).getAbility(BLAZE_FLAMES);
         helper.assertTrue(flames != null, ABILITY_REQUIRED);
-        Mob zombie = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, ZOMBIE_POS);
+        Mob zombie = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, ZOMBIE_POS);
         zombie.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.LEATHER_HELMET));
         ServerPlayer player = streamer(helper, GooTypes.BLAZE);
         KnownRecipes.teachRequires(player, flames);
@@ -368,13 +368,13 @@ public final class StreamDeliveryTests {
      *
      * @param helper the gametest helper
      */
-    public static void vitalityHealsCowAndCaster(GameTestHelper helper) {
-        AbilityDefinition vitality = AbilityRegistry.of(helper.getLevel()).getAbility(JELLY_HEAL);
-        helper.assertTrue(vitality != null, VITALITY_REQUIRED);
-        Cow cow = helper.spawnWithNoFreeWill(EntityType.COW, ZOMBIE_POS);
+    public static void healRestoresCowAndCaster(GameTestHelper helper) {
+        AbilityDefinition heal = AbilityRegistry.of(helper.getLevel()).getAbility(JELLY_HEAL);
+        helper.assertTrue(heal != null, HEAL_REQUIRED);
+        Cow cow = helper.spawnWithNoFreeWill(EntityTypes.COW, ZOMBIE_POS);
         cow.setHealth(HURT_COW_HEALTH);
         ServerPlayer player = streamer(helper, GooTypes.JELLY);
-        KnownRecipes.teachRequires(player, vitality);
+        KnownRecipes.teachRequires(player, heal);
         player.setHealth(HURT_PLAYER_HEALTH);
         player.getFoodData().setFoodLevel(FOOD_BELOW_REGEN);
         player.getFoodData().setSaturation(0);

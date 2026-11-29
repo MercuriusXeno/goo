@@ -4,8 +4,6 @@ import com.mercuriusxeno.goo.ability.AbilityBadge;
 import com.mercuriusxeno.goo.ability.Delivery;
 import com.mercuriusxeno.goo.ability.DeliveryKind;
 import com.mercuriusxeno.goo.data.GooFraction;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -49,28 +47,23 @@ class GooTouchHandlerTest {
         }
 
         @ParameterizedTest
-        @EnumSource(value = AbilityBadge.class, names = "MOB", mode = EnumSource.Mode.EXCLUDE)
+        @EnumSource(value = AbilityBadge.class, names = {"MOB", "HELD"}, mode = EnumSource.Mode.EXCLUDE)
         void otherBadgesThrow(AbilityBadge badge) {
             assertFalse(GooTouchHandler.touches(Delivery.ARC, badge, true, WITHIN, REACH));
+        }
+
+        // dart-forms-on-right-click-and-throws-on-left-click: a held arc lands as a mob ability does
+        @Test
+        void aHeldArcTouchesAnEntityAtReachAsAMobAbilityDoes() {
+            assertTrue(GooTouchHandler.touches(Delivery.ARC, AbilityBadge.HELD, true, WITHIN, REACH));
+            assertFalse(GooTouchHandler.touches(Delivery.of(DeliveryKind.SELF), AbilityBadge.HELD, true, WITHIN,
+                    REACH));
         }
 
         @ParameterizedTest
         @EnumSource(value = DeliveryKind.class, names = {"STREAM", "SELF"})
         void deliveriesFlyingNoLineNeverTouch(DeliveryKind kind) {
             assertFalse(GooTouchHandler.touchesAtReach(Delivery.of(kind), AbilityBadge.MOB));
-        }
-
-        /**
-         * An attack-key press with a glove in the pressing hand and a mob ability selected, aimed at an entity
-         * within reach, touches.
-         */
-        // decision attack-key-touches-plus-punches
-        @Test
-        void aGlovedPressWithAMobAbilityOnAnEntityWithinReachTouches() {
-            Entity aimed = mock(Entity.class);
-            when(aimed.position()).thenReturn(new Vec3(REACH, 0, 0));
-            assertTrue(GooTouchHandler.attackTouches(new GooTouchHandler.AttackPress(true, Delivery.ARC,
-                    AbilityBadge.MOB, aimed, Vec3.ZERO, REACH)));
         }
     }
 

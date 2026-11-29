@@ -1,12 +1,12 @@
 package com.mercuriusxeno.goo.client.workbench;
 
 import com.mercuriusxeno.goo.workbench.WorkbenchOperations;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
-import org.lwjgl.glfw.GLFW;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.LinkedHashMap;
@@ -19,7 +19,7 @@ import java.util.stream.IntStream;
  * Draws the Variables tab: each constant's block with its expression, what it resolves to or its error, and the
  * items it cascades into; a plain left click on an expression, a $name link in it included, swaps in the edit box and
  * a blur swaps it back; a shift + left click on a $name link opens its variable, and the link hovers its card; rename
- * edits the name in place and delete confirms the readers it removes, as index.html's variables section does
+ * edits the name in place and delete confirms the readers it removes
  * (decisions goo-workbench-opens-the-in-game-manager-screen, references-link-to-their-variable-and-hover-a-card,
  * shift-left-click-follows-plain-left-modifies). The blocks and the delete confirm's readers each draw a
  * {@link ScrollBar} (decision every-tab-draws-a-scroll-bar). A search box above the blocks keeps those whose name
@@ -213,7 +213,7 @@ final class VariablesPane {
     /**
      * Enter submits a rename or ends an edit and Escape drops a rename, so Escape on the box keeps the screen open.
      *
-     * @param key the GLFW key pressed
+     * @param key the SDL scancode of the key pressed
      * @return whether the pane took the key
      */
     boolean keyPressed(int key) {
@@ -239,7 +239,7 @@ final class VariablesPane {
             done.run();
             return true;
         }
-        if (key == GLFW.GLFW_KEY_ESCAPE) {
+        if (key == InputConstants.KEY_ESCAPE) {
             cancel.run();
             return true;
         }
@@ -247,7 +247,7 @@ final class VariablesPane {
     }
 
     private static boolean isEnter(int key) {
-        return key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER;
+        return key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER;
     }
 
     

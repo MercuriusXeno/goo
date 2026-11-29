@@ -1,0 +1,420 @@
+package com.mercuriusxeno.goo.gametest;
+
+import com.mercuriusxeno.goo.ability.AbilityDefinition;
+import com.mercuriusxeno.goo.ability.AbilityRegistry;
+import com.mercuriusxeno.goo.ability.GooHitCredit;
+import com.mercuriusxeno.goo.ability.hex.Charmed;
+import com.mercuriusxeno.goo.ability.yarn.Led;
+import com.mercuriusxeno.goo.item.GooStacks;
+import com.mercuriusxeno.goo.network.GooChargePayload;
+import com.mercuriusxeno.goo.network.GooEffectScheduler;
+import com.mercuriusxeno.goo.network.GooEffectScheduler.PendingEffect;
+import com.mercuriusxeno.goo.network.GooStreamHandler;
+import com.mercuriusxeno.goo.network.GooStreamPayload;
+import com.mercuriusxeno.goo.network.GooThrowHandler;
+import com.mercuriusxeno.goo.network.HeartOverlayTests;
+import com.mercuriusxeno.goo.registry.GooAttachments;
+import com.mercuriusxeno.goo.registry.GooItems;
+import com.mercuriusxeno.goo.registry.GooServerState;
+import com.mercuriusxeno.goo.type.GooTypeDefinition;
+import com.mercuriusxeno.goo.type.GooTypes;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageType;
+import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.registries.RegisterEvent;
+import org.jspecify.annotations.Nullable;
+import java.util.function.Consumer;
+
+/**
+ * Gametests for the goo hits a player causes directly: Flames' burn, Nova's ring, Kindle's retaliation and a goo explosion, each driven through its shipped path by a mock
+ * player at a mob, each hurt with its own damage type naming that player as its cause
+ * (decisions direct-goo-hit-credits-its-caster, goo-hit-keeps-its-kind-and-names-the-player-behind-it). Each
+ * hit driven the same way at a mob the player led and a mob the player charmed lands on both and leaves the
+ * lead and the charm standing, as before the credit.
+ */
+@RegistersGameTests
+public final class GooCasterHitTests {
+    private static final String FLAMES_NAMES_THE_PLAYER = "goo_caster_hit_flames_names_the_player";
+    private static final String NOVA_NAMES_THE_PLAYER = "goo_caster_hit_nova_names_the_player";
+    private static final String KINDLE_RETALIATION_NAMES_THE_PLAYER =
+            "goo_caster_hit_kindle_retaliation_names_the_player";
+    private static final String GOO_EXPLOSION_NAMES_THE_PLAYER = "goo_caster_hit_goo_explosion_names_the_player";
+    private static final String FLAMES_KEEPS_LEAD_AND_CHARM = "goo_caster_hit_flames_keeps_lead_and_charm";
+    private static final String NOVA_KEEPS_LEAD_AND_CHARM = "goo_caster_hit_nova_keeps_lead_and_charm";
+    private static final String KINDLE_RETALIATION_KEEPS_LEAD_AND_CHARM =
+            "goo_caster_hit_kindle_retaliation_keeps_lead_and_charm";
+
+    private static final Identifier BLAZE_FLAMES = Identifier.parse("goo:blaze_flames");
+    private static final Identifier FROST_NOVA = Identifier.parse("goo:frost_nova");
+    private static final Identifier BLAZE_KINDLE = Identifier.parse("goo:blaze_kindle");
+    /** The gametests' own thrown blast, a plain explosion landing on a block. */
+    private static final String TEST_BLAST = "goo:test_blast";
+
+    /** The caster stands at the bay's west edge, looking east along the row the mob stands in. */
+    private static final BlockPos CASTER_POS = new BlockPos(0, 1, 2);
+    /** Three blocks east of the caster, inside Flames' reach and a full Nova's ring. */
+    private static final BlockPos MOB_POS = CASTER_POS.east(3);
+    /** Two blocks past the first mob along the caster's look, still inside Flames' reach and a full Nova's ring. */
+    private static final BlockPos MOB_BEHIND_POS = MOB_POS.east(2);
+    /** Beside the Kindle player, at melee reach. */
+    private static final BlockPos ATTACKER_POS = new BlockPos(2, 1, 3);
+    /** A second attacker beside the Kindle player, at melee reach too. */
+    private static final BlockPos SECOND_ATTACKER_POS = new BlockPos(2, 1, 2);
+    /** The stone block the blast lands on, its south face toward the mob. */
+    private static final BlockPos BLAST_STONE = new BlockPos(3, 1, 2);
+    /** Two blocks south of the blast's landing cell, well inside its reach. */
+    private static final BlockPos BLAST_MOB_POS = BLAST_STONE.south(3);
+    /** Far outside the blast's reach, where the caster stands clear of it. */
+    private static final BlockPos FAR_FROM_THE_BLAST = new BlockPos(0, 1, -16);
+
+    private static final float FACING_EAST = -90f;
+    private static final float LEVEL = 0f;
+    /** How far along the look a held stream or channel aims. */
+    private static final double REACH = 6;
+    private static final int SETTLE_TICKS = 1;
+    private static final int NO_ENTITY = -1;
+    private static final int CASTER_GOO = 100 * GooStacks.THOUSAND;
+    private static final float LEAD_DAMAGE = 6f;
+    private static final String LEAD = "lead";
+    private static final String CHARM = "charm";
+
+    private static final String ABILITY_REQUIRED = "Ability registry must hold %s";
+    private static final String SHOULD_NAME_THE_PLAYER = "%s should hurt the %s as %s naming the player, "
+            + "last hit by %s as %s";
+    private static final String SHOULD_KEEP = "%s should hurt the player's own %s as %s and leave its %s standing, "
+            + "last hit as %s with the %s %s";
+    private static final String SHOULD_READ_AS_NO_ONES = "%s should hurt the player's own led %s as %s read as "
+            + "no one's hit, last hit as %s read as %s's";
+
+    private GooCasterHitTests() {
+    }
+
+    /**
+     * Registers this class's gametest functions, found and called by GooTestFunctions.
+     *
+     * @param registrar the test function registrar
+     */
+    public static void register(RegisterEvent.RegisterHelper<Consumer<GameTestHelper>> registrar) {
+        GooTestFunctions.registerTest(registrar, FLAMES_NAMES_THE_PLAYER, GooCasterHitTests::flamesNamesThePlayer);
+        GooTestFunctions.registerTest(registrar, NOVA_NAMES_THE_PLAYER, GooCasterHitTests::novaNamesThePlayer);
+        GooTestFunctions.registerTest(registrar, KINDLE_RETALIATION_NAMES_THE_PLAYER,
+                GooCasterHitTests::kindleRetaliationNamesThePlayer);
+        GooTestFunctions.registerTest(registrar, GOO_EXPLOSION_NAMES_THE_PLAYER,
+                GooCasterHitTests::gooExplosionNamesThePlayer);
+        GooTestFunctions.registerTest(registrar, FLAMES_KEEPS_LEAD_AND_CHARM,
+                GooCasterHitTests::flamesKeepsLeadAndCharm);
+        GooTestFunctions.registerTest(registrar, NOVA_KEEPS_LEAD_AND_CHARM, GooCasterHitTests::novaKeepsLeadAndCharm);
+        GooTestFunctions.registerTest(registrar, KINDLE_RETALIATION_KEEPS_LEAD_AND_CHARM,
+                GooCasterHitTests::kindleRetaliationKeepsLeadAndCharm);
+    }
+
+    /**
+     * A mock player holding Flames on a husk three blocks off burns it with in_fire naming the player.
+     *
+     * @param helper the gametest helper
+     */
+    public static void flamesNamesThePlayer(GameTestHelper helper) {
+        Mob husk = helper.spawnWithNoFreeWill(EntityTypes.HUSK, MOB_POS);
+        ServerPlayer player = casterFacingEast(helper, GooTypes.BLAZE, BLAZE_FLAMES);
+        helper.runAfterDelay(SETTLE_TICKS, () -> {
+            GooStreamHandler.streamTick(player, heldTick(player, GooTypes.BLAZE, BLAZE_FLAMES));
+            assertNamesThePlayer(helper, player, husk, "Flames", DamageTypes.IN_FIRE);
+        });
+    }
+
+    /**
+     * A mock player releasing a full Nova beside a husk freezes it with freeze naming the player.
+     *
+     * @param helper the gametest helper
+     */
+    public static void novaNamesThePlayer(GameTestHelper helper) {
+        Mob husk = helper.spawnWithNoFreeWill(EntityTypes.HUSK, MOB_POS);
+        ServerPlayer player = casterFacingEast(helper, GooTypes.FROST, FROST_NOVA);
+        int fullHold = ability(helper, FROST_NOVA).delivery().charge().maxTicks();
+        helper.runAfterDelay(SETTLE_TICKS, () -> {
+            GooThrowHandler.releaseCharge(player,
+                    new GooChargePayload(GooTypes.id(GooTypes.FROST), FROST_NOVA.toString(), fullHold));
+            assertNamesThePlayer(helper, player, husk, "Nova", DamageTypes.FREEZE);
+        });
+    }
+
+    /**
+     * A husk striking a kindled mock player takes Kindle's retaliatory fire as in_fire naming the player.
+     *
+     * @param helper the gametest helper
+     */
+    public static void kindleRetaliationNamesThePlayer(GameTestHelper helper) {
+        ServerPlayer player = HeartOverlayTests.crawledWhole(
+                HeartOverlayTests.selfInvoked(helper, GooTypes.BLAZE, BLAZE_KINDLE));
+        Mob husk = helper.spawnWithNoFreeWill(EntityTypes.HUSK, ATTACKER_POS);
+        husk.doHurtTarget(helper.getLevel(), player);
+        assertNamesThePlayer(helper, player, husk, "Kindle's retaliation", DamageTypes.IN_FIRE);
+    }
+
+    /**
+     * A blast a mock player threw lands on a stone block beside an iron golem, whose explosion hurts the golem
+     * as explosion naming the player.
+     *
+     * @param helper the gametest helper
+     */
+    @SuppressWarnings("removal") // vanilla marks the mock server player helper for removal and names no replacement
+    public static void gooExplosionNamesThePlayer(GameTestHelper helper) {
+        helper.setBlock(BLAST_STONE, Blocks.STONE);
+        Mob golem = helper.spawnWithNoFreeWill(EntityTypes.IRON_GOLEM, BLAST_MOB_POS);
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        standFacingEast(helper, player, FAR_FROM_THE_BLAST);
+        GooEffectScheduler arrivals = GooServerState.of(helper.getLevel().getServer()).gooEffects();
+        int arrivalTick = helper.getLevel().getServer().getTickCount();
+        arrivals.enqueue(new PendingEffect(arrivalTick, helper.getLevel(), player, GooTypes.UNSTABLE, NO_ENTITY,
+                helper.absolutePos(BLAST_STONE), Direction.SOUTH, TEST_BLAST));
+        arrivals.drainArrivedEffects(arrivalTick);
+        assertNamesThePlayer(helper, player, golem, "A goo explosion", DamageTypes.EXPLOSION);
+    }
+
+    /**
+     * A mock player holding Flames on a husk it led and a husk behind it that it charmed burns both with
+     * in_fire and leaves the lead and the charm standing. The player holds the stream tick after tick, as a player
+     * does: one pulse's random rays can miss the husk at the cone's far edge, so the test reads both burns over the
+     * hold rather than off its first pulse.
+     * decision flames-burns-by-a-spray-of-rays
+     *
+     * @param helper the gametest helper
+     */
+    public static void flamesKeepsLeadAndCharm(GameTestHelper helper) {
+        Mob led = helper.spawnWithNoFreeWill(EntityTypes.HUSK, MOB_POS);
+        Mob charmed = helper.spawnWithNoFreeWill(EntityTypes.HUSK, MOB_BEHIND_POS);
+        ServerPlayer player = casterFacingEast(helper, GooTypes.BLAZE, BLAZE_FLAMES);
+        makeOwn(player, led, charmed);
+        helper.runAfterDelay(SETTLE_TICKS, () -> {
+            helper.onEachTick(() -> GooStreamHandler.streamTick(player, heldTick(player, GooTypes.BLAZE, BLAZE_FLAMES)));
+            succeedOnceKept(helper, player, "Flames", DamageTypes.IN_FIRE, led, charmed);
+        });
+    }
+
+    /**
+     * A mock player releasing a full Nova near a husk it led and a husk it charmed freezes both with freeze
+     * and leaves the lead and the charm standing.
+     *
+     * @param helper the gametest helper
+     */
+    public static void novaKeepsLeadAndCharm(GameTestHelper helper) {
+        Mob led = helper.spawnWithNoFreeWill(EntityTypes.HUSK, MOB_POS);
+        Mob charmed = helper.spawnWithNoFreeWill(EntityTypes.HUSK, MOB_BEHIND_POS);
+        ServerPlayer player = casterFacingEast(helper, GooTypes.FROST, FROST_NOVA);
+        makeOwn(player, led, charmed);
+        int fullHold = ability(helper, FROST_NOVA).delivery().charge().maxTicks();
+        helper.runAfterDelay(SETTLE_TICKS, () -> {
+            GooThrowHandler.releaseCharge(player,
+                    new GooChargePayload(GooTypes.id(GooTypes.FROST), FROST_NOVA.toString(), fullHold));
+            assertKeptAndLeave(helper, player, "Nova", DamageTypes.FREEZE, led, charmed);
+        });
+    }
+
+    /**
+     * A husk a kindled mock player led and a husk it charmed each strike the player, and Kindle's
+     * retaliatory fire hurts both with in_fire and leaves the lead and the charm standing.
+     *
+     * @param helper the gametest helper
+     */
+    public static void kindleRetaliationKeepsLeadAndCharm(GameTestHelper helper) {
+        ServerPlayer player = HeartOverlayTests.crawledWhole(
+                HeartOverlayTests.selfInvoked(helper, GooTypes.BLAZE, BLAZE_KINDLE));
+        Mob led = helper.spawnWithNoFreeWill(EntityTypes.HUSK, ATTACKER_POS);
+        Mob charmed = helper.spawnWithNoFreeWill(EntityTypes.HUSK, SECOND_ATTACKER_POS);
+        makeOwn(player, led, charmed);
+        led.doHurtTarget(helper.getLevel(), player);
+        charmed.doHurtTarget(helper.getLevel(), player);
+        assertKeptAndLeave(helper, player, "Kindle's retaliation", DamageTypes.IN_FIRE, led, charmed);
+    }
+
+    /**
+     * Makes one mob the player's led mob and another the player's charmed mob, as Lead and Charm leave them.
+     *
+     * @param player  the player whose minions they become
+     * @param led the mob the player leads
+     * @param charmed the mob the player charms
+     */
+    static void makeOwn(ServerPlayer player, Mob led, Mob charmed) {
+        led.setData(GooAttachments.LED, new Led(player.getUUID(), LEAD_DAMAGE));
+        charmed.setData(GooAttachments.CHARMED, new Charmed(player.getUUID()));
+    }
+
+    /**
+     * Asserts the hit landed on the player's led mob and charmed mob with its damage type and left the lead
+     * and the charm standing, each read off the mob's last hit.
+     *
+     * @param helper  the gametest helper
+     * @param hit     the hit, for the failure message
+     * @param type    the damage type the hit keeps
+     * @param led the player's led mob
+     * @param charmed the player's charmed mob
+     */
+    static void assertKeepsLeadAndCharm(GameTestHelper helper, String hit, ResourceKey<DamageType> type,
+                                         Mob led, Mob charmed) {
+        assertKeepsLeadAndCharm(helper, hit, type, led, led.getLastDamageSource(), charmed,
+                charmed.getLastDamageSource());
+    }
+
+    private static void assertKeepsLeadAndCharm(GameTestHelper helper, String hit, ResourceKey<DamageType> type,
+                                                 Mob led, @Nullable DamageSource ledLast, Mob charmed,
+                                                 @Nullable DamageSource charmedLast) {
+        assertKept(helper, hit, type, led, LEAD, led.hasData(GooAttachments.LED), ledLast);
+        assertKept(helper, hit, type, charmed, CHARM, charmed.hasData(GooAttachments.CHARMED), charmedLast);
+    }
+
+    private static void assertKept(GameTestHelper helper, String hit, ResourceKey<DamageType> type, Mob mob,
+                                   String hold, boolean standing, @Nullable DamageSource last) {
+        helper.assertTrue(last != null && last.is(type) && standing, String.format(SHOULD_KEEP, hit,
+                mob.getName().getString(), type.identifier(), hold,
+                last == null ? "nothing" : last.typeHolder().getRegisteredName(), hold,
+                standing ? "standing" : "ended"));
+    }
+
+    /**
+     * Asserts a hit landed on the mob with its damage type and that goo's listeners read it as naming no one,
+     * so LeadEvents.onLedHurt let it land and ended no lead.
+     *
+     * @param helper the gametest helper
+     * @param hit    the hit, for the failure message
+     * @param type   the damage type the hit keeps
+     * @param mob    the player's led mob
+     * @param last   the hit the mob took, or null for none
+     */
+    private static void assertReadAsNoOnes(GameTestHelper helper, String hit, ResourceKey<DamageType> type, Mob mob,
+                                           @Nullable DamageSource last) {
+        Entity read = last == null ? null : GooHitCredit.causeOf(last);
+        helper.assertTrue(last != null && last.is(type) && read == null, String.format(SHOULD_READ_AS_NO_ONES, hit,
+                mob.getName().getString(), type.identifier(),
+                last == null ? "nothing" : last.typeHolder().getRegisteredName(),
+                read == null ? "no one" : read.getName().getString()));
+    }
+
+    private static void assertKeptAndLeave(GameTestHelper helper, ServerPlayer player, String hit,
+                                           ResourceKey<DamageType> type, Mob led, Mob charmed) {
+        assertKeepsLeadAndCharm(helper, hit, type, led, charmed);
+        helper.getLevel().getServer().getPlayerList().remove(player);
+        helper.succeed();
+    }
+
+    /**
+     * Passes the test once both mobs' latest hits hold the damage type with the lead and the charm standing,
+     * checked each tick against the latest hit each mob took, which outlasts the mob's own record of it.
+     *
+     * @param helper  the gametest helper
+     * @param player  the player behind the hit
+     * @param hit     the hit, for the failure message
+     * @param type    the damage type the hit keeps
+     * @param led the player's led mob
+     * @param charmed the player's charmed mob
+     */
+    private static void succeedOnceKept(GameTestHelper helper, ServerPlayer player, String hit,
+                                        ResourceKey<DamageType> type, Mob led, Mob charmed) {
+        DamageSource[] ledLatest = {null};
+        DamageSource[] charmedLatest = {null};
+        helper.succeedWhen(() -> {
+            ledLatest[0] = latestHit(led, ledLatest[0]);
+            charmedLatest[0] = latestHit(charmed, charmedLatest[0]);
+            assertKeepsLeadAndCharm(helper, hit, type, led, ledLatest[0], charmed, charmedLatest[0]);
+            helper.getLevel().getServer().getPlayerList().remove(player);
+        });
+    }
+
+    private static @Nullable DamageSource latestHit(LivingEntity mob, @Nullable DamageSource held) {
+        DamageSource now = mob.getLastDamageSource();
+        return now != null ? now : held;
+    }
+
+    /**
+     * Asserts the mob's last hit holds the damage type and names the player as its cause, then takes the player
+     * out of the level and passes the test.
+     *
+     * @param helper the gametest helper
+     * @param player the player behind the hit
+     * @param mob    the struck mob
+     * @param hit    the hit, for the failure message
+     * @param type   the damage type the hit keeps
+     */
+    private static void assertNamesThePlayer(GameTestHelper helper, ServerPlayer player, LivingEntity mob, String hit,
+                                             ResourceKey<DamageType> type) {
+        assertNamesThePlayer(helper, player, mob, hit, type, mob.getLastDamageSource());
+    }
+
+    /**
+     * Asserts a hit on the mob holds the damage type and names the player as its cause, then takes the player
+     * out of the level and passes the test.
+     *
+     * @param helper the gametest helper
+     * @param player the player behind the hit
+     * @param mob    the struck mob
+     * @param hit    the hit, for the failure message
+     * @param type   the damage type the hit keeps
+     * @param last   the hit the mob took, or null for none
+     */
+    private static void assertNamesThePlayer(GameTestHelper helper, ServerPlayer player, LivingEntity mob, String hit,
+                                             ResourceKey<DamageType> type, @Nullable DamageSource last) {
+        helper.assertTrue(last != null && last.getEntity() == player && last.is(type),
+                String.format(SHOULD_NAME_THE_PLAYER, hit, mob.getName().getString(), type.identifier(),
+                        causeOf(last), last == null ? "nothing" : last.typeHolder().getRegisteredName()));
+        helper.getLevel().getServer().getPlayerList().remove(player);
+        helper.succeed();
+    }
+
+    private static String causeOf(@Nullable DamageSource source) {
+        return source == null || source.getEntity() == null ? "no one" : source.getEntity().getName().getString();
+    }
+
+    /**
+     * A mock player standing at the caster's cell looking level east, holding a glove and the goo of the type,
+     * taught the ability's reagents.
+     *
+     * @param helper  the gametest helper
+     * @param gooType the goo type the player holds
+     * @param ability the ability the player casts
+     * @return the player
+     */
+    @SuppressWarnings("removal") // vanilla marks the mock server player helper for removal and names no replacement
+    private static ServerPlayer casterFacingEast(GameTestHelper helper, ResourceKey<GooTypeDefinition> gooType,
+                                                 Identifier ability) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        standFacingEast(helper, player, CASTER_POS);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(GooItems.GOO_GLOVE.get()));
+        player.getInventory().add(GooStacks.createForOutput(gooType, CASTER_GOO));
+        KnownRecipes.teachRequires(player, ability(helper, ability));
+        return player;
+    }
+
+    private static void standFacingEast(GameTestHelper helper, ServerPlayer player, BlockPos cell) {
+        Vec3 stand = Vec3.atBottomCenterOf(helper.absolutePos(cell));
+        player.setPos(stand.x, stand.y, stand.z);
+        player.setYRot(FACING_EAST);
+        player.setYHeadRot(FACING_EAST);
+        player.setXRot(LEVEL);
+    }
+
+    private static GooStreamPayload heldTick(ServerPlayer player, ResourceKey<GooTypeDefinition> gooType,
+                                             Identifier ability) {
+        Vec3 eye = player.getEyePosition();
+        return GooStreamPayload.unplaned(GooTypes.id(gooType), ability.toString(), eye,
+                eye.add(player.getLookAngle().scale(REACH)));
+    }
+
+    private static AbilityDefinition ability(GameTestHelper helper, Identifier id) {
+        AbilityDefinition ability = AbilityRegistry.of(helper.getLevel()).getAbility(id);
+        helper.assertTrue(ability != null, String.format(ABILITY_REQUIRED, id));
+        return ability;
+    }
+}

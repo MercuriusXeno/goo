@@ -97,17 +97,15 @@ class HeartAbilityIconHeartsTest {
         return Stream.of(
                 Arguments.of("blaze_kindle", List.of(whole(sprite("ember_full")), whole(sprite("ash_full")),
                         halfOver(sprite("ash_half"), empty()))),
-                Arguments.of("crystal_scales", List.of(whole(sprite("crystal_full")),
-                        halfOver(sprite("crystal_half"), red()), halfOver(redHalf(), empty()))),
-                Arguments.of("frost_iceborn", List.of(whole(sprite("ice_full")),
-                        halfOver(sprite("ice_half"), red()), halfOver(redHalf(), empty()))),
+                Arguments.of("osseous_chitin", List.of(whole(sprite("chitin_full")),
+                        halfOver(sprite("chitin_half"), red()), halfOver(redHalf(), empty()))),
                 Arguments.of("leaf_barkskin", List.of(whole(sprite("bark_full")),
                         halfOver(sprite("bark_half"), red()), halfOver(redHalf(), empty()))),
-                Arguments.of("nether_undead", List.of(whole(sprite("zombie_full")), whole(sprite("nether_full")),
+                Arguments.of("zombie_undead", List.of(whole(sprite("zombie_full")), whole(sprite("nether_full")),
                         halfOver(sprite("nether_half"), empty()))),
                 Arguments.of("rock_stoneskin", List.of(whole(red()), whole(sprite("stone_full")),
                         halfOver(sprite("stone_half"), empty()))),
-                Arguments.of("yore_ancient", List.of(whole(sprite("ancient_full")), whole(red()), whole(empty()))));
+                Arguments.of("dire_undying", List.of(whole(sprite("undying_full")), whole(red()), whole(empty()))));
     }
 
     @ParameterizedTest

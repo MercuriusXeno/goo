@@ -6,11 +6,14 @@ import com.mercuriusxeno.goo.item.*;
 import com.mercuriusxeno.goo.item.GooGloveItem.GloveTier;
 import com.mercuriusxeno.goo.item.gasket.ChoralGasketItem;
 import com.mercuriusxeno.goo.item.gasket.ChoralTunerItem;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.SmithingTemplateItem;
+import net.minecraft.world.item.component.UseEffects;
 import net.minecraft.world.item.equipment.ArmorType;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -34,10 +37,12 @@ public class GooItems {
 
     /**
      * The goo, the one goo item at every volume (decision one-goo-item-at-every-amount):
-     * unstackable, uncapped volume, its type in the GOO_TYPE component.
+     * unstackable, uncapped volume, its type in the GOO_TYPE component, and
+     * fire immune, so dropped goo stands in fire and lava unburnt
+     * (decision goo-items-are-fire-immune-and-do-not-sink-in-water).
      */
     public static final DeferredItem<GooItem> GOO = ITEMS.registerItem("goo",
-            props -> new GooItem(props.stacksTo(1)));
+            props -> new GooItem(props.stacksTo(1).fireResistant()));
 
     /**
      * The one goo bucket over the generic fluid, 1000 mB, its type in the
@@ -59,6 +64,58 @@ public class GooItems {
             props -> new VatBlockItem(GooBlocks.VAT.get(), props.useBlockDescriptionPrefix()));
     public static final DeferredItem<BlockItem> EXORITE_BARS = ITEMS.registerSimpleBlockItem("exorite_bars",
             GooBlocks.EXORITE_BARS);
+    // --- Lunar matter (decision lunar-matter-is-anorthosite-basalt-regolith-and-an-iron-core) ---
+    public static final DeferredItem<BlockItem> ANORTHOSITE = ITEMS.registerSimpleBlockItem("anorthosite",
+            GooBlocks.ANORTHOSITE);
+    public static final DeferredItem<BlockItem> REGOLITH = ITEMS.registerSimpleBlockItem("regolith",
+            GooBlocks.REGOLITH);
+    public static final DeferredItem<BlockItem> IRON_CORE = ITEMS.registerSimpleBlockItem("iron_core",
+            GooBlocks.IRON_CORE);
+    public static final DeferredItem<BlockItem> METEORIC_IRON = ITEMS.registerSimpleBlockItem("meteoric_iron",
+            GooBlocks.METEORIC_IRON);
+    public static final DeferredItem<BlockItem> NATIVE_IRON = ITEMS.registerSimpleBlockItem("native_iron",
+            GooBlocks.NATIVE_IRON);
+    public static final DeferredItem<BlockItem> ASTRAL_CRYSTAL = ITEMS.registerSimpleBlockItem("astral_crystal",
+            GooBlocks.ASTRAL_CRYSTAL);
+    public static final DeferredItem<BlockItem> MONOLITH_MARKER = ITEMS.registerSimpleBlockItem("monolith_marker",
+            GooBlocks.MONOLITH_MARKER);
+    public static final DeferredItem<BlockItem> ALIEN_STONE = ITEMS.registerSimpleBlockItem("alien_stone",
+            GooBlocks.ALIEN_STONE);
+    public static final DeferredItem<BlockItem> ALIEN_PILLAR = ITEMS.registerSimpleBlockItem("alien_pillar",
+            GooBlocks.ALIEN_PILLAR);
+    public static final DeferredItem<BlockItem> ALIEN_GLYPH = ITEMS.registerSimpleBlockItem("alien_glyph",
+            GooBlocks.ALIEN_GLYPH);
+    public static final DeferredItem<BlockItem> ALIEN_TILE = ITEMS.registerSimpleBlockItem("alien_tile",
+            GooBlocks.ALIEN_TILE);
+    public static final DeferredItem<BlockItem> VOLATILE_CRYSTAL = ITEMS.registerSimpleBlockItem("volatile_crystal",
+            GooBlocks.VOLATILE_CRYSTAL);
+    public static final DeferredItem<BlockItem> WIRELESS_EMITTER = ITEMS.registerSimpleBlockItem("wireless_emitter",
+            GooBlocks.WIRELESS_EMITTER);
+    public static final DeferredItem<BlockItem> RESONATOR = ITEMS.registerSimpleBlockItem("resonator",
+            GooBlocks.RESONATOR);
+    public static final DeferredItem<BlockItem> VOID_CRYSTAL = ITEMS.registerSimpleBlockItem("void_crystal",
+            GooBlocks.VOID_CRYSTAL);
+    public static final DeferredItem<BlockItem> IMPACT_GLASS = ITEMS.registerSimpleBlockItem("impact_glass",
+            GooBlocks.IMPACT_GLASS);
+    public static final DeferredItem<BlockItem> BRECCIA = ITEMS.registerSimpleBlockItem("breccia", GooBlocks.BRECCIA);
+    public static final DeferredItem<BlockItem> CRATER_ICE = ITEMS.registerSimpleBlockItem("crater_ice",
+            GooBlocks.CRATER_ICE);
+    // --- Alien tech (decision all-utilities-are-redesigned-as-alien-tech-blocks) ---
+    public static final DeferredItem<BlockItem> METRONOME = ITEMS.registerSimpleBlockItem("metronome",
+            GooBlocks.METRONOME);
+    public static final DeferredItem<BlockItem> REFLECTOR = ITEMS.registerSimpleBlockItem("reflector",
+            GooBlocks.REFLECTOR);
+    public static final DeferredItem<BlockItem> LIGHT_BEACON = ITEMS.registerSimpleBlockItem("light_beacon",
+            GooBlocks.LIGHT_BEACON);
+    public static final DeferredItem<BlockItem> OCULUS = ITEMS.registerSimpleBlockItem("oculus", GooBlocks.OCULUS);
+    public static final DeferredItem<BlockItem> RELAY = ITEMS.registerSimpleBlockItem("relay", GooBlocks.RELAY);
+    public static final DeferredItem<BucketItem> MOLTEN_IRON_BUCKET = ITEMS.registerItem("molten_iron_bucket",
+            props -> new BucketItem(GooFluids.MOLTEN_IRON_SOURCE.get(), props.craftRemainder(Items.BUCKET).stacksTo(1)));
+    /**
+     * Moonrock, a stone carrying lunar's gravity to whoever holds it (decision
+     * lunar-stone-carries-one-sixth-gravity-while-held).
+     */
+    public static final DeferredItem<Item> MOONROCK = ITEMS.registerSimpleItem("moonrock");
     // --- Canister ---
     public static final DeferredItem<CanisterItem> CANISTER = ITEMS.registerItem("canister",
             props -> new CanisterItem(GooBlocks.CANISTER.get(), props.stacksTo(1).useBlockDescriptionPrefix()));
@@ -75,12 +132,12 @@ public class GooItems {
     // --- Exorite tools and armor (decision exorite-tool-and-armor-set) ---
     public static final DeferredItem<ExoriteGearItem> EXORITE_PICKAXE = ITEMS.registerItem("exorite_pickaxe",
             props -> new ExoriteGearItem(props.pickaxe(ExoriteMaterials.TOOL, PICKAXE_DAMAGE, PICKAXE_SPEED).fireResistant()));
-    public static final DeferredItem<ExoriteAxeItem> EXORITE_AXE = ITEMS.registerItem("exorite_axe",
-            props -> new ExoriteAxeItem(ExoriteMaterials.TOOL, AXE_DAMAGE, AXE_SPEED, props.fireResistant()));
-    public static final DeferredItem<ExoriteShovelItem> EXORITE_SHOVEL = ITEMS.registerItem("exorite_shovel",
-            props -> new ExoriteShovelItem(ExoriteMaterials.TOOL, SHOVEL_DAMAGE, SHOVEL_SPEED, props.fireResistant()));
-    public static final DeferredItem<ExoriteHoeItem> EXORITE_HOE = ITEMS.registerItem("exorite_hoe",
-            props -> new ExoriteHoeItem(ExoriteMaterials.TOOL, HOE_DAMAGE, HOE_SPEED, props.fireResistant()));
+    public static final DeferredItem<ExoriteGearItem> EXORITE_AXE = ITEMS.registerItem("exorite_axe",
+            props -> new ExoriteGearItem(props.axe(ExoriteMaterials.TOOL, AXE_DAMAGE, AXE_SPEED).fireResistant()));
+    public static final DeferredItem<ExoriteGearItem> EXORITE_SHOVEL = ITEMS.registerItem("exorite_shovel",
+            props -> new ExoriteGearItem(props.shovel(ExoriteMaterials.TOOL, SHOVEL_DAMAGE, SHOVEL_SPEED).fireResistant()));
+    public static final DeferredItem<ExoriteGearItem> EXORITE_HOE = ITEMS.registerItem("exorite_hoe",
+            props -> new ExoriteGearItem(props.hoe(ExoriteMaterials.TOOL, HOE_DAMAGE, HOE_SPEED).fireResistant()));
     public static final DeferredItem<ExoriteGearItem> EXORITE_SWORD = ITEMS.registerItem("exorite_sword",
             props -> new ExoriteGearItem(props.sword(ExoriteMaterials.TOOL, SWORD_DAMAGE, SWORD_SPEED).fireResistant()));
     public static final DeferredItem<ExoriteGearItem> EXORITE_HELMET = registerExoriteArmor("exorite_helmet", ArmorType.HELMET);
@@ -91,13 +148,19 @@ public class GooItems {
     public static final DeferredItem<ExoriteGearItem> EXORITE_BOOTS = registerExoriteArmor("exorite_boots", ArmorType.BOOTS);
     // --- Equipment (gloves: right-click throw / radial select) ---
     public static final DeferredItem<GooGloveItem> GOO_GLOVE = ITEMS.registerItem("goo_glove",
-            props -> new GooGloveItem(props.stacksTo(1).attributes(GooGloveItem.attackModifiers(GloveTier.GLOVE))));
+            props -> new GooGloveItem(props.stacksTo(1).attributes(GooGloveItem.attackModifiers(GloveTier.GLOVE)),
+                    GloveTier.GLOVE));
     public static final DeferredItem<GooGloveItem> GOO_GAUNTLET = ITEMS.registerItem("goo_gauntlet",
             props -> new GooGloveItem(props.stacksTo(1).fireResistant()
-                    .attributes(GooGloveItem.attackModifiers(GloveTier.GAUNTLET))));
+                    .attributes(GooGloveItem.attackModifiers(GloveTier.GAUNTLET)), GloveTier.GAUNTLET));
     public static final DeferredItem<GooGloveItem> EXO_GAUNTLET = ITEMS.registerItem("exo_gauntlet",
             props -> new GooGloveItem(props.stacksTo(1).fireResistant()
-                    .attributes(GooGloveItem.attackModifiers(GloveTier.EXO_GAUNTLET))));
+                    .attributes(GooGloveItem.attackModifiers(GloveTier.EXO_GAUNTLET)), GloveTier.EXO_GAUNTLET));
+    /** The sprayer, carrying one canister (decision sprayer-holds-a-canister-sideways-like-a-caulk-gun). */
+    public static final DeferredItem<SprayerItem> SPRAYER = ITEMS.registerItem("sprayer",
+            props -> new SprayerItem(props.stacksTo(1)
+                    // spray-item-sprays-residuals-beside-the-glove: spraying slows the sprayer no more than the glove
+                    .component(DataComponents.USE_EFFECTS, new UseEffects(true, false, 1.0f))));
     // --- Partially Melted Item (crucible intermediate, not in creative tab) ---
     public static final DeferredItem<PartiallyMeltedItem> PARTIALLY_MELTED_ITEM = ITEMS.registerItem(
             "partially_melted_item", props -> new PartiallyMeltedItem(props.stacksTo(1)));

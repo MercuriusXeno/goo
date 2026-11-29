@@ -2,13 +2,14 @@ package com.mercuriusxeno.goo.network;
 
 import com.mercuriusxeno.goo.ability.AbilityDefinition;
 import com.mercuriusxeno.goo.ability.AbilityRegistry;
-import com.mercuriusxeno.goo.gametest.KnownRecipes;
-import com.mercuriusxeno.goo.item.GooStacks;
-import com.mercuriusxeno.goo.network.GooEffectScheduler.PendingEffect;
-import com.mercuriusxeno.goo.ability.weird.Wobbled;
 import com.mercuriusxeno.goo.block.ability.VolumeCellBlock;
 import com.mercuriusxeno.goo.data.GooFraction;
+import com.mercuriusxeno.goo.gametest.GooTestFunctions;
+import com.mercuriusxeno.goo.gametest.KnownRecipes;
+import com.mercuriusxeno.goo.gametest.RegistersGameTests;
 import com.mercuriusxeno.goo.item.GooSourceScanner;
+import com.mercuriusxeno.goo.item.GooStacks;
+import com.mercuriusxeno.goo.network.GooEffectScheduler.PendingEffect;
 import com.mercuriusxeno.goo.registry.GooAttachments;
 import com.mercuriusxeno.goo.registry.GooBlocks;
 import com.mercuriusxeno.goo.throwing.CoatRay;
@@ -18,13 +19,13 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.animal.pig.Pig;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.arrow.Arrow;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
@@ -34,8 +35,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.registries.RegisterEvent;
-import com.mercuriusxeno.goo.gametest.GooTestFunctions;
-import com.mercuriusxeno.goo.gametest.RegistersGameTests;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -51,20 +50,22 @@ public final class WeirdTests {
     private static final int NO_ENTITY = -1;
     private static final Identifier GOOP = Identifier.parse("goo:weird_goop");
     private static final String ABILITY_REQUIRED = "Ability registry must hold goo:weird_goop";
-    private static final String GOOP_COOLS_LAVA = "goop_cools_lava_to_magma";
+    private static final String GOOP_LEAVES_LAVA = "goop_leaves_lava_and_coats_the_block_beside";
     private static final String SOFTEN_TRADES_DAMAGE = "goop_softens_the_mob_it_hits";
     private static final BlockPos POOL_FLOOR = new BlockPos(2, 0, 2);
     private static final BlockPos STREAMER_POS = new BlockPos(0, 1, 2);
     private static final float FACING_EAST = -90f;
-    /**
-     * Past the far lava cell's east side, low in the floor, where the axis drip is aimed, so its arc ends beyond
-     * both lava cells and both stand in the cone out to it.
-     */
-    private static final Vec3 PAST_THE_LAVA = new Vec3(4.9, 0.1, 2.5);
     /** Pitched a little down at a zombie four blocks east. */
     private static final float AT_THE_ZOMBIE = 8f;
-    /** Two floor cells three and four blocks east of the streamer, inside Goop's cone pitched at the floor. */
-    private static final List<BlockPos> LAVA_CELLS = List.of(new BlockPos(3, 0, 2), new BlockPos(4, 0, 2));
+    /** A floor cell three blocks east of the streamer, inside Goop's cone aimed at the floor block past it. */
+    private static final BlockPos STREAMED_LAVA = new BlockPos(3, 0, 2);
+    /** The stone floor block east of the lava, which the stream's drips coat. */
+    private static final BlockPos BESIDE_THE_LAVA = STREAMED_LAVA.east();
+    /**
+     * Past the stone's east side, low in the floor, where the axis drip is aimed, so its arc ends on the stone
+     * and the lava stands in the cone out to it.
+     */
+    private static final Vec3 PAST_THE_LAVA = new Vec3(4.9, 0.1, 2.5);
     private static final BlockPos ZOMBIE_POS = new BlockPos(4, 1, 2);
     private static final int GOOP_HOLD_TICKS = 10;
     private static final String GOOP_LAYS_A_COAT = "goop_lays_a_slime_coat_over_the_block";
@@ -80,7 +81,7 @@ public final class WeirdTests {
     private static final int SPRAY_HOLD_TICKS = CoatRay.FAN_SHARES + 5;
     /** Ticks a hold's last drips take to fall onto a cell three blocks off, with room to spare. */
     private static final int DRIP_FLIGHT_TICKS = 10;
-    private static final String LAVA_LEFT = "Goop's stream should leave magma where the lava stood at ";
+    private static final String LAVA_CHANGED = "Goop's stream should leave the lava source standing, found ";
     private static final String PAD_BREAKS_THE_FALL = "weird_pad_breaks_the_fall";
     private static final String BOUNCES_ITEM_AND_ARROW = "slime_bounces_an_item_and_an_arrow";
     /** Ticks the item and the arrow are watched falling onto the coat and leaving it. */
@@ -113,14 +114,16 @@ public final class WeirdTests {
     private static final int FLOW_SETTLE_TICKS = 60;
     /** The layers the levelling cell starts at, even so it settles into two equal halves. */
     private static final int EIGHT_LAYERS = 8;
-    private static final int FOUR_LAYERS = 4;
+    /** The layers the ledge's cell starts at, so it pours five off and holds five over the open ledge. */
+    private static final int LEDGE_LAYERS = 10;
     /** The layers a whole block of slime holds. */
     private static final int WHOLE_BLOCK_LAYERS = 15;
     private static final String FULL_CELL_SETTLES = "a_full_slime_cell_settles_across_open_floor";
     /** Ticks watched past the settle, several pours' worth at any pace, for a cell that still changes. */
     private static final int SETTLED_WATCH_TICKS = 20;
-    private static final String NOT_SETTLED = "The cross of cells should stand within one layer of its middle"
-            + " and hold fifteen layers, holds %s, the middle first";
+    /** A full cell's cross at rest, the middle first: the middle holds Goop's step over each side. */
+    private static final List<Integer> FULL_CELL_AT_REST = List.of(7, 2, 2, 2, 2);
+    private static final String NOT_SETTLED = "The cross of cells should rest as %s, the middle first, holds %s";
     private static final String STILL_POURING = "A settled cross should change no cell, held %s, later %s";
     /** The slime cell the flow tests fill, on a stone top in the bay's floor row. */
     private static final BlockPos FLOW_CELL = new BlockPos(2, 1, 2);
@@ -141,6 +144,17 @@ public final class WeirdTests {
     private static final String PLACED_OVER_SLIME = "A block placed against a slime cell should leave it at %d layers"
             + " or drop %d mb of weird goo; the cell holds %s and %d mb dropped";
 
+    private static final String GOOP_MOUND_HOLDS_ITS_STEP = "goop_mound_holds_its_step_on_open_floor";
+    private static final String ONE_GOOP_LAYER_HOLDS = "one_goop_layer_holds_beside_a_drop";
+    /** The open floor's middle cell the mound tests raise, clear of the streamer's stand. */
+    private static final BlockPos MOUND_CELL = new BlockPos(3, 1, 3);
+    /** The drips landed on the mound's cell. */
+    private static final int MOUND_DRIPS = 10;
+    /** The mound at rest, its cell then north, east, south and west: the cell holds Goop's step over each side. */
+    private static final List<Integer> MOUND_AT_REST = List.of(6, 1, 1, 1, 1);
+    private static final String MOUND_WRONG = "Ten Goop drips on open floor should rest as %s, the middle first,"
+            + " rest as %s";
+
     private WeirdTests() {
     }
 
@@ -150,7 +164,7 @@ public final class WeirdTests {
      * @param registrar the test function registrar
      */
     public static void register(RegisterEvent.RegisterHelper<Consumer<GameTestHelper>> registrar) {
-        GooTestFunctions.registerTest(registrar, GOOP_COOLS_LAVA, WeirdTests::goopCoolsLavaToMagma);
+        GooTestFunctions.registerTest(registrar, GOOP_LEAVES_LAVA, WeirdTests::goopLeavesLavaAndCoatsTheBlockBeside);
         GooTestFunctions.registerTest(registrar, GOOP_LAYS_A_COAT, WeirdTests::goopLaysASlimeCoatOverTheBlock);
         GooTestFunctions.registerTest(registrar, GOOP_LAYING_NOTHING_DRAINS_NOTHING,
                 WeirdTests::goopLayingNoLayerDrainsNoGoo);
@@ -165,15 +179,19 @@ public final class WeirdTests {
         GooTestFunctions.registerTest(registrar, SLIME_POURS_OFF_A_LEDGE, WeirdTests::slimePoursOffALedge);
         GooTestFunctions.registerTest(registrar, DRIPS_DRAIN_A_LAYER_EACH, WeirdTests::goopDripsDrainALayersPriceEach);
         GooTestFunctions.registerTest(registrar, FULL_CELL_SETTLES, WeirdTests::aFullCellSettlesAcrossOpenFloor);
+        GooTestFunctions.registerTest(registrar, GOOP_MOUND_HOLDS_ITS_STEP, WeirdTests::goopMoundHoldsItsStepOnOpenFloor);
+        GooTestFunctions.registerTest(registrar, ONE_GOOP_LAYER_HOLDS, WeirdTests::oneGoopLayerHoldsBesideADrop);
     }
 
     /**
      * A full slime cell of fifteen layers, open floor on its four sides and
-     * stone walling that cross in, pours until each neighbour stands within
-     * one layer of it, the five cells holding the fifteen layers it held, and
-     * once settled a later tick changes no cell.
+     * stone walling that cross in, pours until it holds Goop's step of five
+     * over each neighbour, seven layers in the middle and two in each side,
+     * the five cells holding the fifteen layers it held, and once settled a
+     * later tick changes no cell.
      * slime-is-a-layered-cell-that-levels-out
      * spread-decreases-the-cell-it-leaves
+     * cohesion-is-the-step-the-goo-holds
      *
      * @param helper the gametest helper
      */
@@ -193,10 +211,7 @@ public final class WeirdTests {
         helper.runAfterDelay(FLOW_SETTLE_TICKS, () -> {
             List<Integer> settled = cross.stream().map(cell -> VolumeCellBlock.layersOf(helper.getBlockState(cell)))
                     .toList();
-            int middle = settled.getFirst();
-            helper.assertTrue(settled.stream().allMatch(layers -> Math.abs(layers - middle) <= 1)
-                    && settled.stream().mapToInt(Integer::intValue).sum() == WHOLE_BLOCK_LAYERS,
-                    String.format(NOT_SETTLED, settled));
+            helper.assertTrue(settled.equals(FULL_CELL_AT_REST), String.format(NOT_SETTLED, FULL_CELL_AT_REST, settled));
             helper.runAfterDelay(SETTLED_WATCH_TICKS, () -> {
                 List<Integer> later = cross.stream()
                         .map(cell -> VolumeCellBlock.layersOf(helper.getBlockState(cell))).toList();
@@ -233,6 +248,47 @@ public final class WeirdTests {
         helper.succeed();
     }
 
+    /**
+     * Ten Goop drips landed through the real landing on one cell of open
+     * stone floor come to rest as a mound holding Goop's step: six layers in
+     * the cell and one in each of its four side cells, since a side takes a
+     * pour only standing two layers plus Goop's cohesion of four below.
+     * cohesion-is-the-step-the-goo-holds
+     *
+     * @param helper the gametest helper
+     */
+    public static void goopMoundHoldsItsStepOnOpenFloor(GameTestHelper helper) {
+        OpenFloor.layAround(helper, MOUND_CELL);
+        ServerPlayer caster = goopStreamerAt(helper, 0);
+        LandedDrips.landOn(helper, caster, goop(helper), MOUND_CELL, MOUND_DRIPS);
+        helper.getLevel().getServer().getPlayerList().remove(caster);
+        helper.runAfterDelay(FLOW_SETTLE_TICKS, () -> {
+            List<Integer> rest = OpenFloor.layersIn(helper, OpenFloor.crossAt(MOUND_CELL));
+            helper.assertTrue(rest.equals(MOUND_AT_REST), String.format(MOUND_WRONG, MOUND_AT_REST, rest));
+            helper.succeed();
+        });
+    }
+
+    /**
+     * One Goop drip landed through the real landing on a pillar's top beside
+     * a drop keeps its layer there, since Goop's adhesion holds tops, and
+     * the foot of the drop stays open.
+     * adhesion-is-a-ladder-of-holds
+     *
+     * @param helper the gametest helper
+     */
+    public static void oneGoopLayerHoldsBesideADrop(GameTestHelper helper) {
+        LedgeDrop.lay(helper);
+        ServerPlayer caster = goopStreamerAt(helper, 0);
+        LandedDrips.landOn(helper, caster, goop(helper), LedgeDrop.ON_THE_PILLAR, 1);
+        helper.getLevel().getServer().getPlayerList().remove(caster);
+        helper.runAfterDelay(FLOW_SETTLE_TICKS, () -> {
+            assertLayers(helper, LedgeDrop.ON_THE_PILLAR, 1);
+            helper.assertBlockPresent(Blocks.AIR, LedgeDrop.BELOW_THE_DROP);
+            helper.succeed();
+        });
+    }
+
     private static AbilityDefinition goop(GameTestHelper helper) {
         AbilityDefinition goop = AbilityRegistry.of(helper.getLevel()).getAbility(GOOP);
         helper.assertTrue(goop != null, ABILITY_REQUIRED);
@@ -241,8 +297,10 @@ public final class WeirdTests {
 
     /**
      * Eight layers of slime set beside an open stone top, the pair walled in
-     * on every other side, level out to four and four.
+     * on every other side, pour until the cell holds Goop's step of five over
+     * its neighbour: six and two.
      * slime-is-a-layered-cell-that-levels-out
+     * cohesion-is-the-step-the-goo-holds
      *
      * @param helper the gametest helper
      */
@@ -255,17 +313,19 @@ public final class WeirdTests {
         helper.setBlock(open, Blocks.AIR);
         helper.setBlock(FLOW_CELL, slimeOf(EIGHT_LAYERS));
         helper.runAfterDelay(FLOW_SETTLE_TICKS, () -> {
-            assertLayers(helper, FLOW_CELL, FOUR_LAYERS);
-            assertLayers(helper, open, FOUR_LAYERS);
+            assertLayers(helper, FLOW_CELL, EIGHT_LAYERS - 2);
+            assertLayers(helper, open, 2);
             helper.succeed();
         });
     }
 
     /**
-     * Four layers of slime on a stone pillar, open to the east over a drop
-     * of one block onto a walled stone top: the layers pour off the ledge
-     * onto that top, the pillar's cell keeping its last layer.
+     * Ten layers of slime on a stone pillar, open to the east over a drop of
+     * one block onto a walled stone top: the layers pour off the ledge onto
+     * that top until the pillar's cell holds Goop's step of five over the
+     * open ledge, five on the pillar and five below.
      * slime-is-a-layered-cell-that-levels-out
+     * cohesion-is-the-step-the-goo-holds
      *
      * @param helper the gametest helper
      */
@@ -276,10 +336,10 @@ public final class WeirdTests {
         stoneUnder(helper, BELOW_THE_LEDGE);
         wallSidesBut(helper, BELOW_THE_LEDGE, Direction.WEST);
         helper.setBlock(BELOW_THE_LEDGE, Blocks.AIR);
-        helper.setBlock(LEDGE_CELL, slimeOf(FOUR_LAYERS));
+        helper.setBlock(LEDGE_CELL, slimeOf(LEDGE_LAYERS));
         helper.runAfterDelay(FLOW_SETTLE_TICKS, () -> {
-            assertLayers(helper, LEDGE_CELL, 1);
-            assertLayers(helper, BELOW_THE_LEDGE, FOUR_LAYERS - 1);
+            assertLayers(helper, LEDGE_CELL, LEDGE_LAYERS / 2);
+            assertLayers(helper, BELOW_THE_LEDGE, LEDGE_LAYERS / 2);
             helper.succeed();
         });
     }
@@ -298,7 +358,7 @@ public final class WeirdTests {
         helper.setBlock(FLOW_CELL, slimeOf(BROKEN_LAYERS));
         // GameTestHelper.destroyBlock breaks with drops off; the level's own break drops what the block gives
         helper.getLevel().destroyBlock(helper.absolutePos(FLOW_CELL), true);
-        List<ItemEntity> drops = helper.getEntities(EntityType.ITEM, FLOW_CELL, 1.0);
+        List<ItemEntity> drops = helper.getEntities(EntityTypes.ITEM, FLOW_CELL, 1.0);
         int weird = drops.stream().map(ItemEntity::getItem)
                 .filter(stack -> GooTypes.WEIRD.equals(GooStacks.keyOf(stack))).mapToInt(GooStacks::volumeOf).sum();
         int owed = ResidualPrices.layersRefund(helper, BROKEN_LAYERS);
@@ -326,7 +386,7 @@ public final class WeirdTests {
         stone.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND,
                 new BlockHitResult(slimeTop, Direction.UP, cell, false)));
         int standing = VolumeCellBlock.layersOf(helper.getBlockState(FLOW_CELL));
-        List<ItemEntity> drops = helper.getEntities(EntityType.ITEM, FLOW_CELL, 1.0);
+        List<ItemEntity> drops = helper.getEntities(EntityTypes.ITEM, FLOW_CELL, 1.0);
         int weird = drops.stream().map(ItemEntity::getItem)
                 .filter(stack -> GooTypes.WEIRD.equals(GooStacks.keyOf(stack))).mapToInt(GooStacks::volumeOf).sum();
         int owed = ResidualPrices.layersRefund(helper, BROKEN_LAYERS);
@@ -369,7 +429,7 @@ public final class WeirdTests {
         GooEffectScheduler.applyEffect(new PendingEffect(0, helper.getLevel(), null, GooTypes.WEIRD,
                 NO_ENTITY, helper.absolutePos(POOL_FLOOR), Direction.UP, MITOSIS));
         helper.runAfterDelay(SLIME_MORPH_TICKS + 1, () -> {
-            helper.assertEntityPresent(EntityType.SLIME, POOL_FLOOR.above());
+            helper.assertEntityPresent(EntityTypes.SLIME, POOL_FLOOR.above());
             helper.succeed();
         });
     }
@@ -381,7 +441,7 @@ public final class WeirdTests {
      * @param helper the gametest helper
      */
     public static void goopSoftensTheMobItHits(GameTestHelper helper) {
-        Zombie zombie = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, ZOMBIE_POS);
+        Zombie zombie = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, ZOMBIE_POS);
         ServerPlayer streamer = streamerAt(helper, AT_THE_ZOMBIE);
         holdGoop(helper, streamer, () -> {
             helper.assertTrue(zombie.hasData(GooAttachments.WOBBLED), NOT_WOBBLED);
@@ -406,7 +466,7 @@ public final class WeirdTests {
         helper.setBlock(POOL_FLOOR, Blocks.STONE);
         BlockPos coat = POOL_FLOOR.above();
         helper.setBlock(coat, GooBlocks.SLIME_COAT.get());
-        Pig pig = helper.spawn(EntityType.PIG, coat.above(DROP_START));
+        Pig pig = helper.spawn(EntityTypes.PIG, coat.above(DROP_START));
         pig.fallDistance = FALLEN_BLOCKS;
         pig.setDeltaMovement(0, FALL_SPEED, 0);
         double coatBottom = helper.absolutePos(coat).getY();
@@ -433,7 +493,7 @@ public final class WeirdTests {
         helper.setBlock(coat.east(), GooBlocks.SLIME_COAT.get());
         ItemEntity item = helper.spawnItem(Items.SLIME_BALL, Vec3.atBottomCenterOf(coat.above(DROP_START)));
         item.setDeltaMovement(0, FALL_SPEED, 0);
-        Arrow arrow = helper.spawn(EntityType.ARROW, Vec3.atBottomCenterOf(coat.east().above(DROP_START)));
+        Arrow arrow = helper.spawn(EntityTypes.ARROW, Vec3.atBottomCenterOf(coat.east().above(DROP_START)));
         arrow.setDeltaMovement(0, FALL_SPEED, 0);
         boolean[] itemBounced = {false};
         boolean[] arrowBounced = {false};
@@ -464,7 +524,7 @@ public final class WeirdTests {
         // on the bay's roof, open sky over it, so nothing caps the climb but the ramp
         helper.setBlock(OPEN_SKY_FLOOR, Blocks.STONE);
         helper.setBlock(OPEN_SKY_FLOOR.above(), GooBlocks.SLIME_COAT.get());
-        Pig pig = helper.spawnWithNoFreeWill(EntityType.PIG, OPEN_SKY_FLOOR.above());
+        Pig pig = helper.spawnWithNoFreeWill(EntityTypes.PIG, OPEN_SKY_FLOOR.above());
         double coatTop = helper.absolutePos(OPEN_SKY_FLOOR.above()).getY();
         List<Double> peaks = new java.util.ArrayList<>();
         double[] rising = {Double.NEGATIVE_INFINITY};
@@ -486,21 +546,26 @@ public final class WeirdTests {
     }
 
     /**
-     * Goop's stream held over two lava cells in a stone floor cools both to
-     * magma blocks.
+     * Goop's stream held over a lava source in the floor, aimed past the
+     * stone floor block beside it, leaves the lava source standing and lays a
+     * slime coat on the stone.
+     * goop-stops-turning-lava-into-magma
      *
      * @param helper the gametest helper
      */
-    public static void goopCoolsLavaToMagma(GameTestHelper helper) {
-        for (BlockPos cell : LAVA_CELLS) {
-            helper.setBlock(cell, Blocks.LAVA);
-        }
-        ServerPlayer streamer = streamerAt(helper, 0);
+    public static void goopLeavesLavaAndCoatsTheBlockBeside(GameTestHelper helper) {
+        helper.setBlock(STREAMED_LAVA, Blocks.LAVA);
+        helper.setBlock(BESIDE_THE_LAVA, Blocks.STONE);
+        ServerPlayer streamer = goopStreamerAt(helper, 0);
         aimDripAt(helper, streamer, helper.absoluteVec(PAST_THE_LAVA));
-        holdGoop(helper, streamer, () -> {
-            for (BlockPos cell : LAVA_CELLS) {
-                helper.assertTrue(helper.getBlockState(cell).is(Blocks.MAGMA_BLOCK), LAVA_LEFT + cell);
-            }
+        int hold = SPRAY_HOLD_TICKS;
+        holdGoopFor(helper, streamer, hold);
+        helper.runAfterDelay(hold + DRIP_FLIGHT_TICKS, () -> {
+            helper.getLevel().getServer().getPlayerList().remove(streamer);
+            BlockState lava = helper.getBlockState(STREAMED_LAVA);
+            helper.assertTrue(lava.is(Blocks.LAVA) && lava.getFluidState().isSource(), LAVA_CHANGED + lava);
+            helper.assertBlockPresent(GooBlocks.SLIME_COAT.get(), BESIDE_THE_LAVA.above());
+            helper.succeed();
         });
     }
 
@@ -525,15 +590,21 @@ public final class WeirdTests {
 
     /**
      * A Goop hold aimed straight up at a bottom slab over the streamer's
-     * head, whose top holds no coat, so no cell the stream reaches can take
-     * one, lasting three sprays of the whole fan, drains no weird goo.
+     * head, clear of the bay's walls, lasting three sprays of the whole fan, over a floor of bottom
+     * slabs: its drips strike the slab's underside and drop, and no top they
+     * fall to holds a coat, so no cell takes one and the hold drains no weird goo.
      * goop-drains-per-cubic-meter-of-slime-placed
+     * drip-striking-a-ceiling-runs-down-a-wall-or-drops
      *
      * @param helper the gametest helper
      */
     public static void goopLayingNoLayerDrainsNoGoo(GameTestHelper helper) {
-        helper.setBlock(STREAMER_POS.above(OVERHEAD), Blocks.STONE_SLAB);
+        BlockPos stand = SlabFloor.CLEAR_STAND;
+        helper.setBlock(stand.above(OVERHEAD), Blocks.STONE_SLAB);
+        SlabFloor.layUnder(helper, stand);
         ServerPlayer streamer = goopStreamerAt(helper, STRAIGHT_UP);
+        Vec3 feet = Vec3.atBottomCenterOf(helper.absolutePos(stand));
+        streamer.setPos(feet.x, feet.y, feet.z);
         int before = weirdHeld(streamer);
         int held = SPRAY_HOLD_TICKS * 3;
         holdGoopFor(helper, streamer, held);

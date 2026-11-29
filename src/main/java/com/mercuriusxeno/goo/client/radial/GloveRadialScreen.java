@@ -1,6 +1,8 @@
 package com.mercuriusxeno.goo.client.radial;
 
 import com.mercuriusxeno.goo.ability.GloveSelection;
+import com.mercuriusxeno.goo.ability.end.EndAvailability;
+import com.mercuriusxeno.goo.ability.end.EndWayBack;
 import com.mercuriusxeno.goo.ability.held.HeldEffects;
 import com.mercuriusxeno.goo.client.ClientKnownItems;
 import com.mercuriusxeno.goo.client.ability.ClientRoomEdges;
@@ -9,6 +11,7 @@ import com.mercuriusxeno.goo.client.network.AbilitySyncHandler.ClientAbility;
 import com.mercuriusxeno.goo.client.network.ClientAbilities;
 import com.mercuriusxeno.goo.client.network.OfferedAbility;
 import com.mercuriusxeno.goo.data.KnownItems;
+import com.mercuriusxeno.goo.item.GooCasters;
 import com.mercuriusxeno.goo.item.GooGloveItem;
 import com.mercuriusxeno.goo.item.GooSourceScanner;
 import com.mercuriusxeno.goo.item.ReagentScanner;
@@ -18,20 +21,18 @@ import com.mercuriusxeno.goo.type.GooTypeDefinition;
 import com.mercuriusxeno.goo.type.GooTypes;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
-import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import org.jspecify.annotations.Nullable;
+import net.minecraft.world.level.Level;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalDouble;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 /**
@@ -49,9 +50,7 @@ import java.util.stream.Collectors;
  * decision wheel-shows-only-held-types-with-abilities
  * decision halves-arc-petals-at-rest
  */
-public final class GloveRadialScreen extends Screen {
-
-    private static final int HALF = 2;
+public final class GloveRadialScreen extends EasedWheelScreen {
 
     private final List<ResourceKey<GooTypeDefinition>> types;
     private final List<List<OfferedAbility>> abilities;
@@ -60,20 +59,41 @@ public final class GloveRadialScreen extends Screen {
     /** The petals' pulse traces, kept while this wheel stands open, so a reopened wheel remembers no old end. */
     private final Afterglows<Identifier, Identifier> pulseGlows = new Afterglows<>();
 
-    private GloveRadialScreen(Map<ResourceKey<GooTypeDefinition>, Integer> available) {
-        super(Component.empty());
+    private GloveRadialScreen(Map<ResourceKey<GooTypeDefinition>, Integer> available,
+                              List<ResourceKey<GooTypeDefinition>> castable) {
         ClientAbilities synced = ClientAbilities.current();
         KnownItems known = ClientKnownItems.current();
         // wheel-shows-only-held-types-with-abilities
-        this.types = RadialWheel.shownTypes(GooTypes.order(), type -> synced.offeredForType(type, known),
+        this.types = RadialWheel.shownTypes(castable, type -> synced.offeredForType(type, known),
                 type -> available.getOrDefault(type, 0));
-        this.abilities = types.stream().map(type -> synced.offeredForType(type, known)).toList();
+        Predicate<ClientAbility> grayedOut = grayedOutWhereThePlayerStands();
+        this.abilities = types.stream().map(type -> synced.offeredForType(type, known, grayedOut)).toList();
         this.available = available;
         this.wheel = new RadialWheel(types.size(), type -> abilities.get(type).size());
     }
 
     /**
-     * Opens the wheel, snapshotting the goo the player holds.
+     * Whether an ability stands grayed out for the player where they stand:
+     * End in the End without the way back an arrival by its gate keeps.
+     * decision end-is-grayed-out-in-the-end-unless-you-came-by-the-ability
+     *
+     * @return the test each offered ability reads
+     */
+    private static Predicate<ClientAbility> grayedOutWhereThePlayerStands() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null) {
+            return ability -> false;
+        }
+        ResourceKey<Level> standingIn = mc.level.dimension();
+        boolean holdsWayBack = EndWayBack.heldBy(mc.player).stands();
+        return ability -> EndAvailability.graysOut(ability.behaviors(), standingIn, holdsWayBack);
+    }
+
+    /**
+     * Opens the wheel, snapshotting the goo the player holds, over the types
+     * the player's caster casts: every type from a glove, the held goo's
+     * alone from raw goo held bare handed.
+     * decision raw-goo-items-work-bare-handed-for-the-held-type
      */
     public static void open() {
         Minecraft mc = Minecraft.getInstance();
@@ -81,16 +101,13 @@ public final class GloveRadialScreen extends Screen {
         if (player == null || GooTypes.order().isEmpty()) {
             return;
         }
-        mc.setScreen(new GloveRadialScreen(GooSourceScanner.aggregateAvailable(player)));
+        mc.gui.setScreen(new GloveRadialScreen(GooSourceScanner.aggregateAvailable(player), RadialWheel.castableTypes(
+                GooTypes.order(), GooCasters.castsFromAGlove(player), GooCasters.bareHandedType(player))));
     }
 
     @Override
-    public boolean isPauseScreen() {
-        return false;
-    }
-
-    private int radius() {
-        return (int) RadialWheel.outerRadius(width, height);
+    RadialWheel wheel() {
+        return wheel;
     }
 
     /**
@@ -157,26 +174,6 @@ public final class GloveRadialScreen extends Screen {
         return player == null ? 0f : player.level().getGameTime() + partialTick;
     }
 
-    @Override
-    public void mouseMoved(double x, double y) {
-        wheel.moveCursor(x - width / (double) HALF, y - height / (double) HALF, radius());
-    }
-
-    @Override
-    public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
-        wheel.scroll(scrollY);
-        return true;
-    }
-
-    /**
-     * Advances the petals' ease on the client tick.
-     * decision petal-moves-animate
-     */
-    @Override
-    public void tick() {
-        super.tick();
-        wheel.tick();
-    }
 
     /**
      * Draws the wheel at the frame's true partial tick: the float a screen's
@@ -217,7 +214,7 @@ public final class GloveRadialScreen extends Screen {
         GloveRadialKeyGate.release(pick, new GloveRadialKeyGate.ReleaseActions() {
             @Override
             public boolean isLocked(RadialWheel.Outcome hovered) {
-                return abilities.get(hovered.type()).get(hovered.ability()).locked();
+                return abilities.get(hovered.type()).get(hovered.ability()).refused();
             }
 
             @Override
@@ -234,30 +231,17 @@ public final class GloveRadialScreen extends Screen {
     }
 
     private static void selectAbility(ResourceKey<GooTypeDefinition> type, ClientAbility ability) {
-        ItemStack glove = findGloveStack();
-        if (glove == null) {
+        Player player = Minecraft.getInstance().player;
+        ItemStack caster = player == null ? null : GooCasters.casterOf(player);
+        if (caster == null) {
             return;
         }
         GloveSelection selection = GloveSelection.ofAbility(type, ability.id());
-        GooGloveItem.setSelection(glove, selection);
+        GooGloveItem.setSelection(caster, selection);
         var connection = Minecraft.getInstance().getConnection();
         if (connection != null) {
             connection.send(new ServerboundCustomPayloadPacket(
                     new GloveSelectPayload(selection.gooTypeId(), selection.abilityId())));
         }
-    }
-
-    private static @Nullable ItemStack findGloveStack() {
-        Player player = Minecraft.getInstance().player;
-        if (player == null) {
-            return null;
-        }
-        for (InteractionHand hand : InteractionHand.values()) {
-            ItemStack held = player.getItemInHand(hand);
-            if (held.getItem() instanceof GooGloveItem) {
-                return held;
-            }
-        }
-        return null;
     }
 }

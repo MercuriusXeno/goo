@@ -52,63 +52,35 @@ class AbilityRegistryTest {
     }
 
     /**
-     * A goo landing on a prism runs its type's prism-badged ability lowest by
-     * order, and a type wearing none has no prism combo
-     * (decision prism-hosts-the-combos).
+     * A type's held effect is its self ability wearing the durative badge, and a
+     * type wearing none holds none (decision brew-grants-the-self-ability-for-an-hour).
      */
     @Nested
-    class PrismAbility {
+    class DurativeAbility {
 
         @Test
-        void lowestOrderPrismBadgedAbilityIsTheTypesPrismAbility() {
-            AbilityRegistry registry = registryOf(Stream.of(
-                    ability("rock_world", 0, AbilityBadge.WORLD),
-                    ability("rock_prism_late", 9, AbilityBadge.PRISM),
-                    ability("rock_prism_early", 3, AbilityBadge.PRISM)));
-
-            AbilityDefinition prism = registry.prismAbilityFor(GooTypes.ROCK);
-
-            assertEquals("rock_prism_early", prism == null ? null : prism.id().getPath());
-        }
-
-        @Test
-        void typeWithoutAPrismBadgedAbilityHasNoPrismAbility() {
-            AbilityRegistry registry = registryOf(Stream.of(ability("rock_world", 0, AbilityBadge.WORLD)));
-
-            assertNull(registry.prismAbilityFor(GooTypes.ROCK));
-        }
-    }
-
-    /**
-     * A drunk brew runs the type's self ability wearing the durative badge, and a
-     * type wearing none runs nothing (decision brew-grants-the-self-ability-for-an-hour).
-     */
-    @Nested
-    class BrewAbility {
-
-        @Test
-        void brewBadgedSelfAbilityIsTheTypesBrew() {
+        void durativeBadgedSelfAbilityIsTheTypesDurative() {
             AbilityRegistry registry = registryOf(Stream.of(
                     selfAbility("rock_self", 0, AbilityBadge.SELF),
-                    ability("rock_arc_brew", 1, AbilityBadge.DURATIVE),
-                    selfAbility("rock_brew", 2, AbilityBadge.DURATIVE)));
+                    ability("rock_arc_durative", 1, AbilityBadge.DURATIVE),
+                    selfAbility("rock_durative", 2, AbilityBadge.DURATIVE)));
 
-            AbilityDefinition brew = registry.durativeAbilityFor(GooTypes.ROCK);
+            AbilityDefinition durative = registry.durativeAbilityFor(GooTypes.ROCK);
 
-            assertEquals("rock_brew", brew == null ? null : brew.id().getPath());
+            assertEquals("rock_durative", durative == null ? null : durative.id().getPath());
         }
 
         @Test
-        void typeWithoutABrewBadgedSelfAbilityHasNoBrew() {
+        void typeWithoutADurativeBadgedSelfAbilityHasNoDurative() {
             AbilityRegistry registry = registryOf(Stream.of(
                     selfAbility("rock_self", 0, AbilityBadge.SELF),
-                    ability("rock_arc_brew", 1, AbilityBadge.DURATIVE)));
+                    ability("rock_arc_durative", 1, AbilityBadge.DURATIVE)));
 
             assertNull(registry.durativeAbilityFor(GooTypes.ROCK));
         }
 
         @Test
-        void shippedBlazeAndLeafBrewKindleAndBarkskin() {
+        void shippedBlazeAndLeafDurativeKindleAndBarkskin() {
             AbilityRegistry registry = registryOf(AbilityJson.files().stream().map(AbilityJson::decode));
 
             assertEquals(AbilityJson.idOf("blaze_kindle.json"), idOf(registry.durativeAbilityFor(GooTypes.BLAZE)));
@@ -120,13 +92,22 @@ class AbilityRegistryTest {
         }
     }
 
-    /** xeno-blob-mutates-the-struck: Mutate is removed, so xeno's fan holds Unveil alone. */
+    /**
+     * Xeno's fan holds Revert before Unveil, then Shriek ordered after Unveil, and Ooze, and no Mutate.
+     * xeno-blob-mutates-the-struck
+     * yore-leaves-and-rewind-moves-to-xeno-as-revert
+     * shriek-moves-to-xeno
+     * ooze-is-xenos-world-goo-that-turns-slimes-into-random-hostiles
+     */
     @Test
-    void shippedXenoFanHoldsUnveilWithoutMutate() {
+    void shippedXenoFanHoldsRevertUnveilShriekAndOoze() {
         AbilityRegistry registry = registryOf(AbilityJson.files().stream().map(AbilityJson::decode));
+        List<AbilityDefinition> fan = registry.getAbilitiesForType(GooTypes.XENO);
 
-        assertEquals(List.of(AbilityJson.idOf("xeno_unveil.json")),
-                registry.getAbilitiesForType(GooTypes.XENO).stream().map(AbilityDefinition::id).toList());
+        assertEquals(Set.of(AbilityJson.idOf("xeno_revert.json"), AbilityJson.idOf("xeno_unveil.json"),
+                AbilityJson.idOf("xeno_shriek.json"), AbilityJson.idOf("xeno_ooze.json")), fan.stream().map(AbilityDefinition::id).collect(Collectors.toSet()));
+        assertTrue(AbilityJson.decode("xeno_revert").order() < AbilityJson.decode("xeno_unveil").order());
+        assertTrue(AbilityJson.decode("xeno_shriek").order() > AbilityJson.decode("xeno_unveil").order());
     }
 
     /** flames-absorbs-broil-and-cooks-blocks: Broil folded into Flames, so blaze's fan holds four abilities. */

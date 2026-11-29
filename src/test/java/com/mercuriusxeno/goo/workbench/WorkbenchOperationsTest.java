@@ -186,19 +186,19 @@ class WorkbenchOperationsTest {
         @Test
         void modelReplyCarriesNoChecks() throws IOException {
             JsonObject read = answeredJson(WorkbenchOperations.MODEL, "");
-            JsonObject saved = answeredJson(WorkbenchOperations.SAVE_MODEL, posted(SampleDrafts.diamondLackingYore()));
+            JsonObject saved = answeredJson(WorkbenchOperations.SAVE_MODEL, posted(SampleDrafts.diamondLackingOsseous()));
             assertTrue(saved.has("members"));
             assertFalse(read.has("checks"), read.keySet().toString());
             assertFalse(saved.has("checks"), saved.keySet().toString());
         }
 
         /**
-         * A promote over a draft holding diamond with no yore term, which the retired old rule failed, answers on
+         * A promote over a draft holding diamond with a term dropped, which the retired old rule failed, answers on
          * its first post and leaves the draft's text in the live file (decision values-checks-go-with-the-checks-tab).
          */
         @Test
         void promoteOverAnyDraftAnswersOnce() throws IOException {
-            answered(WorkbenchOperations.SAVE_MODEL, posted(SampleDrafts.diamondLackingYore()));
+            answered(WorkbenchOperations.SAVE_MODEL, posted(SampleDrafts.diamondLackingOsseous()));
             String drafted = Files.readString(paths.draft());
             answered(WorkbenchOperations.PROMOTE, "{}");
             assertEquals(drafted, Files.readString(paths.baseValues()));
@@ -320,19 +320,19 @@ class WorkbenchOperationsTest {
      */
     @Nested
     class AbilitySaveAndPromote {
-        private static final Identifier LURKER = Identifier.fromNamespaceAndPath("goo", "unstable_lurker");
+        private static final Identifier SHRIEK = Identifier.fromNamespaceAndPath("goo", "xeno_shriek");
         private static final int EDITED_COST = 777;
         private final List<Map<Identifier, JsonObject>> applied = new java.util.ArrayList<>();
         private WorkbenchOperations abilities;
 
         @BeforeEach
         void bindTheAbilityFiles() {
-            JsonObject shipped = JsonParser.parseString(AbilityJson.read("unstable_lurker")).getAsJsonObject();
+            JsonObject shipped = JsonParser.parseString(AbilityJson.read("xeno_shriek")).getAsJsonObject();
             abilities = new WorkbenchOperations(paths, () -> new byte[0], () -> { }, (draft, progress) -> 0,
                     text -> { }, new AbilityFiles() {
                         @Override
                         public Map<Identifier, JsonObject> live() {
-                            return Map.of(LURKER, shipped);
+                            return Map.of(SHRIEK, shipped);
                         }
 
                         @Override
@@ -351,7 +351,7 @@ class WorkbenchOperationsTest {
             JsonObject changes = new JsonObject();
             changes.addProperty("cost", EDITED_COST);
             JsonObject edited = new JsonObject();
-            edited.add(LURKER.toString(), changes);
+            edited.add(SHRIEK.toString(), changes);
             JsonObject posted = new JsonObject();
             posted.add("abilities", edited);
             return posted.toString();
@@ -362,9 +362,9 @@ class WorkbenchOperationsTest {
             answeredOk(WorkbenchOperations.SAVE_ABILITIES, costEdit());
 
             assertEquals(List.of(EDITED_COST, EDITED_COST), List.of(
-                    AbilityDrafts.read(paths.abilityDrafts()).get(LURKER)
+                    AbilityDrafts.read(paths.abilityDrafts()).get(SHRIEK)
                             .get("cost").getAsInt(),
-                    applied.getLast().get(LURKER).get("cost").getAsInt()));
+                    applied.getLast().get(SHRIEK).get("cost").getAsInt()));
         }
 
         @Test
@@ -372,7 +372,7 @@ class WorkbenchOperationsTest {
             answeredOk(WorkbenchOperations.SAVE_ABILITIES, costEdit());
             answeredOk(WorkbenchOperations.PROMOTE, "");
 
-            Path live = AbilityDrafts.liveFileOf(paths.abilities(), LURKER);
+            Path live = AbilityDrafts.liveFileOf(paths.abilities(), SHRIEK);
             assertEquals(List.of(EDITED_COST, 409), List.of(
                     JsonParser.parseString(Files.readString(live)).getAsJsonObject().get("cost").getAsInt(),
                     abilities.answer(WorkbenchOperations.PROMOTE, "").status()));
@@ -955,10 +955,10 @@ class WorkbenchOperationsTest {
             WorkbenchReply reply = named(WorkbenchOperations.CONSTANT_HOVER, "gold_nugget", sample());
             assertEquals(200, reply.status(), reply.text());
             JsonObject hover = JsonParser.parseString(reply.text()).getAsJsonObject();
-            assertEquals("{\"metal\": \"4 $iron_nugget.metal\", \"glow\": 1440, \"opulent\": \"$wealth.opulent\"}",
+            assertEquals("{\"metal\": \"4 $iron_nugget.metal\", \"glow\": 1440, \"osseous\": \"$wealth.osseous\"}",
                     hover.get("expression").getAsString());
             JsonObject tree = hover.getAsJsonObject("tree");
-            assertEquals(Map.of("metal", "4608", "glow", "1440", "opulent", "192"), tree.keySet().stream()
+            assertEquals(Map.of("metal", "4608", "glow", "1440", "osseous", "192"), tree.keySet().stream()
                     .collect(Collectors.toMap(type -> type, type -> tree.get(type).getAsString())));
             assertEquals(BaseValuesModel.parse(sample()).terminusOf("gold_nugget", Map.of()),
                     hover.getAsJsonArray("usedBy").asList().stream().map(JsonElement::getAsString).toList());

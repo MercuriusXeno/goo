@@ -1,21 +1,19 @@
 package com.mercuriusxeno.goo.ability.held;
 
 import com.mercuriusxeno.goo.ability.program.AirbornStep;
-import com.mercuriusxeno.goo.ability.program.AncientStep;
+import com.mercuriusxeno.goo.ability.program.DreadStep;
 import com.mercuriusxeno.goo.ability.program.EludeStep;
-import com.mercuriusxeno.goo.ability.program.ExtendStep;
 import com.mercuriusxeno.goo.ability.program.GluttonyStep;
 import com.mercuriusxeno.goo.ability.program.HeartOverlayStep;
-import com.mercuriusxeno.goo.ability.program.KinStep;
-import com.mercuriusxeno.goo.ability.program.LifetapStep;
+import com.mercuriusxeno.goo.ability.program.HerdStep;
+import com.mercuriusxeno.goo.ability.program.InvertStep;
 import com.mercuriusxeno.goo.ability.program.LowerCaseEnumCodec;
 import com.mercuriusxeno.goo.ability.program.LuxStep;
-import com.mercuriusxeno.goo.ability.program.PhaseStep;
 import com.mercuriusxeno.goo.ability.program.RemoteStep;
 import com.mercuriusxeno.goo.ability.program.SculkerStep;
-import com.mercuriusxeno.goo.ability.program.SightStep;
 import com.mercuriusxeno.goo.ability.program.Step;
 import com.mercuriusxeno.goo.ability.program.UndeadStep;
+import com.mercuriusxeno.goo.ability.program.UndyingStep;
 import com.mercuriusxeno.goo.ability.program.UnveilStep;
 import com.mojang.serialization.Codec;
 import io.netty.buffer.ByteBuf;
@@ -36,7 +34,10 @@ public enum LaidState {
     HEART_OVERLAY,
     /** Gluttony and its banks, laid by a gluttony step (decision gluttony-overheals-and-overhungers). */
     GLUTTONY,
-    /** Fungal sight (decision sight-lengthens-shift-and-outlines-fungus). */
+    /**
+     * Laid by no step, Sight having left the mod for Sculker's shroom vision (decision
+     * sculker-absorbs-sight-as-shroom-vision); it stands so a saved held effect naming it still loads.
+     */
     SIGHT,
     /** Lux's night vision and gaze glisten (decision lux-night-vision-without-particles). */
     LUX,
@@ -44,29 +45,44 @@ public enum LaidState {
     UNDEAD,
     /** Elude (decision elude-moves-you-to-a-random-safe-spot-on-mob-or-projectile-damage). */
     ELUDE,
-    /** The Extend's mark, laid by an extend step (decision extender-multiplies-the-next-self-duration). */
+    /**
+     * Laid by no step, Extend having left the mod for Signal (decisions
+     * extender-multiplies-the-next-self-duration, extend-is-dropped-for-signal-an-in-world-pulse-goo);
+     * it stands so a saved held effect naming it still loads.
+     */
     EXTEND,
-    /** A lifetap (decision lifetap-trades-regen-for-leech). */
-    LIFETAP,
     /** Float's flight (decision tailwind-and-airborn-merge-into-float). */
     AIRBORN,
     /** Remote's raised reach (decision telekinesis-enacts-at-extended-reach). */
     REMOTE,
     /** The eldritch state (decision eldritch-sight-reveals-the-out-of-phase). */
     UNVEIL,
-    /** Ancient's floor of half a heart and its aged overlay (decision ancient-makes-the-player-immortal). */
-    ANCIENT,
-    /** Standing out of phase (decision phase-shares-a-plane-between-the-phased). */
+    /** Undying's floor of half a heart and its overlay (decision undying-spends-dire-to-survive-a-killing-blow). */
+    UNDYING,
+    /**
+     * Standing out of phase, laid by no step, Phase goo phasing what stands in
+     * it (decision phase-goo-puts-what-stands-in-it-out-of-phase); it stands so
+     * a saved held effect naming it still loads and steps its player back into phase.
+     */
     PHASE,
     /**
-     * Laid by no step, Rally being a mob ability (decision rally-is-a-mob-effect-on-one-target);
+     * Laid by no step, Lead being a mob ability (decision rally-is-a-mob-effect-on-one-target);
      * it stands so a saved held effect naming it still loads.
      */
-    RALLY,
+    LEAD,
     /** The dive's swim through stone and its vision (decision dive-is-a-brew-of-warden-senses-and-free-swimming-through-solid-blocks). */
     SCULKER,
-    /** Zoo's Kin, last since the client sync numbers states by order (decision leader-is-zoos-brew-ability). */
-    KIN;
+    /** Yarn's Herd (decision leader-is-zoos-brew-ability). */
+    HERD,
+    /**
+     * Nether's turned gravity (decision invert-flips-your-gravity-and-lets-you-walk-on-ceilings).
+     */
+    INVERT,
+    /**
+     * Dire's Dread, running the mobs around off, last since the client sync numbers states by order
+     * (decision dread-makes-the-mobs-around-you-run).
+     */
+    DREAD;
 
     /** Codec for the saved state. */
     public static final Codec<LaidState> CODEC = LowerCaseEnumCodec.of(LaidState.class, "laid state");
@@ -96,19 +112,17 @@ public enum LaidState {
     private static final Map<Class<? extends Step>, LaidState> LAID_BY = Map.ofEntries(
             Map.entry(HeartOverlayStep.class, HEART_OVERLAY),
             Map.entry(GluttonyStep.class, GLUTTONY),
-            Map.entry(SightStep.class, SIGHT),
             Map.entry(LuxStep.class, LUX),
             Map.entry(UndeadStep.class, UNDEAD),
             Map.entry(EludeStep.class, ELUDE),
-            Map.entry(ExtendStep.class, EXTEND),
-            Map.entry(LifetapStep.class, LIFETAP),
             Map.entry(AirbornStep.class, AIRBORN),
             Map.entry(RemoteStep.class, REMOTE),
             Map.entry(UnveilStep.class, UNVEIL),
-            Map.entry(AncientStep.class, ANCIENT),
-            Map.entry(PhaseStep.class, PHASE),
             Map.entry(SculkerStep.class, SCULKER),
-            Map.entry(KinStep.class, KIN));
+            Map.entry(HerdStep.class, HERD),
+            Map.entry(InvertStep.class, INVERT),
+            Map.entry(UndyingStep.class, UNDYING),
+            Map.entry(DreadStep.class, DREAD));
 
     private static Stream<Step> withDescendants(Step step) {
         return Stream.concat(Stream.of(step), step.children().flatMap(LaidState::withDescendants));

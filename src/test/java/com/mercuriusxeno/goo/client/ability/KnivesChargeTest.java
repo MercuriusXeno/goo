@@ -1,101 +1,76 @@
 package com.mercuriusxeno.goo.client.ability;
 
 import com.mercuriusxeno.goo.ability.ArmPoseKind;
-import com.mercuriusxeno.goo.ability.Charge;
+import com.mercuriusxeno.goo.ability.AbilityJson;
+import com.mercuriusxeno.goo.ability.crystal.StackHover;
+import com.mercuriusxeno.goo.type.GooTypes;
+import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Knives' charge: a chime at each step as the charge grows, capped at the
- * steps it chimes, the glove's palm blob swelling with the charge, and the
- * blob held afloat through the wind-up and the backhand's sweep (decisions
- * knives-sling-then-morph-to-flechettes, charge-swells-the-palm-blob,
- * knives-blob-floats-ahead-of-the-hand-and-spews-the-knives).
+ * Knives' hold: the lifted blob rests where every other non-centered ability's does.
  */
 class KnivesChargeTest {
 
-    private static final Charge KNIVES = new Charge(30, 27, 45, 8, 3, 5);
-    private static final float TOLERANCE = 1e-5f;
+    private static final long NOW = 400L;
+    private static final double NEAR = 1e-6;
 
-    @Nested
-    class ChimeSteps {
+    /** How far the hand pass's float math and Mth.sin's lookup table carry a first-person place astray. */
+    private static final double THROUGH_THE_HAND_PASS = 1e-4;
 
-        @Test
-        void theChargeStepsUpAsItGrowsUpToTheStepsItChimes() {
-            assertEquals(3, KnivesCharge.shownAt(KNIVES, 0f));
-            assertEquals(8, KnivesCharge.shownAt(KNIVES, 0.2f));
-            assertEquals(KnivesCharge.MOST_SHOWN, KnivesCharge.shownAt(KNIVES, 1f));
-        }
+    private static void assertNear(Vec3 expected, Vec3 actual, String what) {
+        assertNear(expected, actual, what, NEAR);
     }
 
-    @Nested
-    class PalmBlobScale {
-
-        @Test
-        void thePalmBlobRestsAtItsOwnSizeWithNoCharge() {
-            assertEquals(KnivesCharge.PALM_REST, KnivesCharge.palmScaleAt(0f), TOLERANCE);
-        }
-
-        @Test
-        void thePalmBlobSitsMidwayAtHalfACharge() {
-            assertEquals((KnivesCharge.PALM_REST + KnivesCharge.PALM_FULLEST) / 2f,
-                    KnivesCharge.palmScaleAt(0.5f), TOLERANCE);
-        }
-
-        @Test
-        void thePalmBlobSwellsToItsFullestAtFullChargeAndNoFurther() {
-            assertEquals(KnivesCharge.PALM_FULLEST, KnivesCharge.palmScaleAt(1f), TOLERANCE);
-            assertEquals(KnivesCharge.PALM_FULLEST, KnivesCharge.palmScaleAt(2f), TOLERANCE);
-        }
+    private static void assertNear(Vec3 expected, Vec3 actual, String what, double within) {
+        assertTrue(expected.distanceTo(actual) < within, what + " should stand at " + expected + ", stands at "
+                + actual);
     }
 
+    /**
+     * Knives' and Dart's blob cube stands at one place on the server and the
+     * client: the cube center StackHover answers for a view is the rest a
+     * non-centered blob lifts to in that view at the default field of view,
+     * and through a Knives hold the cube stands there, the hand left at its
+     * side in the arm pose crystal_knives.json names
+     * (decision knives-hand-stays-at-its-side-off-the-screen-center).
+     * palm-blob-lifts-as-the-spray-source
+     */
     @Nested
-    class FloatsTheBlob {
+    class StandsAtOnePlaceOnTheServerAndTheClient {
 
         @Test
-        void theWindUpFloatsTheBlobHoweverLongItIsHeld() {
-            assertTrue(KnivesCharge.floatsAt(new AbilityPoses.Posed(ArmPoseKind.WIND_UP, 0, true, 0f), 100,
-                    KNIVES.sweepTicks()));
+        void theCubeCenterStackHoverAnswersIsTheRestAStackingBlobLiftsTo() {
+            for (boolean gloveRight : new boolean[] {true, false}) {
+                assertNear(BlobRest.inView(SprayingClient.EYE, SprayingClient.PITCH, SprayingClient.YAW, gloveRight,
+                                BlobRest.Rest.OVER_THE_PALM),
+                        StackHover.cubeCenterInView(SprayingClient.EYE, SprayingClient.PITCH, SprayingClient.YAW,
+                                gloveRight), "the server's cube center, glove right " + gloveRight + ",");
+            }
         }
 
         @Test
-        void theBackhandFloatsTheBlobThroughItsSweepAndNoLonger() {
-            AbilityPoses.Posed backhand = new AbilityPoses.Posed(ArmPoseKind.FLING, 0, true, 0.8f);
+        void throughAKnivesHoldTheCubeStandsAtThatRest() {
+            ArmPoseKind held = AbilityJson.decode("crystal_knives").pose().holdFrame();
+            // decision third-person-blob-stands-above-the-drawn-palm: a third-person caster's cube stands over the
+            // drawn palm, so the place the server shares is the caster's own first-person view
+            try (SprayingClient client = SprayingClient.local(GooTypes.CRYSTAL);
+                 KnivesCharging knives = KnivesCharging.heldTo(0f)) {
+                // the server's place is the view's at the default field of view
+                client.viewedAt(70f);
+                long last = NOW + PalmBlobHop.LIFT_TICKS;
+                knives.holdIn(client, held, NOW, last);
 
-            assertTrue(KnivesCharge.floatsAt(backhand, KNIVES.sweepTicks(), KNIVES.sweepTicks()),
-                    "at the sweep's last tick the blob should float");
-            assertFalse(KnivesCharge.floatsAt(backhand, KNIVES.sweepTicks() + 1, KNIVES.sweepTicks()),
-                    "past the sweep the blob should settle");
-        }
-
-        @Test
-        void aWindUpLetGoFloatsTheBlobNoLonger() {
-            assertFalse(KnivesCharge.floatsAt(new AbilityPoses.Posed(ArmPoseKind.WIND_UP, 0, true, 0.5f, true), 1,
-                    KNIVES.sweepTicks()));
-        }
-    }
-
-    @Nested
-    class PalmShare {
-
-        @Test
-        void noSlingingChargeHeldShowsNoShare() {
-            assertEquals(0f, KnivesCharge.palmShareOf(null, true, 0.7f), TOLERANCE);
-        }
-
-        @Test
-        void anArmNotWoundUpShowsNoShare() {
-            assertEquals(0f, KnivesCharge.palmShareOf(KNIVES, false, 0.7f), TOLERANCE);
-        }
-
-        @Test
-        void aWoundUpSlingingChargeShowsTheShareItReached() {
-            assertEquals(0.7f, KnivesCharge.palmShareOf(KNIVES, true, 0.7f), TOLERANCE);
-            assertEquals(1f, KnivesCharge.palmShareOf(KNIVES, true, 1.5f), TOLERANCE);
+                Vec3 place = LiftedPalmBlob.blobOf(SprayingClient.CASTER, 0f).orElseThrow().place();
+                Vec3 rest = BlobRest.inView(SprayingClient.EYE, SprayingClient.PITCH, SprayingClient.YAW, true,
+                        BlobRest.Rest.OVER_THE_PALM);
+                assertNear(rest, place, "the cube", THROUGH_THE_HAND_PASS);
+                assertNear(StackHover.cubeCenterInView(SprayingClient.EYE, SprayingClient.PITCH, SprayingClient.YAW,
+                        true), place, "the cube", THROUGH_THE_HAND_PASS);
+            }
         }
     }
 }

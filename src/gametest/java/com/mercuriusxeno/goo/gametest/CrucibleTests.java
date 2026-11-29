@@ -6,12 +6,15 @@ import com.mercuriusxeno.goo.block.crucible.CrucibleBlockEntity;
 import com.mercuriusxeno.goo.block.crucible.CrucibleCapacity;
 import com.mercuriusxeno.goo.block.crucible.CrucibleMath;
 import com.mercuriusxeno.goo.block.crucible.CrucibleShape;
+import com.mercuriusxeno.goo.data.GooFraction;
+import com.mercuriusxeno.goo.data.GooRemainders;
 import com.mercuriusxeno.goo.data.GooValues;
 import com.mercuriusxeno.goo.item.GooContents;
 import com.mercuriusxeno.goo.item.GooStacks;
 import com.mercuriusxeno.goo.item.PartiallyMeltedItem;
 import com.mercuriusxeno.goo.network.PlayerKnowledge;
 import com.mercuriusxeno.goo.registry.GooBlocks;
+import com.mercuriusxeno.goo.registry.GooDataComponents;
 import com.mercuriusxeno.goo.registry.GooItems;
 import com.mercuriusxeno.goo.type.GooTypeDefinition;
 import com.mercuriusxeno.goo.type.GooTypes;
@@ -24,7 +27,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -35,11 +38,11 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.registries.RegisterEvent;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import net.neoforged.neoforge.registries.RegisterEvent;
 import java.util.function.Consumer;
 
 /**
@@ -89,6 +92,7 @@ public final class CrucibleTests {
         GooTestFunctions.registerTest(registrar, CR_ITEM_MELTS_ON_ITS_CLOCK, CrucibleTests::itemMeltsOnItsClock);
         GooTestFunctions.registerTest(registrar, CR_GOO_ENTITY_ABSORBED, CrucibleTests::gooEntityAbsorbedIntoTheReservoir);
         GooTestFunctions.registerTest(registrar, CR_BROKEN_MID_MELT_DROPS_REMAINDER, CrucibleTests::brokenMidMeltDropsTheRemainder);
+        GooTestFunctions.registerTest(registrar, CR_BROKEN_SPILLS_ITS_FRACTION, CrucibleTests::brokenCrucibleSpillsItsFraction);
     }
 
 
@@ -187,6 +191,44 @@ public final class CrucibleTests {
     private static final String PART_MELTED = "pool part melted at the break: ";
     private static final String ONE_MELTED_ITEM_DROPPED = "one partially melted item dropped";
     private static final String DROP_CARRIES_REMAINDER = "dropped item carries the unmelted remainder";
+
+    private static final String CR_BROKEN_SPILLS_ITS_FRACTION = "cr_broken_spills_its_fraction";
+    private static final int SPILLED_WHOLE = 10;
+    private static final GooFraction SPILLED_PART = GooFraction.of(1, 3);
+    private static final GooFraction SPILLED_EXACT = GooFraction.of(31, 3);
+    private static final String SPILL_LOST_PART = "A crucible holding 10 and 1/3 mB of zombie, broken by a player, should drop "
+            + "zombie goo items holding 31/3 mB; they hold ";
+    private static final String FRACTION_TWICE = "The dropped zombie goo items and any zombie remainder on the dropped crucible "
+            + "item should hold 31/3 mB together; they hold ";
+
+    /**
+     * A crucible a player breaks spills its reservoir as goo items holding each type's
+     * exact value, and the fraction stands in one place: the goo items and the crucible's
+     * own item hold each type's remainder once between them.
+     * decision goo-item-carries-its-exact-value-as-a-mixed-remainder
+     * decision every-producer-consumer-and-container-holds-a-remainder-buffer
+     *
+     * @param helper the gametest helper
+     */
+    public static void brokenCrucibleSpillsItsFraction(GameTestHelper helper) {
+        CrucibleBlockEntity crucible = placeCrucible(helper);
+        crucible.insertGoo(GooTypes.ZOMBIE, SPILLED_WHOLE);
+        crucible.reservoirHandler().ledger().creditExact(GooTypes.ZOMBIE, SPILLED_PART);
+        survivalPlayerBreaks(helper);
+        helper.succeedWhen(() -> {
+            List<ItemStack> dropped = helper.getEntities(EntityTypes.ITEM, BE_POS, DROP_REACH).stream()
+                    .map(ItemEntity::getItem).toList();
+            GooFraction spilled = dropped.stream().filter(stack -> GooTypes.ZOMBIE.equals(GooStacks.keyOf(stack)))
+                    .map(GooStacks::exactValueOf).reduce(GooFraction.ZERO, GooFraction::plus);
+            GooFraction onCrucibleItem = dropped.stream().filter(stack -> stack.is(GooItems.CRUCIBLE.get()))
+                    .map(stack -> stack.getOrDefault(GooDataComponents.REMAINDERS.get(), GooRemainders.EMPTY)
+                            .of(GooTypes.ZOMBIE))
+                    .reduce(GooFraction.ZERO, GooFraction::plus);
+            helper.assertTrue(SPILLED_EXACT.equals(spilled), SPILL_LOST_PART + spilled);
+            helper.assertTrue(SPILLED_EXACT.equals(spilled.plus(onCrucibleItem)),
+                    FRACTION_TWICE + spilled.plus(onCrucibleItem));
+        });
+    }
 
     private CrucibleTests() {}
 
@@ -533,7 +575,7 @@ public final class CrucibleTests {
             GooContents remainder = unmelted.getFirst();
             helper.assertTrue(remainder.totalVolume() > 0 && remainder.totalVolume() < perItem.totalVolume(),
                 PART_MELTED + remainder);
-            List<ItemEntity> dropped = helper.getEntities(EntityType.ITEM, BE_POS, DROP_REACH).stream()
+            List<ItemEntity> dropped = helper.getEntities(EntityTypes.ITEM, BE_POS, DROP_REACH).stream()
                 .filter(entity -> entity.getItem().is(GooItems.PARTIALLY_MELTED_ITEM.get())).toList();
             helper.assertValueEqual(1, dropped.size(), ONE_MELTED_ITEM_DROPPED);
             helper.assertValueEqual(remainder, PartiallyMeltedItem.getContents(dropped.getFirst().getItem()),

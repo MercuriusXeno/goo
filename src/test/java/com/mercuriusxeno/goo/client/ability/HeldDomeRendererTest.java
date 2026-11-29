@@ -1,11 +1,14 @@
 package com.mercuriusxeno.goo.client.ability;
 
+import com.mercuriusxeno.goo.ability.AbilityBadge;
 import com.mercuriusxeno.goo.ability.AbilityDefinition;
 import com.mercuriusxeno.goo.ability.AbilityJson;
+import com.mercuriusxeno.goo.ability.FieldEffectFixture;
 import com.mercuriusxeno.goo.client.GooRenderTypes;
+import com.mercuriusxeno.goo.client.PipelineReads;
 import com.mercuriusxeno.goo.client.TargetResult;
 import com.mercuriusxeno.goo.type.GooTypes;
-import com.mojang.blaze3d.platform.CompareOp;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.Vec3;
@@ -28,26 +31,36 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class HeldDomeRendererTest {
 
     private static boolean shows(String name, boolean armed) {
-        AbilityDefinition definition = AbilityJson.decode(name);
+        return shows(AbilityJson.decode(name), armed);
+    }
+
+    private static boolean shows(AbilityDefinition definition, boolean armed) {
         return HeldDomeRenderer.showsDome(definition.delivery(), definition.badge(), definition.area(), armed);
     }
 
     @Nested
     class ShowPredicate {
         @Test
-        void razorWithAnArmedPressShowsTheDome() {
-            assertTrue(shows("crystal_shatter", true));
+        void aFieldEffectWithAnArmedPressShowsTheDome() {
+            assertTrue(shows(FieldEffectFixture.definition(), true));
         }
 
         @Test
-        void razorWithNoPressShowsNoDome() {
-            assertFalse(shows("crystal_shatter", false));
+        void aFieldEffectWithNoPressShowsNoDome() {
+            assertFalse(shows(FieldEffectFixture.definition(), false));
         }
 
         @ParameterizedTest
-        @ValueSource(strings = {"crystal_knives", "ender_blink", "blaze_flames"})
+        @ValueSource(strings = {"crystal_glimmer", "ender_blink", "blaze_flames", "crystal_shatter"})
         void mobSelfAndChanneledShowNoDome(String name) {
             assertFalse(shows(name, true));
+        }
+
+        /** held-badge-marks-abilities-that-prepare-and-throw: Knives throws no blob, so it draws no dome. */
+        @Test
+        void knivesUnderTheHeldBadgeShowsNoDome() {
+            assertEquals(AbilityBadge.HELD, AbilityJson.decode("crystal_knives").badge());
+            assertFalse(shows("crystal_knives", true));
         }
     }
 
@@ -99,11 +112,6 @@ class HeldDomeRendererTest {
                 GooRenderTypes.ROCK_EXPLOSION_THROUGH_BLOCKS.getDepthStencilState().depthTest());
     }
 
-    @Test
-    void razorsGhostIsTheCrystalLanding() {
-        assertSame(CrystalExplosionVisual.INSTANCE, HeldDomeRenderer.ghostOf(GooTypes.CRYSTAL));
-    }
-
     /** anti-moves-from-nether-to-void: neither Void nor Nether holds a ghost. */
     @Test
     void voidAndNetherHoldNoGhost() {
@@ -116,7 +124,7 @@ class HeldDomeRendererTest {
         PipelineShaders.assertExist(GooRenderTypes.CRYSTAL_EXPLOSION_THROUGH_BLOCKS);
         assertEquals(CompareOp.ALWAYS_PASS,
                 GooRenderTypes.CRYSTAL_EXPLOSION_THROUGH_BLOCKS.getDepthStencilState().depthTest());
-        assertEquals(GooRenderTypes.CRYSTAL_EXPLOSION.getVertexShader(),
-                GooRenderTypes.CRYSTAL_EXPLOSION_THROUGH_BLOCKS.getVertexShader());
+        assertEquals(PipelineReads.vertexShader(GooRenderTypes.CRYSTAL_EXPLOSION),
+                PipelineReads.vertexShader(GooRenderTypes.CRYSTAL_EXPLOSION_THROUGH_BLOCKS));
     }
 }

@@ -10,7 +10,14 @@ import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
+import java.io.IOException;
+import java.io.Reader;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 import static org.junit.jupiter.api.Assertions.assertAll;
@@ -35,7 +42,8 @@ class DeliveryTest {
     private static final double TEN_BLOCKS = 10;
     private static final float LEVITY = 0.7f;
     private static final int BASE_FLIGHT_TIME = 3;
-    private static final String TOP_SPEED = "top_speed";
+    private static final double SIXTEEN_BLOCKS = 16;
+    private static final Vec3 SIXTEEN_AWAY = START.add(0, 0, SIXTEEN_BLOCKS);
 
     private static DataResult<AbilityDefinition> decode(String deliveryField) {
         return AbilityDefinition.codecFor(ID)
@@ -115,12 +123,11 @@ class DeliveryTest {
             assertEquals(60, delivery.chargeTicks());
         }
 
-        // knives-sling-then-morph-to-flechettes
-        // knives-cone-five-to-forty-five-and-three-to-twenty-seven-knives
+        // knives-charge-one-per-three-ticks-up-to-ten
         @Test
-        void crystalKnivesChargesARainOfKnives() {
+        void crystalKnivesFormsKnives() {
             Delivery knives = AbilityJson.decode("crystal_knives").delivery();
-            assertTrue(knives.charge().slings());
+            assertTrue(knives.formsKnives());
         }
 
         // knives-aims-a-spread-fan-not-a-blob-line
@@ -289,22 +296,40 @@ class DeliveryTest {
         }
 
         /**
-         * A dart thrown at a mob ten blocks off, Metal's levity and base
-         * flight time, stays in the air at least the ticks the top speed
-         * metal_dart.json names takes to cover the distance, so the eye
-         * follows it (decision dart-flies-at-a-speed-you-can-follow).
+         * The shipped dart shinks as its javelin forms and shinks lower as it
+         * reverts: one sample, the revert pitched below the form
+         * (decision dart-shinks-as-it-forms-and-pitched-down-as-it-reverts).
          */
         @Test
-        void dartFliesNoFasterThanTheSpeedItsJsonNames() {
-            JsonObject delivery = JsonParser.parseString(AbilityJson.read("metal_dart")).getAsJsonObject()
-                    .getAsJsonObject("delivery");
-            assertTrue(delivery.has(TOP_SPEED), "metal_dart.json names no " + TOP_SPEED);
-            double topSpeed = delivery.get(TOP_SPEED).getAsDouble();
-            int fewestTicks = (int) Math.ceil(TEN_BLOCKS / topSpeed);
-            int flight = AbilityJson.decode("metal_dart").delivery().travelTicks(TEN_BLOCKS, LEVITY,
-                    BASE_FLIGHT_TIME);
-            assertTrue(flight >= fewestTicks, "a ten-block dart flew " + flight + " ticks where "
-                    + topSpeed + " blocks a tick takes " + fewestTicks);
+        void dartNamesAFormShinkAndALowerRevertShinkOfOneSample() {
+            FormSounds sounds = AbilityJson.decode("metal_dart").delivery().formSounds();
+
+            assertTrue(sounds.form().isPresent(), "metal_dart.json names no form sound");
+            assertTrue(sounds.revert().isPresent(), "metal_dart.json names no revert sound");
+            assertEquals(sounds.form().get().sound(), sounds.revert().get().sound());
+            assertTrue(sounds.revert().get().pitch() < sounds.form().get().pitch(),
+                    "the revert's pitch stands at or above the form's");
+        }
+
+        /**
+         * The shipped Dart and Knives leave as projectiles at their own speeds,
+         * a javelin 2.5 blocks a tick and a knife 1.5, throwing no drips, and a
+         * bare arc keeps the base peak and its type's flight time (decisions
+         * knives-and-javelins-drop-like-an-arrow, knives-and-dart-function-as-projectiles).
+         */
+        @Test
+        void dartAndKnivesLeaveAtTheirThrowSpeedsAndABareArcKeepsTheBasePeak() {
+            Delivery dart = AbilityJson.decode("metal_dart").delivery();
+            Delivery knives = AbilityJson.decode("crystal_knives").delivery();
+            assertEquals(2.5, dart.throwSpeed(), TOLERANCE);
+            assertEquals(1.5, knives.throwSpeed(), TOLERANCE);
+            assertFalse(dart.throwsDrips() || knives.throwsDrips(), "a projectile throws no drips");
+
+            double basePeak = ThrowArc.basePeak(SIXTEEN_BLOCKS);
+            Delivery bare = deliveryOf("\"delivery\": { \"kind\": \"arc\" },");
+            assertEquals(basePeak, bare.peak(START, SIXTEEN_AWAY, false), TOLERANCE);
+            assertEquals((int) ThrowArc.travelTicks(SIXTEEN_BLOCKS, LEVITY, BASE_FLIGHT_TIME),
+                    bare.travelTicks(SIXTEEN_BLOCKS, LEVITY, BASE_FLIGHT_TIME));
         }
 
         /**
@@ -321,9 +346,9 @@ class DeliveryTest {
     }
 
     /**
-     * Goop and Slick are the shipped streams throwing drips, so their spray
-     * lands where their coat lands; every other stream's motes keep the
-     * crosshair-distance launch.
+     * Goop, Slick and Dowsing, the streams laying world goo, are the shipped
+     * streams throwing drips, so their spray lands where their goo lands;
+     * every other stream's motes keep the crosshair-distance launch.
      * goop-and-slick-spray-follows-the-coat
      */
     @Nested
@@ -333,14 +358,35 @@ class DeliveryTest {
          * goop-and-slick-coat-lands-where-each-drip-arc-strikes
          */
         @Test
-        void goopAndSlickAloneThrowDripsOnTheirArcs() {
+        void theWorldGooSpraysAloneThrowDripsOnTheirArcs() {
             Set<Identifier> throwing = AbilityJson.files().stream()
                     .filter(file -> AbilityJson.decode(file).delivery().throwsDrips())
                     .map(file -> AbilityJson.idOf(file.getFileName().toString()))
                     .collect(Collectors.toSet());
 
             assertEquals(Set.of(Identifier.fromNamespaceAndPath("goo", "weird_goop"),
-                    Identifier.fromNamespaceAndPath("goo", "kinetic_slick")), throwing);
+                    Identifier.fromNamespaceAndPath("goo", "kinetic_slick"),
+                    Identifier.fromNamespaceAndPath("goo", "blaze_molten"),
+                    Identifier.fromNamespaceAndPath("goo", "crystal_shatter"),
+                    Identifier.fromNamespaceAndPath("goo", "sculk_creep"),
+                    Identifier.fromNamespaceAndPath("goo", "frost_rime"),
+                    Identifier.fromNamespaceAndPath("goo", "glow_wisps"),
+                    Identifier.fromNamespaceAndPath("goo", "hex_leech"),
+                    Identifier.fromNamespaceAndPath("goo", "typhoon_updraft"),
+                    Identifier.fromNamespaceAndPath("goo", "jelly_nectar"),
+                    Identifier.fromNamespaceAndPath("goo", "pulse_signal"),
+                    Identifier.fromNamespaceAndPath("goo", "metal_spikes"),
+                    Identifier.fromNamespaceAndPath("goo", "osseous_spurs"),
+                    Identifier.fromNamespaceAndPath("goo", "zombie_infest"),
+                    Identifier.fromNamespaceAndPath("goo", "leaf_vines"),
+                    Identifier.fromNamespaceAndPath("goo", "unstable_nitro"),
+                    Identifier.fromNamespaceAndPath("goo", "quantum_phase"),
+                    Identifier.fromNamespaceAndPath("goo", "nether_gloom"),
+                    Identifier.fromNamespaceAndPath("goo", "rock_mortar"),
+                    Identifier.fromNamespaceAndPath("goo", "yarn_stitch"),
+                    Identifier.fromNamespaceAndPath("goo", "astral_dowsing"),
+                    Identifier.fromNamespaceAndPath("goo", "xeno_ooze"),
+                    Identifier.fromNamespaceAndPath("goo", "dire_dregs")), throwing);
         }
     }
 
@@ -354,10 +400,38 @@ class DeliveryTest {
     class ExitSpeed {
 
         private static final double RAMPED = 1.0;
+        /** The drips every goo spray throws, and draws, each tick at rest. */
+        private static final int TWO_DRIPS = 2;
+        private static final String DRIPS_PER_TICK = "drips_per_tick";
+
+        /**
+         * Every shipped ability whose delivery names a drip pace, so a spray merging later meets the same rate.
+         * every-goo-spray-throws-two-drips-a-tick
+         */
+        @Test
+        void everyGooSprayThrowsTwoDripsATick() {
+            List<Path> sprays = AbilityJson.files().stream().filter(ExitSpeed::namesADripPace).toList();
+
+            assertFalse(sprays.isEmpty(), "no shipped ability names " + DRIPS_PER_TICK);
+            assertAll(sprays.stream().map(spray -> () -> assertEquals(TWO_DRIPS,
+                    AbilityJson.decode(spray).delivery().dripsPerTick(), spray.getFileName().toString())));
+        }
+
+        private static boolean namesADripPace(Path file) {
+            try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+                JsonObject ability = JsonParser.parseReader(reader).getAsJsonObject();
+                return ability.has("delivery") && ability.getAsJsonObject("delivery").has(DRIPS_PER_TICK);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        }
 
         @Test
         void eachSprayLeavesFasterByTheCastersSpeed() {
-            for (String spray : Set.of("weird_goop", "kinetic_slick")) {
+            for (String spray : Set.of("weird_goop", "kinetic_slick", "blaze_molten", "crystal_shatter",
+                    "sculk_creep", "frost_rime", "glow_wisps", "hex_leech", "typhoon_updraft", "jelly_nectar",
+                    "pulse_signal", "metal_spikes", "osseous_spurs", "zombie_infest", "leaf_vines", "unstable_nitro",
+                    "quantum_phase", "rock_mortar", "yarn_stitch", "nether_gloom", "xeno_ooze", "dire_dregs")) {
                 Delivery delivery = AbilityJson.decode(spray).delivery();
 
                 assertEquals(delivery.throwSpeed() + RAMPED, delivery.exitSpeedAt(RAMPED), 1e-9, spray);

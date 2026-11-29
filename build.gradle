@@ -146,6 +146,11 @@ dependencies {
 // -Pverbose to log passed/skipped events alongside failures.
 tasks.withType(Test).configureEach {
     useJUnitPlatform()
+    // Vanilla's recordings, measured where goo lifts a sound's gain, live in the asset cache downloadAssets fills
+    // and names in this file (decision drain-lifts-its-chosen-sounds-past-the-volume-cap).
+    dependsOn 'downloadAssets'
+    systemProperty 'goo.minecraftAssets',
+            layout.buildDirectory.file('moddev/minecraft_assets.properties').get().asFile.absolutePath
     testLogging {
         if (project.hasProperty('verbose')) {
             events 'passed', 'failed', 'skipped'
@@ -174,6 +179,9 @@ tasks.named('test', Test) {
     // One fork per four available cores (decision unit-suite-forks-in-parallel); each fork
     // bootstraps Minecraft, so more forks than this measured slower (decision test-jvm-keeps-what-measures-faster).
     maxParallelForks = Math.max(1, Runtime.runtime.availableProcessors().intdiv(4))
+    // The held-sweep timing run reads the system clock, so it stands outside the unit suite
+    // (decision diagnose-and-correct-the-lag-on-four-sense-abilities).
+    useJUnitPlatform { excludeTags 'timing' }
 }
 
 tasks.register('coverageTest', Test) {
@@ -181,6 +189,37 @@ tasks.register('coverageTest', Test) {
     group = 'verification'
     testClassesDirs = sourceSets.test.output.classesDirs
     classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform { excludeTags 'timing' }
+}
+
+// One ten second Scry hold and one ore-sense hold timed headless, each part by its profiler
+// section (decision diagnose-and-correct-the-lag-on-four-sense-abilities).
+tasks.register('heldSweepTiming', Test) {
+    description = 'Times each part of a held sweep over a fixed synthetic world and ranks the parts'
+    group = 'verification'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform { includeTags 'timing' }
+    // The agent would time its own probes, and a long hold's frames outgrow the default heap.
+    jacoco.enabled = false
+    maxHeapSize = '4g'
+    testLogging.showStandardStreams = true
+    outputs.upToDateWhen { false }
+}
+
+// One ten second Sculker hold timed headless, each part of its echo by its profiler section
+// (decision diagnose-and-correct-the-lag-on-four-sense-abilities).
+tasks.register('sculkerEchoTiming', Test) {
+    description = 'Times each part of a Sculker echo over a fixed synthetic world and stream of sounds and ranks the parts'
+    group = 'verification'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform { includeTags 'timing' }
+    filter { includeTestsMatching '*SculkerEchoTimingTest' }
+    jacoco.enabled = false
+    maxHeapSize = '4g'
+    testLogging.showStandardStreams = true
+    outputs.upToDateWhen { false }
 }
 
 // The name test-conventions.md and the acceptance criteria run; the pure unit suite is the test task.
@@ -296,6 +335,16 @@ tasks.register('generateLabTemplate', JavaExec) {
     mainClass = 'com.mercuriusxeno.goo.tools.LabTemplateWriter'
     workingDir = project.projectDir
     args 'dev/lab'
+}
+
+// The basin ruins' structure templates, drawn layer by layer in code (decision basin-ruin-is-rebuilt-from-alien-structure-blocks)
+tasks.register('generateRuinTemplates', JavaExec) {
+    description = 'Rewrites the lunar ruin structure templates under src/main/resources/data/goo/structure/lunar_ruin/'
+    group = 'goo'
+    classpath = sourceSets.tools.runtimeClasspath
+    mainClass = 'com.mercuriusxeno.goo.tools.RuinTemplateWriter'
+    workingDir = project.projectDir
+    args 'src/main/resources/data/goo/structure'
 }
 
 // Seeds the Goo Lab save from dev/lab/ only when absent, so a worktree's first runClient lists it

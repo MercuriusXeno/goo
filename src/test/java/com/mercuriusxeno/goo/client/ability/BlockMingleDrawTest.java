@@ -1,7 +1,7 @@
 package com.mercuriusxeno.goo.client.ability;
 
 import com.mercuriusxeno.goo.client.GooRenderTypes;
-import com.mojang.blaze3d.pipeline.DepthStencilState;
+import com.mojang.renderpearl.api.pipeline.DepthStencilState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
 import org.junit.jupiter.api.Test;
@@ -32,7 +32,8 @@ class BlockMingleDrawTest {
     void theDrawnFacesWinTheDepthTestByBiasTowardTheCamera() {
         DepthStencilState depth = GooRenderTypes.BLOCK_MINGLE.getDepthStencilState();
 
-        assertTrue(depth.depthBiasConstant() < 0f && depth.depthBiasScaleFactor() < 0f,
+        // Depth runs inverted, nearer reading larger, so a bias toward the camera is positive.
+        assertTrue(depth.depthBiasConstant() > 0f && depth.depthBiasScaleFactor() > 0f,
             "depth bias " + depth.depthBiasScaleFactor() + ", " + depth.depthBiasConstant());
     }
 }

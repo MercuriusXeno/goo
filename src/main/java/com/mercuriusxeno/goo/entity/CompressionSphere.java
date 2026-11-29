@@ -8,6 +8,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MoveSimulationType;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
@@ -18,7 +19,7 @@ import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The compression sphere a black hole or a large Blast leaves at its origin:
+ * The compression sphere a large Blast leaves at its origin:
  * a pseudo-item that falls to the ground below and never enters an
  * inventory; a player touching it pops it open, spilling every stack it
  * holds there as ordinary item entities. Its core tells who left it.
@@ -98,6 +99,18 @@ public class CompressionSphere extends Entity {
     @Override
     protected Entity.MovementEmission getMovementEmission() {
         return Entity.MovementEmission.NONE;
+    }
+
+    /**
+     * The sphere moves itself on the server and on each client, as the game's dropped items do: Minecraft 26.3
+     * lets an entity move itself only on a side its move simulation names.
+     * decision minecraft-26-3-update-is-a-port-to-parity
+     *
+     * @return the server and each client
+     */
+    @Override
+    public MoveSimulationType getMoveSimulationType() {
+        return MoveSimulationType.SERVER_AND_CLIENT;
     }
 
     @Override

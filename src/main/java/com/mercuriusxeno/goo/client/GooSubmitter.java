@@ -4,7 +4,6 @@ import com.mercuriusxeno.goo.client.model.CanisterBodyModels;
 import com.mercuriusxeno.goo.type.GooTypeDefinition;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.QuadInstance;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.block.FluidModel;
@@ -27,7 +26,6 @@ import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.client.fluid.FluidTintSource;
 import org.jspecify.annotations.Nullable;
 import java.util.List;
-import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 /**
@@ -39,8 +37,8 @@ import java.util.function.Consumer;
  * block entity's world light while fluid vertices carry fullbright, which
  * makes the lightmap multiply a no-op without a shader or pipeline change.
  * The vat and crucible fluid alone submit on the undulating surface type.
- * Every other goo draw under client, the gasket caps, the thrown goo, the
- * marker orb and the metal spikes, takes its render type, light and sprite
+ * Every other goo draw under client, the gasket caps, the thrown goo and
+ * the metal spikes, takes its render type, light and sprite
  * UVs here too (decision submitter-owns-every-render-choice).
  */
 public final class GooSubmitter {
@@ -113,7 +111,7 @@ public final class GooSubmitter {
             return RenderTypes.entityTranslucent(texture);
         }
         if (!invisibleToPlayer) {
-            return RenderTypes.entityTranslucentCullItemTarget(texture);
+            return RenderTypes.entityTranslucentCull(texture);
         }
         return glowing ? RenderTypes.outline(texture) : null;
     }
@@ -128,16 +126,6 @@ public final class GooSubmitter {
      */
     public static RenderType solidOn(Identifier texture) {
         return RenderTypes.entitySolid(texture);
-    }
-
-    /**
-     * Returns the solid render type on the block atlas, for an opaque draw
-     * of a goo sprite such as the thrown goo's core.
-     *
-     * @return entitySolid on the block atlas
-     */
-    public static RenderType solidOnBlockAtlas() {
-        return solidOn(BLOCK_ATLAS);
     }
 
     /**
@@ -334,20 +322,6 @@ public final class GooSubmitter {
         nodeCollector.submitCustomGeometry(poseStack, renderType(),
             (pose, c) -> emitter.accept(
                 new RenderContext(pose, c, fullbrightLight(), color)));
-    }
-
-    /**
-     * Submits geometry on Metal's chrome shader, the one the burnout urchin
-     * draws with, writing depth, for the Urchin trap's spines and spears.
-     * urchin-rests-bristled-and-spears
-     *
-     * @param poseStack     the pose stack
-     * @param nodeCollector the render node collector
-     * @param draw          emits the position, color and normal vertices
-     */
-    public static void submitChrome(PoseStack poseStack, SubmitNodeCollector nodeCollector,
-                                    BiConsumer<PoseStack.Pose, VertexConsumer> draw) {
-        nodeCollector.submitCustomGeometry(poseStack, GooRenderTypes.METAL_CHROME_TYPE, draw::accept);
     }
 
     /**

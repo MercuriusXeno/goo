@@ -2,13 +2,12 @@ package com.mercuriusxeno.goo.network;
 
 import com.mercuriusxeno.goo.Goo;
 import com.mercuriusxeno.goo.ability.AbilityDefinition;
-import com.mercuriusxeno.goo.ability.deep.SculkerSwim;
 import com.mercuriusxeno.goo.ability.program.ScanVisualStep;
 import com.mercuriusxeno.goo.ability.program.SoundStep;
 import com.mercuriusxeno.goo.ability.program.Step;
+import com.mercuriusxeno.goo.ability.sculk.SculkerSwim;
 import com.mercuriusxeno.goo.data.GooFraction;
 import com.mercuriusxeno.goo.data.GooValues;
-import com.mercuriusxeno.goo.registry.GooAttachments;
 import com.mercuriusxeno.goo.registry.GooServerState;
 import com.mercuriusxeno.goo.throwing.ThrowArc;
 import com.mercuriusxeno.goo.type.GooTypeDefinition;
@@ -23,7 +22,7 @@ import java.util.List;
 
 /**
  * Sends a scan ability: it aims as every free-aim ability does, at the point
- * the glove's reticule marks, and lands there the tick the use fires, capped
+ * the crosshair marks, and lands there the tick the use fires, capped
  * onto the delivery's range; the wave that runs the ability's program there
  * arrives after the delay its speed gives the distance. No goo leaves the
  * hand and nothing plays at the thrower
@@ -44,7 +43,7 @@ public final class GooScanHandler {
 
     /**
      * Prices, pays and sends a scan from the player's eye to the point the
-     * glove aimed, as every free-aim ability lands at its reticule, capped
+     * glove aimed, as every free-aim ability lands at its crosshair, capped
      * onto the delivery's range along the same line.
      *
      * @param player  the throwing player
@@ -92,7 +91,7 @@ public final class GooScanHandler {
     }
 
     /**
-     * Whether a thrower clicks from inside the ground: diving under Sculker
+     * Whether a thrower clicks from inside the ground: submerged under Sculker
      * with its eyes in a block that stops movement.
      * submerged-click-ripples-through-the-ground-to-its-range
      *
@@ -142,20 +141,19 @@ public final class GooScanHandler {
     }
 
     /**
-     * What a scan costs its thrower: nothing while the self ability it names
-     * stands on them, its cost otherwise.
-     * click-costs-one-mb-and-nothing-under-sculker
+     * What a scan costs its thrower: its cost.
+     * click-moves-to-pulse-and-costs-pulse-goo
      *
      * @param player  the throwing player
      * @param ability the scan ability
      * @return the exact cost in mB
      */
     static GooFraction priceFor(ServerPlayer player, AbilityDefinition ability) {
-        return ability.costFor(player.getData(GooAttachments.HELD_EFFECTS)::holds, GooValues.of(player.level()));
+        return ability.cost().exactIn(GooValues.of(player.level()));
     }
 
     /**
-     * The line a scan runs along: from inside the ground, the way the diver
+     * The line a scan runs along: from inside the ground, the way the submerged player
      * faces, since the glove's aim from inside a block meets that block at the
      * camera and names no direction; from the surface, toward the aimed point.
      * submerged-click-ripples-through-the-ground-to-its-range
@@ -177,7 +175,7 @@ public final class GooScanHandler {
      * the range; the range's end along the same line when it lies past it.
      *
      * @param eye   the thrower's eye
-     * @param aimed the point the glove's reticule aimed at
+     * @param aimed the point the crosshair aimed at
      * @param range the scan's reach, in blocks
      * @return the landing
      */

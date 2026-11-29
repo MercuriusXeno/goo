@@ -52,16 +52,25 @@ class ConventionTest {
     private static final String RENDER_TYPES = "net.minecraft.client.renderer.rendertype.RenderTypes";
     private static final String ENTITY_TRANSLUCENT = "entityTranslucent";
     private static final String ENTITY_SOLID = "entitySolid";
+    private static final String GOO_FORMAT = ITEM_PACKAGE + "GooFormat";
+    private static final String FORMAT_MIXED = "formatMixed";
+    private static final String CLIENT_ABILITY = "com.mercuriusxeno.goo.client.network.AbilitySyncHandler$ClientAbility";
+    private static final String PLEXER_PANEL_ROWS = "com.mercuriusxeno.goo.client.hud.PlexerPanelRows";
+    private static final String GOO_VALUE_TOOLTIP =
+            "com.mercuriusxeno.goo.client.tooltip.GooValueClientTooltipComponent";
+    private static final String GOO_VOLUME_DECORATOR = "com.mercuriusxeno.goo.client.throwing.GooVolumeDecorator";
     private static final String[] SHARED_PACKAGES = {
             "com.mercuriusxeno.goo", "com.mercuriusxeno.goo.block..", "com.mercuriusxeno.goo.item..",
             "com.mercuriusxeno.goo.ability..", "com.mercuriusxeno.goo.data..", "com.mercuriusxeno.goo.network..",
             "com.mercuriusxeno.goo.registry..", "com.mercuriusxeno.goo.command..", "com.mercuriusxeno.goo.lab..",
-            "com.mercuriusxeno.goo.fluid..", "com.mercuriusxeno.goo.workbench.."
+            "com.mercuriusxeno.goo.fluid..", "com.mercuriusxeno.goo.workbench..", "com.mercuriusxeno.goo.lunar.."
     };
     private static final String[] CLIENT_PACKAGES = {
             "net.minecraft.client..", "com.mercuriusxeno.goo.client..", "com.mojang.blaze3d.."
     };
     private static final String GOO_PATH = "/com/mercuriusxeno/goo/";
+    private static final String TRANSLUCENT_VISUAL_PATH = "com.mercuriusxeno.goo.client.TranslucentVisualPath";
+    private static final String LEVEL_RENDER_STAGE = "net.neoforged.neoforge.client.event.RenderLevelStageEvent";
     /**
      * The main and tools classes split into slices imported side by side, since one
      * import of them all took seconds (decision slow-tests-take-a-seam). The first
@@ -181,7 +190,6 @@ class ConventionTest {
                 .or(simpleName("CrucibleInteraction"))
                 .or(simpleName("CrucibleDrops"))
                 .or(simpleName("VatGasketOps"))
-                .or(simpleName("AbilityBlockEntity"))
                 .or(simpleName("ICanisterHolder"))
                 .or(simpleName("SlottedCanisterData"))
                 .or(simpleName("CanisterSlot"))
@@ -219,6 +227,36 @@ class ConventionTest {
     }
 
     /**
+     * No class under client but TranslucentVisualPath subscribes to a level
+     * render stage, a lambda handed to addListener included, so every goo
+     * visual drawn on a stage draws through the path that depth sorts it.
+     * A method merely taking a stage event as a parameter counts.
+     * decision translucent-goo-visuals-draw-through-one-checked-sorting-path
+     */
+    @Test
+    void levelStageDrawsGoThroughTheSortingPath() {
+        checkMain(classes()
+                .that().resideInAPackage(CLIENT_PACKAGE)
+                .and().doNotHaveFullyQualifiedName(TRANSLUCENT_VISUAL_PATH)
+                .should(subscribeToNoLevelRenderStage())
+                .because("translucent goo visuals depth sort through the one shared path"
+                        + " (decision translucent-goo-visuals-draw-through-one-checked-sorting-path)"));
+    }
+
+    private static ArchCondition<JavaClass> subscribeToNoLevelRenderStage() {
+        return new ArchCondition<>("subscribe to no level render stage") {
+            @Override
+            public void check(JavaClass cls, ConditionEvents events) {
+                cls.getMethods().stream()
+                        .filter(method -> method.getRawParameterTypes().stream()
+                                .anyMatch(type -> type.getName().startsWith(LEVEL_RENDER_STAGE)))
+                        .forEach(method -> events.add(SimpleConditionEvent.violated(method,
+                                method.getFullName() + " takes a level render stage outside TranslucentVisualPath")));
+            }
+        };
+    }
+
+    /**
      * No class under client but GooSubmitter picks an entity render type
      * itself: every goo draw, a body, a fluid, a gasket cap, a thrown goo or
      * an ability visual, asks the submitter for it. FULL_BRIGHT is a
@@ -234,6 +272,30 @@ class ConventionTest {
                         .and(target(owner(name(RENDER_TYPES)))))
                 .because("every goo render type lives in GooSubmitter"
                         + " (decision submitter-owns-every-render-choice)"));
+    }
+
+    /**
+     * No class under client takes GooFormat.formatMixed's text but the four
+     * whose text reaches the screen through MixedNumberLabel: ClientAbility's
+     * cost labels and cost mechanics, laid by CrosshairFuelPanel,
+     * RadialWheelRenderer and AbilityExplanationPanel; PlexerPanelRows' cells,
+     * laid by PanelAmountGrid; GooValueClientTooltipComponent's line; and
+     * GooVolumeDecorator's slot amount. A
+     * new draw of a mixed number joins them only once it lays its text by the
+     * spacing rule.
+     * every-mixed-number-takes-the-spacing-rule
+     */
+    @Test
+    void everyMixedNumberDrawnInPlayFeedsTheSpacingRule() {
+        checkMain(noClasses()
+                .that().resideInAPackage(CLIENT_PACKAGE)
+                .and().doNotHaveFullyQualifiedName(CLIENT_ABILITY)
+                .and().doNotHaveFullyQualifiedName(PLEXER_PANEL_ROWS)
+                .and().doNotHaveFullyQualifiedName(GOO_VALUE_TOOLTIP)
+                .and().doNotHaveFullyQualifiedName(GOO_VOLUME_DECORATOR)
+                .should().callMethodWhere(target(name(FORMAT_MIXED)).and(target(owner(name(GOO_FORMAT)))))
+                .because("a mixed number drawn in play lays its parts by MixedNumberSpacing through"
+                        + " MixedNumberLabel (decision every-mixed-number-takes-the-spacing-rule)"));
     }
 
     /**

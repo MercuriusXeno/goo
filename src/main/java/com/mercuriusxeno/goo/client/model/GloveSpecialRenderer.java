@@ -1,20 +1,28 @@
 package com.mercuriusxeno.goo.client.model;
 
+import com.mercuriusxeno.goo.client.GlowQueue;
 import com.mercuriusxeno.goo.client.GooRenderTypes;
 import com.mercuriusxeno.goo.client.GooSubmitter;
+import com.mercuriusxeno.goo.client.TranslucentVisual.LevelFrame;
+import com.mercuriusxeno.goo.client.TranslucentVisual.SortedDraw;
+import com.mercuriusxeno.goo.client.TranslucentVisualPath;
 import com.mercuriusxeno.goo.client.ability.ChargeMotes;
 import com.mercuriusxeno.goo.client.ability.GloveGlow;
-import com.mercuriusxeno.goo.client.ability.KnivesCharge;
 import com.mercuriusxeno.goo.client.ability.LiftedPalmBlob;
 import com.mercuriusxeno.goo.client.ability.PalmBlobHop;
 import com.mercuriusxeno.goo.client.ability.PhaseLook;
 import com.mercuriusxeno.goo.client.ability.PhasedHands;
 import com.mercuriusxeno.goo.client.ability.PortalView;
+import com.mercuriusxeno.goo.client.ability.SpraySource;
+import com.mercuriusxeno.goo.client.ability.StackInHand;
 import com.mercuriusxeno.goo.client.throwing.BlobShape;
 import com.mercuriusxeno.goo.client.throwing.GloveUseTracker;
 import com.mercuriusxeno.goo.client.throwing.GooFlightRenderer;
 import com.mercuriusxeno.goo.client.zone.RoomBodyCopyRenderer;
+import com.mercuriusxeno.goo.item.GooCasters;
 import com.mercuriusxeno.goo.item.GooGloveItem;
+import com.mercuriusxeno.goo.item.GooItem;
+import com.mercuriusxeno.goo.item.GooStacks;
 import com.mercuriusxeno.goo.registry.GooItems;
 import com.mercuriusxeno.goo.type.GooTypeDefinition;
 import com.mercuriusxeno.goo.type.GooTypes;
@@ -22,13 +30,17 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.QuadInstance;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.special.SpecialModelRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.client.resources.model.geometry.QuadCollection;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.player.PlayerModelType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
@@ -48,6 +60,10 @@ import java.util.function.Consumer;
  * Special item renderer for glove items. Renders the glove body model
  * (arm sheath) and draws the charge blob in the palm area when a goo
  * type is selected. Shared by glove, glove_netherite, and glove_exorite tiers.
+ * Raw goo held in a hand draws through it too, as the glove without its
+ * model part: the palm blob in the goo's own type on the glove's palm, over
+ * the player's bare arm in first person and the body's own arm in third.
+ * decision raw-goo-items-work-bare-handed-for-the-held-type
  */
 public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRenderer.GloveData> {
 
@@ -91,7 +107,7 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
      * depth along the palm toward the cuff (+y).
      * palm-blob-rests-pressed-and-stands-into-the-cube: pressed against the palm, not the fingers
      */
-    private static final Quaternionf STANDING_ON_THE_PALM = new Quaternionf().rotationX((float) (-Math.PI / 2));
+    static final Quaternionfc STANDING_ON_THE_PALM = new Quaternionf().rotationX((float) (-Math.PI / 2));
     private static final float QUARTER_TURN = (float) (Math.PI / 2);
     private static final float HALF_TURN = (float) Math.PI;
     private static final int QUARTER_TURNS_IN_A_TURN = 4;
@@ -138,6 +154,8 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
      * Smoothed goo center for arc origin - filters out swing jitter.
      */
     private static volatile Vec3 smoothedGooCenter;
+    /** The held glow channels' light drawn in the level, queued for the shared path. */
+    private static final GlowQueue QUEUED = new GlowQueue();
 
     /**
      * Returns the last captured camera-relative goo center. No age
@@ -193,13 +211,77 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
         nodeCollector.submitCustomGeometry(poseStack, ghost ? GooSubmitter.renderType() : bodyType(),
                 (pose, c) -> {
                     QuadInstance qi = new QuadInstance();
-                    qi.setColor(ghost ? PhaseLook.bodyTint(COLOR_WHITE) : COLOR_WHITE);
+                    qi.setColor(ghost ? PhaseLook.ownTint(COLOR_WHITE) : COLOR_WHITE);
                     qi.setLightCoords(packedLight);
                     qi.setOverlayCoords(OverlayTexture.NO_OVERLAY);
                     for (BakedQuad quad : model.getAll()) {
                         c.putBakedQuad(pose, quad, qi);
                     }
                 });
+    }
+
+    /**
+     * Submits the local player's own arm where the glove body stands, for raw
+     * goo held in first person, where vanilla draws no arm under a held item:
+     * the skin's arm and sleeve, its hand end at the glove's fingers and its
+     * width filling the glove body's, so the palm blob rests on the palm as it
+     * does on the glove. In third person the body's own arm already holds it.
+     * decision raw-goo-items-work-bare-handed-for-the-held-type
+     *
+     * @param data          the held goo's render data
+     * @param poseStack     the pose stack, at the item's model
+     * @param nodeCollector the render node collector
+     * @param packedLight   packed light value
+     */
+    private static void submitBareArm(@Nullable GloveData data, PoseStack poseStack, SubmitNodeCollector nodeCollector,
+                                      int packedLight) {
+        LocalPlayer player = data == null ? null : bareArmHolder(data);
+        if (player == null) {
+            return;
+        }
+        var skin = player.getSkin();
+        GloveArmLayer.BareArm arm = GloveArmLayer.bareArm(data.handArm(), skin.model() == PlayerModelType.SLIM);
+        // phased-things-draw-as-a-ghostly-image: a phased player's own bare arm draws under the phase fade
+        boolean ghost = PhasedHands.ghosting();
+        Identifier texture = skin.body().texturePath();
+        RenderType type = bareArmType(texture, ghost);
+        int tint = ghost ? PhaseLook.ownTint(COLOR_WHITE) : COLOR_WHITE;
+        poseStack.pushPose();
+        arm.standInGloveBody(poseStack);
+        nodeCollector.submitModelPart(arm.arm(), poseStack, type, packedLight, OverlayTexture.NO_OVERLAY, null, tint);
+        nodeCollector.submitModelPart(arm.sleeve(), poseStack, type, packedLight, OverlayTexture.NO_OVERLAY, null,
+                tint);
+        poseStack.popPose();
+    }
+
+    /**
+     * The render type the bare arm submits on: cutout on the skin, opaque, so
+     * the hand pass draws it with the solid geometry before any translucent
+     * face, as the glove body does; on a translucent type the lifted blob,
+     * beating between two sizes, sorted ahead of the sleeve on some frames and
+     * hid it (decision diagnose-and-correct-the-palm-core-cull). A phased arm
+     * keeps the phase fade.
+     *
+     * @param skin  the skin's texture
+     * @param ghost whether the arm draws under the phase fade
+     * @return the render type
+     */
+    static RenderType bareArmType(Identifier skin, boolean ghost) {
+        return ghost ? PhaseLook.bodyType(skin) : GooSubmitter.cutoutOn(skin);
+    }
+
+    /**
+     * The local player whose bare arm held raw goo draws on: only before the
+     * eyes in first person, and in no portal view or body copy.
+     *
+     * @param data the held goo's render data
+     * @return the local player, or null where no bare arm draws
+     */
+    private static @Nullable LocalPlayer bareArmHolder(GloveData data) {
+        if (!data.heldInView() || PortalView.drawing() || RoomBodyCopyRenderer.drawingCopies()) {
+            return null;
+        }
+        return Minecraft.getInstance().player;
     }
 
     /**
@@ -214,17 +296,18 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
     }
 
     /**
-     * The render type the palm blob's core submits on: solid on the block atlas.
+     * The render type the palm blob's core submits on, ahead of its shell: the translucent goo type.
+     * slime-core-draws-translucent-at-the-shells-opacity
      *
-     * @return entitySolid on the block atlas
+     * @return entityTranslucent on the block atlas
      */
     static RenderType coreType() {
-        return GooSubmitter.solidOnBlockAtlas();
+        return GooSubmitter.renderType();
     }
 
     /**
-     * Draws the held goo in the palm as the charge blob, a pulsing opaque
-     * core inside a translucent tinted shell, both fullbright and pressed
+     * Draws the held goo in the palm as the charge blob, a pulsing
+     * translucent core inside a translucent tinted shell, both fullbright and pressed
      * flat, resting on the fingers with its back in the hand. A charge swells
      * both layers from that floor and back, so the blob grows up and out of
      * the palm. First person, another player's hand and the inventory slot
@@ -269,6 +352,17 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
      * @param shape the palm blob's shape
      * @return the center in block coords
      */
+    /**
+     * Where the resting palm blob's center sits in the glove's model, the
+     * point a third-person caster's drawn palm is read at.
+     * decision third-person-blob-stands-above-the-drawn-palm
+     *
+     * @return the center in block coords
+     */
+    public static Vector3f restingPalmCenter() {
+        return palmCenter(palmShape(REST_SCALE));
+    }
+
     private static Vector3f palmCenter(BlobShape shape) {
         return new Vector3f(GOO_CX_PX / BLOCK_PIXELS, (PALM_FLOOR_PX + SHELL_HW_PX * shape.depth()) / BLOCK_PIXELS,
                 (PALM_FACE_Z_PX - PALM_CLEARANCE_PX - SHELL_HW_PX * shape.height()) / BLOCK_PIXELS);
@@ -292,7 +386,7 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
         float gameTime = gameTime();
         poseStack.pushPose();
         poseStack.translate(center.x(), center.y(), center.z());
-        poseStack.mulPose(turn);
+        poseStack.rotate(turn);
         nodeCollector.submitCustomGeometry(poseStack, coreType(),
                 (pose, c) -> GooFlightRenderer.emitCore(pose, c, type, gameTime, shape));
         nodeCollector.submitCustomGeometry(poseStack, GooSubmitter.renderType(),
@@ -318,10 +412,58 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
     private static void submitLiftedGoo(PoseStack poseStack, SubmitNodeCollector nodeCollector,
                                         ResourceKey<GooTypeDefinition> type, LiftedPalmBlob.HandLift lift) {
         Matrix4f toHandPass = new Matrix4f(poseStack.last().pose());
-        Quaternionf turn = liftedTurn(toHandPass, lift);
+        Quaternionf turn = liftedTurn(toHandPass, FirstPersonSwing.unswung(toHandPass), lift);
         LiftedPlace place = liftedPlace(toHandPass, lift);
-        submitBlob(poseStack, nodeCollector, type, place.inModel(), lift.shape(), turn);
+        if (lift.javelin() < 1f) {
+            submitBlob(poseStack, nodeCollector, type, place.inModel(), lift.shape().scaled(1f - lift.javelin()),
+                    turn);
+        }
+        if (lift.javelin() > 0f && lift.facing() != null) {
+            submitJavelin(poseStack, nodeCollector, type, place.inModel(), turn,
+                    lookInTheBlob(toHandPass, turn, lift.facing()), lift);
+        }
         submitBlobWisps(poseStack, nodeCollector, place.inHand());
+    }
+
+    /**
+     * Submits the travel form a lifted blob becomes in the hand, Dart's
+     * javelin, about the blob's center and pointed along the look.
+     * shriek-bloom-portal-mitosis-and-dart-still-throw-a-blob
+     *
+     * @param poseStack     the pose stack, at the glove's model
+     * @param nodeCollector the render node collector
+     * @param type          the goo type
+     * @param center        the blob's center in the model, in block coords
+     * @param turn          the blob's turn in the model
+     * @param along         the look, in the blob's own axes
+     * @param lift          the local player's lift
+     */
+    private static void submitJavelin(PoseStack poseStack, SubmitNodeCollector nodeCollector,
+                                      ResourceKey<GooTypeDefinition> type, Vector3fc center, Quaternionfc turn,
+                                      Vec3 along, LiftedPalmBlob.HandLift lift) {
+        poseStack.pushPose();
+        poseStack.translate(center.x(), center.y(), center.z());
+        poseStack.rotate(turn);
+        nodeCollector.submitCustomGeometry(poseStack, GooSubmitter.renderType(),
+                (pose, c) -> GooFlightRenderer.emitTravelForm(pose, c, type, lift.form(), along, lift.javelin()));
+        poseStack.popPose();
+    }
+
+    /**
+     * The look in a lifted blob's own axes: the facing's front carried out of
+     * the hand pass's world axes into the glove's model, then out of the
+     * blob's turn there.
+     *
+     * @param toHandPass the glove's model onto the hand pass's camera-relative world axes
+     * @param turn       the blob's turn in the model
+     * @param facing     the turn facing the look, in the hand pass's world axes
+     * @return the look, in the blob's axes
+     */
+    static Vec3 lookInTheBlob(Matrix4fc toHandPass, Quaternionfc turn, Quaternionfc facing) {
+        Vector3f look = facing.transform(new Vector3f(0f, 0f, 1f));
+        Quaternionf modelInHand = toHandPass.getUnnormalizedRotation(new Quaternionf()).normalize();
+        Vector3f inModel = modelInHand.conjugate().transform(look);
+        return new Vec3(new Quaternionf(turn).conjugate().transform(inModel));
     }
 
     /**
@@ -374,7 +516,8 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
 
     /**
      * The turn a lifted blob draws in, in the glove's model: standing on the
-     * palm and turned with the glove, or, for a lift facing the look, easing
+     * palm and turned with the glove as it stands unswung, easing out of
+     * vanilla's swing as it leaves the palm, or, for a lift facing the look, easing
      * as it leaves the palm onto the look's square, the glove's own turn
      * undone. A cube looks the same a quarter turn round any axis, so of the
      * cube's turns squared to the look it eases onto the one nearest its turn
@@ -382,16 +525,20 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
      * knives-blob-floats-ahead-of-the-hand-and-spews-the-knives: facing forward with the look, not the hand
      * operator ruling 2026-11-14: no spin as the blob leaves the palm for its charge
      *
-     * @param toHandPass the glove's model onto the hand pass's camera-relative world axes
-     * @param lift       the local player's lift
+     * @param toHandPass         the glove's model onto the hand pass's camera-relative world axes
+     * @param unswungToHandPass  the same had vanilla's swing not turned the hand
+     * @param lift               the local player's lift
      * @return the turn, in the glove's model
      */
-    static Quaternionf liftedTurn(Matrix4fc toHandPass, LiftedPalmBlob.HandLift lift) {
+    static Quaternionf liftedTurn(Matrix4fc toHandPass, Matrix4fc unswungToHandPass, LiftedPalmBlob.HandLift lift) {
+        Quaternionf gloveTurnUndone = toHandPass.getUnnormalizedRotation(new Quaternionf()).conjugate();
         if (lift.facing() == null) {
-            return new Quaternionf(STANDING_ON_THE_PALM);
+            // blob-holds-its-angle-through-a-throws-swing
+            Quaternionf unswungStanding = gloveTurnUndone.mul(unswungToHandPass.getUnnormalizedRotation(
+                    new Quaternionf())).mul(STANDING_ON_THE_PALM);
+            return new Quaternionf(STANDING_ON_THE_PALM).slerp(unswungStanding, lift.share());
         }
-        Quaternionf facingInTheModel = toHandPass.getUnnormalizedRotation(new Quaternionf()).conjugate()
-                .mul(lift.facing());
+        Quaternionf facingInTheModel = gloveTurnUndone.mul(lift.facing());
         return new Quaternionf(STANDING_ON_THE_PALM).slerp(nearestSquaring(facingInTheModel, STANDING_ON_THE_PALM),
                 lift.share());
     }
@@ -450,7 +597,9 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
 
     /**
      * Submits the light breathing around the held goo while a glow channel
-     * holds, in the hand's own pass so the glove never hides it.
+     * holds, in the hand's own pass so the glove never hides it. A glove drawn
+     * in the level queues it for the shared path instead, which draws it after
+     * the clouds (operator ruling 2026-11-18).
      * operator ruling 2026-10-10: a light glow around the hand marks a held glow channel
      *
      * @param poseStack     the pose stack for rendering
@@ -465,9 +614,34 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
         Vector3f center = palmCenter(palmShape(REST_SCALE));
         poseStack.pushPose();
         poseStack.translate(center.x(), center.y(), center.z());
-        nodeCollector.submitCustomGeometry(poseStack, GooRenderTypes.GLOW_SHELL_TYPE,
-                (pose, c) -> GloveGlow.emitShells(pose, c, SHELL_HW_PX / BLOCK_PIXELS, strength, time));
+        SubmitNodeCollector.CustomGeometryRenderer shells =
+                (pose, c) -> GloveGlow.emitShells(pose, c, SHELL_HW_PX / BLOCK_PIXELS, strength, time);
+        Vec3 camera = TranslucentVisualPath.submittingLevelCamera();
+        if (camera == null) {
+            // The hand's pass and the GUI draw after the clouds already, over the frame.
+            nodeCollector.submitCustomGeometry(poseStack, GooRenderTypes.GLOW_SHELL_TYPE, shells);
+        } else {
+            Vector3f fromCamera = poseStack.last().pose().transformPosition(new Vector3f());
+            QUEUED.queue(poseStack.last().copy(), camera.add(fromCamera.x(), fromCamera.y(), fromCamera.z()),
+                    GooRenderTypes.GLOW_SHELL_TYPE, shells);
+        }
         poseStack.popPose();
+    }
+
+    /**
+     * Hands the shared path one draw for each held glow channel's light a
+     * glove drawn in the level queued this frame, on a body in third person,
+     * in a portal's view or on a Zone room's copy, each sorted by the
+     * camera's distance to the light's center, then empties the queue. The
+     * first-person hand and the GUI draw theirs as before.
+     * decision diagnose-and-correct-translucent-goo-visuals-that-depth-sort-wrong
+     * decision translucent-goo-visuals-draw-through-one-checked-sorting-path
+     *
+     * @param frame the frame being drawn
+     * @param draws where each light's draw goes
+     */
+    public static void collect(LevelFrame frame, Consumer<SortedDraw> draws) {
+        QUEUED.drain(frame, draws);
     }
 
     /**
@@ -505,6 +679,9 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
      */
     @Override
     public @Nullable GloveData extractArgument(ItemStack stack) {
+        if (stack.getItem() instanceof GooItem) {
+            return heldGooOf(stack);
+        }
         if (!(stack.getItem() instanceof GooGloveItem)) {
             return null;
         }
@@ -513,10 +690,28 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
         if (type != null && !GloveUseTracker.isSelectedTypeAvailable()) {
             type = null;
         }
-        return new GloveData(stack.getItem(), type, channelGlowOf(type, stack),
-                KnivesCharge.palmScaleAt(KnivesCharge.localPalmShare(stack)),
+        return new GloveData(stack.getItem(), type, channelGlowOf(type, stack), LiftedPalmBlob.restingShareOf(stack),
                 // palm-blob-lifts-as-the-spray-source
                 type != null && LiftedPalmBlob.liftedFrom(stack), LiftedPalmBlob.heldInView(stack));
+    }
+
+    /**
+     * The render data of raw goo held in a hand: its own type always shows
+     * on the palm, lifted while a cast held from it stands.
+     * decision raw-goo-items-work-bare-handed-for-the-held-type
+     *
+     * @param stack the raw goo stack
+     * @return the render data, its type null for a stack carrying none
+     */
+    private static GloveData heldGooOf(ItemStack stack) {
+        ResourceKey<GooTypeDefinition> type = GooStacks.keyOf(stack);
+        LocalPlayer player = Minecraft.getInstance().player;
+        HumanoidArm handArm = HumanoidArm.RIGHT;
+        if (player != null) {
+            handArm = GooCasters.drawnInMainHand(player, stack) ? player.getMainArm() : player.getMainArm().getOpposite();
+        }
+        return new GloveData(stack.getItem(), type, channelGlowOf(type, stack), LiftedPalmBlob.restingShareOf(stack),
+                type != null && LiftedPalmBlob.liftedFrom(stack), LiftedPalmBlob.heldInView(stack), handArm);
     }
 
     /**
@@ -549,7 +744,11 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
         poseStack.pushPose();
 
         Item gloveItem = data != null ? data.item() : GooItems.GOO_GLOVE.get();
-        submitGloveBody(poseStack, nodeCollector, packedLight, gloveItem);
+        if (gloveItem instanceof GooItem) {
+            submitBareArm(data, poseStack, nodeCollector, packedLight);
+        } else {
+            submitGloveBody(poseStack, nodeCollector, packedLight, gloveItem);
+        }
 
         if (data != null && data.selectedType() != null) {
             submitPalm(data, poseStack, nodeCollector);
@@ -569,10 +768,17 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
      * @param nodeCollector the render node collector
      */
     private static void submitPalm(GloveData data, PoseStack poseStack, SubmitNodeCollector nodeCollector) {
+        boolean beforeTheEyes = data.heldInView() && !PortalView.drawing() && !RoomBodyCopyRenderer.drawingCopies();
+        Vector3f palm = palmCenter(palmShape(REST_SCALE));
+        if (beforeTheEyes) {
+            // palm-blob-lifts-as-the-spray-source: the lifted blob stands straight above where this palm rests
+            SpraySource.recordRestingPalm(poseStack.last().pose(), palm);
+            // knives-hover-above-the-blob-cube-over-the-hand: the stack draws in this pass, with the blob it hovers over
+            StackInHand.submit(poseStack, nodeCollector);
+        }
         if (data.palmLifted()) {
-            Vector3f palm = palmCenter(palmShape(REST_SCALE));
             captureGooCenter(poseStack, palm.x(), palm.y(), palm.z());
-            if (data.heldInView() && !PortalView.drawing() && !RoomBodyCopyRenderer.drawingCopies()) {
+            if (beforeTheEyes) {
                 LiftedPalmBlob.liftHeldInView().ifPresent(lift -> submitLiftedGoo(poseStack, nodeCollector,
                         data.selectedType(), lift));
             }
@@ -600,13 +806,29 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
      * @param item         the glove item instance (determines tier/body model)
      * @param selectedType the selected goo type, or null if none selected
      * @param channelGlow  how strongly the light around the held goo glows while a glow channel holds, zero to one
-     * @param blobScale    the palm blob's size against its rest size, swelling with the local charge
+     * @param blobScale    the palm blob's size against its rest size
      * @param palmLifted   whether the palm blob stands lifted at the holder's spray source, leaving the palm none
      * @param heldInView   whether the local player holds this glove before the eyes in first person, so the
      *                     hand's pass draws its lifted blob
+     * @param handArm      the arm whose hand holds the stack before the eyes, which held raw goo draws bare
      */
     public record GloveData(Item item, @Nullable ResourceKey<GooTypeDefinition> selectedType, float channelGlow,
-                            float blobScale, boolean palmLifted, boolean heldInView) {
+                            float blobScale, boolean palmLifted, boolean heldInView, HumanoidArm handArm) {
+
+        /**
+         * Render data for a stack held in the right hand.
+         *
+         * @param item         the glove item instance
+         * @param selectedType the selected goo type, or null if none selected
+         * @param channelGlow  how strongly the light around the held goo glows
+         * @param blobScale    the palm blob's size against its rest size
+         * @param palmLifted   whether the palm blob stands lifted
+         * @param heldInView   whether the local player holds this glove before the eyes in first person
+         */
+        public GloveData(Item item, @Nullable ResourceKey<GooTypeDefinition> selectedType, float channelGlow,
+                         float blobScale, boolean palmLifted, boolean heldInView) {
+            this(item, selectedType, channelGlow, blobScale, palmLifted, heldInView, HumanoidArm.RIGHT);
+        }
     }
 
 

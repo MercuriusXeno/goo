@@ -7,7 +7,9 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.util.StringRepresentable;
 import org.jspecify.annotations.NonNull;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.function.ToIntFunction;
 
@@ -49,10 +51,19 @@ public enum AbilityBadge implements StringRepresentable {
     FREE("free"),
 
     /**
-     * Refracts through a prism.
-     * badge-vocabulary-gains-free-prism-tap-brew
+     * Prepares on right click and throws on left click, running while held. Declared last so the
+     * network ordinal of every badge before it stays put.
+     * decision held-badge-marks-abilities-that-prepare-and-throw
      */
-    PRISM("prism");
+    HELD("held"),
+
+    /**
+     * Sprays a goo in world for as long as right click is held, leaving it standing as a residue.
+     * Declared last so the network ordinal of every badge before it stays put.
+     * decision residual-badge-marks-the-four-goo-sprays
+     * decision rime-wears-the-residual-badge
+     */
+    RESIDUAL("residual");
 
     /** Datapack codec, reading the badge by its word. */
     public static final Codec<AbilityBadge> CODEC = StringRepresentable.fromEnum(AbilityBadge::values);
@@ -65,8 +76,13 @@ public enum AbilityBadge implements StringRepresentable {
      * The badges in the rank the radial fan lists them, kept apart from the
      * declaration order so the network ordinal stays put.
      * fan-sorts-badge-then-order
+     * held-badge-marks-abilities-that-prepare-and-throw
+     * residual-tier-leads-the-fan
      */
-    private static final List<AbilityBadge> FAN_RANK = List.of(CHANNELED, MOB, WORLD, FREE, PRISM, SELF, DURATIVE);
+    private static final List<AbilityBadge> FAN_RANK =
+            List.of(RESIDUAL, CHANNELED, HELD, MOB, WORLD, FREE, SELF, DURATIVE);
+
+    private static final Set<AbilityBadge> AIMS_A_POINT = EnumSet.of(FREE, CHANNELED, HELD, RESIDUAL);
 
     private final String serializedName;
 
@@ -88,11 +104,27 @@ public enum AbilityBadge implements StringRepresentable {
      * Whether this badge's abilities aim a point in space rather than favor a
      * mob or a block: they land and resolve at the aimed point itself.
      * aim-point-follows-the-cursor
+     * held-badge-marks-abilities-that-prepare-and-throw
+     * residual-badge-marks-the-four-goo-sprays
      *
-     * @return true for free, channeled and prism
+     * @return true for free, channeled, held and residual
      */
     public boolean aimsAPoint() {
-        return this == FREE || this == CHANNELED || this == PRISM;
+        return AIMS_A_POINT.contains(this);
+    }
+
+    /**
+     * The badge an ability of a delivery kind aims as: a held arc, Dart's
+     * javelin formed on right click and thrown on left, aims as a mob
+     * ability, favoring the aimed mob and sparing the caster's minions; every
+     * other ability aims as its own badge.
+     * decision dart-forms-on-right-click-and-throws-on-left-click
+     *
+     * @param kind the ability's delivery kind
+     * @return the badge its aim, its spare and its throw read
+     */
+    public AbilityBadge aimsAs(DeliveryKind kind) {
+        return this == HELD && kind == DeliveryKind.ARC ? MOB : this;
     }
 
     /**

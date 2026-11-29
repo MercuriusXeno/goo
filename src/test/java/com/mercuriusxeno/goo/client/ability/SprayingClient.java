@@ -1,7 +1,12 @@
 package com.mercuriusxeno.goo.client.ability;
 
+import com.mercuriusxeno.goo.ability.GloveSelection;
 import com.mercuriusxeno.goo.item.GooGloveItem;
+import com.mercuriusxeno.goo.item.GooItem;
+import com.mercuriusxeno.goo.item.GooStacks;
 import com.mercuriusxeno.goo.type.GooTypeDefinition;
+import com.mercuriusxeno.goo.type.GooTypes;
+import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Camera;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.DeltaTracker;
@@ -15,14 +20,22 @@ import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.state.GameRenderState;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
+import org.joml.Matrix4fc;
 import org.joml.Quaternionf;
+import org.joml.Vector3f;
+import org.joml.Vector3fc;
+import org.jspecify.annotations.Nullable;
 import org.mockito.MockedStatic;
 import java.lang.reflect.Field;
 import java.util.List;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyFloat;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
@@ -32,7 +45,9 @@ import static org.mockito.Mockito.when;
  * looking south and thirty degrees down, the local player in first person or
  * another player, the glove's selected goo type stubbed through
  * {@link GooGloveItem#getSelectedType}, each frame drawn at partial tick 0
- * with a 90 degree field of view. Close it to restore the statics it swaps.
+ * with a 90 degree field of view. The right hand may hold raw goo in place of
+ * the glove, its selection naming {@link #BARE_HAND_ABILITY} of its own type,
+ * or nothing. Close it to restore the statics it swaps.
  */
 public final class SprayingClient implements AutoCloseable {
 
@@ -50,15 +65,25 @@ public final class SprayingClient implements AutoCloseable {
     public static final float YAW = 20f;
     /** Where the server said the glove stood with the stream's tick. */
     public static final Vec3 SENT_GLOVE = new Vec3(3.3, 65.2, -1.4);
+    /** The ability a bare hand's raw goo selects. */
+    public static final String BARE_HAND_ABILITY = "goo:bare_hand_cast";
+
+    /** What the caster's right hand holds. */
+    private enum Holding {
+        GLOVE, RAW_GOO, NOTHING
+    }
 
     private final Minecraft minecraft;
     private final ClientLevel level;
     private final Camera camera;
+    private final GameRenderer renderer;
     private final ItemStack glove;
     private final MockedStatic<Minecraft> client;
     private final MockedStatic<GooGloveItem> gloves;
+    /** The goo stacks' statics, swapped only for a hand holding raw goo. */
+    private final @Nullable MockedStatic<GooStacks> stacks;
 
-    private SprayingClient(boolean local, ResourceKey<GooTypeDefinition> selected) {
+    private SprayingClient(boolean local, Holding holding, @Nullable ResourceKey<GooTypeDefinition> selected) {
         minecraft = mock(Minecraft.class);
         level = mock(ClientLevel.class);
         minecraft.level = level;
@@ -72,7 +97,7 @@ public final class SprayingClient implements AutoCloseable {
         when(caster.getMainArm()).thenReturn(HumanoidArm.RIGHT);
         when(caster.getPosition(anyFloat())).thenReturn(EYE.subtract(0, EYE_HEIGHT, 0));
         glove = mock(ItemStack.class);
-        when(glove.getItem()).thenReturn(mock(GooGloveItem.class));
+        when(glove.getItem()).thenReturn(itemFor(holding));
         when(caster.getMainHandItem()).thenReturn(glove);
         when(caster.getOffhandItem()).thenReturn(mock(ItemStack.class));
         camera = mock(Camera.class);
@@ -85,8 +110,8 @@ public final class SprayingClient implements AutoCloseable {
         DeltaTracker frames = mock(DeltaTracker.class);
         when(frames.getGameTimeDeltaPartialTick(anyBoolean())).thenReturn(0f);
         when(minecraft.getDeltaTracker()).thenReturn(frames);
-        GameRenderer renderer = mock(GameRenderer.class);
-        when(renderer.getMainCamera()).thenReturn(camera);
+        renderer = mock(GameRenderer.class);
+        when(renderer.mainCamera()).thenReturn(camera);
         setRenderState(renderer);
         Options options = mock(Options.class);
         when(options.getCameraType()).thenReturn(CameraType.FIRST_PERSON);
@@ -99,6 +124,22 @@ public final class SprayingClient implements AutoCloseable {
         client.when(Minecraft::getInstance).thenReturn(minecraft);
         gloves = mockStatic(GooGloveItem.class);
         gloves.when(() -> GooGloveItem.getSelectedType(glove)).thenReturn(selected);
+        if (holding == Holding.RAW_GOO && selected != null) {
+            gloves.when(() -> GooGloveItem.getSelection(glove))
+                    .thenReturn(new GloveSelection(GooTypes.id(selected), BARE_HAND_ABILITY));
+            stacks = mockStatic(GooStacks.class);
+            stacks.when(() -> GooStacks.keyOf(glove)).thenReturn(selected);
+        } else {
+            stacks = null;
+        }
+    }
+
+    private static Item itemFor(Holding holding) {
+        return switch (holding) {
+            case GLOVE -> mock(GooGloveItem.class);
+            case RAW_GOO -> mock(GooItem.class);
+            case NOTHING -> mock(Item.class);
+        };
     }
 
     /**
@@ -108,7 +149,7 @@ public final class SprayingClient implements AutoCloseable {
      * @return the client
      */
     public static SprayingClient local(ResourceKey<GooTypeDefinition> selected) {
-        return new SprayingClient(true, selected);
+        return new SprayingClient(true, Holding.GLOVE, selected);
     }
 
     /**
@@ -118,7 +159,29 @@ public final class SprayingClient implements AutoCloseable {
      * @return the client
      */
     public static SprayingClient another(ResourceKey<GooTypeDefinition> selected) {
-        return new SprayingClient(false, selected);
+        return new SprayingClient(false, Holding.GLOVE, selected);
+    }
+
+    /**
+     * A client drawing the local player in first person with no glove, raw
+     * goo of a type in the right hand, its selection naming
+     * {@link #BARE_HAND_ABILITY} of that type.
+     *
+     * @param held the raw goo's type
+     * @return the client
+     */
+    public static SprayingClient bareHanded(ResourceKey<GooTypeDefinition> held) {
+        return new SprayingClient(true, Holding.RAW_GOO, held);
+    }
+
+    /**
+     * A client drawing the local player in first person holding neither a
+     * glove nor raw goo.
+     *
+     * @return the client
+     */
+    public static SprayingClient emptyHanded() {
+        return new SprayingClient(true, Holding.NOTHING, null);
     }
 
     /**
@@ -130,9 +193,54 @@ public final class SprayingClient implements AutoCloseable {
         when(level.getGameTime()).thenReturn(gameTime);
     }
 
-    /** @return where the spraying player's spray source stands from the eye */
-    public static Vec3 sourceOffTheEye() {
-        return SpraySource.inView(EYE, PITCH, YAW, true).subtract(EYE);
+    /**
+     * Sets the level's field of view, the hand pass keeping its own 70 degrees.
+     *
+     * @param fov the field of view, in degrees
+     */
+    public void viewedAt(float fov) {
+        when(camera.getFov()).thenReturn(fov);
+    }
+
+    /**
+     * Bobs each frame's view, as GameRenderer.bobView lays a walking bob on
+     * the level's projection and the hand pass's pose alike.
+     *
+     * @param bob the bob, in view space
+     */
+    public void bobbing(Matrix4fc bob) {
+        renderer.gameRenderState.optionsRenderState.bobView = true;
+        doAnswer(call -> {
+            call.<PoseStack>getArgument(1).last().pose().mul(bob);
+            return null;
+        }).when(renderer).bobView(any(), any());
+    }
+
+    /**
+     * Draws the glove before the eyes as the hand pass does: the camera's turn
+     * undone, the frame's bob, and the hand's own pose down to the palm.
+     *
+     * @param bob         the frame's bob, in view space
+     * @param handToPalm  the hand's pose from the view to the palm, swing included
+     * @return the glove's model onto the hand pass's camera-relative world axes, the palm at its origin
+     */
+    public Matrix4f gloveDrawnUnder(Matrix4fc bob, Matrix4fc handToPalm) {
+        return new Matrix4f().rotation(camera.rotation()).mul(bob).mul(handToPalm);
+    }
+
+    /**
+     * Where a point of the view stands in the hand pass's camera-relative world axes.
+     *
+     * @param view the point in view space
+     * @return the point in the hand pass
+     */
+    public Vec3 inTheHandPass(Vector3fc view) {
+        return new Vec3(new Vector3f(view).rotate(camera.rotation()));
+    }
+
+    /** @return the view's up in the hand pass's camera-relative world axes */
+    public Vec3 viewUp() {
+        return inTheHandPass(new Vector3f(0f, 1f, 0f));
     }
 
     /** @return the camera the level and the hand are drawn from */
@@ -172,8 +280,22 @@ public final class SprayingClient implements AutoCloseable {
 
     @Override
     public void close() {
+        if (stacks != null) {
+            stacks.close();
+        }
         gloves.close();
         client.close();
         LiftedPalmBlob.forgetEverySpray();
+        SpraySource.forgetRestingPalm();
+        DrawnPalm.forgetEveryPalm();
+    }
+
+    /**
+     * Records the caster's right glove palm as the arm layer draws it this frame.
+     *
+     * @param palm the drawn palm, in the world
+     */
+    public void drawsThePalm(DrawnPalm.Palm palm) {
+        DrawnPalm.record(CASTER, HumanoidArm.RIGHT, EYE.subtract(0, EYE_HEIGHT, 0), palm);
     }
 }

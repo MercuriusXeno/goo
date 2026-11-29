@@ -3,20 +3,20 @@ package com.mercuriusxeno.goo.ability.held;
 import com.mercuriusxeno.goo.Goo;
 import com.mercuriusxeno.goo.ability.AbilityDefinition;
 import com.mercuriusxeno.goo.ability.AbilityRegistry;
-import com.mercuriusxeno.goo.ability.deep.Sculker;
+import com.mercuriusxeno.goo.ability.dire.Dreading;
 import com.mercuriusxeno.goo.ability.gluttony.GluttonyEvents;
 import com.mercuriusxeno.goo.ability.hearts.HeartOverlay;
-import com.mercuriusxeno.goo.ability.hex.Lifetap;
+import com.mercuriusxeno.goo.ability.nether.Invert;
 import com.mercuriusxeno.goo.ability.nether.Undead;
 import com.mercuriusxeno.goo.ability.program.PlayerHost;
-import com.mercuriusxeno.goo.ability.program.Sight;
 import com.mercuriusxeno.goo.ability.program.SoundCue;
 import com.mercuriusxeno.goo.ability.quantum.OutOfPhase;
+import com.mercuriusxeno.goo.ability.sculk.Sculker;
 import com.mercuriusxeno.goo.ability.seal.Elude;
 import com.mercuriusxeno.goo.ability.seal.EludeEvents;
 import com.mercuriusxeno.goo.ability.typhoon.Airborn;
 import com.mercuriusxeno.goo.ability.xeno.EldritchEvents;
-import com.mercuriusxeno.goo.ability.zoo.Kin;
+import com.mercuriusxeno.goo.ability.yarn.Herd;
 import com.mercuriusxeno.goo.data.GooFraction;
 import com.mercuriusxeno.goo.data.GooRemainders;
 import com.mercuriusxeno.goo.data.GooValues;
@@ -100,6 +100,32 @@ public final class HeldEffectsEvents {
      */
     public static void end(ServerPlayer player, Identifier ability) {
         apply(player, player.getData(GooAttachments.HELD_EFFECTS).end(ability));
+    }
+
+    /**
+     * Ends every held effect laying a state, clearing what each laid.
+     *
+     * @param player the player
+     * @param state  the laid state whose effects end
+     */
+    public static void endLaying(ServerPlayer player, LaidState state) {
+        player.getData(GooAttachments.HELD_EFFECTS).held().stream()
+                .filter(effect -> effect.lays().contains(state))
+                .map(HeldEffects.Held::ability)
+                .toList()
+                .forEach(ability -> end(player, ability));
+    }
+
+    /**
+     * Answers whether a player holds an effect laying a state.
+     *
+     * @param player the player
+     * @param state  the laid state
+     * @return true while a held effect laying it stands
+     */
+    public static boolean laysState(ServerPlayer player, LaidState state) {
+        return player.hasData(GooAttachments.HELD_EFFECTS) && player.getData(GooAttachments.HELD_EFFECTS).held()
+                .stream().anyMatch(effect -> effect.lays().contains(state));
     }
 
     /**
@@ -248,48 +274,52 @@ public final class HeldEffectsEvents {
 
     /**
      * Clears the overlays an ended effect laid on the player's model: its
-     * ancient overlay.
+     * undying overlay.
      *
      * @param player the player
      * @param lays   the states the ended effect laid
      */
     private static void clearOverlays(ServerPlayer player, Set<LaidState> lays) {
-        if (lays.contains(LaidState.ANCIENT)) {
-            // ancient-makes-the-player-immortal: the aged overlay ends with the held effect
-            Ancient.clear(player);
+        if (lays.contains(LaidState.UNDYING)) {
+            // undying-spends-dire-to-survive-a-killing-blow: Undying's overlay ends with the held effect
+            Undying.clear(player);
         }
     }
 
     /**
      * Clears the state an ended effect laid on how the player moves and on
-     * the mobs around it: its flight and its Kin.
+     * the mobs around it: its turned gravity, its flight, its Herd and its Dread.
      *
      * @param player the player
      * @param lays   the states the ended effect laid
      */
     private static void clearMotionStates(ServerPlayer player, Set<LaidState> lays) {
+        if (lays.contains(LaidState.INVERT)) {
+            // invert-flips-your-gravity-and-lets-you-walk-on-ceilings: the player falls back down under its own gravity
+            Invert.clear(player);
+        }
         if (lays.contains(LaidState.AIRBORN)) {
             // tailwind-and-airborn-merge-into-float: Float's flight ends with its held effect
             player.setData(GooAttachments.AIRBORN, Airborn.NONE);
         }
-        if (lays.contains(LaidState.KIN)) {
-            // leader-is-zoos-brew-ability: Kin stops sensing and leading with its held effect
-            player.setData(GooAttachments.KIN, Kin.NONE);
+        if (lays.contains(LaidState.HERD)) {
+            // leader-is-zoos-brew-ability: Herd stops sensing and leading with its held effect
+            player.setData(GooAttachments.HERD, Herd.NONE);
+        }
+        if (lays.contains(LaidState.DREAD)) {
+            // dread-makes-the-mobs-around-you-run: the mobs around stop running with Dread's held effect
+            player.setData(GooAttachments.DREADING, Dreading.NONE);
         }
     }
 
     /**
      * Clears the states an ended effect laid on the player's senses and
-     * draws: its sight, its Elude, its Lux and its lifetap.
+     * draws: its Elude and its Lux.
      *
      * @param player the player
      * @param lays   the states the ended effect laid
      */
     static void clearMindStates(ServerPlayer player, Set<LaidState> lays) {
-        if (lays.contains(LaidState.SIGHT)) {
-            // sight-lengthens-shift-and-outlines-fungus: the sight ends with its held effect
-            player.setData(GooAttachments.SIGHT, Sight.NONE);
-        }
         clearAbilityState(player, lays);
     }
 
@@ -314,16 +344,12 @@ public final class HeldEffectsEvents {
 
     /**
      * Clears the player state an ability's own step laid on the player's
-     * draws, reach and senses: a lifetap, Remote's reach, the eldritch state, the dive.
+     * draws, reach and senses: Remote's reach, the eldritch state, Sculker.
      *
      * @param player the player
      * @param lays   the state the effect laid
      */
     static void clearSensesAndReach(ServerPlayer player, Set<LaidState> lays) {
-        if (lays.contains(LaidState.LIFETAP)) {
-            // lifetap-trades-regen-for-leech: the leech ends with its held effect
-            player.setData(GooAttachments.LIFETAP, Lifetap.NONE);
-        }
         if (lays.contains(LaidState.PHASE)) {
             // phase-shares-a-plane-between-the-phased: the player steps back into phase with its held effect
             player.setData(GooAttachments.OUT_OF_PHASE, OutOfPhase.NONE);

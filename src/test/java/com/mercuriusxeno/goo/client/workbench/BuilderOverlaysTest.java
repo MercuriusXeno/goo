@@ -1,10 +1,10 @@
 package com.mercuriusxeno.goo.client.workbench;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import org.junit.jupiter.api.Nested;
-import org.lwjgl.glfw.GLFW;
 import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
@@ -36,7 +36,7 @@ class BuilderOverlaysTest {
     private static final int FEW_OPTIONS = 5;
 
     private static final Map<String, Function<BuilderOverlays.Anchor, BuilderOverlays.Placement>> POPUPS = Map.of(
-            "picker", at -> BuilderOverlays.placePicker(at, SCREEN_WIDTH, SCREEN_HEIGHT),
+            "picker", at -> BuilderOverlays.placePicker(at, GooTypePicker.ROWS, SCREEN_WIDTH, SCREEN_HEIGHT),
             "dropdown", at -> BuilderOverlays.placeDropdown(at, SearchDropdown.SHOWN, SCREEN_WIDTH, SCREEN_HEIGHT),
             "options", at -> BuilderOverlays.placeOptions(at, OPTIONS_WIDTH, FEW_OPTIONS, SCREEN_WIDTH,
                     SCREEN_HEIGHT),
@@ -101,7 +101,7 @@ class BuilderOverlaysTest {
         overlays.openDropdown(new BuilderOverlays.Anchor(20, 20), SearchDropdown.over(List.of(), List.of("oak"),
                 false), choice -> { });
         assertTrue(overlays.listOpen());
-        assertTrue(overlays.keyPressed(GLFW.GLFW_KEY_ESCAPE));
+        assertTrue(overlays.keyPressed(InputConstants.KEY_ESCAPE));
         assertFalse(overlays.listOpen());
     }
 

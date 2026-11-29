@@ -1,6 +1,7 @@
 package com.mercuriusxeno.goo.client.overlay;
 
 import com.mercuriusxeno.goo.ability.AbilityBadge;
+import com.mercuriusxeno.goo.ability.AbilityJson;
 import com.mercuriusxeno.goo.client.TargetResult;
 import com.mercuriusxeno.goo.client.throwing.TargetingHint;
 import java.util.ArrayList;
@@ -10,11 +11,15 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -150,10 +155,12 @@ class AimStateTest {
             assertEquals(0f, aimingAt(slime).markFor(bystander, NOW).strength());
         }
 
-        @Test
-        void aMobTheChanneledAimLocksCarriesTheMark() {
+        // residual-badge-marks-the-four-goo-sprays
+        @ParameterizedTest
+        @EnumSource(value = AbilityBadge.class, names = {"CHANNELED", "RESIDUAL"})
+        void aMobTheChanneledAimLocksCarriesTheMark(AbilityBadge badge) {
             AimState aim = new AimState();
-            aim.update(seed -> AimTargets.resolveFor(TargetingHint.of(AbilityBadge.CHANNELED),
+            aim.update(seed -> AimTargets.resolveFor(TargetingHint.of(badge),
                     new LockedSources(slime)), OUTLINE);
 
             assertTrue(aim.markFor(slime, NOW).strength() > 0f);
@@ -180,6 +187,11 @@ class AimStateTest {
         }
 
         @Override
+        public boolean reaches(Vec3 point) {
+            return true;
+        }
+
+        @Override
         public TargetResult blockTarget() {
             return TargetResult.NONE;
         }
@@ -194,6 +206,86 @@ class AimStateTest {
             return entity.getBoundingBox().getCenter();
         }
     }
+
+    /**
+     * Every item a Grab press locked draws the glove outline while its lock
+     * stands, the aim resting elsewhere; once its lock ends, it draws the
+     * outline only while the aim rests on it
+     * (decision sweeping-grab-locks-every-item-the-highlight-passes).
+     */
+    @Nested
+    class LockedItemOutline {
+
+        private final ItemEntity first = mock(ItemEntity.class);
+        private final ItemEntity second = mock(ItemEntity.class);
+        private final Mob aimedAt = mob(new AABB(0, 0, 0, 1, 1, 1));
+
+        @Test
+        void twoLockedItemsAreOutlinedWithTheAimOnNeither() {
+            Set<Entity> locked = Set.of(first, second);
+            Set<Entity> outlined = java.util.stream.Stream.of(first, second, aimedAt)
+                    .filter(entity -> AimState.outlines(entity, aimedAt, locked::contains, TARGETS_A_MOB))
+                    .collect(java.util.stream.Collectors.toSet());
+            assertEquals(Set.of(first, second, aimedAt), outlined);
+        }
+
+        @Test
+        void anItemWhoseLockEndedIsOutlinedOnlyWhileTheAimRestsOnIt() {
+            Set<Entity> locked = Set.of();
+            assertTrue(AimState.outlines(first, first, locked::contains, TARGETS_A_MOB));
+            assertFalse(AimState.outlines(first, aimedAt, locked::contains, TARGETS_A_MOB));
+            assertFalse(AimState.outlines(first, null, locked::contains, TARGETS_A_MOB));
+        }
+    }
+
+    /**
+     * While Knives is the held ability no mob draws the glove outline, the
+     * mob under the crosshair included, and the aimed mob draws it under an
+     * ability that targets a mob (decision knives-do-not-highlight-mobs).
+     */
+    @Nested
+    class KnivesOutlinesNoMob {
+
+        private final Mob underTheCrosshair = mob(new AABB(0, 0, 0, 1, 1, 1));
+
+        @Test
+        void theMobUnderTheCrosshairDrawsNoOutlineWhileKnivesIsHeld() {
+            assertFalse(AimState.outlines(underTheCrosshair, underTheCrosshair, NONE_LOCKED, KNIVES_HELD));
+        }
+
+        @Test
+        void theMobUnderTheCrosshairDrawsItsOutlineUnderAnAbilityThatTargetsAMob() {
+            assertTrue(AimState.outlines(underTheCrosshair, underTheCrosshair, NONE_LOCKED, TARGETS_A_MOB));
+        }
+
+        // dart-does-not-seek-or-highlight
+        @Test
+        void theMobUnderTheCrosshairDrawsNoOutlineWhileDartOrKnivesIsHeld() {
+            assertFalse(AimState.outlines(underTheCrosshair, underTheCrosshair, NONE_LOCKED,
+                    AimState.mobsOutlineFor(AbilityJson.decode("metal_dart").delivery())));
+            assertFalse(AimState.outlines(underTheCrosshair, underTheCrosshair, NONE_LOCKED,
+                    AimState.mobsOutlineFor(AbilityJson.decode("crystal_knives").delivery())));
+        }
+
+        @Test
+        void theMobUnderTheCrosshairDrawsItsOutlineUnderAShippedAbilityThatTargetsAMob() {
+            assertTrue(AimState.outlines(underTheCrosshair, underTheCrosshair, NONE_LOCKED,
+                    AimState.mobsOutlineFor(AbilityJson.decode("frost_orb").delivery())));
+        }
+
+        @Test
+        void theAimedMobCarriesNoMarkWhileKnivesIsHeld() {
+            AimState aim = new AimState();
+            aim.update(seed -> picking(underTheCrosshair), 1, KNIVES_HELD);
+            assertEquals(0, aim.outlineFor(underTheCrosshair, NONE_LOCKED));
+            assertEquals(0f, aim.markFor(underTheCrosshair, 0f).strength());
+        }
+    }
+
+    /** Whether the held ability outlines mobs: Knives outlines none. */
+    private static final boolean KNIVES_HELD = false;
+    private static final boolean TARGETS_A_MOB = true;
+    private static final java.util.function.Predicate<Entity> NONE_LOCKED = entity -> false;
 
     private static AimState.Resolution picking(Entity mob) {
         return new AimState.Resolution(TargetResult.entity(mob, mob.getBoundingBox().getCenter()),

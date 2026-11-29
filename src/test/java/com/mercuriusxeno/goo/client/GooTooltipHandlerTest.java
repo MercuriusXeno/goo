@@ -127,12 +127,12 @@ class GooTooltipHandlerTest {
         void gooRowsReadHighestFirstTiesByTypeKey() {
             Map<ResourceKey<GooTypeDefinition>, Integer> reversed = new LinkedHashMap<>();
             reversed.put(GooTypes.LEAF, 1);
-            reversed.put(GooTypes.ZOO, 4);
+            reversed.put(GooTypes.ZOMBIE, 4);
             reversed.put(GooTypes.BLAZE, 4);
             GooTooltipHandler.appendGooRows(elements, reversed);
 
             assertEquals(List.of(TITLE, new GooValueTooltipComponent(GooTypes.BLAZE, 4),
-                    new GooValueTooltipComponent(GooTypes.ZOO, 4), new GooValueTooltipComponent(GooTypes.LEAF, 1)),
+                    new GooValueTooltipComponent(GooTypes.ZOMBIE, 4), new GooValueTooltipComponent(GooTypes.LEAF, 1)),
                     shapes(elements));
         }
 
@@ -166,6 +166,31 @@ class GooTooltipHandlerTest {
                         new GooValueTooltipComponent(GooTypes.ROCK, CONTAINER_AMOUNT),
                         GooFormat.formatFill(CONTENT_AMOUNT + CONTAINER_AMOUNT, CANISTER_CAPACITY)), shapes(elements));
             }
+        }
+
+        /**
+         * A goo item's row reads its exact value as the mixed number its drawer writes.
+         * decision goo-item-carries-its-exact-value-as-a-mixed-remainder
+         */
+        @Test
+        void gooItemRowReadsItsWholeAndItsPartAsOneMixedNumber() {
+            GooTooltipHandler.appendGooComponent(elements, GooTypes.ZOMBIE, 21, GooFraction.of(1, 3));
+
+            assertEquals(GooFormat.formatMixed(GooFraction.of(64, 3)), drawnAmount(elements));
+        }
+
+        @Test
+        void gooItemRowHoldingOnlyAPartReadsThatPart() {
+            GooTooltipHandler.appendGooComponent(elements, GooTypes.ZOMBIE, 0, GooFraction.of(1, 3));
+
+            assertEquals(GooFormat.formatMixed(GooFraction.of(1, 3)), drawnAmount(elements));
+        }
+
+        /** The text GooValueClientTooltipComponent draws for the one goo row after the title. */
+        private String drawnAmount(List<Either<FormattedText, TooltipComponent>> tooltip) {
+            assertEquals(2, tooltip.size());
+            GooValueTooltipComponent row = (GooValueTooltipComponent) tooltip.get(1).right().orElseThrow();
+            return GooFormat.formatMixed(row.amount());
         }
 
         /** Each element as its text line's string or its component, so a blank line reads as "". */

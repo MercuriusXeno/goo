@@ -1,51 +1,53 @@
 package com.mercuriusxeno.goo.client.ability;
 
-import com.mercuriusxeno.goo.Goo;
 import com.mercuriusxeno.goo.ability.program.HeldSweepPace;
+import com.mercuriusxeno.goo.ability.program.HeldSweepSections;
+import com.mercuriusxeno.goo.client.BufferedPass;
 import com.mercuriusxeno.goo.client.ClientGooTypes;
 import com.mercuriusxeno.goo.client.GooRenderTypes;
+import com.mercuriusxeno.goo.client.ImmediateBuffers;
+import com.mercuriusxeno.goo.client.TranslucentVisual.LevelFrame;
+import com.mercuriusxeno.goo.client.TranslucentVisual.SortedDraw;
 import com.mercuriusxeno.goo.network.HeldSweepPayload;
 import com.mercuriusxeno.goo.type.GooTypeDefinition;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.QuadInstance;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.jspecify.annotations.Nullable;
-import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.function.Function;
-import java.util.function.Predicate;
 import java.util.function.ToIntFunction;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * The caster's side of every held sweep, Scry's, Glimmer's and Magnet's, as
  * a sonar return: each live pulse's front leaves the caster at the steady
- * pace as a faint skin in the casting goo type's color, every wall open to
- * air that a front hits lights through walls at the hit, holds for three
+ * pace as a faint skin in the casting goo type's color, every wall a front
+ * hits lights through walls at the hit, drawn as its own model's quads on
+ * the sides open to the front by the sculker echo's rules, holds for three
  * seconds and fades over three more, so the cave hangs lit behind the fronts; fronts overlap, and a
  * front already out when the hold lets go runs on to its range.
  * decision held-sweeps-share-one-fast-shell-visual
  * decision scry-sphere-reveals-faces-and-glistens-mobs
+ * decision scry-shows-surfaces-as-the-sculker-echo-does
  */
-@EventBusSubscriber(modid = Goo.MODID, value = Dist.CLIENT)
 public final class HeldSweepVisual {
 
     /** The most walls one pulse holds lit at once; past it that front lights no more. */
@@ -56,11 +58,13 @@ public final class HeldSweepVisual {
     private static final int FACE_ALPHA = 110;
     /** How far a face quad stands off its block, so it never sinks into the face it marks. */
     private static final float FACE_LIFT = 0.002f;
-    /** A pulse leaves from the caster's body, this far above where the caster stood. */
-    private static final double BODY_CENTER = 0.9;
+    /** How many blocks' quads the cache may hold past the walls a frame draws before the stale go. */
+    private static final int QUADS_SLACK = 1024;
 
-    private static final Map<Integer, HeldSweepPulse> PULSES = new LinkedHashMap<>();
-    private static final Map<Vec3, EchoField> FIELDS = new HashMap<>();
+    private static final LiveSweeps SWEEPS = new LiveSweeps();
+    /** Each lit wall's model quads, kept while pulses live, collected the first frame the wall draws. */
+    private static final EchoQuads WALL_QUADS = new EchoQuads();
+    private static final Map<Integer, HeldSweepPulse> PULSES = SWEEPS.pulses();
     private static ClientLevel heardIn;
 
     private HeldSweepVisual() {
@@ -87,19 +91,24 @@ public final class HeldSweepVisual {
             clear();
             heardIn = level;
         }
-        Vec3 center = payload.origin().add(0, BODY_CENTER, 0);
-        HeldSweepPulse pulse = PULSES.computeIfAbsent(payload.pulse(), id -> new HeldSweepPulse(
-                FIELDS.computeIfAbsent(center, EchoField::new), payload.range(),
-                tint(payload.gooType(), ClientGooTypes::color), payload.paintsMobs()));
-        pulse.heard(payload.radius(), level.getGameTime());
+        SWEEPS.hear(payload, level.getGameTime(), ClientGooTypes::color);
     }
 
-    /** Drops every pulse and every painted mob, as a disconnect or a change of dimension does. */
+    /** Drops every pulse, every lit wall and every painted mob, as a disconnect or a change of dimension does. */
     public static void clear() {
-        PULSES.clear();
-        FIELDS.clear();
+        SWEEPS.clear();
+        WALL_QUADS.clear();
         ScryPaintedMobs.CLIENT.clear();
         heardIn = null;
+    }
+
+    /**
+     * Drops a changed block's kept quads and its neighbours' quads, whose open sides it sets.
+     *
+     * @param pos the block that changed
+     */
+    public static void blockChanged(BlockPos pos) {
+        WALL_QUADS.forgetAround(pos);
     }
 
     /**
@@ -130,29 +139,51 @@ public final class HeldSweepVisual {
     }
 
     /**
+     * How brightly a wall the caster already sees shows a while after the
+     * ring crossed it: whole at the hit, fading at once to nothing over the
+     * ring's half second.
+     * decision scry-visible-blocks-take-only-the-fading-ring
+     *
+     * @param sinceHit ticks since the front hit it
+     * @return the glow in [0, 1]
+     */
+    static float ringGlowAt(double sinceHit) {
+        return (float) Math.clamp(1 - sinceHit / HeldSweepPace.RING_TICKS, 0, 1);
+    }
+
+    /**
      * The color the fronts and the walls draw in: the casting goo type's
      * color, so each sweep reads in its own type's colors and a datapack
-     * recoloring the type recolors the sweep.
+     * recoloring the type recolors the sweep. The ore the sweep reveals glows
+     * in this color too, so the sweep and its ore agree.
+     * decision ore-glow-takes-the-casting-goos-color
      *
      * @param gooType   the goo type the pulse names
      * @param typeColor answers a goo type's color
      * @return 0xRRGGBB
      */
-    static int tint(ResourceKey<GooTypeDefinition> gooType, ToIntFunction<ResourceKey<GooTypeDefinition>> typeColor) {
+    public static int tint(ResourceKey<GooTypeDefinition> gooType, ToIntFunction<ResourceKey<GooTypeDefinition>> typeColor) {
         return typeColor.applyAsInt(gooType);
     }
 
     /**
-     * Moves every front on, drops the finished pulses and the walls no
-     * pulse leaves from any more, and draws what still shows.
+     * Moves every front on, drops the finished pulses and the walls no pulse
+     * leaves from any more, and hands the shared path the lit walls, which
+     * show through walls (decision held-sweeps-share-one-fast-shell-visual),
+     * sorted by the nearest lit wall. The frame's upkeep runs here rather
+     * than in {@link #collect}: the path draws THROUGH_BLOCKS before
+     * FAR_TO_NEAR, so this runs first each frame, and the fronts' shell then
+     * draws from the state it left.
+     * decision translucent-goo-visuals-draw-through-one-checked-sorting-path
      *
-     * @param event the level render stage event
+     * @param frame the frame being drawn
+     * @param draws where the walls' draw goes
      */
-    @SubscribeEvent
-    public static void onAfterTranslucentBlocks(RenderLevelStageEvent.AfterTranslucentBlocks event) {
+    public static void collectFaces(LevelFrame frame, Consumer<SortedDraw> draws) {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level == null || PULSES.isEmpty()) {
+            WALL_QUADS.clear();
             return;
         }
         if (level != heardIn) {
@@ -160,60 +191,229 @@ public final class HeldSweepVisual {
             return;
         }
         double now = level.getGameTime() + mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
-        advanceAll(PULSES, now, at -> level.getBlockState(at).isAir(),
-                at -> level.getBlockState(at).getShape(level, at).toAabbs());
-        FIELDS.values().removeIf(field -> PULSES.values().stream().noneMatch(pulse -> pulse.field() == field));
-        paintCrossedMobs(level, mc.player, now);
-        Vec3 camera = mc.gameRenderer.getMainCamera().position();
-        PoseStack.Pose pose = event.getPoseStack().last();
-        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
-        drawFronts(pose, buffers, camera, now);
-        drawWalls(pose, buffers, camera, now);
+        upkeepFronts(new Upkeep(SWEEPS, WallWorld.of(level,
+                (sectionX, sectionY, sectionZ) -> holdsOnlyAir(level, sectionX, sectionY, sectionZ)),
+                sightOf(level, mc.player)), now, level.entitiesForRendering(), mc.player);
+        List<WallGlow> walls = wallsToDraw(SWEEPS.walls(), now);
+        keepQuadsOf(walls);
+        Vec3 camera = mc.gameRenderer.mainCamera().position();
+        ImmediateBuffers buffers = ImmediateBuffers.shared();
+        SculkerEchoRenderer.EchoWorld world = new SculkerEchoRenderer.LevelEchoWorld(mc);
+        draws.accept(sortedByNearest(walls.stream().map(wall -> wall.face().middle()), camera,
+                () -> drawWalls(frame.poseStack(), BufferedPass.of(buffers, GooRenderTypes.SCRY_FACES_TYPE),
+                        camera, walls, at -> WALL_QUADS.at(world, at))));
     }
 
     /**
-     * Moves every live pulse's front on to a moment and drops the pulses
-     * that have finished.
+     * Lets go of the kept quads of walls no longer lit, once enough have
+     * gone stale to be worth the sweep.
      *
-     * @param pulses  the live pulses by id
-     * @param now     the game time with its partial tick
-     * @param isAir   whether a position holds air
-     * @param shapeOf a block's voxel shape boxes, block-local
+     * @param walls the walls the frame draws
      */
-    static void advanceAll(Map<Integer, HeldSweepPulse> pulses, double now, Predicate<BlockPos> isAir,
-                           Function<BlockPos, List<AABB>> shapeOf) {
+    private static void keepQuadsOf(List<WallGlow> walls) {
+        if (WALL_QUADS.size() > walls.size() + QUADS_SLACK) {
+            WALL_QUADS.keepWithin(walls.stream().map(wall -> wall.face().pos()).collect(Collectors.toSet()));
+        }
+    }
+
+    /**
+     * Hands the shared path the travelling fronts' shell, sorted by the
+     * nearest front's center, from the state {@link #collectFaces} moved on
+     * this frame.
+     * decision translucent-goo-visuals-draw-through-one-checked-sorting-path
+     *
+     * @param frame the frame being drawn
+     * @param draws where the shell's draw goes
+     */
+    public static void collect(LevelFrame frame, Consumer<SortedDraw> draws) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || PULSES.isEmpty()) {
+            return;
+        }
+        double now = clientTime();
+        List<HeldSweepPulse> travelling = PULSES.values().stream().filter(pulse -> pulse.travelling(now)).toList();
+        Vec3 camera = mc.gameRenderer.mainCamera().position();
+        ImmediateBuffers buffers = ImmediateBuffers.shared();
+        draws.accept(sortedByNearest(travelling.stream().map(pulse -> pulse.field().center()), camera,
+                () -> drawFronts(frame.poseStack().last(), BufferedPass.of(buffers, GooRenderTypes.GLOW_SHELL_TYPE),
+                        camera, travelling, now)));
+    }
+
+    /**
+     * Whether the caster sees a wall: from the local player's eye, through
+     * every block that does not hide what lies behind it.
+     * decision scry-shows-only-hidden-hollows-and-mobs
+     *
+     * @param level  the client level
+     * @param player the local player, the caster of every sweep its client draws
+     * @return the sight, none with no player
+     */
+    private static FaceSight sightOf(ClientLevel level, @Nullable Entity player) {
+        if (player == null) {
+            return FaceSight.NONE;
+        }
+        return FaceSight.from(player.getEyePosition(), at -> level.getBlockState(at).isSolidRender());
+    }
+
+    /**
+     * Whether a section of the client's level holds only air, as its blocks
+     * read: a chunk the client holds not answers air, as does a section past
+     * the build height.
+     * decision diagnose-and-correct-scry-lag-building-over-a-long-cast
+     *
+     * @param level    the client level
+     * @param sectionX the section's x, in sections
+     * @param sectionY the section's y, in sections
+     * @param sectionZ the section's z, in sections
+     * @return true where every block of the section reads as air
+     */
+    private static boolean holdsOnlyAir(ClientLevel level, int sectionX, int sectionY, int sectionZ) {
+        LevelChunk chunk = level.getChunkSource().getChunkNow(sectionX, sectionZ);
+        if (chunk == null || sectionY < chunk.getMinSectionY() || sectionY > chunk.getMaxSectionY()) {
+            return true;
+        }
+        return chunk.getSection(chunk.getSectionIndexFromSectionY(sectionY)).hasOnlyAir();
+    }
+
+    /**
+     * What a frame's upkeep moves on: the live sweeps, the world the fronts
+     * walk, and whether the caster sees a wall a front reaches.
+     *
+     * @param sweeps the live pulses, the walls around each spot they leave from and the walls lit
+     * @param world  the world the fronts walk
+     * @param sight  whether the caster sees a wall a front reaches
+     */
+    record Upkeep(LiveSweeps sweeps, WallWorld world, FaceSight sight) {
+
+        /**
+         * An upkeep whose caster sees no wall, so every wall holds its light.
+         *
+         * @param sweeps the live sweeps
+         * @param world  the world the fronts walk
+         */
+        Upkeep(LiveSweeps sweeps, WallWorld world) {
+            this(sweeps, world, FaceSight.NONE);
+        }
+    }
+
+    /**
+     * A frame's upkeep: moves every front on, drops the walls around a spot
+     * no live pulse leaves from any more, and paints the mobs the fronts
+     * crossed.
+     *
+     * @param upkeep   the pulses, fields and world the upkeep moves on
+     * @param now      the game time with its partial tick
+     * @param entities the entities the client draws
+     * @param caster   the caster, never painted
+     */
+    static void upkeepFronts(Upkeep upkeep, double now, Iterable<Entity> entities, @Nullable Entity caster) {
+        HeldSweepSections.profiled(HeldSweepSections.FRONT_UPKEEP, () -> {
+            Map<Integer, HeldSweepPulse> pulses = upkeep.sweeps().pulses();
+            advanceAll(pulses, now, upkeep.world(), upkeep.sight());
+            upkeep.sweeps().dropUnusedFields();
+            paintCrossedMobs(pulses.values(), entities, caster, now);
+        });
+    }
+
+    /**
+     * A batch sorted by the nearest of its shapes.
+     *
+     * @param shapes each shape's place in the world
+     * @param camera the camera's place in the world
+     * @param draw   draws the batch, ending its buffers
+     * @return the draw
+     */
+    static SortedDraw sortedByNearest(Stream<Vec3> shapes, Vec3 camera, Runnable draw) {
+        return HeldSweepSections.profiled(HeldSweepSections.SORT_KEY, () -> SortedDraw.nearestOf(shapes, camera, draw));
+    }
+
+    /**
+     * Moves every live pulse's front on to a moment through a world and
+     * drops the pulses that have finished.
+     *
+     * @param pulses the live pulses by id
+     * @param now    the game time with its partial tick
+     * @param world  the world the fronts walk
+     */
+    static void advanceAll(Map<Integer, HeldSweepPulse> pulses, double now, WallWorld world) {
+        advanceAll(pulses, now, world, FaceSight.NONE);
+    }
+
+    /**
+     * Moves every live pulse's front on to a moment through a world, judging
+     * each wall a front reaches by whether the caster sees it, and drops the
+     * pulses that have finished.
+     *
+     * @param pulses the live pulses by id
+     * @param now    the game time with its partial tick
+     * @param world  the world the fronts walk
+     * @param sight  whether the caster sees a wall a front reaches
+     */
+    static void advanceAll(Map<Integer, HeldSweepPulse> pulses, double now, WallWorld world, FaceSight sight) {
         for (HeldSweepPulse pulse : pulses.values()) {
             // each front gets its own room, so an old front lit far out never starves a new one near the caster
-            pulse.advance(now, isAir, shapeOf, MOST_BLOCKS - pulse.lit().size());
+            pulse.advance(now, world, sight, MOST_BLOCKS - pulse.litCount());
         }
         pulses.values().removeIf(pulse -> pulse.finished(now));
     }
 
-    private static void drawFronts(PoseStack.Pose pose, MultiBufferSource.BufferSource buffers, Vec3 camera,
-                                   double now) {
-        VertexConsumer consumer = buffers.getBuffer(GooRenderTypes.GLOW_SHELL_TYPE);
-        for (HeldSweepPulse pulse : PULSES.values()) {
-            if (pulse.travelling(now)) {
+    /**
+     * Emits every travelling front's sphere and submits the batch.
+     *
+     * @param pose       the pose
+     * @param pass       the batch the spheres fill
+     * @param camera     the camera's position
+     * @param travelling the fronts still travelling
+     * @param now        the game time with its partial tick
+     */
+    static void drawFronts(PoseStack.Pose pose, BufferedPass pass, Vec3 camera, List<HeldSweepPulse> travelling,
+                           double now) {
+        HeldSweepSections.profiled(HeldSweepSections.FRONT_DRAW, () -> {
+            VertexConsumer consumer = pass.consumer();
+            for (HeldSweepPulse pulse : travelling) {
                 ColorSphere.emit(pose, consumer, pulse.field().center().subtract(camera),
-                        (float) pulse.drawnRadius(now), ARGB.color(SPHERE_ALPHA, pulse.tintRgb()));
+                        (float) pulse.drawnRadius(now), frontColor(pulse.tintRgb()));
             }
-        }
-        buffers.endBatch(GooRenderTypes.GLOW_SHELL_TYPE);
+            pass.end().run();
+        });
     }
 
-    private static void drawWalls(PoseStack.Pose pose, MultiBufferSource.BufferSource buffers, Vec3 camera,
-                                  double now) {
-        VertexConsumer consumer = buffers.getBuffer(GooRenderTypes.SCRY_FACES_TYPE);
-        for (WallGlow wall : wallsToDraw(PULSES.values(), now)) {
-            int color = ARGB.color(Math.round(FACE_ALPHA * wall.glow()), wall.tintRgb());
-            Vec3 corner = Vec3.atLowerCornerOf(wall.face().pos()).subtract(camera);
-            for (AABB box : wall.face().boxes()) {
-                for (Direction side : wall.face().sides()) {
-                    emitBoxFace(pose, consumer, box.move(corner), side, color);
+    /**
+     * @param tintRgb the front's tint
+     * @return the color a travelling front's sphere glows
+     */
+    public static int frontColor(int tintRgb) {
+        return ARGB.color(SPHERE_ALPHA, tintRgb);
+    }
+
+    /**
+     * Emits every lit wall's own model quads, on each of its sides open to
+     * the front, in the wall's color and glow, and submits the batch.
+     * decision scry-shows-surfaces-as-the-sculker-echo-does
+     *
+     * @param poseStack the pose stack
+     * @param pass      the batch the walls fill
+     * @param camera    the camera's position
+     * @param walls     the walls to draw
+     * @param quadsOf   a lit block's model quads on its sides open to the front, as an echo collects them
+     */
+    static void drawWalls(PoseStack poseStack, BufferedPass pass, Vec3 camera, List<WallGlow> walls,
+                          Function<BlockPos, List<BakedQuad>> quadsOf) {
+        HeldSweepSections.profiled(HeldSweepSections.WALL_DRAW, () -> {
+            VertexConsumer consumer = pass.consumer();
+            QuadInstance look = new QuadInstance();
+            for (WallGlow wall : walls) {
+                look.setColor(ARGB.color(Math.round(FACE_ALPHA * wall.glow()), wall.tintRgb()));
+                BlockPos pos = wall.face().pos();
+                poseStack.pushPose();
+                poseStack.translate(pos.getX() - camera.x, pos.getY() - camera.y, pos.getZ() - camera.z);
+                for (BakedQuad quad : quadsOf.apply(pos)) {
+                    consumer.putBakedQuad(poseStack.last(), quad, look);
                 }
+                poseStack.popPose();
             }
-        }
-        buffers.endBatch(GooRenderTypes.SCRY_FACES_TYPE);
+            pass.end().run();
+        });
     }
 
     /**
@@ -222,19 +422,12 @@ public final class HeldSweepVisual {
      * again lights afresh rather than stacking brighter with every pulse,
      * since the walls draw added onto the world.
      *
-     * @param pulses the live pulses
-     * @param now    the game time with its partial tick
+     * @param walls the walls the live fronts hold lit
+     * @param now   the game time with its partial tick
      * @return each wall to draw with its glow and color
      */
-    static List<WallGlow> wallsToDraw(Collection<HeldSweepPulse> pulses, double now) {
-        Map<BlockPos, WallGlow> walls = new LinkedHashMap<>();
-        for (HeldSweepPulse pulse : pulses) {
-            for (HeldSweepPulse.LitFace lit : pulse.lit()) {
-                walls.merge(lit.face().pos(), new WallGlow(lit.face(), glowAt(now - lit.hitAt()), pulse.tintRgb()),
-                        (held, next) -> next.glow() > held.glow() ? next : held);
-            }
-        }
-        return new ArrayList<>(walls.values());
+    static List<WallGlow> wallsToDraw(LitWalls walls, double now) {
+        return HeldSweepSections.profiled(HeldSweepSections.WALL_LIST, () -> walls.glowingAt(now));
     }
 
     /**
@@ -251,14 +444,16 @@ public final class HeldSweepVisual {
      * Paints every living mob, the caster aside, that a mob-painting front
      * crossed this frame, and lets go the mobs whose linger has run out.
      *
-     * @param level  the client level
-     * @param caster the caster, never painted
-     * @param now    the game time with its partial tick
+     * @param pulses   the live pulses
+     * @param entities the entities the client draws
+     * @param caster   the caster, never painted
+     * @param now      the game time with its partial tick
      */
-    private static void paintCrossedMobs(ClientLevel level, @Nullable Entity caster, double now) {
-        for (HeldSweepPulse pulse : PULSES.values()) {
+    private static void paintCrossedMobs(Collection<HeldSweepPulse> pulses, Iterable<Entity> entities,
+                                         @Nullable Entity caster, double now) {
+        for (HeldSweepPulse pulse : pulses) {
             if (pulse.paintsMobs() && pulse.front() > pulse.frontBefore()) {
-                paintCrossedBy(pulse, level.entitiesForRendering(), caster, now);
+                paintCrossedBy(pulse, entities, caster, now);
             }
         }
         ScryPaintedMobs.CLIENT.forgetFaded(now);

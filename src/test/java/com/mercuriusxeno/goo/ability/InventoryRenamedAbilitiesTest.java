@@ -26,6 +26,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * icon, and its old key ships nothing.
  * decision ten-abilities-take-their-inventory-names-and-keys
  * decision rename-rekeys-everything-that-names-the-ability
+ * decision spire-is-renamed-build
+ * decision kin-becomes-herd-and-rally-becomes-lead-on-yarn
+ * decision yore-leaves-and-rewind-moves-to-xeno-as-revert
+ * decision gouge-is-cut-and-its-code-kept-for-the-grab-combo
+ * decision undying-spends-dire-to-survive-a-killing-blow
+ * decision doom-makes-the-next-hit-deal-bonus-by-time-doomed
+ * decision ominous-turns-nearby-mobs-ominous-for-better-loot
+ * decision dread-makes-the-mobs-around-you-run
  */
 class InventoryRenamedAbilitiesTest {
 
@@ -55,18 +63,25 @@ class InventoryRenamedAbilitiesTest {
         return Stream.of(
                 Arguments.of("ender_seal", "Seal"),
                 Arguments.of("void_zone", "Zone"),
-                Arguments.of("quantum_phase_self", "Phase Self"),
-                Arguments.of("quantum_phase_other", "Phase Other"),
                 Arguments.of("blaze_molten", "Molten"),
                 Arguments.of("crystal_shatter", "Shatter"),
                 Arguments.of("crystal_glimmer", "Glimmer"),
                 Arguments.of("jelly_nectar", "Nectar"),
                 Arguments.of("void_cancel", "Cancel"),
-                Arguments.of("zoo_kin", "Kin"));
+                Arguments.of("yarn_herd", "Herd"),
+                Arguments.of("yarn_lead", "Lead"),
+                Arguments.of("rock_build", "Build"),
+                Arguments.of("unstable_nitro", "Nitro"),
+                Arguments.of("xeno_revert", "Revert"),
+                Arguments.of("dire_undying", "Undying"),
+                Arguments.of("dire_doom", "Doom"),
+                Arguments.of("dire_ominous", "Ominous"),
+                Arguments.of("dire_dread", "Dread"));
     }
 
+    // quantum_phase names the Phase goo (decision phase-goo-puts-what-stands-in-it-out-of-phase).
     @ParameterizedTest
-    @ValueSource(strings = {"ender_zone", "quantum_phase", "quantum_phase_shift"})
+    @ValueSource(strings = {"ender_zone", "quantum_phase_shift", "rock_spire", "yore_ancient"})
     void oldKeyShipsNoAbility(String oldId) {
         assertNull(InventoryRenamedAbilitiesTest.class.getResource(ABILITY_JSON.formatted(oldId)), oldId + " json");
         assertNull(InventoryRenamedAbilitiesTest.class.getResource(ABILITY_ICON.formatted(oldId)), oldId + " icon");
@@ -86,11 +101,17 @@ class InventoryRenamedAbilitiesTest {
     static Stream<Arguments> renamedTypes() {
         return Stream.of(
                 Arguments.of("blaze", Set.of("blaze_flames", "blaze_ignite", "blaze_kindle", "blaze_molten")),
-                Arguments.of("crystal", Set.of("crystal_glimmer", "crystal_knives", "crystal_prism", "crystal_scales",
+                Arguments.of("crystal", Set.of("crystal_glimmer", "crystal_knives",
                         "crystal_shatter")),
+                // gouge-is-cut-and-its-code-kept-for-the-grab-combo
+                Arguments.of("rock", Set.of("rock_bore", "rock_build", "rock_level", "rock_mortar", "rock_petrify",
+                        "rock_stoneskin")),
                 Arguments.of("jelly", Set.of("jelly_gluttony", "jelly_heal", "jelly_nectar", "jelly_reserve")),
                 Arguments.of("void", Set.of("void_cancel", "void_hole", "void_vacuum", "void_zone")),
-                Arguments.of("zoo", Set.of("zoo_allure", "zoo_kin", "zoo_rally", "zoo_shape", "zoo_spawn")));
+                // zoo-leaves-and-zombie-goo-replaces-it-as-z
+                Arguments.of("zoo", Set.of()),
+                Arguments.of("yarn", Set.of("yarn_herd", "yarn_lead", "yarn_stitch")),
+                Arguments.of("xeno", Set.of("xeno_revert", "xeno_unveil", "xeno_shriek", "xeno_ooze")));
     }
 
     @Test
@@ -101,7 +122,8 @@ class InventoryRenamedAbilitiesTest {
         assertEquals("goo.ability.void.zone.cost_mechanics", zone.get("cost_mechanics").getAsString());
         JsonObject step = zone.getAsJsonArray("behaviors").get(0).getAsJsonObject();
         assertEquals("zone", step.get("type").getAsString());
-        assertEquals(20, step.get("charge").getAsInt());
+        // the operator ruled the gates' whole trip twice as slow: Zone's channel is 40 ticks
+        assertEquals(40, step.get("charge").getAsInt());
         assertEquals(6, step.get("enter").getAsInt());
         assertEquals(20, step.get("ring_ticks").getAsInt());
         assertEquals(10, step.get("cell_cost").getAsInt());

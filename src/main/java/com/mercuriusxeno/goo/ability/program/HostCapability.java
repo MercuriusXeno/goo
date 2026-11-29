@@ -45,21 +45,6 @@ public enum HostCapability {
      */
     FIELD_EFFECT(FieldEffectHost.class),
     /**
-     * A landing where the ability can stand its own block, which runs the
-     * steps handed to it (decision lingering-abilities-place-their-own-thing).
-     */
-    LINGER(LingerHost.class),
-    /**
-     * A standing block that watches the entities around it and pulses to
-     * its viewers (decision lurker-blob-brightens-then-detonates).
-     */
-    WATCH(WatchHost.class),
-    /**
-     * A landing where a blob can grow a shroom network
-     * (decision colonize-blob-grows-the-network).
-     */
-    SPORE(SporeHost.class),
-    /**
      * A one-tick host anchored at a point, which can run steps on each open
      * floor around it (decision colonize-blob-grows-the-network).
      */
@@ -80,20 +65,20 @@ public enum HostCapability {
      */
     STATE_WRITE(StateWriteHost.class),
     /**
-     * The server level the host stands in, read and written around its
-     * position (decision reflector-rails-carry-the-brightest-light).
-     */
-    LEVEL(LevelHost.class),
-    /**
      * A spot a sculk call rings out from, every mob it crosses walking to it (decision
      * shriek-is-a-sculk-call-that-draws-every-mob-it-reaches).
      */
     SHRIEK(ShriekHost.class),
     /**
-     * A struck surface an End gate can open over (decision
-     * end-clears-blocks-and-opens-a-portal).
+     * A channeling player End's gate can carry to the End (decision
+     * end-summons-a-gate-like-zone-that-takes-you-to-the-end-and-back).
      */
-    END_GATE(GateHost.class),
+    END(EndHost.class),
+    /**
+     * A channeling player Tartarus' gate can carry to the nether (decision
+     * tartarus-summons-a-gate-to-the-nether-like-end-and-zone).
+     */
+    TARTARUS(TartarusHost.class),
     /**
      * A struck surface a wormhole can carry its caster through to the
      * opening ahead (decision hole-closes-the-space-to-an-opening-ahead).
@@ -115,40 +100,20 @@ public enum HostCapability {
      */
     ZONE(ZoneHost.class),
     /**
+     * A player Lunar can fix on the moon or the blue planet
+     * (decision gate-fixates-your-view-on-the-moon-until-it-takes-you).
+     */
+    ASTRAL_LUNAR(AstralLunarHost.class),
+    /**
      * A landing a meteor can be called down toward (decision
      * meteo-crashes-through-whatever-is-above).
      */
     METEOR(MeteorHost.class),
     /**
-     * The world around a lasting host to green tick after tick (decision
-     * verdant-prism-greens-blocks-slowly).
-     */
-    GREENING(GreeningHost.class),
-    /**
      * A landing that can tick the redstone device it landed on (decision
      * zap-ticks-the-device-and-stuns).
      */
     POWER_PULSE(PowerPulseHost.class),
-    /**
-     * A landing that can start aging the block it landed on (decision
-     * old-blob-ages-valuables-slowly).
-     */
-    AGING(AgingHost.class),
-    /**
-     * A host whose own block can give redstone power to its neighbors
-     * (decision metronome-prism-pulses-at-the-learned-rate).
-     */
-    EMIT_POWER(PowerEmitHost.class),
-    /**
-     * A host that hears the redstone signals reaching its block and keeps
-     * their beat (decision metronome-prism-pulses-at-the-learned-rate).
-     */
-    BEAT(BeatHost.class),
-    /**
-     * A host that carries redstone signals between relays linked through air
-     * (decision relay-prism-carries-the-signal-through-air).
-     */
-    RELAY(RelayHost.class),
     /**
      * The level and the point frost spreads out of (decisions
      * nova-ring-grows-with-the-hold, nova-drip-pulses-a-short-lasting-freeze).
@@ -160,20 +125,15 @@ public enum HostCapability {
      */
     SPAWN_MOB(MobSpawnHost.class),
     /**
-     * The stone a Spire grows, the footprint and rise its submit planned
+     * The stone a Build grows, the footprint and rise its submit planned
      * (decision spire-grows-stone-out-of-the-top).
      */
     RAISE_GROUND(RaiseGroundHost.class),
     /**
-     * A landing that lights a fire in its cell and sets off the explosive
-     * ability block it struck (decision ignite-fire-and-explosive-combo).
+     * A landing that lights a fire in its cell (decision
+     * ignite-fire-and-explosive-combo).
      */
     IGNITE(IgniteHost.class),
-    /**
-     * A landing that melts the stone it struck into lava (decision
-     * melt-blob-absorbs-into-lava).
-     */
-    MOLTEN(MoltenHost.class),
     /**
      * A spot a vibration carrying no source entity can go off at (decision
      * click-vibration-carries-no-source-entity).

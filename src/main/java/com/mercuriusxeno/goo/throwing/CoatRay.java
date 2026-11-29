@@ -1,5 +1,6 @@
 package com.mercuriusxeno.goo.throwing;
 
+import com.mercuriusxeno.goo.block.ability.FluidFooting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
@@ -16,7 +17,7 @@ import java.util.Optional;
 /**
  * One ray of a painting stream's fan: it leaves the eye along a heading
  * inside the cone and ends just inside the first block it meets, foliage
- * included, or at the stream's range where it meets none; Decay, Broil and
+ * included, or at the stream's range where it meets none; Decay, Flames and
  * Petrify paint the cells their rays cross. Goop's and Slick's drips launch
  * along the same fan and meet blocks through the same clip, and their coat
  * lands where each drip's arc strikes.
@@ -92,6 +93,45 @@ public final class CoatRay {
     }
 
     /**
+     * The clip a level's blocks make for a drip that lands on fluids: a
+     * source of a fluid its footing names stops it at the fluid's surface,
+     * struck from above, where the level's own clip passes every fluid
+     * through.
+     * molten-is-a-goopy-spray-that-turns-stone-below-it-to-lava
+     * rime-drips-stop-at-a-water-or-lava-surface
+     *
+     * @param level   the blocks
+     * @param footing the fluid sources the drip stops at
+     * @return the level's clip, those sources stopping it
+     */
+    public static BlockClip clippingAtFluids(BlockGetter level, FluidFooting footing) {
+        BlockClip blocks = clipping(level);
+        return (from, to) -> {
+            BlockHitResult hit = level.clip(new ClipContext(from, to, ClipContext.Block.OUTLINE,
+                    ClipContext.Fluid.SOURCE_ONLY, CollisionContext.empty()));
+            if (hit.getType() == HitResult.Type.BLOCK && footing.stopsAt(level.getFluidState(hit.getBlockPos()))) {
+                return Optional.of(new BlockStrike(hit.getLocation(), hit.getBlockPos(), hit.getDirection()));
+            }
+            return blocks.firstHit(from, to);
+        };
+    }
+
+    /**
+     * The clip a spray's drips fly through: one stopping at the fluid
+     * sources the drip's footing names, the level's own clip for a drip that
+     * stops at none.
+     * molten-is-a-goopy-spray-that-turns-stone-below-it-to-lava
+     * rime-drips-stop-at-a-water-or-lava-surface
+     *
+     * @param level   the blocks
+     * @param footing the fluid sources the drip stops at
+     * @return the clip the drip flies through
+     */
+    public static BlockClip clippingFor(BlockGetter level, FluidFooting footing) {
+        return footing.stopsAtAnyFluid() ? clippingAtFluids(level, footing) : clipping(level);
+    }
+
+    /**
      * The places in the cone a stream's fan runs: the axis, then rings of
      * shares out to the cone's rim. A painting stream's rays run them, and Goop's and Slick's drips
      * launch along them.
@@ -118,8 +158,7 @@ public final class CoatRay {
      * draw, since the area within a tilt grows as its square. The draw is
      * seeded by the hold's tick, so a tick throws the same drips wherever the
      * thrower moves.
-     * operator ruling 2026-11-14: the spray scatters each drip and thins, so slick spreads a track, not walls
-     * operator ruling 2026-11-14: stop hitting the same block, so drips spread evenly over the cone's area
+     * spray-drips-scatter-over-the-cone-and-slick-thins
      * goop-drains-per-cubic-meter-of-slime-placed: the spray's pace is how many drips land a tick, each a layer
      *
      * @param held         the hold's tick count, 1 on its first tick
@@ -147,7 +186,23 @@ public final class CoatRay {
      * @return just inside the first block the ray meets, or the point at the range where it meets none
      */
     public static Vec3 end(BlockClip clip, Vec3 eye, Vec3 look, double coneDegrees, double range, ConeShare share) {
-        Vec3 direction = StreamCone.launchDirection(look, coneDegrees, share.tilt(), share.turn());
+        return end(clip, eye, look, ConeShape.round(coneDegrees), range, share);
+    }
+
+    /**
+     * Where the ray for a share of a cone of a shape stops.
+     * decision cone-style-abilities-are-reviewed-for-consistency
+     *
+     * @param clip  the blocks the ray meets
+     * @param eye   the ray's start
+     * @param look  the cone's axis, any length
+     * @param shape the cone's widths across and up and down
+     * @param range the stream's reach in blocks
+     * @param share the ray's place in the cone
+     * @return just inside the first block the ray meets, or the point at the range where it meets none
+     */
+    public static Vec3 end(BlockClip clip, Vec3 eye, Vec3 look, ConeShape shape, double range, ConeShare share) {
+        Vec3 direction = StreamCone.launchDirection(look, shape, share.tilt(), share.turn());
         Vec3 reach = eye.add(direction.scale(range));
         return clip.firstHit(eye, reach).map(hit -> hit.point().add(direction.scale(INTO_THE_BLOCK))).orElse(reach);
     }

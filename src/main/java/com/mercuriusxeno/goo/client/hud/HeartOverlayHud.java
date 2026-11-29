@@ -8,8 +8,8 @@ import com.mercuriusxeno.goo.client.fade.Afterglow;
 import com.mercuriusxeno.goo.client.fade.Afterglows;
 import com.mercuriusxeno.goo.registry.GooAttachments;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.Hud;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
@@ -36,10 +36,9 @@ import java.util.Optional;
  * overlay-hearts-are-an-elemental-overshield, kindle-ember-hearts-ash-and-retaliate
  * and barkskin-bark-hearts-thorn-and-burn), and while Stoneskin stands each
  * missing heart it fills reads stone (decision
- * stoneskin-stone-hearts-block-regeneration), and while Ancient stands the
- * leftmost heart reads ancient (decision hud-draws-the-leftmost-heart-as-ancient),
- * and while Undead stands each real heart reads zombie under the nether
- * filling the missing ones (decision undead-normal-hearts-become-the-zombie-heart).
+ * stoneskin-stone-hearts-block-regeneration), and while Undead stands each real heart reads zombie under the nether
+ * filling the missing ones (decision undead-normal-hearts-become-the-zombie-heart), and while Undying stands the
+ * leftmost heart reads undying (decision undying-spends-dire-to-survive-a-killing-blow).
  * While Reserve stands, its banked
  * hearts draw in their own sprite as a row behind vanilla's, before
  * vanilla draws, and each half heart the drain takes travels from the bar to
@@ -64,14 +63,12 @@ public final class HeartOverlayHud {
     private static final Identifier STONE_HALF = sprite("stone_half");
     private static final Identifier NETHER_FULL = sprite("nether_full");
     private static final Identifier NETHER_HALF = sprite("nether_half");
-    private static final Identifier ICE_FULL = sprite("ice_full");
-    private static final Identifier ICE_HALF = sprite("ice_half");
-    private static final Identifier CRYSTAL_FULL = sprite("crystal_full");
-    private static final Identifier CRYSTAL_HALF = sprite("crystal_half");
-    private static final Identifier ANCIENT_FULL = sprite("ancient_full");
-    private static final Identifier ANCIENT_HALF = sprite("ancient_half");
+    private static final Identifier CHITIN_FULL = sprite("chitin_full");
+    private static final Identifier CHITIN_HALF = sprite("chitin_half");
     private static final Identifier ZOMBIE_FULL = sprite("zombie_full");
     private static final Identifier ZOMBIE_HALF = sprite("zombie_half");
+    private static final Identifier UNDYING_FULL = sprite("undying_full");
+    private static final Identifier UNDYING_HALF = sprite("undying_half");
     private static final Identifier RESERVE_FULL = sprite("reserve_full");
     private static final Identifier RESERVE_HALF = sprite("reserve_half");
     /** Vanilla's red half heart, the health a travelling half leaves the bar as. */
@@ -133,17 +130,17 @@ public final class HeartOverlayHud {
     private static GuiLayer overHealth(GuiLayer vanilla) {
         return (graphics, deltaTracker) -> {
             Minecraft mc = Minecraft.getInstance();
-            int leftHeightBefore = mc.gui.leftHeight;
+            int leftHeightBefore = mc.gui.hud.leftHeight;
             LocalPlayer player = hurtablePlayer(mc);
             if (player != null) {
                 // reserve-hearts-sit-behind-the-bar: the reserve row goes down first, so vanilla's hearts cover it
-                paintReserve(graphics, mc.gui, player, player.getData(GooAttachments.RESERVE), leftHeightBefore);
+                paintReserve(graphics, mc.gui.hud, player, player.getData(GooAttachments.RESERVE), leftHeightBefore);
             }
             vanilla.render(graphics, deltaTracker);
             if (player != null) {
                 float partialTick = deltaTracker.getGameTimeDeltaPartialTick(false);
-                paintOver(graphics, mc.gui, player, leftHeightBefore, partialTick);
-                paintTravels(graphics, mc.gui, player, leftHeightBefore, partialTick);
+                paintOver(graphics, mc.gui.hud, player, leftHeightBefore, partialTick);
+                paintTravels(graphics, mc.gui.hud, player, leftHeightBefore, partialTick);
             }
         };
     }
@@ -160,7 +157,7 @@ public final class HeartOverlayHud {
      * @param leftHeightBefore the gui's left stack height before vanilla drew health
      * @param partialTick      the fraction of the tick elapsed
      */
-    private static void paintTravels(GuiGraphicsExtractor graphics, Gui gui, LocalPlayer player, int leftHeightBefore,
+    private static void paintTravels(GuiGraphicsExtractor graphics, Hud gui, LocalPlayer player, int leftHeightBefore,
                                      float partialTick) {
         Reserve reserve = player.getData(GooAttachments.RESERVE);
         float now = gui.getGuiTicks() + partialTick;
@@ -197,7 +194,7 @@ public final class HeartOverlayHud {
         return player != null && mc.gameMode != null && mc.gameMode.canHurtPlayer() ? player : null;
     }
 
-    private static void paintOver(GuiGraphicsExtractor graphics, Gui gui, LocalPlayer player, int leftHeightBefore,
+    private static void paintOver(GuiGraphicsExtractor graphics, Hud gui, LocalPlayer player, int leftHeightBefore,
                                   float partialTick) {
         HeartOverlay live = player.getData(GooAttachments.HEART_OVERLAY);
         List<BarkBurns.Burn> burns = BURNS.update(live, player.isOnFire(), gui.getGuiTicks() + partialTick);
@@ -284,9 +281,8 @@ public final class HeartOverlayHud {
     /**
      * The half and full sprites of a kind whose shields lie over present
      * hearts only and leave the rest to vanilla's red heart: bark for
-     * Barkskin (barkskin-bark-hearts-thorn-and-burn), frost for Iceborn
-     * (iceborn-frozen-hearts-thaw-on-fire) and crystal for Scales
-     * (scales-crystal-hearts-diamond-blue-overlay).
+     * Barkskin (barkskin-bark-hearts-thorn-and-burn) and bone plating for Chitin
+     * (chitin-is-scales-moved-from-crystal).
      *
      * @param kind the overlay's kind
      * @return the half then the full sprite, or empty for a kind laid otherwise
@@ -294,14 +290,13 @@ public final class HeartOverlayHud {
     static Optional<Identifier[]> overPresentSprites(HeartKind kind) {
         return switch (kind) {
             case BARKSKIN -> Optional.of(new Identifier[]{BARK_HALF, BARK_FULL});
-            case ICEBORN -> Optional.of(new Identifier[]{ICE_HALF, ICE_FULL});
-            case SCALES -> Optional.of(new Identifier[]{CRYSTAL_HALF, CRYSTAL_FULL});
+            case CHITIN -> Optional.of(new Identifier[]{CHITIN_HALF, CHITIN_FULL});
             default -> Optional.empty();
         };
     }
 
     /**
-     * The whole sprites a heart slot draws, bottom first: Ancient's ancient
+     * The whole sprites a heart slot draws, bottom first: Undying's undying
      * heart over the leftmost slot alone, Undead's zombie heart over the real
      * halves with nether over the missing ones, and every other kind's sprites
      * alike in every slot. A filled half beside a half heart draws as columns
@@ -315,8 +310,8 @@ public final class HeartOverlayHud {
      */
     static List<Identifier> slotSprites(HeartKind kind, int slot, int shieldHalves, int realHalves) {
         List<Identifier> sprites = new ArrayList<>();
-        if (kind == HeartKind.ANCIENT) {
-            addAncient(sprites, slot, realHalves);
+        if (kind == HeartKind.UNDYING) {
+            addUndying(sprites, slot, realHalves);
             return sprites;
         }
         if (kind == HeartKind.UNDEAD) {
@@ -329,10 +324,10 @@ public final class HeartOverlayHud {
         return sprites;
     }
 
-    private static void addAncient(List<Identifier> sprites, int slot, int realHalves) {
+    private static void addUndying(List<Identifier> sprites, int slot, int realHalves) {
         if (slot == 0) {
-            // hud-draws-the-leftmost-heart-as-ancient: the last heart lost reads ancient
-            addHalves(sprites, realHalves, ANCIENT_HALF, ANCIENT_FULL);
+            // undying-spends-dire-to-survive-a-killing-blow: the last heart lost reads undying
+            addHalves(sprites, realHalves, UNDYING_HALF, UNDYING_FULL);
         }
     }
 
@@ -427,7 +422,7 @@ public final class HeartOverlayHud {
         return slotY - RESERVE_RISE;
     }
 
-    private static void paintReserve(GuiGraphicsExtractor graphics, Gui gui, LocalPlayer player, Reserve reserve,
+    private static void paintReserve(GuiGraphicsExtractor graphics, Hud gui, LocalPlayer player, Reserve reserve,
                                      int leftHeightBefore) {
         if (reserve.heartHalves() == 0) {
             return;
@@ -461,7 +456,7 @@ public final class HeartOverlayHud {
     private record BarFrame(int leftHeightBefore, float partialTick, List<BarkBurns.Burn> burns) {
     }
 
-    private static void paint(GuiGraphicsExtractor graphics, Gui gui, LocalPlayer player, PaintedOverlay painted,
+    private static void paint(GuiGraphicsExtractor graphics, Hud gui, LocalPlayer player, PaintedOverlay painted,
                               BarFrame frame) {
         int health = Mth.ceil(player.getHealth());
         HeartOverlay overlay = painted.overlay();
@@ -555,7 +550,7 @@ public final class HeartOverlayHud {
         }
     }
 
-    private static BarLayout layout(GuiGraphicsExtractor graphics, Gui gui, LocalPlayer player, int leftHeightBefore) {
+    private static BarLayout layout(GuiGraphicsExtractor graphics, Hud gui, LocalPlayer player, int leftHeightBefore) {
         int health = Mth.ceil(player.getHealth());
         float maxHealth = Math.max((float) player.getAttributeValue(Attributes.MAX_HEALTH), health);
         int absorption = Mth.ceil(player.getAbsorptionAmount());
@@ -635,7 +630,7 @@ public final class HeartOverlayHud {
     }
     /**
      * The sprite a crawl paints over a heart: stone for Stoneskin, nether for
-     * Undead, frost for Iceborn, bark otherwise (decision heart-effects-crawl-while-held).
+     * Undead, bone plating for Chitin, bark otherwise (decision heart-effects-crawl-while-held).
      *
      * @param kind the overlay's kind
      * @return the sprite
@@ -643,8 +638,7 @@ public final class HeartOverlayHud {
     static Identifier crawlSprite(HeartKind kind) {
         return switch (kind) {
             case STONESKIN, UNDEAD -> missingFull(kind);
-            case ICEBORN -> ICE_FULL;
-            case SCALES -> CRYSTAL_FULL;
+            case CHITIN -> CHITIN_FULL;
             default -> BARK_FULL;
         };
     }

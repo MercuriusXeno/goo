@@ -3,9 +3,9 @@ package com.mercuriusxeno.goo.registry;
 import com.mercuriusxeno.goo.Goo;
 import com.mercuriusxeno.goo.entity.BlockHunk;
 import com.mercuriusxeno.goo.entity.CompressionSphere;
+import com.mercuriusxeno.goo.entity.DriftingWisp;
 import com.mercuriusxeno.goo.entity.EldritchMonstrosity;
 import com.mercuriusxeno.goo.entity.Meteor;
-import com.mercuriusxeno.goo.entity.NectarPile;
 import com.mercuriusxeno.goo.entity.RollingGoo;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -23,7 +23,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 /**
  * Entity type registry. World effects stand as blocks; an entity is
  * registered here only where a thing moves or acts on its own: a goo rolling through
- * the air (decision orb-carries-a-swirling-nova), the orb a black hole
+ * the air (decision orb-carries-a-swirling-nova), the orb a large Blast
  * leaves (decision black-hole-leaves-a-compression-sphere), the nectar
  * Jelly's Nectar lays (decision feed-blob-feeds-and-draws-mobs), the Eldritch
  * Monstrosity living out of phase (decision monstrosities-harvest-under-quantum),
@@ -40,6 +40,8 @@ public final class GooEntities {
     /** Chunks out to which clients track a rolling goo. */
     private static final int ROLLING_GOO_TRACKING_RANGE = 8;
     private static final float SPHERE_SIZE = 0.25f;
+    private static final float WISP_SIZE = 0.3f;
+    private static final int WISP_TRACKING_CHUNKS = 8;
     private static final int SPHERE_TRACKING_CHUNKS = 6;
     private static final int SPHERE_UPDATE_TICKS = 20;
     private static final float METEOR_SIZE = 1.0f;
@@ -63,7 +65,7 @@ public final class GooEntities {
             .build(ResourceKey.create(Registries.ENTITY_TYPE, id)));
 
     /**
-     * The orb a black hole leaves holding what it pulled in
+     * The orb a large Blast leaves holding the drops it gathered
      * (decision black-hole-leaves-a-compression-sphere).
      */
     public static final DeferredHolder<EntityType<?>, EntityType<CompressionSphere>> COMPRESSION_SPHERE =
@@ -75,22 +77,10 @@ public final class GooEntities {
             .noLootTable()
             .build(ResourceKey.create(Registries.ENTITY_TYPE, id)));
 
-    /**
-     * The nectar Jelly's Nectar lays on the ground, drawing the mobs about it
-     * (decision feed-blob-feeds-and-draws-mobs).
-     */
-    public static final DeferredHolder<EntityType<?>, EntityType<NectarPile>> NECTAR_PILE =
-        ENTITIES.register("nectar_pile", id -> EntityType.Builder
-            .<NectarPile>of(NectarPile::new, MobCategory.MISC)
-            .sized(SPHERE_SIZE, SPHERE_SIZE)
-            .clientTrackingRange(SPHERE_TRACKING_CHUNKS)
-            .updateInterval(SPHERE_UPDATE_TICKS)
-            .noLootTable()
-            .build(ResourceKey.create(Registries.ENTITY_TYPE, id)));
 
     /**
      * A hunk of blocks lifted out of the world and carried as one, such as
-     * Spire's rising stone (decision spire-entity-izes-its-blocks-and-raises-them-smoothly).
+     * Build's rising stone (decision spire-entity-izes-its-blocks-and-raises-them-smoothly).
      */
     public static final DeferredHolder<EntityType<?>, EntityType<BlockHunk>> BLOCK_HUNK =
         ENTITIES.register("block_hunk", id -> EntityType.Builder.<BlockHunk>of(BlockHunk::new, MobCategory.MISC)
@@ -108,6 +98,20 @@ public final class GooEntities {
         ENTITIES.register("meteor", id -> EntityType.Builder.<Meteor>of(Meteor::new, MobCategory.MISC)
             .sized(METEOR_SIZE, METEOR_SIZE)
             .clientTrackingRange(METEOR_TRACKING_CHUNKS)
+            .updateInterval(1)
+            .noLootTable()
+            .build(ResourceKey.create(Registries.ENTITY_TYPE, id)));
+
+    /**
+     * A wisp drifting off Wisps goo to the dark spot it settles in
+     * (decisions wisps-goo-sheds-a-wisp-toward-nearby-dark,
+     * wisps-travel-as-entities-then-settle-as-glowy-air-blocks).
+     */
+    public static final DeferredHolder<EntityType<?>, EntityType<DriftingWisp>> DRIFTING_WISP =
+        ENTITIES.register("drifting_wisp", id -> EntityType.Builder
+            .<DriftingWisp>of(DriftingWisp::new, MobCategory.MISC)
+            .sized(WISP_SIZE, WISP_SIZE)
+            .clientTrackingRange(WISP_TRACKING_CHUNKS)
             .updateInterval(1)
             .noLootTable()
             .build(ResourceKey.create(Registries.ENTITY_TYPE, id)));

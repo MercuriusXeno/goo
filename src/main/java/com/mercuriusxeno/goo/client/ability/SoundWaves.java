@@ -1,15 +1,17 @@
 package com.mercuriusxeno.goo.client.ability;
 
 import com.mercuriusxeno.goo.Goo;
+import com.mercuriusxeno.goo.client.sound.ListenerSounds;
 import com.mercuriusxeno.goo.network.ScanWavePayload;
-import com.mercuriusxeno.goo.registry.GooParticles;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -20,8 +22,8 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Deep Click's sound wave, as the operator ruled it: the sculk shrieker's
- * shriek rings, held square to the line rather than flat and rising, travelling
+ * Pulse Click's sound wave, as the operator ruled it: pulse red rings, held
+ * square to the line, travelling
  * the straight line from the glove to the landing over
  * the server's delay, arriving on the tick the click sounds there, with the
  * click itself trailing it in a fading reverb all the way to the target,
@@ -82,7 +84,7 @@ public final class SoundWaves {
     }
 
     /**
-     * Shrieks each travelling wave at the point it has reached this tick,
+     * Sets each travelling wave's ring at the point it has reached this tick,
      * trails its click there, and lets the arrived ones go.
      *
      * @param event the client tick event
@@ -99,25 +101,41 @@ public final class SoundWaves {
         }
         long now = level.getGameTime();
         for (Travelling travelling : TRAVELLING) {
-            travel(level, travelling, Math.max(0, now - travelling.start()));
+            travel(travelling, Math.max(0, now - travelling.start()), now);
         }
         // the last echo sounds before its wave goes, however far the clock jumped past the arrival
         TRAVELLING.removeIf(travelling -> now - travelling.start() >= travelling.wave().ticks());
     }
 
-    private static void travel(ClientLevel level, Travelling travelling, long age) {
+    private static void travel(Travelling travelling, long age, long now) {
         ScanWavePayload wave = travelling.wave();
-        Vec3 at = ScanWaveProgress.at(wave.from(), wave.to(), wave.ticks(), age);
-        // the shriek ring held square to the line, its spawn speed naming the line it faces along
-        Vec3 along = wave.to().subtract(wave.from());
-        level.addParticle(GooParticles.CLICK_WAVE.get(), at.x, at.y, at.z, along.x, along.y, along.z);
+        ClickRings.Ring ring = ringOf(wave, age, now);
+        ClickRings.set(ring);
+        Vec3 at = ring.at();
         int due = echoesDue(age, wave.ticks());
         if (due > travelling.echoesSounded) {
             travelling.echoesSounded = due;
             float share = wave.ticks() <= 0 ? 1f : Math.min(1f, (float) age / wave.ticks());
-            wave.trail().flatMap(SoundWaves::soundOf).ifPresent(sound -> level.playLocalSound(at.x, at.y, at.z,
-                    sound, SoundSource.BLOCKS, reverbVolume(share), REVERB_PITCH - REVERB_PITCH_FALL * share, false));
+            Player local = Minecraft.getInstance().player;
+            if (local != null) {
+                wave.trail().flatMap(SoundWaves::soundOf).ifPresent(sound ->
+                        ListenerSounds.play(echoOf(sound, at, share, local.getEyePosition())));
+            }
         }
+    }
+
+    /**
+     * The ring a wave sets at an age of its travel: where the wave has
+     * reached, facing along the line from the glove to the landing.
+     *
+     * @param wave the wave the server sent
+     * @param age  the ticks since the wave left the glove
+     * @param now  the client game tick the ring is set on
+     * @return the ring
+     */
+    static ClickRings.Ring ringOf(ScanWavePayload wave, long age, long now) {
+        return new ClickRings.Ring(ScanWaveProgress.at(wave.from(), wave.to(), wave.ticks(), age),
+                wave.to().subtract(wave.from()), now);
     }
 
     /**
@@ -153,6 +171,23 @@ public final class SoundWaves {
      */
     static float reverbVolume(float share) {
         return REVERB_LOUDEST + (REVERB_QUIETEST - REVERB_LOUDEST) * share;
+    }
+
+    /**
+     * One echo of the trailing click where the wave stands: at the listener
+     * for the local player when it sounds at their head, as the first echo
+     * does leaving their own glove hand, and at its point for anyone else.
+     * goo-sound-at-the-listener-reaches-both-ears
+     *
+     * @param sound    the trailing click
+     * @param at       where the wave stands
+     * @param share    how far along the line the wave stands, 0 to 1
+     * @param localEye the local player's eye
+     * @return the echo
+     */
+    static SimpleSoundInstance echoOf(SoundEvent sound, Vec3 at, float share, Vec3 localEye) {
+        return ListenerSounds.heardAt(sound, SoundSource.BLOCKS, reverbVolume(share),
+                REVERB_PITCH - REVERB_PITCH_FALL * share, at, ListenerSounds.besideHead(at, localEye));
     }
 
     private static Optional<SoundEvent> soundOf(Identifier id) {

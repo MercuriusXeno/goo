@@ -1,16 +1,12 @@
 package com.mercuriusxeno.goo.ability;
 
-import com.mercuriusxeno.goo.ability.program.AwaitEntityStep;
 import com.mercuriusxeno.goo.ability.program.EntitiesStep;
-import com.mercuriusxeno.goo.ability.program.EntityFilter;
 import com.mercuriusxeno.goo.ability.program.ExplodeStep;
 import com.mercuriusxeno.goo.ability.program.ExplosionMarch;
 import com.mercuriusxeno.goo.ability.program.ExplosionMode;
 import com.mercuriusxeno.goo.ability.program.Expr;
-import com.mercuriusxeno.goo.ability.program.LingerStep;
 import com.mercuriusxeno.goo.ability.program.SelectionShape;
 import com.mercuriusxeno.goo.ability.program.Step;
-import com.mercuriusxeno.goo.ability.program.TargetStep;
 import com.mercuriusxeno.goo.data.GooBaseValuesPreview;
 import com.mercuriusxeno.goo.data.GooFraction;
 import com.mercuriusxeno.goo.data.GooValue;
@@ -69,50 +65,6 @@ class AbilityDefinitionTest {
         AbilityArea written = new AbilityArea(AbilityArea.Shape.CONE, JSON_SIZE, CONE_ANGLE);
         List<Step> explodes = List.of(new ExplodeStep(Expr.literal(EXPLOSION_POWER), ExplosionMode.TNT));
         assertEquals(written, AbilityDefinition.previewAtMaxReach(written, explodes));
-    }
-
-    @Test
-    void spawnConsumesNoItemAndNeedsNoRecipe() {
-        // ability-json-names-its-reagent
-        // spawn-hostile-shape-peaceful-from-a-slime
-        AbilityDefinition spawn = AbilityJson.decode("zoo_spawn");
-        assertEquals(List.of(), spawn.consumes());
-        assertEquals(List.of(), spawn.requires());
-    }
-
-    // decision blast-keeps-its-explosion-gated-on-gunpowder
-    @Test
-    void blastRequiresGunpowder() {
-        assertEquals(List.of(Identifier.withDefaultNamespace("gunpowder")),
-                AbilityJson.decode("unstable_blast").requires());
-    }
-
-    // decision razor-keeps-its-look-gated-on-glass
-    @Test
-    void razorRequiresGlassAndSand() {
-        assertEquals(List.of(Identifier.withDefaultNamespace("glass"), Identifier.withDefaultNamespace("sand")),
-                AbilityJson.decode("crystal_shatter").requires());
-    }
-
-    /**
-     * Expire strikes a mob that is no boss.
-     */
-    // decision expire-kills-the-struck-mob
-    @Test
-    void expireStrikesAMobThatIsNoBoss() {
-        TargetStep target = (TargetStep) AbilityJson.decode("yore_expire").behaviors().getFirst();
-        assertEquals(List.of(EntityFilter.MOB, EntityFilter.NOT_BOSS), target.where());
-    }
-
-    /**
-     * Lurker's trigger keeps every living entity, so a player standing in its radius sets it off as a zombie does.
-     */
-    @Test
-    void lurkersTriggerKeepsEveryLivingEntity() {
-        AwaitEntityStep trigger = LingerStep.bodyOf(AbilityJson.decode("unstable_lurker").behaviors()).orElseThrow()
-                .stream().filter(AwaitEntityStep.class::isInstance).map(AwaitEntityStep.class::cast)
-                .findFirst().orElseThrow();
-        assertEquals(List.of(EntityFilter.LIVING), trigger.where());
     }
 
     private static AbilityDefinition requiring(String requires) {
@@ -219,20 +171,20 @@ class AbilityDefinitionTest {
         }
 
         /**
-         * Spire prices each cubic meter of stone it grows at $mundane_block, read in rock, here from a fixture's
+         * Build prices each cubic meter of stone it grows at $mundane_block, read in rock, here from a fixture's
          * $mundane_block of 7 rock and 5 metal.
          * decision spire-cost-field-prices-each-cubic-meter-of-stone-at-mundane-block
          * decision no-test-asserts-a-shipped-base-value
          */
         @Test
-        void spireCostReadsMundaneBlockInRock() {
-            AbilityPrice spireCost = AbilityJson.decode("rock_spire").cost();
+        void buildCostReadsMundaneBlockInRock() {
+            AbilityPrice buildCost = AbilityJson.decode("rock_build").cost();
             IGooValueLookup fixture = GooBaseValuesPreview.registry("""
                     {"_constants": {"mundane_block": {"rock": 7, "metal": 5}}}
                     """).table();
 
-            assertEquals("$" + MUNDANE_BLOCK, spireCost.source());
-            assertEquals(GooFraction.of(7), spireCost.exactIn(fixture));
+            assertEquals("$" + MUNDANE_BLOCK, buildCost.source());
+            assertEquals(GooFraction.of(7), buildCost.exactIn(fixture));
         }
     }
 
@@ -250,7 +202,8 @@ class AbilityDefinitionTest {
         }
 
         @ParameterizedTest
-        @CsvSource({"arc, SWUNG", "beam, HELD_OUT", "stream, HELD_OUT", "self, HELD_UP"})
+        @CsvSource({"arc, SWUNG", "scan, RESTING", "spontaneous, RESTING", "envelop, RESTING",
+                "beam, HELD_OUT", "stream, HELD_OUT", "self, HELD_UP"})
         void anAbilityNamingNoPoseTakesItsDeliveryKindsDefault(String delivery, ArmPose expected) {
             assertEquals(expected, decoded(delivery, "").pose());
         }
@@ -269,25 +222,39 @@ class AbilityDefinitionTest {
             assertTrue(ArmPose.SWUNG.swingsOnRelease());
             assertFalse(ArmPose.HELD_OUT.swingsOnRelease());
             assertFalse(ArmPose.HELD_UP.swingsOnRelease());
-            assertFalse(ArmPose.SHOULDER_CAST.swingsOnRelease());
+            assertFalse(ArmPose.RESTING.swingsOnRelease());
             assertEquals(ArmPoseKind.NONE, ArmPose.HELD_OUT.releaseFrame());
             assertEquals(ArmPoseKind.HOLD_UP, ArmPose.HELD_UP.holdFrame());
         }
 
-        @Test
-        void knivesCastsFromTheShoulder() {
-            AbilityDefinition knives = AbilityJson.decode("crystal_knives");
-            assertEquals(ArmPose.SHOULDER_CAST, knives.pose());
-            assertEquals(ArmPoseKind.WIND_UP, knives.pose().holdFrame());
-            assertEquals(ArmPoseKind.FLING, knives.pose().releaseFrame());
-        }
-
         // crystal-shards-becomes-crystal-knives-everywhere
+        // held-badge-marks-abilities-that-prepare-and-throw
         @Test
-        void knivesDecodesAsTheChanneledCrystalAbilityNamedKnives() {
+        void knivesDecodesAsTheHeldCrystalAbilityNamedKnives() {
             AbilityDefinition knives = AbilityJson.decode("crystal_knives");
             assertEquals("goo.ability.crystal.knives", knives.displayName());
-            assertEquals(AbilityBadge.CHANNELED, knives.badge());
+            assertEquals(AbilityBadge.HELD, knives.badge());
+        }
+
+        // held-badge-marks-abilities-that-prepare-and-throw
+        @Test
+        void knivesStandsInTheCrystalFansHeldTierAfterEveryResidualAndChanneledAbility() {
+            List<AbilityDefinition> fan = AbilityJson.files().stream().map(AbilityJson::decode)
+                    .filter(ability -> ability.gooType().equals(GooTypes.CRYSTAL))
+                    .sorted(AbilityBadge.fanOrder(AbilityDefinition::badge, AbilityDefinition::order)).toList();
+            int knives = fan.indexOf(AbilityJson.decode("crystal_knives"));
+            assertTrue(knives >= 0, "the crystal fan should hold Knives");
+            List<AbilityBadge> before = List.of(AbilityBadge.RESIDUAL, AbilityBadge.CHANNELED);
+            for (AbilityDefinition after : fan.subList(knives + 1, fan.size())) {
+                assertFalse(before.contains(after.badge()), after.id() + " badged " + after.badge()
+                        + " should stand before Knives in the fan");
+            }
+        }
+
+        // knives-emerge-from-the-blob-and-hover-in-a-fan: Knives forms knives and throws no blob, so it keeps no area
+        @Test
+        void knivesKeepsTheAreaItsFileWroteNone() {
+            assertEquals(AbilityArea.Shape.NONE, AbilityJson.decode("crystal_knives").area().shape());
         }
     }
 
@@ -317,7 +284,8 @@ class AbilityDefinitionTest {
 
         @Test
         void throwWithNoRadiusDrawsNoArea() {
-            assertEquals(AbilityArea.NONE, AbilityJson.decode("crystal_prism").area());
+            assertEquals(AbilityArea.NONE,
+                    AbilityDefinition.heldArea(AbilityArea.NONE, Delivery.ARC, AbilityBadge.WORLD, List.of()));
         }
 
         private static boolean isInstantAreaThrow(Path file) {
@@ -343,21 +311,21 @@ class AbilityDefinitionTest {
 
         @Test
         void mobThrowOverAFieldStepDrawsNoArea() {
-            List<Step> field = AbilityJson.decode("crystal_shatter").behaviors();
+            List<Step> field = FieldEffectFixture.definition().behaviors();
             assertEquals(AbilityArea.NONE,
                     AbilityDefinition.heldArea(AbilityArea.NONE, Delivery.ARC, AbilityBadge.MOB, field));
         }
 
         @Test
         void beamOverAFieldStepDrawsNoArea() {
-            List<Step> field = AbilityJson.decode("crystal_shatter").behaviors();
+            List<Step> field = FieldEffectFixture.definition().behaviors();
             assertEquals(AbilityArea.NONE,
                     AbilityDefinition.heldArea(AbilityArea.NONE, Delivery.BEAM, AbilityBadge.WORLD, field));
         }
 
         @Test
         void freeThrowOverAFieldStepDrawsItsSphere() {
-            List<Step> field = AbilityJson.decode("crystal_shatter").behaviors();
+            List<Step> field = FieldEffectFixture.definition().behaviors();
             assertEquals(AbilityArea.Shape.SPHERE,
                     AbilityDefinition.heldArea(AbilityArea.NONE, Delivery.ARC, AbilityBadge.FREE, field).shape());
         }

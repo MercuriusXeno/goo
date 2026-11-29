@@ -17,10 +17,10 @@ import java.util.function.ToIntFunction;
  * Decision ailment-glisten-becomes-a-pulsing-outline.
  */
 public enum AilmentKind {
-    /** Rewind's stasis: a gold outline. */
+    /** Revert's stasis: a gold outline. */
     STASIS(0xFFD447),
-    /** Scales: diamond blue, faceted. */
-    SCALES(0x4AEDD9, AilmentPattern.FACETS),
+    /** Scales, laid by Chitin: Osseous ivory, faceted (decision chitin-is-scales-moved-from-crystal). */
+    SCALES(0xD9CBA8, AilmentPattern.FACETS),
     /** Seal: an ender shimmer. */
     SEAL(0xB05CFF, AilmentPattern.SHIMMER),
     /** Elude: the seal shimmer. */
@@ -45,8 +45,13 @@ public enum AilmentKind {
      * (decisions grab-holds-and-throws-a-physics-body, kinetic-is-electric-blue-and-white).
      */
     GRABBED(0xFFFFFF, AilmentPattern.SHIMMER, 0f),
-    /** Ancient: aged stone veined with gold (decision ancient-makes-the-player-immortal). */
-    ANCIENT(0xC9A85C, AilmentPattern.STONE, 0.75f);
+    /** Undying: an omen-teal shimmer whose specks travel (decision undying-spends-dire-to-survive-a-killing-blow). */
+    UNDYING(0x3CC0B0, AilmentPattern.DRIFTING_SHIMMER, 0.6f),
+    /**
+     * Ominous: a pulsing outline in Dire's pale core, held for good on an ominous mob
+     * (decision ominous-turns-nearby-mobs-ominous-for-better-loot).
+     */
+    OMINOUS(0x8AEEDD);
 
     /** Codec for the kind as an ability JSON writes it, in lower case. */
     public static final Codec<AilmentKind> CODEC = LowerCaseEnumCodec.of(AilmentKind.class, "ailment kind");

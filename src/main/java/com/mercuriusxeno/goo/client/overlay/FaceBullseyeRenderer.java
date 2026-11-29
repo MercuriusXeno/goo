@@ -1,13 +1,13 @@
 package com.mercuriusxeno.goo.client.overlay;
 
 import com.mercuriusxeno.goo.client.GooRenderTypes;
+import com.mercuriusxeno.goo.client.ImmediateBuffers;
 import com.mercuriusxeno.goo.client.LineContext;
 import com.mercuriusxeno.goo.client.ShapeFace;
 import com.mercuriusxeno.goo.client.TargetResult;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.core.Direction;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.phys.Vec3;
@@ -15,7 +15,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Draws concentric rings on the face of a block target the goo will strike,
- * where the aim arc ends, so the mark names the face as the outline names the
+ * so the mark names the face as the outline names the
  * block: on the struck face of the block's own shape, scaled down to a
  * smaller face (decision aim-arc-ends-in-face-bullseye).
  */
@@ -31,7 +31,7 @@ public final class FaceBullseyeRenderer {
 
     /**
      * The face a target's bullseye marks: a block target's struck face, and
-     * none for a ability block, glow crystal or entity, which keep their own
+     * none for a glow crystal or entity, which keep their own
      * highlight.
      *
      * @param target the aim target
@@ -77,7 +77,7 @@ public final class FaceBullseyeRenderer {
      * @param rgb          the goo's highlight color
      * @param nowSeconds   seconds on the real-time clock the ripple runs on
      */
-    static void render(PoseStack poseStack, MultiBufferSource.BufferSource bufferSource,
+    static void render(PoseStack poseStack, ImmediateBuffers bufferSource,
             Camera camera, TargetResult target, int rgb, double nowSeconds) {
         if (!(target instanceof TargetResult.BlockTarget block)) {
             return;

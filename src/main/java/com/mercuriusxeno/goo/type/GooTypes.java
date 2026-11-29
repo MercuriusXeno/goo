@@ -58,7 +58,13 @@ public final class GooTypes {
     public static final ResourceKey<GooTypeDefinition> ASTRAL = bundled("astral");
     public static final ResourceKey<GooTypeDefinition> BLAZE = bundled("blaze");
     public static final ResourceKey<GooTypeDefinition> CRYSTAL = bundled("crystal");
-    public static final ResourceKey<GooTypeDefinition> DEEP = bundled("deep");
+    /**
+     * The goo of death, portent and omen, in ominous trial teal-black.
+     * decision dire-takes-the-letter-d
+     * decision dire-is-ominous-trial-teal-black
+     * decision dire-is-found-in-ominous-and-deadly-things
+     */
+    public static final ResourceKey<GooTypeDefinition> DIRE = bundled("dire");
     public static final ResourceKey<GooTypeDefinition> ENDER = bundled("ender");
     public static final ResourceKey<GooTypeDefinition> FROST = bundled("frost");
     public static final ResourceKey<GooTypeDefinition> GLOW = bundled("glow");
@@ -73,16 +79,28 @@ public final class GooTypes {
     public static final ResourceKey<GooTypeDefinition> LEAF = bundled("leaf");
     public static final ResourceKey<GooTypeDefinition> METAL = bundled("metal");
     public static final ResourceKey<GooTypeDefinition> NETHER = bundled("nether");
-    public static final ResourceKey<GooTypeDefinition> OPULENT = bundled("opulent");
+    /**
+     * The goo of bone and shell, in bone ivory and nacre.
+     * decision osseous-replaces-ornate-as-the-o-goo
+     * decision osseous-is-ivory-and-nacre-seen-in-game-first
+     * decision bone-is-osseous-alone-and-skulls-are-bone-plus-mob
+     */
+    public static final ResourceKey<GooTypeDefinition> OSSEOUS = bundled("osseous");
     public static final ResourceKey<GooTypeDefinition> PULSE = bundled("pulse");
     public static final ResourceKey<GooTypeDefinition> QUANTUM = bundled("quantum");
     public static final ResourceKey<GooTypeDefinition> ROCK = bundled("rock");
-    public static final ResourceKey<GooTypeDefinition> SHROOM = bundled("shroom");
+    /**
+     * Shrooms and sculk are one goo type, in the sculk colors Deep wore.
+     * decision sculk-takes-deeps-coloration-and-shrooms-goes
+     * decision shroom-is-a-universal-sculk-input
+     */
+    public static final ResourceKey<GooTypeDefinition> SCULK = bundled("sculk");
     public static final ResourceKey<GooTypeDefinition> TYPHOON = bundled("typhoon");
     public static final ResourceKey<GooTypeDefinition> UNSTABLE = bundled("unstable");
     /**
-     * Void comes from no item: astral and deep react into it.
+     * Void comes from its items: chorus fruit, chorus plants, shulker shells and void-touched spawn eggs.
      * decision void-ships-from-astral-and-deep
+     * decision void-reaction-leaves-with-deep
      */
     public static final ResourceKey<GooTypeDefinition> VOID = bundled("void");
     public static final ResourceKey<GooTypeDefinition> WEIRD = bundled("weird");
@@ -91,8 +109,16 @@ public final class GooTypes {
      * decision xeno-ships-as-a-type-with-no-source-yet
      */
     public static final ResourceKey<GooTypeDefinition> XENO = bundled("xeno");
-    public static final ResourceKey<GooTypeDefinition> YORE = bundled("yore");
-    public static final ResourceKey<GooTypeDefinition> ZOO = bundled("zoo");
+    /**
+     * decision yarn-is-the-y-goo-of-wool-string-and-leather
+     */
+    public static final ResourceKey<GooTypeDefinition> YARN = bundled("yarn");
+    /**
+     * The undead's goo, colored after zombie flesh.
+     * decision zoo-leaves-and-zombie-goo-replaces-it-as-z
+     * decision zombie-goo-is-colored-after-zombie-flesh-and-decay-stops-being-maroon
+     */
+    public static final ResourceKey<GooTypeDefinition> ZOMBIE = bundled("zombie");
 
     /**
      * Whether a holder keeps goo of the type forever: infinity is never
@@ -110,8 +136,10 @@ public final class GooTypes {
      * Every type the mod ships as JSON, in constant order.
      */
     public static final List<ResourceKey<GooTypeDefinition>> BUNDLED = List.of(
-            ASTRAL, BLAZE, CRYSTAL, DEEP, ENDER, FROST, GLOW, HEX, INFINITY, JELLY, KINETIC, LEAF,
-            METAL, NETHER, OPULENT, PULSE, QUANTUM, ROCK, SHROOM, TYPHOON, UNSTABLE, VOID, WEIRD, XENO, YORE, ZOO);
+            ASTRAL, BLAZE, CRYSTAL, DIRE, ENDER, FROST, GLOW, HEX, INFINITY, JELLY, KINETIC, LEAF,
+            METAL, NETHER, OSSEOUS, PULSE, QUANTUM, ROCK, SCULK, TYPHOON, UNSTABLE, VOID, WEIRD, XENO, YARN,
+            ZOMBIE);
+
 
     /**
      * A type key as its short id: the bare path for a bundled type, the

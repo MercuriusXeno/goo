@@ -1,6 +1,7 @@
 package com.mercuriusxeno.goo.ability.quantum;
 
 import com.mercuriusxeno.goo.Goo;
+import com.mercuriusxeno.goo.ability.GooHitCredit;
 import com.mercuriusxeno.goo.ability.xeno.EldritchEvents;
 import com.mercuriusxeno.goo.registry.GooAttachments;
 import net.minecraft.world.damagesource.DamageSource;
@@ -19,7 +20,7 @@ import org.jspecify.annotations.Nullable;
  * Keeps phased entities on their own plane: a hit lands only between two
  * entities on the same side of phase, a mob never takes a target across it,
  * save an eldritch player, and a mob whose target crosses it drops that
- * target. A faded phase is ended here.
+ * target. A faded phase reads as in phase; its own thing's tick ends it.
  * phase-shares-a-plane-between-the-phased
  */
 @EventBusSubscriber(modid = Goo.MODID)
@@ -71,20 +72,16 @@ public final class PhaseEvents {
     }
 
     /**
-     * Whether an entity stands out of phase on the server; a faded phase is ended here.
+     * Whether an entity stands out of phase on the server. A faded phase reads
+     * false and stays laid, so its own thing's tick ends it and sounds the
+     * step back into phase (PhaseGooEvents).
      *
      * @param entity the entity, or null for none
      * @return true while its phase stands
      */
     public static boolean phased(@Nullable Entity entity) {
-        if (entity == null || entity.level().isClientSide() || !entity.hasData(GooAttachments.OUT_OF_PHASE)) {
-            return false;
-        }
-        if (entity.getData(GooAttachments.OUT_OF_PHASE).standsAt(entity.level().getGameTime())) {
-            return true;
-        }
-        entity.removeData(GooAttachments.OUT_OF_PHASE);
-        return false;
+        return entity != null && !entity.level().isClientSide() && entity.hasData(GooAttachments.OUT_OF_PHASE)
+                && entity.getData(GooAttachments.OUT_OF_PHASE).standsAt(entity.level().getGameTime());
     }
 
     /**
@@ -116,9 +113,11 @@ public final class PhaseEvents {
     }
 
     // A projectile stands on its shooter's plane, so the shooter judges the hit; a hit with no entity behind it
-    // comes from the world, which phase leaves to the hit's own source.
+    // comes from the world, which phase leaves to the hit's own source; a goo hit naming its player reads as none.
+    // goo-hit-keeps-its-kind-and-names-the-player-behind-it
     private static boolean crossesPhase(DamageSource source, boolean victimPhased) {
-        Entity actor = source.getEntity() != null ? source.getEntity() : source.getDirectEntity();
+        Entity cause = GooHitCredit.causeOf(source);
+        Entity actor = cause != null ? cause : source.getDirectEntity();
         return actor != null && !OutOfPhase.sharePlane(phased(actor), victimPhased);
     }
 }

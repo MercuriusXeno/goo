@@ -1,0 +1,63 @@
+{
+  "attributes": {
+    "minecraft:gameplay/natural_mob_spawns": {
+      "argument": {
+        "spawn_costs": {},
+        "spawns_by_category": {
+          "ambient": [],
+          "axolotls": [],
+          "creature": [],
+          "misc": [],
+          "monster": [
+            {
+              "type": "goo:eldritch_monstrosity",
+              "count": {
+                "type": "minecraft:uniform",
+                "max_inclusive": 6,
+                "min_inclusive": 2
+              },
+              "weight": 150
+            }
+          ],
+          "underground_water_creature": [],
+          "water_ambient": [],
+          "water_creature": []
+        }
+      },
+      "modifier": "overlay"
+    },
+    "minecraft:visual/sky_color": "#000000"
+  },
+  "carvers": [],
+  "downfall": 0.0,
+  "effects": {
+    "water_color": "#3f76e4"
+  },
+  "features": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+      "goo:ore_meteoric_iron",
+      "goo:meteoric_iron_nuggets",
+      "goo:ore_lunar_ancient_debris"
+    ],
+    [
+      "goo:warren_sculk_patch",
+      "goo:warren_ruin",
+      "goo:volatile_crystal_cluster",
+      "goo:warren_mechanism",
+      "goo:monolith_marker"
+    ],
+    [
+      "goo:deposit_goo_pockets"
+    ],
+    [],
+    []
+  ],
+  "has_precipitation": false,
+  "temperature": 0.0
+}

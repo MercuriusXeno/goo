@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Entangle's vines read each mob's own skin size: the layer hands it to the
+ * Vines' tangle reads each mob's own skin size: the layer hands it to the
  * shader, the patch edges lie on the skin's texel grid, and one skin texel
  * spans one vine texel along either axis
  * (decision diagnose-and-correct-vines-and-ailment-overlay-assuming-a-square-skin).
@@ -47,12 +47,12 @@ class VineTangleShaderTest {
 
         @Test
         void aSpiderHandsItsSixtyFourByThirtyTwoSkin() {
-            assertUnpacksTo(64, 32, VineTangleLayer.skinSizeCoords(SpiderModel.createSpiderBodyLayer().bakeRoot()));
+            assertUnpacksTo(64, 32, TangleLayer.skinSizeCoords(SpiderModel.createSpiderBodyLayer().bakeRoot()));
         }
 
         @Test
         void aZombieHandsItsSixtyFourSquareSkin() {
-            assertUnpacksTo(64, 64, VineTangleLayer.skinSizeCoords(LayerDefinition.create(
+            assertUnpacksTo(64, 64, TangleLayer.skinSizeCoords(LayerDefinition.create(
                     HumanoidModel.createMesh(CubeDeformation.NONE, 0f), 64, 64).bakeRoot()));
         }
 

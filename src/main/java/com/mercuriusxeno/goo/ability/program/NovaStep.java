@@ -1,5 +1,6 @@
 package com.mercuriusxeno.goo.ability.program;
 
+import com.mercuriusxeno.goo.ability.GooHitCredit;
 import com.mercuriusxeno.goo.ability.frost.FrostCurve;
 import com.mercuriusxeno.goo.ability.frost.FrozenEvents;
 import com.mercuriusxeno.goo.network.EntityVisuals;
@@ -7,6 +8,7 @@ import com.mercuriusxeno.goo.network.NovaRingPayload;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.phys.Vec3;
@@ -99,17 +101,21 @@ public record NovaStep(Expr radius, Expr amount, float crowd, float push, FrostC
         float hurt = damage.evaluateFloat(context);
         FrostHost host = context.hostAs(FrostHost.class);
         Vec3 center = host.frostCenter();
-        List<LivingEntity> struck = new ArrayList<>();
-        host.forEachEntityWithin(SelectionShape.SPHERE, reach, AROUND_THE_HOST, selected -> struck.add(selected.target()));
+        List<TargetHost> struck = new ArrayList<>();
+        host.forEachEntityWithin(SelectionShape.SPHERE, reach, AROUND_THE_HOST, struck::add);
         float each = freeze * crowdShare(crowd, struck.size());
-        for (LivingEntity living : struck) {
+        for (TargetHost selected : struck) {
+            LivingEntity living = selected.target();
             if (living instanceof Mob mob) {
                 FrozenEvents.freeze(mob, each, curve);
             }
+            // direct-goo-hit-credits-its-caster
+            // goo-hit-keeps-its-kind-and-names-the-player-behind-it
+            DamageSource cold = GooHitCredit.credit(host.level().damageSources().freeze(), living, selected.thrower());
             if (hurt > 0f) {
-                living.hurtServer(host.level(), host.level().damageSources().freeze(), hurt);
+                living.hurtServer(host.level(), cold, hurt);
             }
-            living.knockback(push, center.x - living.getX(), center.z - living.getZ());
+            living.knockback(push, center.x - living.getX(), center.z - living.getZ(), cold, hurt);
         }
         // frost-reach-extinguishes-fire-and-burning-mobs
         // nova-ring-and-cold-cone-freeze-water-and-lava

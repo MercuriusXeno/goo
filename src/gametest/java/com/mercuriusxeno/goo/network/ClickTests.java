@@ -2,13 +2,14 @@ package com.mercuriusxeno.goo.network;
 
 import com.mercuriusxeno.goo.ability.AbilityRegistry;
 import com.mercuriusxeno.goo.ability.GloveSelection;
-import com.mercuriusxeno.goo.ability.held.HeldEffectsEvents;
 import com.mercuriusxeno.goo.ability.program.ScanVisualStep;
 import com.mercuriusxeno.goo.gametest.GooTestFunctions;
 import com.mercuriusxeno.goo.gametest.KnownRecipes;
+import com.mercuriusxeno.goo.gametest.PacketRecorder;
+import com.mercuriusxeno.goo.gametest.RegistersGameTests;
 import com.mercuriusxeno.goo.item.GooGloveItem;
 import com.mercuriusxeno.goo.item.GooSourceScanner;
-import com.mercuriusxeno.goo.gametest.RegistersGameTests;
+import com.mercuriusxeno.goo.item.GooStacks;
 import com.mercuriusxeno.goo.registry.GooAttachments;
 import com.mercuriusxeno.goo.type.GooTypes;
 import net.minecraft.core.BlockPos;
@@ -20,7 +21,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Unit;
 import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.monster.warden.Warden;
 import net.minecraft.world.level.ChunkPos;
@@ -33,10 +34,11 @@ import net.minecraft.world.level.block.state.properties.SculkSensorPhase;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.jspecify.annotations.Nullable;
+import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * Gametest for Deep's Click heard by the sculk: a player clicks at a stone
+ * Gametest for Pulse's Click heard by the sculk: a player clicks at a stone
  * wall ten blocks east, and once the wave arrives a warden twelve blocks from
  * the landing hears it, gains no anger at the player and takes the landing as
  * its disturbance, a sculk sensor four blocks from the landing turns active,
@@ -57,9 +59,47 @@ public final class ClickTests {
      */
     public static void register(RegisterEvent.RegisterHelper<Consumer<GameTestHelper>> registrar) {
         GooTestFunctions.registerTest(registrar, CLICK_TRICKS_THE_SCULK, ClickTests::clickTricksTheWardenAndTheSensor);
-        GooTestFunctions.registerTest(registrar, CLICK_FREE_UNDER_SCULKER, ClickTests::clickIsFreeUnderSculker);
+        GooTestFunctions.registerTest(registrar, CLICK_COSTS_UNDER_SCULKER, ClickTests::clickCostsOneMbOfPulseUnderSculker);
         GooTestFunctions.registerTest(registrar, CLICK_RIPPLES_FROM_STONE, ClickTests::clickRipplesFromInsideStone);
         GooTestFunctions.registerTest(registrar, CLICK_TRAIL_IS_REGISTERED, ClickTests::clickTrailIsARegisteredSound);
+        GooTestFunctions.registerTest(registrar, CLICK_SENDS_ITS_WAVE, ClickTests::clickSendsItsCasterOneSoundWave);
+    }
+
+    private static final String CLICK_SENDS_ITS_WAVE = "click_sends_its_caster_one_sound_wave";
+    /** The visual Click's wave names, which the client's ScanVisuals draws as the travelling rings. */
+    private static final String SOUND_WAVE = "sound_wave";
+    /** How far east of the eye the open-air click aims, inside Click's range. */
+    private static final double AIMED_EAST = 10;
+    /** How far a drawn wave's ends may stand from where they belong, float rounding only. */
+    private static final double ON_THE_POINT = 1e-6;
+    private static final String SHOULD_SEND_ONE_WAVE = "A Click cast should send its caster one sound_wave from the "
+            + "glove %s to the landing %s, it sent %s";
+
+    /**
+     * A player clicks at a point in open air ten blocks east: the caster's own
+     * client is sent one wave naming the sound_wave visual, from the glove hand
+     * to the landing stood back off the aimed point, which the client draws as
+     * its travelling rings.
+     * click-cast-is-diagnosed-and-draws-its-travel-waves-again
+     *
+     * @param helper the gametest helper
+     */
+    public static void clickSendsItsCasterOneSoundWave(GameTestHelper helper) {
+        ServerPlayer player = SelfDeliveryTests.invoker(helper, GooTypes.PULSE);
+        player.setYRot(FACING_EAST);
+        player.setXRot(0);
+        PacketRecorder seen = PacketRecorder.attachClaiming(player, ScanWavePayload.class);
+        Vec3 eye = player.getEyePosition();
+        Vec3 aimed = eye.add(AIMED_EAST, 0, 0);
+        clickAt(player, aimed);
+        List<ScanWavePayload> waves = seen.payloadsOf(ScanWavePayload.class);
+        helper.getLevel().getServer().getPlayerList().remove(player);
+        Vec3 landing = aimed.subtract(GooScanHandler.STAND_OFF, 0, 0);
+        boolean oneWave = waves.size() == 1 && SOUND_WAVE.equals(waves.getFirst().visual())
+                && waves.getFirst().from().distanceTo(eye) < ON_THE_POINT
+                && waves.getFirst().to().distanceTo(landing) < ON_THE_POINT;
+        helper.assertTrue(oneWave, String.format(SHOULD_SEND_ONE_WAVE, eye, landing, waves));
+        helper.succeed();
     }
 
     private static final String CLICK_TRAIL_IS_REGISTERED = "click_trail_is_a_registered_sound";
@@ -73,21 +113,21 @@ public final class ClickTests {
      * @param helper the gametest helper
      */
     public static void clickTrailIsARegisteredSound(GameTestHelper helper) {
-        Identifier trail = ScanVisualStep.in(AbilityRegistry.of(helper.getLevel()).getAbility(DEEP_CLICK).behaviors())
+        Identifier trail = ScanVisualStep.in(AbilityRegistry.of(helper.getLevel()).getAbility(PULSE_CLICK).behaviors())
                 .flatMap(ScanVisualStep::trail).orElseThrow();
         helper.assertTrue(BuiltInRegistries.SOUND_EVENT.containsKey(trail), String.format(SHOULD_REGISTER_TRAIL, trail));
         helper.succeed();
     }
 
     private static final String CLICK_RIPPLES_FROM_STONE = "click_ripples_from_inside_stone";
-    /** How far east of the diver the buried sensor sits on the eye line. */
+    /** How far east of the submerged player the buried sensor sits on the eye line. */
     private static final int BURIED_SENSOR_EAST = 9;
-    /** How far below the diver's eye the client's camera sits, so its aim from inside stone starts a hair low. */
+    /** How far below the submerged player's eye the client's camera sits, so its aim from inside stone starts a hair low. */
     private static final double CAMERA_BELOW_EYE = 0.05;
     private static final String SHOULD_TRIP_BURIED = "A click from inside stone should ripple east and trip the sensor buried %d blocks along the look";
 
     /**
-     * A diver under Sculker, eyes inside stone and facing east, clicks with
+     * A submerged player under Sculker, eyes inside stone and facing east, clicks with
      * the point the glove aims from inside a block: the camera's own spot, a
      * hair below the eye, where the aim ray meets the block it starts in. The
      * ripple runs east along the look through the stone and trips a sculk
@@ -106,9 +146,10 @@ public final class ClickTests {
                 .thenExecute(() -> buryScene(level, stand, sensor, true))
                 .thenWaitUntil(() -> helper.assertTrue(level.isPositionEntityTicking(stand), SHOULD_TICK))
                 .thenExecute(() -> {
-                    player[0] = HeartOverlayTests.selfInvoked(helper, GooTypes.DEEP, DEEP_SCULKER);
+                    player[0] = HeartOverlayTests.selfInvoked(helper, GooTypes.SCULK, SCULK_SCULKER);
+                    holdPulse(player[0]);
                     player[0].setData(GooAttachments.SCULKER,
-                            player[0].getData(GooAttachments.SCULKER).withDiving(true));
+                            player[0].getData(GooAttachments.SCULKER).withSubmerged(true));
                     player[0].teleportTo(stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5);
                     player[0].setYRot(FACING_EAST);
                     player[0].setXRot(0);
@@ -128,11 +169,11 @@ public final class ClickTests {
     }
 
     /**
-     * Lays the stone the diver clicks from, with the sensor buried in it, or
+     * Lays the stone the submerged player clicks from, with the sensor buried in it, or
      * clears it, holding its chunks loaded while it stands.
      *
      * @param level  the level
-     * @param stand  the cell the diver's feet stand in
+     * @param stand  the cell the submerged player's feet stand in
      * @param sensor the buried sensor's cell
      * @param laying true to lay the scene, false to clear it
      */
@@ -152,62 +193,56 @@ public final class ClickTests {
         }
     }
 
-    private static final String CLICK_FREE_UNDER_SCULKER = "click_is_free_under_sculker";
-    private static final Identifier DEEP_SCULKER = Identifier.parse("goo:deep_sculker");
-    private static final String SHOULD_BE_FREE = "A click under Sculker should drain no deep, it drained %d mB";
-    private static final String SHOULD_COST = "A click without Sculker should drain some deep, it drained %d mB";
+    private static final String CLICK_COSTS_UNDER_SCULKER = "click_costs_one_mb_of_pulse_under_sculker";
+    private static final Identifier SCULK_SCULKER = Identifier.parse("goo:sculk_sculker");
+    /** The pulse goo a clicking player holds, in mB: enough for every click with room to spare. */
+    private static final int PULSE_HELD = 4 * GooStacks.THOUSAND;
+    private static final String SHOULD_COST_ONE = "A click under Sculker should drain 1 mB of pulse, it drained %d mB";
 
     /**
-     * A survival player holding Sculker from the glove clicks and its deep
-     * stands where it stood; with Sculker ended, the same click drains some.
-     * Each click goes through GooThrowHandler.execute in one tick, so no
-     * upkeep falls between the reads (decision click-costs-one-mb-and-nothing-under-sculker).
+     * A survival player holding Sculker from the glove and pulse goo clicks, and the click drains 1 mB of pulse:
+     * Sculker waives nothing. The click goes through GooThrowHandler.execute in one tick, so no upkeep falls between
+     * the reads.
+     * click-moves-to-pulse-and-costs-pulse-goo
      *
      * @param helper the gametest helper
      */
-    public static void clickIsFreeUnderSculker(GameTestHelper helper) {
-        ServerPlayer player = HeartOverlayTests.selfInvoked(helper, GooTypes.DEEP, DEEP_SCULKER);
-        int underSculker = drainOfAClick(player);
-        HeldEffectsEvents.end(player, DEEP_SCULKER);
-        int withoutSculker = drainOfAClick(player);
+    public static void clickCostsOneMbOfPulseUnderSculker(GameTestHelper helper) {
+        ServerPlayer player = HeartOverlayTests.selfInvoked(helper, GooTypes.SCULK, SCULK_SCULKER);
+        holdPulse(player);
+        int before = pulseHeld(player);
+        HeartOverlayTests.invoke(player, GooTypes.PULSE, PULSE_CLICK);
+        int drained = before - pulseHeld(player);
         helper.getLevel().getServer().getPlayerList().remove(player);
-        helper.assertTrue(underSculker == 0, String.format(SHOULD_BE_FREE, underSculker));
-        helper.assertTrue(withoutSculker > 0, String.format(SHOULD_COST, withoutSculker));
+        helper.assertTrue(drained == 1, String.format(SHOULD_COST_ONE, drained));
         helper.succeed();
     }
 
-    /**
-     * Clicks once through the real throw path.
-     *
-     * @param player the clicking player
-     * @return the deep the click drained, in mB
-     */
-    private static int drainOfAClick(ServerPlayer player) {
-        int before = deepHeld(player);
-        HeartOverlayTests.invoke(player, GooTypes.DEEP, DEEP_CLICK);
-        return before - deepHeld(player);
+    /** Gives a player the pulse goo its clicks spend. */
+    private static void holdPulse(ServerPlayer player) {
+        player.getInventory().add(GooStacks.createForOutput(GooTypes.PULSE, PULSE_HELD));
     }
 
     /**
      * Clicks at a point as the glove does for a free-aim ability: the throw
-     * names the point its reticule marks, through the real throw path.
+     * names the point its crosshair marks, through the real throw path.
      *
      * @param player the clicking player, holding the glove
-     * @param aimed  the point the reticule marks
+     * @param aimed  the point the crosshair marks
      */
     private static void clickAt(ServerPlayer player, Vec3 aimed) {
-        KnownRecipes.teachRequires(player, AbilityRegistry.of(player.level()).getAbility(DEEP_CLICK));
-        GooGloveItem.setSelection(player.getMainHandItem(), GloveSelection.ofAbility(GooTypes.DEEP, DEEP_CLICK));
-        GooThrowHandler.execute(player, new GooThrowPayload(GooTypes.id(GooTypes.DEEP), NO_ENTITY,
-                BlockPos.containing(aimed), Direction.WEST.ordinal(), false, DEEP_CLICK.toString(),
+        KnownRecipes.teachRequires(player, AbilityRegistry.of(player.level()).getAbility(PULSE_CLICK));
+        GooGloveItem.setSelection(player.getMainHandItem(), GloveSelection.ofAbility(GooTypes.PULSE, PULSE_CLICK));
+        GooThrowHandler.execute(player, new GooThrowPayload(GooTypes.id(GooTypes.PULSE), NO_ENTITY,
+                BlockPos.containing(aimed), Direction.WEST.ordinal(), false, PULSE_CLICK.toString(),
                 player.getEyePosition(), aimed));
     }
 
-    private static int deepHeld(ServerPlayer player) {
-        return GooSourceScanner.aggregateAvailable(player).getOrDefault(GooTypes.DEEP, 0);
+    private static int pulseHeld(ServerPlayer player) {
+        return GooSourceScanner.aggregateAvailable(player).getOrDefault(GooTypes.PULSE, 0);
     }
 
-    private static final Identifier DEEP_CLICK = Identifier.parse("goo:deep_click");
+    private static final Identifier PULSE_CLICK = Identifier.parse("goo:pulse_click");
     private static final int NO_ENTITY = -1;
     /** How far off its own bay the scene lies on each horizontal axis, past every other test and ShriekTests' scene. */
     private static final int FAR_OFF = 4096;
@@ -344,7 +379,7 @@ public final class ClickTests {
     }
 
     private static Warden spawnWarden(GameTestHelper helper, BlockPos at) {
-        Warden warden = EntityType.WARDEN.create(helper.getLevel(), EntitySpawnReason.COMMAND);
+        Warden warden = EntityTypes.WARDEN.create(helper.getLevel(), EntitySpawnReason.COMMAND);
         helper.assertTrue(warden != null, SHOULD_SPAWN);
         warden.snapTo(Vec3.atBottomCenterOf(at));
         warden.setPersistenceRequired();
@@ -355,7 +390,7 @@ public final class ClickTests {
     }
 
     /**
-     * A mock player holding the glove and deep goo, standing on the floor and
+     * A mock player holding the glove and pulse goo, standing on the floor and
      * facing the wall level.
      *
      * @param helper the gametest helper
@@ -363,7 +398,7 @@ public final class ClickTests {
      * @return the player
      */
     private static ServerPlayer clicker(GameTestHelper helper, BlockPos stand) {
-        ServerPlayer player = SelfDeliveryTests.invoker(helper, GooTypes.DEEP);
+        ServerPlayer player = SelfDeliveryTests.invoker(helper, GooTypes.PULSE);
         player.teleportTo(stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5);
         player.setYRot(FACING_EAST);
         player.setXRot(0);

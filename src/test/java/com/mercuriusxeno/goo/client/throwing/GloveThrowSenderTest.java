@@ -3,16 +3,17 @@ package com.mercuriusxeno.goo.client.throwing;
 import com.mercuriusxeno.goo.ability.AbilityDefinition;
 import com.mercuriusxeno.goo.ability.AbilityJson;
 import com.mercuriusxeno.goo.ability.program.BlinkLanding;
-import com.mercuriusxeno.goo.ability.zoo.Rallied;
-import com.mercuriusxeno.goo.client.network.AbilitySyncHandler.ClientAbility;
-import com.mercuriusxeno.goo.data.GooValueTable;
-import com.mercuriusxeno.goo.item.GooFormat;
-import com.mercuriusxeno.goo.network.GooThrowHandler;
+import com.mercuriusxeno.goo.ability.yarn.Led;
 import com.mercuriusxeno.goo.client.ability.CameraEye;
 import com.mercuriusxeno.goo.client.ability.CastOrigin;
 import com.mercuriusxeno.goo.client.ability.LiftedPalmBlob;
 import com.mercuriusxeno.goo.client.ability.PalmBlobHop;
 import com.mercuriusxeno.goo.client.ability.SprayingClient;
+import com.mercuriusxeno.goo.client.TargetResult;
+import com.mercuriusxeno.goo.client.network.AbilitySyncHandler.ClientAbility;
+import com.mercuriusxeno.goo.data.GooValueTable;
+import com.mercuriusxeno.goo.item.GooFormat;
+import com.mercuriusxeno.goo.network.GooThrowHandler;
 import com.mercuriusxeno.goo.type.GooTypes;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -29,6 +30,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -52,6 +54,44 @@ class GloveThrowSenderTest {
     }
 
     /**
+     * A held spray's tick tells the server its drips leave the lifted blob,
+     * where the drawn drips leave; any other held cast's tick keeps the glove.
+     * residual-spray-cone-centers-on-the-look-from-the-blob
+     */
+    @Nested
+    class SprayTicksLeaveTheBlob {
+
+        private final Vec3 blob = new Vec3(0.2, 65.1, 0.7);
+        private final Vec3 glove = new Vec3(0.4, 64.9, 0.6);
+
+        @Test
+        void aSprayTickSendsTheBlobAsItsOrigin() {
+            assertEquals(blob, heldTickOriginOf("weird_goop"), "a held Goop tick should send the blob its drips leave");
+        }
+
+        @Test
+        void aHeldTickThrowingNoDripsSendsTheGlove() {
+            assertEquals(glove, heldTickOriginOf("zombie_decay"),
+                    "a held Decay tick should send the glove its cone opens from");
+        }
+
+        /**
+         * Drain's server cone opens where its vortex is drawn opening, the blob
+         * (decision ability-goes-where-the-look-intersects).
+         */
+        @Test
+        void aHeldDrainTickSendsTheBlobItsVortexOpensFrom() {
+            assertEquals(blob, heldTickOriginOf("hex_drain"),
+                    "a held Drain tick should send the blob its drawn vortex opens from");
+        }
+
+        private Vec3 heldTickOriginOf(String name) {
+            AbilityDefinition ability = AbilityJson.decode(name);
+            return GloveThrowSender.heldTickOrigin(ability.delivery(), ability.behaviors(), blob, glove);
+        }
+    }
+
+    /**
      * A throw carries the cast origin as the start the server sends for the
      * flight, the beam and Zap's bolt, and as the glove hand Click's wave
      * leaves: the lifted palm blob where it stands as right click lets go.
@@ -64,7 +104,7 @@ class GloveThrowSenderTest {
 
         @Test
         void aThrowLetGoWhileTheBlobStandsLiftedStartsAtTheCastOrigin() {
-            try (SprayingClient client = SprayingClient.local(GooTypes.ZOO)) {
+            try (SprayingClient client = SprayingClient.local(GooTypes.ZOMBIE)) {
                 client.at(RELEASED);
                 for (long tick = RELEASED - PalmBlobHop.LIFT_TICKS; tick < RELEASED; tick++) {
                     LiftedPalmBlob.held(SprayingClient.CASTER, SprayingClient.SENT_GLOVE, tick);
@@ -131,14 +171,14 @@ class GloveThrowSenderTest {
 
     @Test
     void holdingsOneShortOfTheCostRefuseTheThrow() {
-        ClientAbility mine = clientAbility("unstable_lurker");
+        ClientAbility mine = clientAbility("xeno_shriek");
 
         assertFalse(affordsWithHoldings(mine, mine.cost() - 1));
     }
 
     @Test
     void holdingsCoveringTheCostAllowTheThrow() {
-        ClientAbility mine = clientAbility("unstable_lurker");
+        ClientAbility mine = clientAbility("xeno_shriek");
 
         assertTrue(affordsWithHoldings(mine, mine.cost()));
     }
@@ -180,33 +220,42 @@ class GloveThrowSenderTest {
     }
 
     /**
-     * A Rally throw at the caster's own rallied mob needs no zoo goo held,
-     * while one at an unrallied mob is priced as any throw
+     * A Lead throw at the caster's own led mob needs no yarn goo held,
+     * while one at an unled mob is priced as any throw
      * (decision rally-release-cast-costs-nothing).
      */
     @Nested
-    class RallyReleaseCast {
+    class LeadReleaseCast {
 
         private static final UUID CASTER = new UUID(0L, 1L);
-        private static final float RALLY_DAMAGE = 6f;
-        private static final int NO_ZOO_HELD = 0;
+        private static final float LEAD_DAMAGE = 6f;
+        private static final int NO_YARN_HELD = 0;
 
-        private final ClientAbility rally = clientAbility("zoo_rally");
+        private final ClientAbility lead = clientAbility("yarn_lead");
 
-        private boolean sendsHolding(Rallied targetRally, int holdings) {
-            return GloveThrowSender.affordsAimedThrow(rally, false, CASTER, targetRally,
+        private boolean sendsHolding(Led targetLead, int holdings) {
+            return GloveThrowSender.affordsAimedThrow(lead, CASTER, targetLead,
                     amount -> holdings >= amount, item -> true);
         }
 
         @Test
-        void aRallyThrowAtTheCastersOwnRalliedMobSendsWithNoZooGooHeld() {
-            assertTrue(sendsHolding(new Rallied(CASTER, RALLY_DAMAGE), NO_ZOO_HELD));
+        void aLeadThrowAtTheCastersOwnLedMobSendsWithNoYarnGooHeld() {
+            assertTrue(sendsHolding(new Led(CASTER, LEAD_DAMAGE), NO_YARN_HELD));
         }
 
         @Test
-        void aRallyThrowAtAnUnralliedMobTheCasterCannotAffordIsWithheld() {
-            assertFalse(sendsHolding(Rallied.NONE, NO_ZOO_HELD));
+        void aLeadThrowAtAnUnledMobTheCasterCannotAffordIsWithheld() {
+            assertFalse(sendsHolding(Led.NONE, NO_YARN_HELD));
         }
+    }
+
+    /**
+     * An aim that resolved no target, a look with no ground in range under it,
+     * sends no release (decision dropped-ground-highlight-lights-only-within-range).
+     */
+    @Test
+    void anAimResolvingNoTargetSendsNoRelease() {
+        assertNull(GloveThrowSender.targetToPayload(TargetResult.NONE, GooTypes.ASTRAL, "goo:astral_meteo", Vec3.ZERO));
     }
 
     @Test

@@ -4,6 +4,7 @@ import com.mercuriusxeno.goo.ability.AbilityDefinition;
 import com.mercuriusxeno.goo.ability.program.ChannelHost;
 import com.mercuriusxeno.goo.ability.program.DripLanding;
 import com.mercuriusxeno.goo.ability.program.PlayerHost;
+import com.mercuriusxeno.goo.block.ability.FluidFooting;
 import com.mercuriusxeno.goo.throwing.CoatRay;
 import com.mercuriusxeno.goo.throwing.DripArc;
 import net.minecraft.core.SectionPos;
@@ -48,9 +49,25 @@ public final class DripFlights {
      * @param ability       the ability that threw it
      * @param landing       what its strike on a block lays, empty where it lays nothing
      * @param strikesLiving whether it ends on a living thing it meets, running the ability's entity steps on it
+     * @param paysFrom      where the caster pays for what it lays from
      */
     record Thrower(ResourceKey<Level> dimension, UUID caster, int casterId, AbilityDefinition ability,
-                   Optional<DripLanding> landing, boolean strikesLiving) {
+                   Optional<DripLanding> landing, boolean strikesLiving, PaysFrom paysFrom) {
+
+        /**
+         * A glove's thrower, paying from the goo the caster's inventory carries.
+         *
+         * @param dimension     the level the drip flies in
+         * @param caster        the player who threw it
+         * @param casterId      the caster's entity id
+         * @param ability       the ability that threw it
+         * @param landing       what its strike on a block lays
+         * @param strikesLiving whether it ends on a living thing it meets
+         */
+        Thrower(ResourceKey<Level> dimension, UUID caster, int casterId, AbilityDefinition ability,
+                Optional<DripLanding> landing, boolean strikesLiving) {
+            this(dimension, caster, casterId, ability, landing, strikesLiving, PaysFrom.INVENTORY);
+        }
     }
 
     /**
@@ -109,9 +126,12 @@ public final class DripFlights {
             if (level == null) {
                 continue;
             }
-            DripArc.Step step = DripArc.step(flight.position(), flight.velocity(), CoatRay.clipping(level),
-                    thrower.strikesLiving() ? livingNear(level, thrower.casterId()) : DripArc.NO_LIVING,
-                    airspaceOf(level));
+            FluidFooting footing = thrower.landing().map(DripLanding::fluidFooting).orElse(FluidFooting.NONE);
+            // decision lunar-gravity-is-one-sixth-of-the-overworlds: a drip falls under its dimension's gravity
+            DripArc.Step step = DripArc.step(flight.position(), flight.velocity(), new DripArc.Flight(
+                    CoatRay.clippingFor(level, footing),
+                    thrower.strikesLiving() ? livingNear(level, thrower) : DripArc.NO_LIVING,
+                    airspaceOf(level), DripArc.gravityIn(level.dimension())));
             if (!step.ended()) {
                 flying.add(flight.after(step));
             }
@@ -137,9 +157,10 @@ public final class DripFlights {
             return;
         }
         DripLanding landing = thrower.landing().get();
+        // sprayer-holds-a-canister-sideways-like-a-caulk-gun: a sprayer's drip pays from its canister as it lands
         ChannelHost host = PlayerHost.paying(level, caster, GooStreamHandler.placementPrice(caster,
-                thrower.ability()));
-        landing.cellFed(host, strike).ifPresent(cell -> landing.feed(host, cell));
+                thrower.ability(), thrower.paysFrom()));
+        landing.cellFed(host, strike).ifPresent(fed -> landing.feed(host, fed));
     }
 
     /**
@@ -155,8 +176,24 @@ public final class DripFlights {
     private static void strike(MinecraftServer server, ServerLevel level, Thrower thrower, DripArc.LivingBox struck) {
         ServerPlayer caster = server.getPlayerList().getPlayer(thrower.caster());
         if (caster != null && level.getEntity(struck.entityId()) instanceof LivingEntity living && living.isAlive()) {
-            GooStreamHandler.strikeLiving(level, caster, living, thrower.ability());
+            GooStreamHandler.strikeLiving(level, caster, living, thrower.ability(), thrower.paysFrom());
         }
+    }
+
+    /**
+     * The living things a level holds near a drip's segment that the drip
+     * ends on, the caster aside.
+     * nectar-goo-keeps-feeds-effects-as-a-universal-food
+     *
+     * @param level   the level
+     * @param thrower who threw the drip, whose landing names the living it ends on
+     * @return the living near each segment, as boxes
+     */
+    private static DripArc.LivingNear livingNear(Level level, Thrower thrower) {
+        DripArc.LivingNear near = livingNear(level, thrower.casterId());
+        return thrower.landing().<DripArc.LivingNear>map(landing -> (from, to) -> near.along(from, to).stream()
+                .filter(box -> level.getEntity(box.entityId()) instanceof LivingEntity living
+                        && landing.endsOn(living)).toList()).orElse(near);
     }
 
     /**

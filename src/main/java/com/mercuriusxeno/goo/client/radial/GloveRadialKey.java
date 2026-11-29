@@ -1,7 +1,8 @@
 package com.mercuriusxeno.goo.client.radial;
 
 import com.mercuriusxeno.goo.Goo;
-import com.mercuriusxeno.goo.item.GooGloveItem;
+import com.mercuriusxeno.goo.item.GooCasters;
+import com.mercuriusxeno.goo.item.SprayerItem;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -15,9 +16,11 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 
 /**
- * The glove menu key, G by default, bound only while a glove is held: its
- * press opens {@link GloveRadialScreen}, which reads the release itself.
+ * The glove menu key, G by default, bound only while a caster is held, a
+ * glove or raw goo held bare handed, or a sprayer: its press opens
+ * {@link GloveRadialScreen}, or the sprayer's {@link SprayerRadialScreen}, which read the release themselves.
  * decision g-opens-radial-while-glove-held
+ * decision sprayer-wheel-picks-nozzle-flow-and-goo-type
  */
 @EventBusSubscriber(modid = Goo.MODID, value = Dist.CLIENT)
 public final class GloveRadialKey {
@@ -27,11 +30,11 @@ public final class GloveRadialKey {
             Identifier.fromNamespaceAndPath(Goo.MODID, GloveRadialKeyGate.CATEGORY_PATH));
 
     private static final GloveHeldConflictContext GLOVE_HELD =
-            new GloveHeldConflictContext(GloveRadialKey::localPlayerHoldsGlove);
+            new GloveHeldConflictContext(GloveRadialKey::localPlayerOpensAWheelFrom);
 
     /** The glove menu mapping. */
     public static final KeyMapping MAPPING = new KeyMapping(GloveRadialKeyGate.NAME_KEY, GLOVE_HELD,
-            InputConstants.Type.KEYSYM, GloveRadialKeyGate.DEFAULT_KEY, CATEGORY);
+            InputConstants.Type.KEYBOARD, GloveRadialKeyGate.DEFAULT_KEY, CATEGORY);
 
     private GloveRadialKey() {}
 
@@ -55,14 +58,42 @@ public final class GloveRadialKey {
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         while (MAPPING.consumeClick()) {
-            if (GloveRadialKeyGate.pressOpensRadial(GLOVE_HELD.isActive(), mc.screen != null)) {
-                GloveRadialScreen.open();
+            // sprayer-wheel-picks-nozzle-flow-and-goo-type: the held sprayer opens its own wheel
+            switch (wheelOpenedBy(mc.player, mc.gui.screen() != null)) {
+                case SPRAYER -> SprayerRadialScreen.open();
+                case GLOVE -> GloveRadialScreen.open();
+                case NONE -> { }
             }
         }
     }
 
-    private static boolean localPlayerHoldsGlove(InteractionHand hand) {
+    /**
+     * The wheel a press opens for what the local player holds.
+     *
+     * @param player     the local player, or null
+     * @param screenOpen whether a screen is open
+     * @return the wheel the press opens
+     */
+    private static GloveRadialKeyGate.Wheel wheelOpenedBy(LocalPlayer player, boolean screenOpen) {
+        if (player == null) {
+            return GloveRadialKeyGate.Wheel.NONE;
+        }
+        return GloveRadialKeyGate.wheelOpened(player.getMainHandItem().getItem() instanceof SprayerItem,
+                GooCasters.casterHand(player) != null, screenOpen);
+    }
+
+    /**
+     * Whether a hand holds what opens a wheel: the player's caster, a glove or raw goo
+     * held bare handed, or, in the main hand, a sprayer.
+     * decision raw-goo-items-work-bare-handed-for-the-held-type
+     * decision sprayer-wheel-picks-nozzle-flow-and-goo-type
+     *
+     * @param hand the hand
+     * @return true where the hand holds what opens a wheel
+     */
+    private static boolean localPlayerOpensAWheelFrom(InteractionHand hand) {
         LocalPlayer player = Minecraft.getInstance().player;
-        return player != null && player.getItemInHand(hand).getItem() instanceof GooGloveItem;
+        return player != null && (GooCasters.casterHand(player) == hand
+                || hand == InteractionHand.MAIN_HAND && player.getMainHandItem().getItem() instanceof SprayerItem);
     }
 }

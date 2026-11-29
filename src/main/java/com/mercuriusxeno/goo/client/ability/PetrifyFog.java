@@ -4,6 +4,9 @@ import com.mercuriusxeno.goo.Goo;
 import com.mercuriusxeno.goo.ability.program.PetrifyStep;
 import com.mercuriusxeno.goo.client.FlatQuadContext;
 import com.mercuriusxeno.goo.client.GooRenderTypes;
+import com.mercuriusxeno.goo.client.ImmediateBuffers;
+import com.mercuriusxeno.goo.client.TranslucentVisual.LevelFrame;
+import com.mercuriusxeno.goo.client.TranslucentVisual.SortedDraw;
 import com.mercuriusxeno.goo.client.network.AbilitySyncHandler;
 import com.mercuriusxeno.goo.client.network.AbilitySyncHandler.ClientAbility;
 import com.mercuriusxeno.goo.client.throwing.GloveAim;
@@ -12,7 +15,6 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
@@ -20,11 +22,12 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Vector3fc;
 import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 /**
  * Petrify's fog: while right click holds Petrify, puffs of dust pour from the
@@ -42,18 +45,37 @@ public final class PetrifyFog {
 
     /** Puffs poured a tick, their births spread across it so the stream runs smooth. */
     private static final int PUFFS_PER_TICK = 6;
-    private static final double HALF = 0.5;
     private static final float SIGNED_TO_UNIT = 0.5f;
     /** A quad corner's two sides of its center, along each of its directions. */
     private static final int OUT = 1;
     private static final int BACK = -OUT;
 
-    /** The poured puffs, and the reach and half angle they pour by. */
+    /** The ability the fog is registered under in {@link ConeVisuals}. */
+    static final String PETRIFY_ID = "goo:rock_petrify";
+
+    /** The poured puffs, each keeping the cone it was poured through. */
     private static final List<PetrifyPuffs.Puff> PUFFS = new ArrayList<>();
-    private static double range;
-    private static double halfAngle;
 
     private PetrifyFog() {
+    }
+
+    /**
+     * Pours a tick's puffs through the cone Petrify pours through, the glove's or a nozzle's.
+     * decision spray-abilities-render-procedurally-bound-to-their-cone
+     *
+     * @param cone the cone poured through
+     */
+    static void pour(SprayCone cone) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null) {
+            return;
+        }
+        double now = level.getGameTime();
+        RandomSource random = level.getRandom();
+        for (int puff = 0; puff < PUFFS_PER_TICK; puff++) {
+            PUFFS.add(PetrifyPuffs.pour(cone, now + (double) puff / PUFFS_PER_TICK, random.nextDouble(),
+                    random.nextDouble(), random.nextFloat()));
+        }
     }
 
     /**
@@ -76,40 +98,42 @@ public final class PetrifyFog {
         if (petrify == null) {
             return;
         }
-        range = petrify.delivery().range();
-        halfAngle = Math.toRadians(petrify.delivery().coneDegrees() * HALF);
-        Vec3 glove = CastOrigin.ofLocal(mc);
-        RandomSource random = level.getRandom();
-        for (int puff = 0; puff < PUFFS_PER_TICK; puff++) {
-            PUFFS.add(PetrifyPuffs.pour(glove, player.getViewVector(1f), halfAngle,
-                    now + (double) puff / PUFFS_PER_TICK, random.nextDouble(), random.nextDouble(),
-                    random.nextFloat()));
-        }
+        // spray-abilities-render-procedurally-bound-to-their-cone: the glove pours the round cone of the delivery
+        ConeVisuals.pour(petrify.id().toString(),
+                SprayCone.ofGlove(petrify.delivery(), CastOrigin.ofLocal(mc), player.getViewVector(1f)));
     }
 
     /**
-     * Draws the poured puffs after the translucent blocks.
+     * Hands the shared path the poured puffs, sorted by the nearest puff.
+     * decision translucent-goo-visuals-draw-through-one-checked-sorting-path
      *
-     * @param event the level render stage event
+     * @param frame the frame being drawn
+     * @param draws where the puffs' draw goes
      */
-    @SubscribeEvent
-    public static void onAfterTranslucentBlocks(RenderLevelStageEvent.AfterTranslucentBlocks event) {
+    public static void collect(LevelFrame frame, Consumer<SortedDraw> draws) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || PUFFS.isEmpty()) {
             return;
         }
         double now = mc.level.getGameTime() + mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
-        Camera camera = mc.gameRenderer.getMainCamera();
-        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
-        FlatQuadContext quads = new FlatQuadContext(event.getPoseStack().last(),
+        List<PetrifyPuffs.Puff> poured = List.copyOf(PUFFS);
+        Stream<Vec3> centers = poured.stream().map(puff -> PetrifyPuffs.positionAt(puff, now));
+        draws.accept(SortedDraw.nearestOf(centers, mc.gameRenderer.mainCamera().position(),
+                () -> drawPuffs(mc, frame, poured, now)));
+    }
+
+    private static void drawPuffs(Minecraft mc, LevelFrame frame, List<PetrifyPuffs.Puff> poured, double now) {
+        Camera camera = mc.gameRenderer.mainCamera();
+        ImmediateBuffers buffers = ImmediateBuffers.shared();
+        FlatQuadContext quads = new FlatQuadContext(frame.poseStack().last(),
                 buffers.getBuffer(GooRenderTypes.PETRIFY_FOG_TYPE));
         Vec3 left = toVec3(camera.leftVector());
         Vec3 up = toVec3(camera.upVector());
         Vec3 view = toVec3(camera.forwardVector());
-        for (PetrifyPuffs.Puff puff : PUFFS) {
-            Vec3 center = PetrifyPuffs.positionAt(puff, now, range, halfAngle).subtract(camera.position());
-            double radius = PetrifyPuffs.radiusAt(PetrifyPuffs.distanceAt(PetrifyPuffs.ageShare(puff, now), range),
-                    halfAngle);
+        for (PetrifyPuffs.Puff puff : poured) {
+            Vec3 center = PetrifyPuffs.positionAt(puff, now).subtract(camera.position());
+            double radius = PetrifyPuffs.radiusAt(PetrifyPuffs.distanceAt(PetrifyPuffs.ageShare(puff, now),
+                    puff.cone().reach()), PetrifyPuffs.narrowHalfAngle(puff.cone()));
             emitPuff(quads, new Billboard(center, left.scale(radius), up.scale(radius), view),
                     (float) PetrifyPuffs.ageShare(puff, now), puff.seed());
         }

@@ -1,8 +1,7 @@
 package com.mercuriusxeno.goo.ability.program;
 
-import com.google.gson.JsonElement;
-import com.google.gson.JsonParser;
 import com.mercuriusxeno.goo.ability.AbilityJson;
+import com.mercuriusxeno.goo.ability.FieldEffectFixture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
@@ -10,18 +9,8 @@ import net.minecraft.world.damagesource.DamageSources;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
-import java.util.List;
 import java.util.Optional;
-import java.util.stream.StreamSupport;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyFloat;
@@ -31,46 +20,23 @@ import static org.mockito.Mockito.when;
 
 /**
  * The damage a damage step hurts with, read from the shipped ability JSON: its type through the kind's mapping,
- * its amount, knockback and the immunity it leaves, and the vanilla tags that name goo's types.
+ * its amount, knockback and the immunity it leaves.
  */
 class DamageStepTest {
 
     private static final Identifier GOO_STALAGMITE = Identifier.parse("goo:stalagmite");
-    private static final Identifier GOO_EXPIRE = Identifier.parse("goo:expire");
     /** The immunity a vanilla melee hit leaves its target. */
     private static final int IMMUNE_AFTER_A_MELEE_HIT = 10;
     /** The immunity vanilla's hurt leaves its target, LivingEntity's twenty ticks. */
     private static final int IMMUNE_AFTER_A_VANILLA_HURT = 20;
 
     /**
-     * Urchin's stab deals goo:stalagmite, which no fall tag holds, so a fall-immune chicken takes it.
+     * The field effect fixture's stab deals goo:stalagmite, which no fall tag holds, so a fall-immune chicken takes it.
      */
     // decision urchin-rests-bristled-and-spears
     @Test
-    void urchinsStabDealsGooStalagmiteDamage() {
-        assertEquals(Optional.of(GOO_STALAGMITE), DamageStep.gooTypeOf(urchinsStab().source()).map(ResourceKey::identifier));
-    }
-
-    /**
-     * Expire's blow is goo:expire damage.
-     */
-    // decision expire-kills-the-struck-mob
-    @Test
-    void expiresBlowIsGooExpireDamage() {
-        DamageStep blow = expiresBlow();
-        assertEquals(Optional.of(GOO_EXPIRE), DamageStep.gooTypeOf(blow.source()).map(ResourceKey::identifier));
-    }
-
-    /**
-     * The bypass tags name goo:expire, so the blow lands through a mob's armor and its Resistance.
-     *
-     * @param tag the vanilla damage type tag
-     */
-    // decision expire-kills-the-struck-mob
-    @ParameterizedTest
-    @ValueSource(strings = {"bypasses_armor", "bypasses_resistance"})
-    void theBypassTagNamesGooExpire(String tag) {
-        assertEquals(List.of(GOO_EXPIRE.toString()), damageTypeTag(tag));
+    void theFieldFixturesStabDealsGooStalagmiteDamage() {
+        assertEquals(Optional.of(GOO_STALAGMITE), DamageStep.gooTypeOf(fieldFixturesStab().source()).map(ResourceKey::identifier));
     }
 
     /**
@@ -89,15 +55,12 @@ class DamageStepTest {
      */
     @Test
     void boresHitLeavesItsTargetTheImmunityItNames() {
-        LivingEntity cow = mock(LivingEntity.class);
-        when(cow.level()).thenReturn(mock(ServerLevel.class));
-        when(cow.damageSources()).thenReturn(mock(DamageSources.class));
-        when(cow.getDeltaMovement()).thenReturn(Vec3.ZERO);
+        LivingEntity cow = struck(Vec3.ZERO);
 
         DamageStep strike = boresStrike();
         strike.tick(new StepContext(hostOn(cow), 0, 0));
 
-        assertEquals(strike.invulnerableTicks().orElseThrow().evaluateInt(Variables.NONE), cow.invulnerableTime);
+        assertEquals(strike.invulnerableTicks().orElseThrow().evaluateInt(Variables.NONE), cow.damageCooldownTime);
     }
 
     /**
@@ -109,13 +72,13 @@ class DamageStepTest {
         LivingEntity villager = struck(Vec3.ZERO);
         // vanilla's hurt leaves its target immune, so the step's reset after the hurt is what reads here
         when(villager.hurtServer(any(), any(), anyFloat())).thenAnswer(call -> {
-            villager.invulnerableTime = IMMUNE_AFTER_A_VANILLA_HURT;
+            villager.damageCooldownTime = IMMUNE_AFTER_A_VANILLA_HURT;
             return true;
         });
 
         new DamageStep(Expr.literal(1), DamageKind.MAGIC).tick(new StepContext(hostOn(villager), 0, 0));
 
-        assertEquals(0, villager.invulnerableTime);
+        assertEquals(0, villager.damageCooldownTime);
     }
 
     /**
@@ -125,10 +88,10 @@ class DamageStepTest {
     @Test
     void aGooHitClearsItsTargetsImmunityBeforeItHurts() {
         LivingEntity villager = struck(Vec3.ZERO);
-        villager.invulnerableTime = IMMUNE_AFTER_A_MELEE_HIT;
+        villager.damageCooldownTime = IMMUNE_AFTER_A_MELEE_HIT;
         int[] immuneAtTheHurt = {-1};
         when(villager.hurtServer(any(), any(), anyFloat())).thenAnswer(call -> {
-            immuneAtTheHurt[0] = villager.invulnerableTime;
+            immuneAtTheHurt[0] = villager.damageCooldownTime;
             return true;
         });
 
@@ -166,33 +129,14 @@ class DamageStepTest {
         when(host.placementPrice()).thenReturn(PlacementPrice.FREE);
         return host;
     }
-    private static DamageStep urchinsStab() {
-        FieldEffectStep field = LingerStep.bodyOf(AbilityJson.decode("metal_urchin").behaviors()).orElseThrow().stream()
+    private static DamageStep fieldFixturesStab() {
+        FieldEffectStep field = FieldEffectFixture.definition().behaviors().stream()
                 .filter(FieldEffectStep.class::isInstance).map(FieldEffectStep.class::cast).findFirst().orElseThrow();
         return (DamageStep) field.strike().getFirst();
-    }
-
-    private static DamageStep expiresBlow() {
-        TargetStep target = (TargetStep) AbilityJson.decode("yore_expire").behaviors().getFirst();
-        return target.steps().stream().filter(DamageStep.class::isInstance).map(DamageStep.class::cast)
-                .findFirst().orElseThrow();
     }
 
     private static DamageStep boresStrike() {
         BoreStep bore = (BoreStep) AbilityJson.decode("rock_bore").behaviors().getFirst();
         return (DamageStep) bore.strike().getFirst();
-    }
-
-    private static List<String> damageTypeTag(String tag) {
-        String path = "/data/minecraft/tags/damage_type/" + tag + ".json";
-        try (InputStream in = DamageStepTest.class.getResourceAsStream(path)) {
-            assertNotNull(in, path + " should be on the classpath");
-            JsonElement values = JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8))
-                    .getAsJsonObject().get("values");
-            return StreamSupport.stream(values.getAsJsonArray().spliterator(), false)
-                    .map(JsonElement::getAsString).toList();
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
     }
 }

@@ -5,6 +5,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.animal.camel.CamelHusk;
@@ -25,7 +26,6 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
-import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.function.Consumer;
 
@@ -61,28 +61,12 @@ public final class EntityScan {
      * @param radius  the volume radius in blocks
      * @param filters the filters an entity must pass
      * @param self    the entity the scan centers on, null on a block
+     * @param caster  the entity the run is cast by, whom {@code not_own_minion} reads, null for none
      * @return true when at least one entity is in the volume
      */
-    static boolean anyEntityWithin(ServerLevel level, Vec3 center, SelectionShape shape,
-                                   double radius, Set<EntityFilter> filters, @Nullable Entity self) {
-        return !select(level, center, shape, radius, filters, self).isEmpty();
-    }
-
-    /**
-     * Measures the nearest entity every filter keeps within a sphere around a center.
-     *
-     * @param level   the level to scan
-     * @param center  the sphere center
-     * @param radius  the sphere radius in blocks
-     * @param filters the filters an entity must pass
-     * @param self    the entity the scan centers on, null on a block
-     * @return the nearest kept entity's distance, empty when none is in the sphere
-     */
-    static OptionalDouble nearestDistanceWithin(ServerLevel level, Vec3 center, double radius,
-                                                Set<EntityFilter> filters, @Nullable Entity self) {
-        return select(level, center, SelectionShape.SPHERE, radius, filters, self).stream()
-                .mapToDouble(entity -> entity.position().distanceTo(center))
-                .min();
+    static boolean anyEntityWithin(ServerLevel level, Vec3 center, SelectionShape shape, double radius,
+                                   Set<EntityFilter> filters, @Nullable Entity self, @Nullable Entity caster) {
+        return !select(level, center, shape, radius, filters, self, caster).isEmpty();
     }
 
     /**
@@ -95,11 +79,13 @@ public final class EntityScan {
      * @param radius  the volume radius in blocks
      * @param filters the filters an entity must pass
      * @param self    the entity the scan centers on, null on a block
+     * @param caster  the entity the run is cast by, whom {@code not_own_minion} reads, null for none
      * @param body    what to run on each living entity
      */
     static void forEachLivingWithin(ServerLevel level, Vec3 center, SelectionShape shape, double radius,
-                                    Set<EntityFilter> filters, @Nullable Entity self, Consumer<LivingEntity> body) {
-        for (Entity entity : select(level, center, shape, radius, filters, self)) {
+                                    Set<EntityFilter> filters, @Nullable Entity self, @Nullable Entity caster,
+                                    Consumer<LivingEntity> body) {
+        for (Entity entity : select(level, center, shape, radius, filters, self, caster)) {
             if (entity instanceof LivingEntity living) {
                 body.accept(living);
             }
@@ -115,15 +101,16 @@ public final class EntityScan {
      * @param radius  the volume radius in blocks
      * @param filters the filters an entity must pass
      * @param self    the entity the scan centers on, null on a block
+     * @param caster  the entity the run is cast by, whom {@code not_own_minion} reads, null for none
      * @return the entities kept, in scan order
      */
-    private static List<Entity> select(ServerLevel level, Vec3 center, SelectionShape shape,
-                                       double radius, Set<EntityFilter> filters, @Nullable Entity self) {
+    private static List<Entity> select(ServerLevel level, Vec3 center, SelectionShape shape, double radius,
+                                       Set<EntityFilter> filters, @Nullable Entity self, @Nullable Entity caster) {
         double diameter = radius * DIAMETER_PER_RADIUS;
         List<Entity> candidates = level.getEntities(null, AABB.ofSize(center, diameter, diameter, diameter));
         List<Entity> kept = new ArrayList<>();
         for (Entity entity : candidates) {
-            if (inShape(entity, shape, center, radius) && passes(entity, filters, self)) {
+            if (inShape(entity, shape, center, radius) && passes(entity, filters, self, caster)) {
                 kept.add(entity);
             }
         }
@@ -249,7 +236,7 @@ public final class EntityScan {
         table.put(EntityFilter.PEACEFUL, (entity, self, caster) -> entity instanceof Mob
                 && entity.getType().getCategory().isFriendly() && !(entity instanceof Enemy));
         table.put(EntityFilter.VULNERABLE,
-                (entity, self, caster) -> entity instanceof LivingEntity living && living.invulnerableTime == 0);
+                (entity, self, caster) -> entity instanceof LivingEntity living && living.damageCooldownTime == 0);
     }
 
     /**
@@ -315,6 +302,6 @@ public final class EntityScan {
      */
     static boolean isBoss(Entity entity) {
         EntityType<?> type = entity.getType();
-        return type == EntityType.WITHER || type == EntityType.ENDER_DRAGON;
+        return type == EntityTypes.WITHER || type == EntityTypes.ENDER_DRAGON;
     }
 }

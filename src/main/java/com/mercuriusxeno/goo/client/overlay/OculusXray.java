@@ -1,12 +1,15 @@
 package com.mercuriusxeno.goo.client.overlay;
 
-import com.mercuriusxeno.goo.Goo;
 import com.mercuriusxeno.goo.ability.oculus.OculusNodes;
 import com.mercuriusxeno.goo.ability.program.BlinkLanding;
 import com.mercuriusxeno.goo.ability.program.TeleportStep;
-import com.mercuriusxeno.goo.block.ability.PrismBlock;
+import com.mercuriusxeno.goo.block.alientech.FaceMountedBlock;
+import com.mercuriusxeno.goo.block.alientech.OculusBlock;
 import com.mercuriusxeno.goo.client.GooRenderTypes;
-import com.mercuriusxeno.goo.client.ber.style.OculusStyle;
+import com.mercuriusxeno.goo.client.ImmediateBuffers;
+import com.mercuriusxeno.goo.client.TranslucentVisual.LevelFrame;
+import com.mercuriusxeno.goo.client.TranslucentVisual.SortedDraw;
+import com.mercuriusxeno.goo.client.ber.OculusEye;
 import com.mercuriusxeno.goo.client.model.OculusModels;
 import com.mercuriusxeno.goo.client.network.AbilitySyncHandler;
 import com.mercuriusxeno.goo.client.network.AbilitySyncHandler.ClientAbility;
@@ -18,7 +21,6 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.BlockPos;
@@ -30,26 +32,22 @@ import net.minecraft.util.Util;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.function.Consumer;
 
 /**
  * Shows every oculus Blink can snap to through walls while Blink is the
- * glove's selection, the way Sight shows fungus: each eye ghosted in ender
+ * glove's selection, the way Sculker's shroom vision shows fungus: each eye ghosted in ender
  * green with a purple halo breathing about it, drawn after the translucent
  * world through pipelines that ignore depth. The oculus the blink would
  * snap to this frame glows bright and swells, and the ripple cursor stands
  * beside it. The oculi are found again twice a second.
  * Decision oculus-prism-becomes-a-hovering-eye.
  */
-@EventBusSubscriber(modid = Goo.MODID, value = Dist.CLIENT)
 public final class OculusXray {
 
     /** Ticks between one look for oculi and the next. */
@@ -80,13 +78,16 @@ public final class OculusXray {
     }
 
     /**
-     * Draws the oculi in Blink's reach through walls once the world has drawn,
-     * while Blink is selected.
+     * Finds the oculi in Blink's reach again when the last look has gone
+     * stale, while Blink is selected, and hands the shared path the oculi,
+     * drawn through walls, sorted by the nearest oculus.
+     * decision translucent-goo-visuals-draw-through-one-checked-sorting-path
+     * decision oculus-prism-becomes-a-hovering-eye
      *
-     * @param event the level render stage event
+     * @param frame the frame being drawn
+     * @param draws where the oculi's draw goes
      */
-    @SubscribeEvent
-    public static void onAfterTranslucentBlocks(RenderLevelStageEvent.AfterTranslucentBlocks event) {
+    public static void collect(LevelFrame frame, Consumer<SortedDraw> draws) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         ClientAbility blink = player == null || mc.level == null ? null : selected(player);
@@ -99,7 +100,8 @@ public final class OculusXray {
         float partialTick = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         Optional<BlockPos> target = BlinkAim.trip(player, blink, partialTick).flatMap(BlinkLanding::node);
         if (!SEEN.isEmpty()) {
-            drawAll(mc, event.getPoseStack(), target);
+            draws.accept(SortedDraw.nearestOf(SEEN.stream().map(Vec3::atCenterOf),
+                    mc.gameRenderer.mainCamera().position(), () -> drawAll(mc, frame.poseStack(), target)));
         }
     }
 
@@ -138,9 +140,9 @@ public final class OculusXray {
      * @param target    the oculus the blink snaps to this frame
      */
     private static void drawAll(Minecraft mc, PoseStack poseStack, Optional<BlockPos> target) {
-        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        ImmediateBuffers buffers = ImmediateBuffers.shared();
         Identifier atlas = mc.getAtlasManager().getAtlasOrThrow(AtlasIds.BLOCKS).location();
-        Vec3 camera = mc.gameRenderer.getMainCamera().position();
+        Vec3 camera = mc.gameRenderer.mainCamera().position();
         RenderType xray = GooRenderTypes.fungusXray(atlas);
         VertexConsumer ghost = buffers.getBuffer(xray);
         QuadInstance ghostLook = FungusXray.instance(GHOST_TINT);
@@ -185,12 +187,13 @@ public final class OculusXray {
     private static void drawEye(Minecraft mc, PoseStack poseStack, VertexConsumer consumer, Vec3 camera,
                                 BlockPos pos, QuadInstance instance, float swell) {
         BlockState state = mc.level.getBlockState(pos);
-        Direction facing = state.hasProperty(PrismBlock.FACING) ? state.getValue(PrismBlock.FACING) : Direction.UP;
-        Vec3 eye = Vec3.atLowerCornerOf(pos).add(OculusStyle.eyeInCell(facing));
+        Direction facing = state.hasProperty(FaceMountedBlock.FACING) ? state.getValue(FaceMountedBlock.FACING)
+                : Direction.UP;
+        Vec3 eye = Vec3.atLowerCornerOf(pos).add(OculusEye.eyeInCell(facing, OculusBlock.EYE_LIFT));
         float yaw = (float) Math.toDegrees(Math.atan2(camera.x - eye.x, camera.z - eye.z));
         poseStack.pushPose();
         poseStack.translate(eye.x - camera.x, eye.y - camera.y, eye.z - camera.z);
-        poseStack.mulPose(Axis.YP.rotationDegrees(yaw));
+        poseStack.rotate(Axis.YP.rotationDegrees(yaw));
         poseStack.scale(swell, swell, swell);
         poseStack.translate(-HALF, -HALF, -HALF);
         for (BakedQuad quad : OculusModels.eye().getAll()) {

@@ -2,14 +2,12 @@ package com.mercuriusxeno.goo.ability.program;
 
 import com.mercuriusxeno.goo.ability.hex.RandomEnchantment;
 import com.mercuriusxeno.goo.ability.pulse.StunEvents;
-import com.mercuriusxeno.goo.ability.rewind.RewindEvents;
+import com.mercuriusxeno.goo.ability.revert.RevertEvents;
 import com.mojang.datafixers.util.Unit;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.player.Player;
 import java.util.Set;
 import java.util.function.Predicate;
@@ -27,7 +25,6 @@ public final class LeafSteps {
     private static final MapCodec<Unit> NO_PARAMS = MapCodec.unit(Unit.INSTANCE);
     private static final Set<HostCapability> TARGET = Set.of(HostCapability.TARGET);
     private static final Set<HostCapability> IGNITE_LANDING = Set.of(HostCapability.IGNITE);
-    private static final float PERCENT = 100;
     private static final Predicate<Object> ANY = entity -> true;
 
     /**
@@ -68,18 +65,18 @@ public final class LeafSteps {
      */
     public static final LeafStepType<Boolean> SET_INVULNERABLE = StepType.of("set_invulnerable", ENABLED, TARGET,
             (enabled, context) -> {
-                context.hostAs(TargetHost.class).target().setInvulnerable(enabled);
+                context.hostAs(TargetHost.class).target().setPermanentlyInvulnerable(enabled);
                 return true;
             });
 
     /**
-     * Freezes the host's target while Rewind's stream holds it, the freeze
+     * Freezes the host's target while Revert's stream holds it, the freeze
      * ending a few ticks after the stream lets go; a target that is not a
      * mob is left alone.
      * rewind-fills-while-held
      */
-    public static final LeafStepType<Unit> REWIND_HOLD = StepType.onTarget("rewind_hold", NO_PARAMS, Mob.class, ANY,
-            (mob, none, context) -> RewindEvents.hold(mob, mob.level().getGameTime()));
+    public static final LeafStepType<Unit> REVERT_HOLD = StepType.onTarget("revert_hold", NO_PARAMS, Mob.class, ANY,
+            (mob, none, context) -> RevertEvents.hold(mob, mob.level().getGameTime()));
 
     /**
      * Sets the host's target on fire for a number of seconds; blaze ignite
@@ -96,17 +93,6 @@ public final class LeafSteps {
     public static final LeafStepType<Unit> LIGHT_FIRE = StepType.of("light_fire", NO_PARAMS, IGNITE_LANDING,
             (none, context) -> {
                 context.hostAs(IgniteHost.class).lightFire();
-                return true;
-            }).takingNone();
-
-    /**
-     * Sets off the explosive ability block the landing struck as a fiery
-     * explosion; Ignite landing on a Lurker: {@code detonate_explosive power=2.5}.
-     * ignite-fire-and-explosive-combo
-     */
-    public static final LeafStepType<Expr> DETONATE_EXPLOSIVE = StepType.of("detonate_explosive", "power", IGNITE_LANDING,
-            (power, context) -> {
-                context.hostAs(IgniteHost.class).detonateExplosive(power.evaluateFloat(context));
                 return true;
             }).takingNone();
 
@@ -130,34 +116,6 @@ public final class LeafSteps {
                 }
                 return true;
             });
-
-    /**
-     * Puts the host's target in love on a percent roll when it is an animal
-     * an empty-handed feed could breed now: grown, off its breeding
-     * cooldown and out of love. Vitality rolls {@code court chance=0.25} on
-     * every animal its waves wash over each tick.
-     * vitality-waves-regenerate-and-court
-     */
-    public static final LeafStepType<Expr> COURT = StepType.onTarget("court", "chance", Animal.class,
-            animal -> !animal.isBaby(), (animal, chance, context) -> {
-                // the client reads no breeding cooldown, so the aim takes every adult and the roll waits for one off it
-                if (animal.getAge() == 0 && animal.canFallInLove()
-                        && courts(chance.evaluateFloat(context), animal.getRandom().nextFloat())) {
-                    Entity thrower = context.hostAs(TargetHost.class).thrower();
-                    animal.setInLove(thrower instanceof Player player ? player : null);
-                }
-            });
-
-    /**
-     * Starts aging the block the host's blob landed on: Yore's aging blob is
-     * {@code age}.
-     * old-blob-ages-valuables-slowly
-     */
-    public static final LeafStepType<Unit> AGE = StepType.of("age", NO_PARAMS,
-            Set.of(HostCapability.AGING), (none, context) -> {
-                context.hostAs(AgingHost.class).startAging();
-                return true;
-            }).takingNone();
 
     /**
      * Ticks the redstone device the host's blob landed on, as one pulse of
@@ -190,16 +148,5 @@ public final class LeafSteps {
             ANY, (player, none, context) -> RandomEnchantment.giveBook(player));
 
     private LeafSteps() {
-    }
-
-    /**
-     * Whether a court roll lands: a roll in [0, 1) lands under a percent chance.
-     *
-     * @param chancePercent the percent chance the step names
-     * @param roll          the uniform roll in [0, 1)
-     * @return true when the roll lands
-     */
-    static boolean courts(float chancePercent, float roll) {
-        return roll * PERCENT < chancePercent;
     }
 }

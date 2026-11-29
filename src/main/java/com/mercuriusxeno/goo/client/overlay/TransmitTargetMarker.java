@@ -1,9 +1,10 @@
 package com.mercuriusxeno.goo.client.overlay;
 
-import com.mercuriusxeno.goo.Goo;
-import com.mercuriusxeno.goo.ability.program.FungusAim;
 import com.mercuriusxeno.goo.ability.program.TransmitStep;
 import com.mercuriusxeno.goo.client.GooRenderTypes;
+import com.mercuriusxeno.goo.client.ImmediateBuffers;
+import com.mercuriusxeno.goo.client.TranslucentVisual.LevelFrame;
+import com.mercuriusxeno.goo.client.TranslucentVisual.SortedDraw;
 import com.mercuriusxeno.goo.client.ability.SporeMotes;
 import com.mercuriusxeno.goo.client.network.AbilitySyncHandler;
 import com.mercuriusxeno.goo.client.network.AbilitySyncHandler.ClientAbility;
@@ -13,7 +14,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.data.AtlasIds;
@@ -21,22 +21,20 @@ import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.jspecify.annotations.Nullable;
 import java.util.Optional;
 import java.util.SplittableRandom;
+import java.util.function.Consumer;
 
 /**
- * Transmit's target marker: while the press is held near a fungus, the
- * fungus the release would land on flares, its own shape swollen and quick-pulsing in
+ * Transmit's target marker: while the press is held, the mycelial block the
+ * release would land on flares, its own shape swollen and quick-pulsing in
  * magenta, and a slim column of spore motes rises from where the player
- * would stand, both drawn through walls so the mark reads behind them.
- * fungal-shift-blinks-to-the-aimed-fungus
+ * would stand, both drawn through walls so the mark reads behind them. A
+ * block no path of mycelium joins to the mycelium the player touches takes
+ * no marker.
+ * transmit-reaches-only-connected-mycelial-blocks-you-touch
  */
-@EventBusSubscriber(modid = Goo.MODID, value = Dist.CLIENT)
 public final class TransmitTargetMarker {
 
     /** How far the flare swells past the block. */
@@ -78,7 +76,7 @@ public final class TransmitTargetMarker {
     private static final int Y = 1;
     private static final int Z = 2;
 
-    /** The last fungal target resolved, kept for the tick and look it was resolved at. */
+    /** The last destination resolved, kept for the tick and look it was resolved at. */
     private static Optional<BlockPos> target = Optional.empty();
     private static long targetAt = Long.MIN_VALUE;
     private static float targetYaw;
@@ -88,12 +86,15 @@ public final class TransmitTargetMarker {
     }
 
     /**
-     * Draws the marker after the translucent world while a held Transmit aims at fungus.
+     * Hands the shared path the marker while a held Transmit aims at a block
+     * it can reach, drawn through walls, sorted by the aimed block.
+     * decision translucent-goo-visuals-draw-through-one-checked-sorting-path
+     * decision fungal-shift-blinks-to-the-aimed-fungus
      *
-     * @param event the level render stage event
+     * @param frame the frame being drawn
+     * @param draws where the marker's draw goes
      */
-    @SubscribeEvent
-    public static void onAfterTranslucentBlocks(RenderLevelStageEvent.AfterTranslucentBlocks event) {
+    public static void collect(LevelFrame frame, Consumer<SortedDraw> draws) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         if (player == null || mc.level == null) {
@@ -103,7 +104,9 @@ public final class TransmitTargetMarker {
         if (!showsMarker(ability, GloveUseTracker.showsArea())) {
             return;
         }
-        aimedFungus(player, ability).ifPresent(pos -> draw(mc, event.getPoseStack(), pos));
+        destination(player, ability).ifPresent(pos -> draws.accept(new SortedDraw(
+                Vec3.atCenterOf(pos).distanceToSqr(mc.gameRenderer.mainCamera().position()),
+                () -> draw(mc, frame.poseStack(), pos))));
     }
 
     /**
@@ -115,7 +118,7 @@ public final class TransmitTargetMarker {
      * @return true while the marker shows
      */
     static boolean showsMarker(@Nullable ClientAbility ability, boolean useHeld) {
-        return ability != null && TransmitStep.fungusRange(ability.behaviors()).isPresent()
+        return ability != null && TransmitStep.transmitRange(ability.behaviors()).isPresent()
                 && ability.indicator().shows(useHeld);
     }
 
@@ -125,21 +128,18 @@ public final class TransmitTargetMarker {
     }
 
     /**
-     * The fungus the release would land on, resolved through the aim the
-     * server's transmit takes, once per tick and look.
+     * The mycelial block the release would land on, resolved through the
+     * destination the server's transmit takes, once per tick and look.
      *
      * @param player  the local player
      * @param ability the selected Transmit
-     * @return the fungus, or empty when the look names none
+     * @return the block, or empty when the look names none joined to the mycelium the player touches
      */
-    private static Optional<BlockPos> aimedFungus(LocalPlayer player, ClientAbility ability) {
+    private static Optional<BlockPos> destination(LocalPlayer player, ClientAbility ability) {
         long tick = player.level().getGameTime();
         if (tick != targetAt || player.getYRot() != targetYaw || player.getXRot() != targetPitch) {
-            boolean near = FungusAim.standsNearFungus(player.level(), player,
-                    TransmitStep.fungusNear(ability.behaviors()).orElse(0));
-            target = near ? FungusAim.aimedFungus(player.level(), player,
-                    TransmitStep.reachOf(player, TransmitStep.fungusRange(ability.behaviors()).orElseThrow()))
-                    : Optional.empty();
+            target = TransmitStep.destination(player.level(), player,
+                    TransmitStep.transmitRange(ability.behaviors()).orElseThrow());
             targetAt = tick;
             targetYaw = player.getYRot();
             targetPitch = player.getXRot();
@@ -148,8 +148,8 @@ public final class TransmitTargetMarker {
     }
 
     private static void draw(Minecraft mc, PoseStack poseStack, BlockPos pos) {
-        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
-        Vec3 camera = mc.gameRenderer.getMainCamera().position();
+        ImmediateBuffers buffers = ImmediateBuffers.shared();
+        Vec3 camera = mc.gameRenderer.mainCamera().position();
         float seconds = Util.getMillis() / MILLIS_PER_SECOND;
         RenderType glow = GooRenderTypes.fungusGlow(mc.getAtlasManager().getAtlasOrThrow(AtlasIds.BLOCKS).location());
         FungusXray.drawBlock(mc, poseStack, buffers.getBuffer(glow), camera, pos,

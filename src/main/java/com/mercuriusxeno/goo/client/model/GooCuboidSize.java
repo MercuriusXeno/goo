@@ -11,10 +11,16 @@ import com.mercuriusxeno.goo.client.throwing.GooFlightRenderer;
  */
 final class GooCuboidSize {
 
-    /** The cuboid's size at 1 mB and under, a little fleck of goo. */
-    static final float FLECK_SIZE = 0.5f;
-    /** The cuboid's size at the cap volume and above. */
-    static final float CAPPED_SIZE = 3.5f;
+    /**
+     * The cuboid's size at 1 mB and under, a little fleck of goo.
+     * decision fleck-is-one-and-the-cap-is-three
+     */
+    static final float FLECK_SIZE = 1.0f;
+    /**
+     * The cuboid's size at the cap volume and above, the largest a goo item draws.
+     * decision fleck-is-one-and-the-cap-is-three
+     */
+    static final float CAPPED_SIZE = 3.0f;
     /** The volume in mB at which the cuboid stops growing, the largest sprite tier's. */
     static final double CAP_VOLUME = 1_000_000_000d;
 

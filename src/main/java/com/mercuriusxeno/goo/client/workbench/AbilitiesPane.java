@@ -2,6 +2,7 @@ package com.mercuriusxeno.goo.client.workbench;
 
 import com.mercuriusxeno.goo.ability.AbilityIconTexture;
 import com.mercuriusxeno.goo.workbench.WorkbenchOperations;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -10,7 +11,6 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
-import org.lwjgl.glfw.GLFW;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -32,6 +32,8 @@ import java.util.function.Supplier;
  */
 final class AbilitiesPane {
     private static final int GAP = 4;
+    /** The padding at a price column's left, so a field's label stands clear of the box before it. */
+    static final int COLUMN_PAD = GAP;
     private static final int HEADING_HEIGHT = ButtonPainter.HEIGHT;
     private static final String DRAFT_BADGE = "draft";
     private static final String NO_TEXT = "";
@@ -177,12 +179,12 @@ final class AbilitiesPane {
     /**
      * Enter closes the leaf's text box keeping what it holds, and Escape closes it restoring the value it opened on.
      *
-     * @param key the GLFW key pressed
+     * @param key the SDL scancode of the key pressed
      * @return whether the pane took the key
      */
     boolean keyPressed(int key) {
         // Escape over a held rail puts its ability back.
-        if (key == GLFW.GLFW_KEY_ESCAPE && held != null) {
+        if (key == InputConstants.KEY_ESCAPE && held != null) {
             held = null;
             return true;
         }
@@ -194,8 +196,8 @@ final class AbilitiesPane {
         if (editing == null || builder.isOpen()) {
             return false;
         }
-        boolean enter = key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER;
-        if (enter || key == GLFW.GLFW_KEY_ESCAPE) {
+        boolean enter = key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER;
+        if (enter || key == InputConstants.KEY_ESCAPE) {
             stopEditing(!enter);
             return true;
         }
@@ -392,11 +394,17 @@ final class AbilitiesPane {
         ColumnFlow flow = ColumnFlow.under(from, nameLeft);
         for (AbilitiesTab.Leaf leaf : ability.prices()) {
             GroupsPane.Bounds field = isBuilding(ability, leaf) ? flow.placeLine(from.bottom())
-                    : flow.place(flow.columnsFor(fieldWidth(font, ability, leaf)), from.bottom());
+                    : padLeft(flow.place(flow.columnsFor(COLUMN_PAD + fieldWidth(font, ability, leaf)),
+                            from.bottom()));
             flow.took(drawField(graphics, font, new Priced(ability, leaf), field, from.right(), targets),
                     field.right());
         }
         return flow.bottom() + GAP;
+    }
+
+    // The operator's ruling of 2026-11-15: a column's left is padded, so Upkeep stands clear of the Cost box before it.
+    private static GroupsPane.Bounds padLeft(GroupsPane.Bounds column) {
+        return new GroupsPane.Bounds(column.left() + COLUMN_PAD, column.top(), column.right(), column.bottom());
     }
 
     /**

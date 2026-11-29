@@ -1,12 +1,10 @@
 package com.mercuriusxeno.goo.block.ability;
 
-import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.IceBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -22,13 +20,12 @@ import org.jspecify.annotations.Nullable;
  * override).
  *
  * <p>The only difference is that this block never melts. Placed permanently
- * by the frost cold snap effect. There is no item form; it is unobtainable
+ * by a {@code freeze_blocks} step whose {@code lasting} is true; Frost's Orb
+ * runs that step with {@code lasting} false. There is no item form; it is unobtainable
  * in its true form. The block id {@code goo:magicked_ice} exists for
  * internal identification and mod interop.</p>
  */
 public class MagickedIceBlock extends IceBlock {
-
-    public static final MapCodec<MagickedIceBlock> CODEC = simpleCodec(MagickedIceBlock::new);
 
     /** Creates a new magicked ice block.
      *
@@ -36,11 +33,6 @@ public class MagickedIceBlock extends IceBlock {
      */
     public MagickedIceBlock(Properties properties) {
         super(properties);
-    }
-
-    @Override
-    public @NonNull MapCodec<? extends IceBlock> codec() {
-        return CODEC;
     }
 
     /**
@@ -55,7 +47,7 @@ public class MagickedIceBlock extends IceBlock {
      * @param destroyedWith the tool used
      */
     @Override
-    public void playerDestroy(@NonNull Level level, @NonNull Player player,
+    public void playerDestroy(@NonNull ServerLevel level, @NonNull ServerPlayer player,
             @NonNull BlockPos pos, @NonNull BlockState state,
             @Nullable BlockEntity blockEntity, @NonNull ItemStack destroyedWith) {
         dropResources(state, level, pos, blockEntity, player, destroyedWith);

@@ -1,53 +1,69 @@
 package com.mercuriusxeno.goo.client.throwing;
 
-import com.mercuriusxeno.goo.Goo;
 import com.mercuriusxeno.goo.ability.TravelForm;
 import com.mercuriusxeno.goo.client.ClientGooTypes;
 import com.mercuriusxeno.goo.client.CuboidBounds;
 import com.mercuriusxeno.goo.client.GooRenderUtil;
 import com.mercuriusxeno.goo.client.GooSubmitter;
+import com.mercuriusxeno.goo.client.ImmediateBuffers;
 import com.mercuriusxeno.goo.client.RenderContext;
-import com.mercuriusxeno.goo.client.ability.ConeGeometry;
+import com.mercuriusxeno.goo.client.RenderTypeBuffers;
+import com.mercuriusxeno.goo.client.TranslucentVisual.LevelFrame;
+import com.mercuriusxeno.goo.client.TranslucentVisual.SortedDraw;
 import com.mercuriusxeno.goo.client.ability.PortalView;
 import com.mercuriusxeno.goo.type.GooTypeDefinition;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 import java.util.Collection;
+import java.util.function.Consumer;
 
 /**
  * Renders goo flights as multi-layer animated projectiles.
- * Core: opaque fluid cuboid with pulsing width.
+ * Core: fluid cuboid with pulsing width, 50% opaque.
  * Shell: translucent cuboid for slime effect.
  * Tail: billboarded sprite quads behind the velocity vector.
  * Particles: drip sparks and color-tinted bubbles shed along the trail.
  */
-@EventBusSubscriber(modid = Goo.MODID, value = Dist.CLIENT)
 public final class GooFlightRenderer {
 
-    /**
-     * Half-width of the core cuboid (~2.5 pixels).
-     */
-    private static final float CORE_HW = 0.08f;
     /**
      * Half-width of the shell cuboid (~5 pixels), the blob's size a morph starts from.
      */
     public static final float SHELL_HW = 0.15f;
     /**
-     * Shell alpha (translucent).
+     * The core's share of its shell on each axis, the vanilla slime's 6 px
+     * inner cube in its 8 px outer one.
+     * goo-cuboid-core-is-three-quarters-of-its-shell
      */
-    private static final int SHELL_ALPHA = 0x60;
+    public static final float CORE_SHARE_OF_SHELL = 0.75f;
+    /**
+     * Half-width of the core cuboid at rest, between pulses.
+     */
+    private static final float CORE_HW = SHELL_HW * CORE_SHARE_OF_SHELL;
+    /**
+     * Shell alpha, 30% opaque.
+     * slime-core-draws-translucent-at-the-shells-opacity
+     */
+    private static final int SHELL_ALPHA = 0x4C;
+    /** Half a cuboid's edge. */
+    private static final float HALF_EDGE = 0.5f;
+    /** How near straight up or down a shotel's heading leans before its blade stands along world north. */
+    private static final float STRAIGHT_UP = 0.99f;
+    /** World north's z, the way a shotel's blade stands under a look straight up or down. */
+    private static final float NORTH_Z = -1f;
+    /**
+     * The core's color: 50% opaque over its fluid sprite's own colors.
+     * slime-core-draws-translucent-at-the-shells-opacity
+     */
+    private static final int CORE_COLOR = ARGB.color(0x80, 0xFFFFFF);
 
     /**
      * Tail quad length behind the goo.
@@ -86,9 +102,10 @@ public final class GooFlightRenderer {
 
 
     /**
-     * Billboard half-width matches the goo core size.
+     * Billboard half-width, its own size: the core's widening reaches cuboid cores alone.
+     * goo-cuboid-core-is-three-quarters-of-its-shell
      */
-    private static final float BEAM_HW = CORE_HW;
+    private static final float BEAM_HW = 0.08f;
     /**
      * ARGB color for the beam center (white-hot).
      */
@@ -108,10 +125,6 @@ public final class GooFlightRenderer {
      */
     private static final float SHORT_RANGE_THRESHOLD = 1.5f;
     /**
-     * Number of triangular faces on dart cones.
-     */
-    private static final int DART_SIDES = 3;
-    /**
      * Epsilon for near-zero length detection in beam/direction math.
      */
     private static final double LENGTH_EPSILON = 1e-6;
@@ -124,29 +137,51 @@ public final class GooFlightRenderer {
     }
 
     /**
-     * Renders all active goo flights after translucent blocks so the shell blends correctly.
+     * Hands the shared path one draw per goo flight the pass drawing now
+     * shows, each sorted by where the flight is this frame, and spawns each
+     * blob's trail from the main frame alone. A view through a gate draws
+     * from its own camera.
+     * decision translucent-goo-visuals-draw-through-one-checked-sorting-path
+     * decision aim-and-shots-carry-through-linked-gates
      *
-     * @param event the event instance
+     * @param frame the frame being drawn
+     * @param draws where each flight's draw goes
      */
-    @SubscribeEvent
-    public static void onAfterTranslucentBlocks(RenderLevelStageEvent.AfterTranslucentBlocks event) {
+    public static void collect(LevelFrame frame, Consumer<SortedDraw> draws) {
         Collection<GooFlightManager.GooFlight> flights = GooFlightManager.getActiveFlights();
-        if (flights.isEmpty()) {
-            return;
-        }
-
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null) {
+        if (flights.isEmpty() || mc.level == null) {
             return;
         }
-
         boolean view = PortalView.drawing();
-        FlightFrame ctx = buildFlightFrame(mc, event.getPoseStack(),
-                view ? PortalView.camera() : mc.gameRenderer.getMainCamera());
+        FlightFrame ctx = buildFlightFrame(mc, frame.poseStack(),
+                view ? PortalView.camera() : mc.gameRenderer.mainCamera());
         for (GooFlightManager.GooFlight flight : flights) {
-            if (!view || seenInThisView(flight, ctx.partialTick)) {
-                renderFlight(ctx, flight, !view);
-            }
+            collectFlight(ctx, flight, view, draws);
+        }
+    }
+
+    private static void collectFlight(FlightFrame ctx, GooFlightManager.GooFlight flight, boolean view,
+                                      Consumer<SortedDraw> draws) {
+        if (view && !seenInThisView(flight, ctx.partialTick)) {
+            return;
+        }
+        if (!view) {
+            spawnTrail(ctx, flight);
+        }
+        double distance = flight.getPosition(ctx.partialTick).distanceToSqr(ctx.camera.position());
+        draws.accept(new SortedDraw(distance, () -> {
+            renderFlight(ctx, flight);
+            ctx.buffers.endBatch();
+        }));
+    }
+
+    // thrown-blob-trail-takes-the-blobs-velocity: a straight flight's beam sheds no trail
+    private static void spawnTrail(FlightFrame ctx, GooFlightManager.GooFlight flight) {
+        if (!flight.delivery.fliesStraight()) {
+            GooTrailParticles.spawnTrailParticles(flight.getPosition(ctx.partialTick), flight,
+                    new GooTrailParticles.TrailMotion(flight.getVelocity(ctx.partialTick),
+                            flight.getTickVelocity(ctx.partialTick)), flight.gooType);
         }
     }
 
@@ -173,23 +208,22 @@ public final class GooFlightRenderer {
      * @return the render context for this frame
      */
     private static FlightFrame buildFlightFrame(Minecraft mc, PoseStack poseStack, Camera camera) {
-        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        ImmediateBuffers buffers = ImmediateBuffers.shared();
         float partialTick = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         float gameTime = mc.level.getGameTime() + partialTick;
         return new FlightFrame(poseStack, buffers, camera, gameTime, partialTick);
     }
 
     /**
-     * Renders a single flight: core, shell, tail, and particles. The
-     * flight position and velocity are sampled at the current partial
-     * tick so the goo interpolates smoothly at render FPS rather than
-     * snapping once per 20 Hz client tick.
+     * Renders a single flight: core, shell and tail. The flight position
+     * and velocity are sampled at the current partial tick so the goo
+     * interpolates smoothly at render FPS rather than snapping once per
+     * 20 Hz client tick.
      *
-     * @param ctx       the per-frame render context
-     * @param flight    the flight to render
-     * @param mainFrame whether the main frame draws it, which alone spawns its trail
+     * @param ctx    the per-frame render context
+     * @param flight the flight to render
      */
-    private static void renderFlight(FlightFrame ctx, GooFlightManager.GooFlight flight, boolean mainFrame) {
+    private static void renderFlight(FlightFrame ctx, GooFlightManager.GooFlight flight) {
         Vec3 pos = flight.getPosition(ctx.partialTick);
         Vec3 vel = flight.getVelocity(ctx.partialTick);
 
@@ -205,12 +239,6 @@ public final class GooFlightRenderer {
             renderFlightLayers(ctx, flight.gooType, vel);
         }
         ctx.poseStack.popPose();
-
-        if (mainFrame) {
-            // thrown-blob-trail-takes-the-blobs-velocity
-            GooTrailParticles.spawnTrailParticles(pos, flight,
-                    new GooTrailParticles.TrailMotion(vel, flight.getTickVelocity(ctx.partialTick)), flight.gooType);
-        }
     }
 
     /**
@@ -239,6 +267,43 @@ public final class GooFlightRenderer {
     }
 
     /**
+     * Draws a thrown blob as a flight draws it, its core, shell and tail
+     * streaking behind it along its velocity, scaled about its center, its
+     * shell and tail tinted a color of its own; Portal's shot draws through
+     * this at its smaller size, in its portal's color.
+     * operator UAT 2026-11-18: the Portal shot is a real thrown blob, smaller and faster
+     * operator UAT 2026-11-18: quantum goo's color is orange and blue; the shots fire orange on right
+     *
+     * @param poseStack the pose stack, at the blob's center
+     * @param buffers   the buffer source
+     * @param type      the goo type, whose fluid the blob wears
+     * @param gameTime  the level game time in ticks
+     * @param flight    the blob's velocity, blocks per tick, its size against a flight's and its tint
+     */
+    public static void renderThrownBlob(PoseStack poseStack, RenderTypeBuffers buffers,
+                                        ResourceKey<GooTypeDefinition> type, float gameTime, ShotLook flight) {
+        poseStack.pushPose();
+        poseStack.scale(flight.scale(), flight.scale(), flight.scale());
+        renderCore(poseStack, buffers, type, gameTime);
+        RenderContext ctx = new RenderContext(poseStack.last(), buffers.getBuffer(GooSubmitter.renderType()),
+                GooSubmitter.fullbrightLight());
+        ctx.emitBox(ARGB.color(SHELL_ALPHA, flight.rgb()), boxAbout(BlobShape.CUBE.scaled(SHELL_HW)), spriteToUv(type));
+        emitCrossingTailQuads(poseStack, buffers.getBuffer(GooSubmitter.renderType()),
+                ARGB.color(TAIL_ALPHA, flight.rgb()), buildTailAxes(flight.velocity()), spriteToUv(type));
+        poseStack.popPose();
+    }
+
+    /**
+     * How a thrown blob drawn on its own flies and looks.
+     *
+     * @param velocity the blob's velocity, blocks per tick
+     * @param scale    its size against a flight's, 0 to 1
+     * @param rgb      the tint its shell and tail wear, 0xRRGGBB
+     */
+    public record ShotLook(Vec3 velocity, float scale, int rgb) {
+    }
+
+    /**
      * Draws a goo blob of a type, the core and shell a flight carries,
      * scaled about its center; a model transformation draws its blob
      * through this as it shrinks into the model it becomes
@@ -250,7 +315,7 @@ public final class GooFlightRenderer {
      * @param gameTime  the level game time in ticks
      * @param scale     the blob's size against a flight's, 0 to 1
      */
-    public static void renderBlob(PoseStack poseStack, MultiBufferSource buffers,
+    public static void renderBlob(PoseStack poseStack, RenderTypeBuffers buffers,
                                   ResourceKey<GooTypeDefinition> type, float gameTime, float scale) {
         renderBlob(poseStack, buffers, type, gameTime, BlobShape.CUBE.scaled(scale));
     }
@@ -266,9 +331,9 @@ public final class GooFlightRenderer {
      * @param gameTime  the level game time in ticks
      * @param shape     the blob's box against a flight's cube
      */
-    public static void renderBlob(PoseStack poseStack, MultiBufferSource buffers,
+    public static void renderBlob(PoseStack poseStack, RenderTypeBuffers buffers,
                                   ResourceKey<GooTypeDefinition> type, float gameTime, BlobShape shape) {
-        emitCore(poseStack.last(), buffers.getBuffer(GooSubmitter.solidOnBlockAtlas()), type, gameTime, shape);
+        emitCore(poseStack.last(), buffers.getBuffer(GooSubmitter.renderType()), type, gameTime, shape);
         emitShell(poseStack.last(), buffers.getBuffer(GooSubmitter.renderType()), type, shape);
     }
 
@@ -280,10 +345,9 @@ public final class GooFlightRenderer {
      * @param type      the goo type
      * @param gameTime  the level game time in ticks
      */
-    private static void renderCore(PoseStack poseStack, MultiBufferSource buffers,
+    private static void renderCore(PoseStack poseStack, RenderTypeBuffers buffers,
                                    ResourceKey<GooTypeDefinition> type, float gameTime) {
-        emitCore(poseStack.last(), buffers.getBuffer(GooSubmitter.solidOnBlockAtlas()), type, gameTime,
-                BlobShape.CUBE);
+        emitCore(poseStack.last(), buffers.getBuffer(GooSubmitter.renderType()), type, gameTime, BlobShape.CUBE);
     }
 
     /**
@@ -293,21 +357,24 @@ public final class GooFlightRenderer {
      * @param buffers   the buffer source for rendering
      * @param type      the goo type
      */
-    private static void renderShell(PoseStack poseStack, MultiBufferSource buffers,
+    private static void renderShell(PoseStack poseStack, RenderTypeBuffers buffers,
                                     ResourceKey<GooTypeDefinition> type) {
         emitShell(poseStack.last(), buffers.getBuffer(GooSubmitter.renderType()), type, BlobShape.CUBE);
     }
 
     /**
-     * Emits the blob's core: an opaque fluid cuboid with sin-pulsing size,
+     * Emits the blob's core: a fluid cuboid 3/4 of its shell at rest,
+     * 50% opaque in its sprite's own colors, with sin-pulsing size,
      * fullbright, about the pose's origin, in the shell's shape so a pressed
      * shell keeps its core inside it. The consumer takes
-     * {@link GooSubmitter#solidOnBlockAtlas()} geometry; the glove's palm blob
-     * submits through this too (decision palm-blob-draws-as-the-charge-blob).
+     * {@link GooSubmitter#renderType()} geometry, submitted ahead of the
+     * shell; the glove's palm blob submits through this too (decision
+     * palm-blob-draws-as-the-charge-blob).
      * palm-blob-rests-pressed-and-stands-into-the-cube
+     * slime-core-draws-translucent-at-the-shells-opacity
      *
      * @param pose     the pose at the blob's center
-     * @param c        a consumer of the solid block atlas render type
+     * @param c        a consumer of the translucent goo render type
      * @param type     the goo type
      * @param gameTime the level game time in ticks, driving the pulse
      * @param shape    the blob's box against a flight's cube
@@ -315,8 +382,28 @@ public final class GooFlightRenderer {
     public static void emitCore(PoseStack.Pose pose, VertexConsumer c,
                                 ResourceKey<GooTypeDefinition> type, float gameTime, BlobShape shape) {
         float pulse = 1.0f + CORE_PULSE_AMP * Mth.sin(gameTime * CORE_PULSE_SPEED);
+        emitCoreScaled(pose, c, type, shape.scaled(CORE_HW * pulse));
+    }
+
+    /**
+     * Emits the blob's core still at its rest size, 3/4 of its shell: the
+     * goo item's core, which breathes no pulse.
+     * goo-cuboid-core-is-three-quarters-of-its-shell
+     *
+     * @param pose  the pose at the blob's center
+     * @param c     a consumer of the translucent goo render type
+     * @param type  the goo type
+     * @param shape the blob's box against a flight's cube
+     */
+    public static void emitStillCore(PoseStack.Pose pose, VertexConsumer c,
+                                     ResourceKey<GooTypeDefinition> type, BlobShape shape) {
+        emitCoreScaled(pose, c, type, shape.scaled(CORE_HW));
+    }
+
+    private static void emitCoreScaled(PoseStack.Pose pose, VertexConsumer c,
+                                       ResourceKey<GooTypeDefinition> type, BlobShape halves) {
         RenderContext ctx = new RenderContext(pose, c, GooSubmitter.fullbrightLight());
-        ctx.emitBox(boxAbout(shape.scaled(CORE_HW * pulse)), spriteToUv(type));
+        ctx.emitBox(CORE_COLOR, boxAbout(halves), spriteToUv(type));
     }
 
     /**
@@ -348,6 +435,32 @@ public final class GooFlightRenderer {
     }
 
     /**
+     * Emits a cuboid of goo drawn as the palm blob draws, its shell and its
+     * core 3/4 of it, about a point: the cuboid a forming weapon is cut from
+     * the palm blob as. The consumer takes {@link GooSubmitter#renderType()} geometry.
+     * decision weapons-form-from-a-goo-cuboid-leaving-the-palm-blob
+     *
+     * @param pose   the pose the point stands in
+     * @param c      a consumer of the translucent goo render type
+     * @param type   the goo type
+     * @param center the cuboid's middle, in the pose's space
+     * @param edge   the cuboid's edge, in blocks
+     */
+    public static void emitCuboidAt(PoseStack.Pose pose, VertexConsumer c, ResourceKey<GooTypeDefinition> type,
+                                    Vec3 center, float edge) {
+        RenderContext ctx = new RenderContext(pose, c, GooSubmitter.fullbrightLight());
+        float half = edge * HALF_EDGE;
+        ctx.emitBox(CORE_COLOR, boxAbout(center, half * CORE_SHARE_OF_SHELL), spriteToUv(type));
+        ctx.emitBox(ARGB.color(SHELL_ALPHA, ClientGooTypes.color(type)), boxAbout(center, half), spriteToUv(type));
+    }
+
+    // The cube a half edge spans about a point.
+    private static CuboidBounds boxAbout(Vec3 center, float half) {
+        return new CuboidBounds((float) center.x - half, (float) center.x + half, (float) center.z - half,
+                (float) center.z + half, (float) center.y - half, (float) center.y + half);
+    }
+
+    /**
      * Looks up the fluid sprite for a goo type and converts it to a UV rect.
      *
      * @param type the goo type
@@ -367,7 +480,7 @@ public final class GooFlightRenderer {
      * @param velocity  the velocity direction vector
      * @param gameTime  the level game time in ticks
      */
-    private static void renderTail(PoseStack poseStack, MultiBufferSource buffers,
+    private static void renderTail(PoseStack poseStack, RenderTypeBuffers buffers,
                                    ResourceKey<GooTypeDefinition> type, Vec3 velocity, float gameTime) {
         GooRenderUtil.UvRect uv = spriteToUv(type);
         int tailColor = ARGB.color(TAIL_ALPHA, ClientGooTypes.color(type));
@@ -614,7 +727,7 @@ public final class GooFlightRenderer {
      * @param camPos  camera world position
      * @return the lateral offset, or null if degenerate
      */
-    private static @Nullable Vec3 computeGlowLateral(Vec3 tailPos,
+    static @Nullable Vec3 computeGlowLateral(Vec3 tailPos,
                                                      Vec3 beamVec, Vec3 camPos) {
         Vec3 beamMid = tailPos.add(beamVec.scale(BEAM_MIDPOINT));
         Vec3 toCamera = camPos.subtract(beamMid);
@@ -743,8 +856,8 @@ public final class GooFlightRenderer {
     }
 
     /**
-     * Emits a travel form's geometry: a pointed front cone and a stubby rear
-     * cone, both oriented along the velocity vector, sized by the form and
+     * Emits a travel form's geometry: a pointed front cone and flat fins at
+     * its tail, oriented along the velocity vector, sized by the form and
      * grown by the morph. Uses the goo fluid texture, so the form wears its
      * goo's look.
      *
@@ -755,51 +868,50 @@ public final class GooFlightRenderer {
      * @param vel       the velocity direction
      * @param morphFrac morph progress [0, 1]
      */
-    private static void emitTravelForm(PoseStack poseStack, MultiBufferSource buffers,
+    private static void emitTravelForm(PoseStack poseStack, RenderTypeBuffers buffers,
                                        ResourceKey<GooTypeDefinition> type, TravelForm form, Vec3 vel,
                                        float morphFrac) {
-        GooRenderUtil.UvRect uv = spriteToUv(type);
-        VertexConsumer c = buffers.getBuffer(
-                GooSubmitter.renderType());
-        PoseStack.Pose pose = poseStack.last();
-
-        Vec3 dir = vel.normalize();
-        float dx = (float) dir.x;
-        float dy = (float) dir.y;
-        float dz = (float) dir.z;
-        float[] basis = ConeGeometry.computeBasis(dx, dy, dz);
-
-        emitDartCone(pose, c, dx, dy, dz,
-                form.frontLength() * morphFrac,
-                form.frontRadius() * morphFrac,
-                basis, uv);
-        emitDartCone(pose, c, -dx, -dy, -dz,
-                form.rearLength() * morphFrac,
-                form.rearRadius() * morphFrac,
-                basis, uv);
+        emitTravelForm(poseStack.last(), buffers.getBuffer(GooSubmitter.renderType()), type, form, vel, morphFrac);
     }
 
     /**
-     * Emits a dart cone from the origin along a direction, fullbright and
-     * textured with the goo fluid sprite.
+     * Emits a travel form about the pose's origin, pointed along a direction
+     * and grown by the morph; the consumer takes {@link GooSubmitter#renderType()}
+     * geometry. The lifted palm blob draws Dart's javelin through this as the
+     * press lifts it (decision shriek-bloom-portal-mitosis-and-dart-still-throw-a-blob).
      *
-     * @param pose       the pose matrix
-     * @param c          the vertex consumer
-     * @param dirX       cone direction X
-     * @param dirY       cone direction Y
-     * @param dirZ       cone direction Z
-     * @param length     cone length
-     * @param baseRadius cone base radius
-     * @param basis      orthonormal basis {perpX,Y,Z, crossX,Y,Z}
-     * @param uv         the fluid sprite UV rectangle
+     * @param pose      the pose at the form's middle
+     * @param c         a consumer of the translucent goo render type
+     * @param type      the goo type, whose fluid sprite the form wears
+     * @param form      the travel form drawn
+     * @param vel       the direction the form points along
+     * @param morphFrac how far the form has grown, 0 to 1
      */
-    private static void emitDartCone(PoseStack.Pose pose, VertexConsumer c,
-                                     float dirX, float dirY, float dirZ,
-                                     float length, float baseRadius,
-                                     float[] basis, GooRenderUtil.UvRect uv) {
-        RenderContext dart = new RenderContext(pose, c, GooSubmitter.fullbrightLight());
-        ConeGeometry.Cone cone = new ConeGeometry.Cone(0f, 0f, 0f, dirX, dirY, dirZ, length, baseRadius);
-        ConeGeometry.emitCone(dart, cone, basis, DART_SIDES, GooRenderUtil.OPAQUE_WHITE, uv);
+    public static void emitTravelForm(PoseStack.Pose pose, VertexConsumer c, ResourceKey<GooTypeDefinition> type,
+                                      TravelForm form, Vec3 vel, float morphFrac) {
+        Vec3 dir = vel.normalize();
+        TravelFormGeometry.emit(new RenderContext(pose, c, GooSubmitter.fullbrightLight()), form,
+                new Vector3f((float) dir.x, (float) dir.y, (float) dir.z), morphFrac, spriteToUv(type));
+    }
+
+    /**
+     * Emits Blade's bone shotel about the pose's origin, its hilt there, leaning along the heading; the consumer
+     * takes {@link GooSubmitter#renderType()} geometry.
+     * decision blade-forms-a-bone-shotel-in-hand
+     *
+     * @param pose    the pose at the shotel's hilt
+     * @param c       a consumer of the translucent goo render type
+     * @param type    the goo type, whose fluid sprite the shotel wears
+     * @param heading the direction the shotel leans along
+     */
+    public static void emitShotel(PoseStack.Pose pose, VertexConsumer c, ResourceKey<GooTypeDefinition> type,
+                                  Vec3 heading) {
+        Vector3f forward = new Vector3f((float) heading.x, (float) heading.y, (float) heading.z).normalize();
+        // a look straight up or down leaves no world up square to it, so the blade stands along world north
+        Vector3f worldUp = Math.abs(forward.y) > STRAIGHT_UP ? new Vector3f(0f, 0f, NORTH_Z) : new Vector3f(0f, 1f, 0f);
+        Vector3f up = worldUp.sub(new Vector3f(forward).mul(worldUp.dot(forward))).normalize();
+        ShotelGeometry.emit(new RenderContext(pose, c, GooSubmitter.fullbrightLight()), forward, up,
+                spriteToUv(type));
     }
 
     /**
@@ -813,7 +925,7 @@ public final class GooFlightRenderer {
      */
     private record FlightFrame(
             PoseStack poseStack,
-            MultiBufferSource.BufferSource buffers,
+            ImmediateBuffers buffers,
             Camera camera,
             float gameTime,
             float partialTick

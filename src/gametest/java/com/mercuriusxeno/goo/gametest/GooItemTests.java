@@ -2,13 +2,14 @@ package com.mercuriusxeno.goo.gametest;
 
 import com.mercuriusxeno.goo.ability.AbilityDefinition;
 import com.mercuriusxeno.goo.ability.AbilityRegistry;
-import com.mercuriusxeno.goo.block.ability.AbilityBlockEntity;
+import com.mercuriusxeno.goo.data.GooFraction;
+import com.mercuriusxeno.goo.data.GooRemainders;
 import com.mercuriusxeno.goo.data.GooValueTable;
 import com.mercuriusxeno.goo.item.FleckHost;
+import com.mercuriusxeno.goo.item.GooItem;
 import com.mercuriusxeno.goo.item.GooStacks;
 import com.mercuriusxeno.goo.network.GooThrowHandler;
 import com.mercuriusxeno.goo.network.GooThrowPayload;
-import com.mercuriusxeno.goo.registry.GooBlocks;
 import com.mercuriusxeno.goo.registry.GooCreativeTabs;
 import com.mercuriusxeno.goo.registry.GooDataComponents;
 import com.mercuriusxeno.goo.registry.GooItems;
@@ -33,7 +34,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import java.util.Collection;
 import java.util.List;
-import java.util.Objects;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import java.util.function.Consumer;
 
@@ -65,6 +65,60 @@ public final class GooItemTests {
         GooTestFunctions.registerTest(registrar, ITEM_GOO_CLINGS_BY_VISCOSITY, GooItemTests::gooClingsByViscosity);
         GooTestFunctions.registerTest(registrar, ITEM_GOO_CLINGING_STILL_JOINS, GooItemTests::clingingGooStillJoins);
         GooTestFunctions.registerTest(registrar, ITEM_GOO_RESTS_STILL, GooItemTests::restingElasticGooStaysStill);
+        GooTestFunctions.registerTest(registrar, ITEM_GOO_HOLDS_ITS_PART, GooItemTests::gooHoldsItsPartUnderOneMb);
+        GooTestFunctions.registerTest(registrar, ITEM_GOO_DRAWN_DRY_KEEPS_ITS_PART, GooItemTests::gooDrawnDryKeepsItsPart);
+        GooTestFunctions.registerTest(registrar, ITEM_GOO_PARTS_JOIN_EXACTLY, GooItemTests::gooPartsJoinExactly);
+    }
+
+    private static final String ITEM_GOO_HOLDS_ITS_PART = "item_goo_holds_its_part";
+    private static final String ITEM_GOO_DRAWN_DRY_KEEPS_ITS_PART = "item_goo_drawn_dry_keeps_its_part";
+    private static final GooFraction SIXTY_FOUR_THIRDS = GooFraction.of(64, 3);
+    private static final GooFraction ONE_THIRD = GooFraction.of(1, 3);
+    private static final GooFraction ONE_HALF = GooFraction.of(1, 2);
+    private static final int TWENTY_ONE = 21;
+    private static final int FIVE = 5;
+    private static final String MIXED_NOT_HELD = "A goo stack created at 64/3 mB should hold 21 in GOO_VOLUME, 1/3 in its "
+            + "fraction component and read 64/3 exact; it holds ";
+    private static final String PART_ONLY_NOT_LIVE = "A goo stack created at 1/3 mB should be a live stack of volume 0 "
+            + "reading 1/3 exact; it reads ";
+    private static final String DRAWN_DRY_LOST_PART = "Drawing 5 mB from a goo stack at 5 and 1/2 mB should answer 5 "
+            + "and leave the stack holding 1/2; the draw answered ";
+
+    /**
+     * A goo stack created with an exact value holds its whole mB in GOO_VOLUME and its
+     * part under 1 mB in the stack's fraction component, and a stack of 0 whole mB and a
+     * part above 0 is a live, non-empty stack.
+     * decision goo-item-carries-its-exact-value-as-a-mixed-remainder
+     *
+     * @param helper the gametest helper
+     */
+    public static void gooHoldsItsPartUnderOneMb(GameTestHelper helper) {
+        ItemStack mixed = GooStacks.createForOutput(GooTypes.ZOMBIE, SIXTY_FOUR_THIRDS);
+        GooFraction mixedPart = mixed.getOrDefault(GooDataComponents.REMAINDERS.get(), GooRemainders.EMPTY)
+                .of(GooTypes.ZOMBIE);
+        helper.assertTrue(GooStacks.volumeOf(mixed) == TWENTY_ONE && ONE_THIRD.equals(mixedPart)
+                        && SIXTY_FOUR_THIRDS.equals(GooStacks.exactValueOf(mixed)),
+                MIXED_NOT_HELD + GooStacks.volumeOf(mixed) + " and " + mixedPart);
+        ItemStack partOnly = GooStacks.createForOutput(GooTypes.ZOMBIE, ONE_THIRD);
+        helper.assertTrue(!partOnly.isEmpty() && GooStacks.volumeOf(partOnly) == 0
+                        && ONE_THIRD.equals(GooStacks.exactValueOf(partOnly)),
+                PART_ONLY_NOT_LIVE + "empty " + partOnly.isEmpty() + ", exact " + GooStacks.exactValueOf(partOnly));
+        helper.succeed();
+    }
+
+    /**
+     * Drawing every whole mB from a goo stack holding a part leaves the stack holding that part.
+     * decision goo-item-carries-its-exact-value-as-a-mixed-remainder
+     *
+     * @param helper the gametest helper
+     */
+    public static void gooDrawnDryKeepsItsPart(GameTestHelper helper) {
+        ItemStack goo = GooStacks.createForOutput(GooTypes.ZOMBIE, GooFraction.of(FIVE).plus(ONE_HALF));
+        int drawn = ((GooItem) goo.getItem()).drawGoo(goo, GooTypes.ZOMBIE, FIVE);
+        helper.assertTrue(drawn == FIVE && !goo.isEmpty() && ONE_HALF.equals(GooStacks.exactValueOf(goo)),
+                DRAWN_DRY_LOST_PART + drawn + ", the stack empty " + goo.isEmpty()
+                        + ", exact " + GooStacks.exactValueOf(goo));
+        helper.succeed();
     }
 
     private static final String ITEM_GOO_RESTS_STILL = "item_goo_rests_still";
@@ -264,7 +318,7 @@ public final class GooItemTests {
     @SuppressWarnings(REMOVAL) // vanilla marks the mock server player helper for removal and names no replacement
     public static void gooIsPickedUp(GameTestHelper helper) {
         layStoneFloor(helper);
-        ItemEntity goo = CrucibleSpawns.spawnAt(helper, GooStacks.createForOutput(GooTypes.ZOO, DROPPED_VOLUME),
+        ItemEntity goo = CrucibleSpawns.spawnAt(helper, GooStacks.createForOutput(GooTypes.ZOMBIE, DROPPED_VOLUME),
                 PICKUP_SPOT);
         goo.setNoPickUpDelay();
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
@@ -277,7 +331,7 @@ public final class GooItemTests {
         });
         helper.succeedWhen(() -> {
             boolean held = player.getInventory().getNonEquipmentItems().stream().anyMatch(stack ->
-                    GooTypes.ZOO.equals(GooStacks.keyOf(stack)) && GooStacks.volumeOf(stack) == DROPPED_VOLUME);
+                    GooTypes.ZOMBIE.equals(GooStacks.keyOf(stack)) && GooStacks.volumeOf(stack) == DROPPED_VOLUME);
             helper.assertTrue(held && goo.isRemoved(), NOT_PICKED_UP + "held " + held + ", removed "
                     + goo.isRemoved());
             helper.getLevel().getServer().getPlayerList().remove(player);
@@ -310,25 +364,51 @@ public final class GooItemTests {
      */
     public static void gooTwoBlocksApartJoins(GameTestHelper helper) {
         layStoneFloor(helper);
-        CrucibleSpawns.spawnAt(helper, GooStacks.createForOutput(GooTypes.ZOO, NEAR_VOLUME), NEAR_GOO);
-        CrucibleSpawns.spawnAt(helper, GooStacks.createForOutput(GooTypes.ZOO, FAR_VOLUME), FAR_GOO);
+        CrucibleSpawns.spawnAt(helper, GooStacks.createForOutput(GooTypes.ZOMBIE, NEAR_VOLUME), NEAR_GOO);
+        CrucibleSpawns.spawnAt(helper, GooStacks.createForOutput(GooTypes.ZOMBIE, FAR_VOLUME), FAR_GOO);
         helper.succeedWhen(() -> {
             List<Integer> volumes = helper.getLevel().getEntitiesOfClass(ItemEntity.class,
                             new AABB(helper.absolutePos(BlockPos.ZERO)).inflate(6),
-                            item -> item.isAlive() && GooTypes.ZOO.equals(GooStacks.keyOf(item.getItem())))
+                            item -> item.isAlive() && GooTypes.ZOMBIE.equals(GooStacks.keyOf(item.getItem())))
                     .stream().map(item -> GooStacks.volumeOf(item.getItem())).toList();
             helper.assertTrue(volumes.equals(List.of(NEAR_VOLUME + FAR_VOLUME)), GOO_NOT_JOINED + volumes);
         });
     }
 
 
-    private static final BlockPos CRYSTAL_WALL = new BlockPos(1, 1, 1);
-    private static final BlockPos METAL_WALL = new BlockPos(3, 1, 1);
+    private static final String ITEM_GOO_PARTS_JOIN_EXACTLY = "item_goo_parts_join_exactly";
+    private static final GooFraction TWO_THIRDS = GooFraction.of(2, 3);
+    private static final GooFraction SEVEN_SIXTHS = GooFraction.of(7, 6);
+    private static final String PARTS_NOT_JOINED = "Two same-type goo items at 1/2 mB and 2/3 mB two blocks apart "
+            + "should stand as one goo item holding 7/6 mB; the goo items standing hold ";
+
+    /**
+     * Two same-type goo items holding parts under 1 mB, dropped two blocks apart, stand
+     * as one goo item entity holding their exact sum.
+     * decision goo-item-carries-its-exact-value-as-a-mixed-remainder
+     *
+     * @param helper the gametest helper
+     */
+    public static void gooPartsJoinExactly(GameTestHelper helper) {
+        layStoneFloor(helper);
+        CrucibleSpawns.spawnAt(helper, GooStacks.createForOutput(GooTypes.ZOMBIE, ONE_HALF), NEAR_GOO);
+        CrucibleSpawns.spawnAt(helper, GooStacks.createForOutput(GooTypes.ZOMBIE, TWO_THIRDS), FAR_GOO);
+        helper.succeedWhen(() -> {
+            List<GooFraction> values = helper.getLevel().getEntitiesOfClass(ItemEntity.class,
+                            new AABB(helper.absolutePos(BlockPos.ZERO)).inflate(6),
+                            item -> item.isAlive() && GooTypes.ZOMBIE.equals(GooStacks.keyOf(item.getItem())))
+                    .stream().map(item -> GooStacks.exactValueOf(item.getItem())).toList();
+            helper.assertTrue(values.equals(List.of(SEVEN_SIXTHS)), PARTS_NOT_JOINED + values);
+        });
+    }
+
+    private static final BlockPos XENO_WALL = new BlockPos(1, 1, 1);
+    private static final BlockPos BLAZE_WALL = new BlockPos(3, 1, 1);
     private static final BlockPos PLAYER_POS = new BlockPos(2, 1, 5);
     private static final Direction THROW_FACE = Direction.SOUTH;
     private static final int NO_TARGET_ENTITY = -1;
-    private static final String CRYSTAL_SHATTER = "goo:crystal_shatter";
-    private static final String METAL_URCHIN = "goo:metal_urchin";
+    private static final String XENO_SHRIEK = "goo:xeno_shriek";
+    private static final String BLAZE_IGNITE = "goo:blaze_ignite";
     private static final String REMOVAL = "removal";
     /**
      * Ticks past the arc from the player to either wall, four blocks at one
@@ -341,8 +421,6 @@ public final class GooItemTests {
             GooTypes.REGISTRY, Identifier.fromNamespaceAndPath(TEST_PACK_NAMESPACE, "seventeenth"));
 
     private static final String GOO_NOT_SPENT = "Throwing should spend the goo of the thrown type: ";
-    private static final String NO_MARKER = "Thrown goo should land a ability block beside the wall at ";
-    private static final String WRONG_MARKER_TYPE = "Ability block should carry the thrown goo's type at ";
     private static final String EXO_NOT_FIRE_RESISTANT = "A fresh exo gauntlet should resist fire damage";
     private static final String TAB_LACKS_THOUSAND = "Creative tab should offer a one-goo of the datapack type";
     private static final String TAB_LACKS_GOO = "Creative tab should offer a goo of the datapack type";
@@ -352,10 +430,9 @@ public final class GooItemTests {
     }
 
     /**
-     * A player holding a glove, with crystal goo and metal goo made through
+     * A player holding a glove, with xeno goo and blaze goo made through
      * GooStacks to each ability's live cost, throws each at its own stone
-     * wall; each throw spends that goo and lands a ability block of that type
-     * beside its wall.
+     * wall, and each throw spends the goo of its own type.
      *
      * @param helper the gametest helper
      */
@@ -377,9 +454,9 @@ public final class GooItemTests {
     }
 
     /**
-     * A mock player holding the thrower throws a crystal and a metal goo, each
-     * holding its ability's live cost, each at its own stone wall, then leaves the level once the markers are
-     * read, so a later thrower's tracking broadcast never reaches its mock
+     * A mock player holding the thrower throws a xeno and a blaze goo, each
+     * holding its ability's live cost, each at its own stone wall, then leaves the level once both have
+     * landed, so a later thrower's tracking broadcast never reaches its mock
      * connection, which never negotiated the mod's channels.
      *
      * @param helper  the gametest helper
@@ -387,30 +464,28 @@ public final class GooItemTests {
      */
     @SuppressWarnings(REMOVAL) // vanilla marks the mock server player helper for removal and names no replacement
     private static void throwGooFrom(GameTestHelper helper, Item thrower) {
-        helper.setBlock(CRYSTAL_WALL, Blocks.STONE);
-        helper.setBlock(METAL_WALL, Blocks.STONE);
+        helper.setBlock(XENO_WALL, Blocks.STONE);
+        helper.setBlock(BLAZE_WALL, Blocks.STONE);
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         BlockPos stand = helper.absolutePos(PLAYER_POS);
         player.setPos(stand.getX(), stand.getY(), stand.getZ());
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(thrower));
         AbilityRegistry abilities = AbilityRegistry.of(helper.getLevel());
-        AbilityDefinition cloud = abilities.getAbility(Identifier.parse(CRYSTAL_SHATTER));
-        AbilityDefinition spikes = abilities.getAbility(Identifier.parse(METAL_URCHIN));
-        ItemStack crystal = GooStacks.createForOutput(GooTypes.CRYSTAL, cloud.cost().in(GooValueTable.EMPTY));
-        ItemStack metal = GooStacks.createForOutput(GooTypes.METAL, spikes.cost().in(GooValueTable.EMPTY));
-        player.getInventory().add(crystal);
-        player.getInventory().add(metal);
-        KnownRecipes.teachRequires(player, cloud);
-        KnownRecipes.teachRequires(player, spikes);
+        AbilityDefinition shriek = abilities.getAbility(Identifier.parse(XENO_SHRIEK));
+        AbilityDefinition ignite = abilities.getAbility(Identifier.parse(BLAZE_IGNITE));
+        ItemStack xeno = GooStacks.createForOutput(GooTypes.XENO, shriek.cost().in(GooValueTable.EMPTY));
+        ItemStack blaze = GooStacks.createForOutput(GooTypes.BLAZE, ignite.cost().in(GooValueTable.EMPTY));
+        player.getInventory().add(xeno);
+        player.getInventory().add(blaze);
+        KnownRecipes.teachRequires(player, shriek);
+        KnownRecipes.teachRequires(player, ignite);
 
-        GooThrowHandler.execute(player, throwAt(helper, GooTypes.CRYSTAL, CRYSTAL_SHATTER, CRYSTAL_WALL));
-        GooThrowHandler.execute(player, throwAt(helper, GooTypes.METAL, METAL_URCHIN, METAL_WALL));
-        helper.assertTrue(crystal.isEmpty(), GOO_NOT_SPENT + GooTypes.id(GooTypes.CRYSTAL));
-        helper.assertTrue(metal.isEmpty(), GOO_NOT_SPENT + GooTypes.id(GooTypes.METAL));
+        GooThrowHandler.execute(player, throwAt(helper, GooTypes.XENO, XENO_SHRIEK, XENO_WALL));
+        GooThrowHandler.execute(player, throwAt(helper, GooTypes.BLAZE, BLAZE_IGNITE, BLAZE_WALL));
+        helper.assertTrue(xeno.isEmpty(), GOO_NOT_SPENT + GooTypes.id(GooTypes.XENO));
+        helper.assertTrue(blaze.isEmpty(), GOO_NOT_SPENT + GooTypes.id(GooTypes.BLAZE));
 
         helper.runAfterDelay(ARRIVAL_TICKS, () -> {
-            assertMarker(helper, CRYSTAL_WALL.relative(THROW_FACE), GooTypes.CRYSTAL);
-            assertMarker(helper, METAL_WALL.relative(THROW_FACE), GooTypes.METAL);
             helper.getLevel().getServer().getPlayerList().remove(player);
             helper.succeed();
         });
@@ -446,9 +521,4 @@ public final class GooItemTests {
                 THROW_FACE.ordinal(), false, abilityId, Vec3.ZERO);
     }
 
-    private static void assertMarker(GameTestHelper helper, BlockPos pos, ResourceKey<GooTypeDefinition> type) {
-        helper.assertTrue(helper.getBlockState(pos).is(GooBlocks.ABILITY_BLOCK.get()), NO_MARKER + pos);
-        AbilityBlockEntity marker = helper.getBlockEntity(pos, AbilityBlockEntity.class);
-        helper.assertTrue(Objects.equals(type, marker.getGooType()), WRONG_MARKER_TYPE + pos);
-    }
 }

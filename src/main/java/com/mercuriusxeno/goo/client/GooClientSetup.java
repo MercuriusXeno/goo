@@ -6,17 +6,17 @@ import com.mercuriusxeno.goo.ISidedProxy;
 import com.mercuriusxeno.goo.ability.DurativeRoute;
 import com.mercuriusxeno.goo.ability.HeldEffectIcon;
 import com.mercuriusxeno.goo.ability.HeldEffectName;
-import com.mercuriusxeno.goo.ability.nether.HiveSwarm;
-import com.mercuriusxeno.goo.ability.oculus.OculusNodes;
-import com.mercuriusxeno.goo.ability.program.Step;
-import com.mercuriusxeno.goo.block.ability.AbilityBlockEntity;
+import com.mercuriusxeno.goo.ability.StandingDimension;
+import com.mercuriusxeno.goo.block.ability.CellBinding;
+import com.mercuriusxeno.goo.block.ability.VolumeCellBlock;
 import com.mercuriusxeno.goo.client.ability.AbilityPoses;
 import com.mercuriusxeno.goo.client.ability.Afterimages;
 import com.mercuriusxeno.goo.client.ability.AilmentOverlayLayer;
-import com.mercuriusxeno.goo.client.ability.BeatRings;
 import com.mercuriusxeno.goo.client.ability.BlockTransforms;
 import com.mercuriusxeno.goo.client.ability.ChainBurnouts;
+import com.mercuriusxeno.goo.client.ability.ClientPalmBuffers;
 import com.mercuriusxeno.goo.client.ability.DownedPose;
+import com.mercuriusxeno.goo.client.ability.DrainedLifeLayer;
 import com.mercuriusxeno.goo.client.ability.EncasedBodies;
 import com.mercuriusxeno.goo.client.ability.EncasementLayer;
 import com.mercuriusxeno.goo.client.ability.ExitTiltLook;
@@ -24,9 +24,12 @@ import com.mercuriusxeno.goo.client.ability.FrozenPoses;
 import com.mercuriusxeno.goo.client.ability.GhostTrails;
 import com.mercuriusxeno.goo.client.ability.GlassKnives;
 import com.mercuriusxeno.goo.client.ability.GrabFlail;
+import com.mercuriusxeno.goo.client.ability.HeldBlades;
+import com.mercuriusxeno.goo.client.ability.HeldJavelins;
 import com.mercuriusxeno.goo.client.ability.HeldSweepVisual;
-import com.mercuriusxeno.goo.client.ability.KinOutline;
-import com.mercuriusxeno.goo.client.ability.LiftWind;
+import com.mercuriusxeno.goo.client.ability.HerdOutline;
+import com.mercuriusxeno.goo.client.ability.HoveringKnives;
+import com.mercuriusxeno.goo.client.ability.LeadOutline;
 import com.mercuriusxeno.goo.client.ability.MeteorScorches;
 import com.mercuriusxeno.goo.client.ability.MobAilments;
 import com.mercuriusxeno.goo.client.ability.MobCoatLayer;
@@ -35,32 +38,23 @@ import com.mercuriusxeno.goo.client.ability.MobShells;
 import com.mercuriusxeno.goo.client.ability.NovaRings;
 import com.mercuriusxeno.goo.client.ability.PhaseLook;
 import com.mercuriusxeno.goo.client.ability.PhasedSight;
-import com.mercuriusxeno.goo.client.ability.PrismFormingSounds;
-import com.mercuriusxeno.goo.client.ability.RallyOutline;
 import com.mercuriusxeno.goo.client.ability.RelayLasers;
 import com.mercuriusxeno.goo.client.ability.SignalRings;
+import com.mercuriusxeno.goo.client.ability.TangleLayer;
 import com.mercuriusxeno.goo.client.ability.TransformationRenderer;
 import com.mercuriusxeno.goo.client.ability.Transformations;
 import com.mercuriusxeno.goo.client.ability.UpdraftWind;
 import com.mercuriusxeno.goo.client.ability.ViewportRipples;
-import com.mercuriusxeno.goo.client.ability.VineTangleLayer;
 import com.mercuriusxeno.goo.client.ability.WindLines;
+import com.mercuriusxeno.goo.client.ability.WirelessBeams;
 import com.mercuriusxeno.goo.client.ability.ZapBolts;
 import com.mercuriusxeno.goo.client.ber.*;
-import com.mercuriusxeno.goo.client.ber.style.GlacialPrismStyle;
-import com.mercuriusxeno.goo.client.ber.style.GlowBeaconStyle;
-import com.mercuriusxeno.goo.client.ber.style.GlowReflectorStyle;
-import com.mercuriusxeno.goo.client.ber.style.HeaterPrismStyle;
-import com.mercuriusxeno.goo.client.ber.style.HivePrismStyle;
-import com.mercuriusxeno.goo.client.ber.style.OculusStyle;
-import com.mercuriusxeno.goo.client.ber.style.PrismComboStyles;
-import com.mercuriusxeno.goo.client.ber.style.PulsePrismStyle;
-import com.mercuriusxeno.goo.client.ber.style.VerdantPrismStyle;
 import com.mercuriusxeno.goo.client.entity.BlockHunkRenderer;
 import com.mercuriusxeno.goo.client.entity.CompressionSphereRenderer;
+import com.mercuriusxeno.goo.client.entity.DriftingWispRenderer;
 import com.mercuriusxeno.goo.client.entity.EldritchMonstrosityRenderer;
 import com.mercuriusxeno.goo.client.entity.MeteorRenderer;
-import com.mercuriusxeno.goo.client.entity.NectarPileRenderer;
+import com.mercuriusxeno.goo.client.entity.WispEchoes;
 import com.mercuriusxeno.goo.client.model.*;
 import com.mercuriusxeno.goo.client.network.AbilitySyncHandler;
 import com.mercuriusxeno.goo.client.network.AbilitySyncHandler.ClientAbility;
@@ -68,10 +62,11 @@ import com.mercuriusxeno.goo.client.overlay.AimTracker;
 import com.mercuriusxeno.goo.client.overlay.OreSightings;
 import com.mercuriusxeno.goo.client.particle.*;
 import com.mercuriusxeno.goo.client.radial.CutItemRenderer;
-import com.mercuriusxeno.goo.client.sound.FadingLoops;
 import com.mercuriusxeno.goo.client.throwing.GooFlightManager;
 import com.mercuriusxeno.goo.client.throwing.GooSizeProperty;
 import com.mercuriusxeno.goo.client.throwing.GooVolumeDecorator;
+import com.mercuriusxeno.goo.client.zone.LunarSky;
+import com.mercuriusxeno.goo.client.zone.LunarSkyRenderer;
 import com.mercuriusxeno.goo.client.zone.PocketStarSky;
 import com.mercuriusxeno.goo.client.zone.PocketStarSkyRenderer;
 import com.mercuriusxeno.goo.item.gasket.TunerAwaitState;
@@ -86,10 +81,12 @@ import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.NoopRenderer;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.resources.model.sprite.Material;
+import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.player.PlayerModelType;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -117,6 +114,7 @@ public final class GooClientSetup {
      * Special renderer key for canister goo.
      */
     private static final String RENDERER_CANISTER = "canister_goo";
+    private static final String RENDERER_SPRAYER = "sprayer_canister";
     private static final String RENDERER_GOO_LABEL = "goo_label";
     /**
      * Special renderer key for vat goo.
@@ -138,16 +136,20 @@ public final class GooClientSetup {
      * SuppressWarnings annotation value for unchecked casts.
      */
     private static final String SUPPRESS_UNCHECKED = "unchecked";
+    /** Molten iron's still and flowing sprites, lava's animations run hotter. */
+    private static final Identifier MOLTEN_IRON_SPRITE = Identifier.fromNamespaceAndPath(Goo.MODID, "fluid/molten_iron");
+    private static final Identifier MOLTEN_IRON_FLOW_SPRITE =
+            Identifier.fromNamespaceAndPath(Goo.MODID, "fluid/molten_iron_flow");
 
     static {
         ISidedProxy.INSTANCE[0] = new ClientProxy();
-        AbilityBlockEntity.installClientSteps(GooClientSetup::syncedSteps);
         GooTypes.readConnectionOrderFrom(GooClientSetup::connectionTypeOrder);
-        HeldEffectName.readConnectionNamesFrom(
-                type -> syncedDurativeAbility(type).map(ClientAbility::displayName).orElse(null));
-        HeldEffectIcon.readConnectionIconsFrom(
-                type -> syncedDurativeAbility(type).map(ClientAbility::iconTexture).orElse(null));
-        HiveSwarm.installBuzzLoops(FadingLoops::keepAlive);
+        // lunar-reads-as-terran-while-you-are-on-the-moon: a held effect shows its ability's face where the player stands
+        StandingDimension.readFrom(ClientDimension::standingIn);
+        HeldEffectName.readConnectionNamesFrom(type -> syncedDurativeAbility(type)
+                .map(ability -> ability.shownIn(ClientDimension.standingIn()).displayName()).orElse(null));
+        HeldEffectIcon.readConnectionIconsFrom(type -> syncedDurativeAbility(type)
+                .map(ability -> ability.shownIn(ClientDimension.standingIn()).icon()).orElse(null));
     }
 
     /**
@@ -166,17 +168,6 @@ public final class GooClientSetup {
                 .min(Comparator.comparingInt(ClientAbility::order));
     }
 
-    /**
-     * Answers a marker's steps from the abilities the server synced
-     * (decision diagnose-then-fix-marker-server-gate).
-     *
-     * @param abilityId the ability resource id string
-     * @return the synced ability's steps, or null when none synced under that id
-     */
-    private static @Nullable List<Step> syncedSteps(String abilityId) {
-        ClientAbility ability = AbilitySyncHandler.findAbility(abilityId);
-        return ability != null ? ability.behaviors() : null;
-    }
 
     private GooClientSetup() {
     }
@@ -190,8 +181,6 @@ public final class GooClientSetup {
     public static void registerEntityRenderers(EntityRenderersEvent.RegisterRenderers event) {
         registerMachineRenderers(event);
         registerEffectRenderers(event);
-        // verdant-prism-greens-blocks-slowly: a verdant prism draws its crystal leaf-green
-        PrismComboStyles.register(VerdantPrismStyle.COMBO, new VerdantPrismStyle());
     }
 
     /**
@@ -238,29 +227,21 @@ public final class GooClientSetup {
      * @param event the renderer registration event
      */
     private static void registerEffectRenderers(EntityRenderersEvent.RegisterRenderers event) {
-        event.registerBlockEntityRenderer(GooBlockEntities.ABILITY_BLOCK.get(),
-                AbilityBlockRenderer::new);
-        event.registerBlockEntityRenderer(GooBlockEntities.PRISM.get(), PrismRenderer::new);
         event.registerBlockEntityRenderer(GooBlockEntities.WISP.get(), WispRenderer::new);
-        PrismComboStyles.register(GlowBeaconStyle.COMBO, new GlowBeaconStyle());
-        PrismComboStyles.register(GlowReflectorStyle.COMBO, new GlowReflectorStyle());
-        PrismComboStyles.register(HivePrismStyle.COMBO, new HivePrismStyle());
-        event.registerBlockEntityRenderer(GooBlockEntities.END_GATE.get(), EndGateRenderer::new);
+        // reflector-rails-carry-the-brightest-light: the reflector block draws its rails
+        event.registerBlockEntityRenderer(GooBlockEntities.REFLECTOR.get(), ReflectorRenderer::new);
+        // bulb-one-model-max-light-beacon-combo: the light beacon draws its far-seen column
+        event.registerBlockEntityRenderer(GooBlockEntities.LIGHT_BEACON.get(), LightBeaconRenderer::new);
+        // oculus-prism-becomes-a-hovering-eye: the oculus block draws its hovering eye
+        event.registerBlockEntityRenderer(GooBlockEntities.OCULUS.get(), OculusRenderer::new);
         // room-door-wears-the-end-portal-starfield: the room's doorway draws as the End portal's starfield
         event.registerBlockEntityRenderer(GooBlockEntities.DIMENSION_DOOR.get(), DimensionDoorRenderer::new);
-        // oculus-prism-becomes-a-hovering-eye: an oculus prism draws as the hovering eye
-        PrismComboStyles.register(OculusNodes.OCULUS, new OculusStyle());
-        // metronome-prism-pulses-at-the-learned-rate, relay-prism-carries-the-signal-through-air
-        PrismComboStyles.register(PulsePrismStyle.METRONOME_COMBO, PulsePrismStyle.METRONOME);
-        PrismComboStyles.register(PulsePrismStyle.RELAY_COMBO, PulsePrismStyle.RELAY);
-        PrismComboStyles.register(GlacialPrismStyle.COMBO, new GlacialPrismStyle());
-        // heater-prism-flames-nearby-creatures: a heater prism glows ember
-        PrismComboStyles.register(HeaterPrismStyle.COMBO, new HeaterPrismStyle());
         event.registerBlockEntityRenderer(GooBlockEntities.STATUE.get(), StatueRenderer::new);
         // decision flecks-move-by-flexible-goo-physics-and-stay-items: a dropped goo item draws as its cuboid, still
-        event.registerEntityRenderer(EntityType.ITEM, GooItemEntityRenderer::new);
+        event.registerEntityRenderer(EntityTypes.ITEM, GooItemEntityRenderer::new);
         event.registerEntityRenderer(GooEntities.COMPRESSION_SPHERE.get(), CompressionSphereRenderer::new);
-        event.registerEntityRenderer(GooEntities.NECTAR_PILE.get(), NectarPileRenderer::new);
+        // wisps-travel-as-entities-then-settle-as-glowy-air-blocks: a drifting wisp draws as a settled wisp's mote
+        event.registerEntityRenderer(GooEntities.DRIFTING_WISP.get(), DriftingWispRenderer::new);
         event.registerEntityRenderer(GooEntities.BLOCK_HUNK.get(), BlockHunkRenderer::new);
         // orb-carries-a-swirling-nova: RollingGooRenderer draws the ball and its swirl from the level stage
         event.registerEntityRenderer(GooEntities.ROLLING_GOO.get(), NoopRenderer::new);
@@ -291,6 +272,53 @@ public final class GooClientSetup {
     @SubscribeEvent
     public static void registerItemTintSources(RegisterColorHandlersEvent.ItemTintSources event) {
         event.register(Identifier.fromNamespaceAndPath(Goo.MODID, GooTypeItemTint.PATH), GooTypeItemTint.MAP_CODEC);
+    }
+
+    /**
+     * Registers each volume cell's tint, its goo type's highlight at the
+     * shell's alpha, which its layer and drip models draw under.
+     * connected-goo-draws-as-one-layered-mass-with-a-core
+     *
+     * @param event the event instance
+     */
+    @SubscribeEvent
+    public static void registerBlockTintSources(RegisterColorHandlersEvent.BlockTintSources event) {
+        for (VolumeCellBlock cell : List.of(GooBlocks.SLIME_COAT.get(), GooBlocks.KINETIC_SLICK.get(),
+                GooBlocks.BLAZE_MOLTEN.get(), GooBlocks.CRYSTAL_SHATTER.get(), GooBlocks.SCULK_CREEP.get(),
+                GooBlocks.FROST_RIME.get(), GooBlocks.GLOW_WISPS.get(), GooBlocks.HEX_LEECH.get(),
+                GooBlocks.TYPHOON_UPDRAFT.get(), GooBlocks.JELLY_NECTAR.get(), GooBlocks.PULSE_SIGNAL.get(),
+                GooBlocks.METAL_SPIKES.get(), GooBlocks.OSSEOUS_SPURS.get(), GooBlocks.ZOMBIE_INFEST.get(),
+                GooBlocks.LEAF_VINES.get(),
+                GooBlocks.UNSTABLE_NITRO.get(), GooBlocks.QUANTUM_PHASE.get(),
+                GooBlocks.NETHER_GLOOM.get(),
+                GooBlocks.ROCK_MORTAR.get(), GooBlocks.YARN_STITCH.get(), GooBlocks.ASTRAL_DOWSING.get(),
+                GooBlocks.XENO_OOZE.get(), GooBlocks.DIRE_DREGS.get())) {
+            event.register(VolumeCellTint.sources(cell.binding().gooType(), ClientGooTypes::color), cell);
+        }
+    }
+
+    /**
+     * Registers the model every volume cell's layers draw through, the
+     * layered shell with the goo slime core inside it.
+     * connected-goo-draws-as-one-layered-mass-with-a-core
+     *
+     * @param event the event instance
+     */
+    @SubscribeEvent
+    public static void registerBlockStateModels(RegisterBlockStateModels event) {
+        event.registerModel(SlimeCoreModel.TYPE, SlimeCoreModel.Unbaked.MAP_CODEC);
+    }
+
+    /**
+     * Gives the main render target a stencil, which Dowsing's window marks
+     * so its ore draws only inside the goo's outline on screen.
+     * dowsing-goo-is-a-window-onto-the-ore-behind-it
+     *
+     * @param event the event instance
+     */
+    @SubscribeEvent
+    public static void enableTheStencil(ConfigureMainRenderTargetEvent event) {
+        event.enableStencil();
     }
 
     /**
@@ -333,12 +361,8 @@ public final class GooClientSetup {
         event.registerSpriteSet(GooParticles.GOO_FOG.get(), GooFogParticle.Provider::new);
         event.registerSpriteSet(GooParticles.SPORE.get(), SporeParticle.Provider::new);
         event.registerSpriteSet(GooParticles.GNAT.get(), GnatParticle.Provider::new);
-        event.registerSpriteSet(GooParticles.GOOP_SPRAY_DRIP.get(),
-                sprites -> new SprayDripParticle.Provider(sprites, BlendPalette.GOOP_SLIME_GREENS));
-        event.registerSpriteSet(GooParticles.SLICK_SPRAY_DRIP.get(),
-                sprites -> new SprayDripParticle.Provider(sprites, BlendPalette.SLICK_SLIME_BLUES));
+        registerSprayDrips(event);
         event.registerSpriteSet(GooParticles.SNOWFLAKE.get(), SnowflakeParticle.Provider::new);
-        event.registerSpriteSet(GooParticles.CLICK_WAVE.get(), ClickWaveParticle.Provider::new);
         event.registerSpriteSet(GooParticles.RESTORE_MOTE.get(), RestoreMoteParticle.Provider::new);
         event.registerSpriteSet(GooParticles.LIGHT_MOTE.get(), LightMoteParticle.Provider::new);
         event.registerSpriteSet(GooParticles.VOID_MOTE.get(), VoidMoteParticle.Provider::new);
@@ -352,11 +376,77 @@ public final class GooClientSetup {
     }
 
     /**
+     * Registers each world goo spray's drip in its goo's colors, Molten's
+     * splatting on a lava source's surface as its goo pools there.
+     * goop-and-slick-spray-throws-goo-drips-that-splat
+     * molten-is-a-goopy-spray-that-turns-stone-below-it-to-lava
+     * shatter-is-splattered-goo-and-shards-form-over-the-splatters
+     * host-is-a-sculky-slime-that-sculk-spreads-eagerly-through
+     * iceborn-is-dropped-for-rime-a-frost-goo-that-keeps-what-is-around-it-frozen
+     * glow-world-goo-is-named-wisps-and-takes-the-holds-place
+     * leech-goo-slows-what-it-catches-and-the-spirits-damage-it
+     * nectar-is-sprayed-goo-with-a-guided-throw-near-a-mob
+     * infest-is-nethers-goo-the-decay-effect-localized-around-the-goo
+     * vines-is-sprayed-slime-that-entangles-what-tries-to-cross
+     * spores-is-shrooms-residual-a-passive-mycosis
+     * nitro-is-unstables-goo-that-explodes-in-a-chain-by-its-quantity
+     * phase-goo-puts-what-stands-in-it-out-of-phase
+     * gloom-spawns-regardless-of-light-and-mobs-on-it-ignore-daylight
+     * mortar-is-rocks-residual-a-petrification-and-hardening-goo
+     * stitch-is-yarns-residual-that-turns-slimes-into-passive-mobs
+     * astral-world-goo-is-dowsing-an-x-ray-of-ore
+     * ooze-is-xenos-world-goo-that-turns-slimes-into-random-hostiles
+     *
+     * @param event the event instance
+     */
+    private static void registerSprayDrips(RegisterParticleProvidersEvent event) {
+        registerSprayDrip(event, GooParticles.GOOP_SPRAY_DRIP.get(), BlendPalette.GOOP_SLIME_GREENS);
+        registerSprayDrip(event, GooParticles.SLICK_SPRAY_DRIP.get(), BlendPalette.SLICK_SLIME_BLUES);
+        registerSprayDrip(event, GooParticles.SHATTER_SPRAY_DRIP.get(), BlendPalette.SHATTER_CRYSTAL_BLUES);
+        registerSprayDrip(event, GooParticles.CREEP_SPRAY_DRIP.get(), BlendPalette.CREEP_TEALS);
+        registerSprayDrip(event, GooParticles.WISPS_SPRAY_DRIP.get(), BlendPalette.WISPS_GLOW_GOLDS);
+        registerSprayDrip(event, GooParticles.LEECH_SPRAY_DRIP.get(), BlendPalette.LEECH_HEX_VIOLETS);
+        registerSprayDrip(event, GooParticles.UPDRAFT_SPRAY_DRIP.get(), BlendPalette.UPDRAFT_TYPHOON_GREENS);
+        registerSprayDrip(event, GooParticles.NECTAR_SPRAY_DRIP.get(), BlendPalette.NECTAR_JELLY_ORANGES);
+        registerSprayDrip(event, GooParticles.SIGNAL_SPRAY_DRIP.get(), BlendPalette.SIGNAL_PULSE_REDS);
+        registerSprayDrip(event, GooParticles.SPIKES_SPRAY_DRIP.get(), BlendPalette.SPIKES_METAL_SILVERS);
+        registerSprayDrip(event, GooParticles.SPURS_SPRAY_DRIP.get(), BlendPalette.SPURS_OSSEOUS_IVORIES);
+        registerSprayDrip(event, GooParticles.INFEST_SPRAY_DRIP.get(), BlendPalette.ZOMBIE_ROT);
+        registerSprayDrip(event, GooParticles.VINES_SPRAY_DRIP.get(), BlendPalette.VINES_LEAF_GREENS);
+        registerSprayDrip(event, GooParticles.NITRO_SPRAY_DRIP.get(), BlendPalette.NITRO_UNSTABLE_GREENS);
+        registerSprayDrip(event, GooParticles.PHASE_SPRAY_DRIP.get(), BlendPalette.PHASE_QUANTUM_BLUES);
+        registerSprayDrip(event, GooParticles.GLOOM_SPRAY_DRIP.get(), BlendPalette.GLOOM_NETHER_MAROONS);
+        registerSprayDrip(event, GooParticles.MORTAR_SPRAY_DRIP.get(), BlendPalette.MORTAR_ROCK_GRAYS);
+        registerSprayDrip(event, GooParticles.STITCH_SPRAY_DRIP.get(), BlendPalette.STITCH_YARN_TANS);
+        registerSprayDrip(event, GooParticles.DOWSING_SPRAY_DRIP.get(), BlendPalette.DOWSING_STARLIGHT_BLUES);
+        registerSprayDrip(event, GooParticles.OOZE_SPRAY_DRIP.get(), BlendPalette.OOZE_XENO_SLATES);
+        registerSprayDrip(event, GooParticles.DREGS_SPRAY_DRIP.get(), BlendPalette.DREGS_DIRE_OMENS);
+        event.registerSpriteSet(GooParticles.MOLTEN_SPRAY_DRIP.get(),
+                sprites -> new SprayDripParticle.Provider(sprites, BlendPalette.MOLTEN_BLAZE_ORANGES,
+                        CellBinding.MOLTEN.fluidFooting()));
+        event.registerSpriteSet(GooParticles.RIME_SPRAY_DRIP.get(),
+                sprites -> new SprayDripParticle.Provider(sprites, BlendPalette.RIME_FROST_BLUES,
+                        CellBinding.RIME.fluidFooting()));
+    }
+
+    /**
+     * Registers one spray's drip, drawn in its goo's two blended colors.
+     *
+     * @param event   the event instance
+     * @param drip    the spray's drip particle
+     * @param palette the goo's colors
+     */
+    private static void registerSprayDrip(RegisterParticleProvidersEvent event, SimpleParticleType drip,
+                                          BlendPalette palette) {
+        event.registerSpriteSet(drip, sprites -> new SprayDripParticle.Provider(sprites, palette));
+    }
+
+    /**
      * Registers the render state modifiers that stamp each entity's goo state
-     * onto its render state: the rally outline, the ailments with their
-     * outline, which overrides the rally's, the glove's target outline, which
+     * onto its render state: the lead outline, the ailments with their
+     * outline, which overrides the lead's, the glove's target outline, which
      * overrides both, the goo coat, the phase, the stone and frost
-     * encasements, the frozen pose, the grab flail, the vine tangle, the
+     * encasements, the frozen pose, the grab flail, the vine and web tangles, the
      * transformation, the eldritch phase and the exit tilt, in that order.
      *
      * @param event the event instance
@@ -366,8 +456,8 @@ public final class GooClientSetup {
     public static void registerRenderStateModifiers(
             RegisterRenderStateModifiersEvent event) {
         List<BiConsumer<Entity, EntityRenderState>> stamps = List.of(
-                KinOutline::stampOutline,
-                RallyOutline::stampOutline,
+                HerdOutline::stampOutline,
+                LeadOutline::stampOutline,
                 AilmentOverlayLayer::stampAilments,
                 AimTracker::modifyEntityRenderState,
                 MobCoatLayer::stampCoat,
@@ -377,10 +467,11 @@ public final class GooClientSetup {
                 FrozenPoses::stampFrozenPose,
                 DownedPose::stampDownedPose,
                 GrabFlail::stampFlail,
-                VineTangleLayer::stampTangle,
+                TangleLayer::stampTangle,
                 TransformationRenderer::stampTransformation,
                 PhasedSight::stampPhase,
-                ExitTiltLook::stampTilt);
+                ExitTiltLook::stampTilt,
+                DrainedLifeLayer::stampVictim);
         for (BiConsumer<Entity, EntityRenderState> stamp : stamps) {
             event.registerEntityModifier(new TypeToken<EntityRenderer<Entity, EntityRenderState>>() {
             }, stamp);
@@ -406,7 +497,8 @@ public final class GooClientSetup {
                 AilmentOverlayLayer.addTo(renderer, MobShells.of(type, event.getEntityModels()));
                 EncasementLayer.addTo(renderer, MobShells.of(type, event.getEntityModels()),
                         EncasedBodies.of(type, event.getEntityModels()));
-                VineTangleLayer.addTo(renderer, MobShells.of(type, event.getEntityModels()));
+                TangleLayer.addTo(renderer, MobShells.of(type, event.getEntityModels()));
+                DrainedLifeLayer.addTo(renderer);
             }
         }
         for (PlayerModelType skin : event.getSkins()) {
@@ -415,7 +507,9 @@ public final class GooClientSetup {
             AilmentOverlayLayer.addTo(event.getPlayerRenderer(skin), MobShells.NONE);
             AilmentOverlayLayer.addTo(event.getMannequinRenderer(skin), MobShells.NONE);
             EncasementLayer.addTo(event.getPlayerRenderer(skin), MobShells.NONE, null);
-            VineTangleLayer.addTo(event.getPlayerRenderer(skin), MobShells.NONE);
+            TangleLayer.addTo(event.getPlayerRenderer(skin), MobShells.NONE);
+            DrainedLifeLayer.addTo(event.getPlayerRenderer(skin));
+            DrainedLifeLayer.addTo(event.getMannequinRenderer(skin));
         }
         GloveArmLayer.addToSkins(event);
     }
@@ -440,6 +534,8 @@ public final class GooClientSetup {
     @SubscribeEvent
     public static void registerCustomSkies(RegisterCustomEnvironmentEffectRendererEvent event) {
         event.registerSkyboxRenderer(PocketStarSky.ID, new PocketStarSkyRenderer());
+        // decision astral-sky-is-the-void-with-one-bright-blue-overworld-star
+        event.registerSkyboxRenderer(LunarSky.ID, new LunarSkyRenderer(true));
     }
 
     /**
@@ -477,6 +573,8 @@ public final class GooClientSetup {
                 Identifier.fromNamespaceAndPath(Goo.MODID, RENDERER_CANISTER),
                 CanisterSpecialRenderer.Unbaked.MAP_CODEC
         );
+        // sprayer-holds-a-canister-sideways-like-a-caulk-gun
+        event.register(Identifier.fromNamespaceAndPath(Goo.MODID, RENDERER_SPRAYER), SprayerSpecialRenderer.Unbaked.MAP_CODEC);
         event.register(
                 Identifier.fromNamespaceAndPath(Goo.MODID, RENDERER_VAT),
                 VatSpecialRenderer.Unbaked.MAP_CODEC
@@ -510,6 +608,10 @@ public final class GooClientSetup {
         GooFluidTintSource tint = new GooFluidTintSource();
         FluidModel.Unbaked model = new FluidModel.Unbaked(texture, texture, null, tint, new GooTypeFluidRenderer(tint));
         event.register(model, GooFluids.SOURCE, GooFluids.FLOWING);
+        // Opaque as lava draws, on its own still and flowing sprites.
+        event.register(new FluidModel.Unbaked(new Material(MOLTEN_IRON_SPRITE), new Material(MOLTEN_IRON_FLOW_SPRITE),
+                        null, null),
+                GooFluids.MOLTEN_IRON_SOURCE, GooFluids.MOLTEN_IRON_FLOWING);
     }
 
     /**
@@ -521,7 +623,7 @@ public final class GooClientSetup {
     @SubscribeEvent
     public static void registerClientExtensions(RegisterClientExtensionsEvent event) {
         event.registerFluidType(new IClientFluidTypeExtensions() {
-        }, GooFluidTypes.GOO.get());
+        }, GooFluidTypes.GOO.get(), GooFluidTypes.MOLTEN_IRON.get());
     }
 
     /**
@@ -535,10 +637,9 @@ public final class GooClientSetup {
         TunerAwaitState.clear();
         GooFlightManager.clear();
         ZapBolts.clear();
-        BeatRings.clear();
         SignalRings.clear();
         RelayLasers.clear();
-        PrismBeats.clear();
+        WirelessBeams.clear();
         ChainBurnouts.CLIENT.clear();
         MobCoats.CLIENT.clear();
         MobAilments.CLIENT.clear();
@@ -547,22 +648,25 @@ public final class GooClientSetup {
         clearCrystalVisuals();
         WindLines.CLIENT.clear();
         UpdraftWind.clear();
-        LiftWind.clear();
         BlockTransforms.CLIENT.clear();
         Afterimages.CLIENT.clear();
         Transformations.CLIENT.clear();
         GhostTrails.CLIENT.clear();
         ViewportRipples.CLIENT.clear();
+        WispEchoes.CLIENT.clear();
     }
 
-    /** Clears Crystal's glass knives, ore sightings, held sweeps, Meteo's scorches, arm poses and forming prisms. */
+    /** Clears Crystal's glass knives in flight and hovering, ore sightings, held sweeps, Meteo's scorches and arm poses. */
     private static void clearCrystalVisuals() {
         OreSightings.CLIENT.clear();
         HeldSweepVisual.clear();
         MeteorScorches.clear();
         GlassKnives.clear();
+        HoveringKnives.clear();
+        ClientPalmBuffers.clear();
+        HeldJavelins.clear();
+        HeldBlades.clear();
         AbilityPoses.clear();
-        PrismFormingSounds.CLIENT.clear();
     }
 
     /**

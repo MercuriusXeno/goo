@@ -8,19 +8,19 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * Covers which mark floats over a mob's head: Charm's heart, Rally's fist.
+ * Covers which mark floats over a mob's head: Charm's heart, Lead's fist.
  */
 class HeadMarkTest {
 
     @Test
-    void ralliedMobWearsTheFist() {
-        assertEquals(Optional.of(HeadMark.RALLY_FIST), HeadMark.of(false, true));
+    void ledMobWearsTheFist() {
+        assertEquals(Optional.of(HeadMark.LEAD_FIST), HeadMark.of(false, true));
     }
 
     @Test
-    void fistDrawsTheRallyFistTexture() {
-        assertEquals(Identifier.fromNamespaceAndPath(Goo.MODID, "textures/entity/rally_fist.png"),
-                HeadMark.RALLY_FIST.texture());
+    void fistDrawsTheLeadFistTexture() {
+        assertEquals(Identifier.fromNamespaceAndPath(Goo.MODID, "textures/entity/lead_fist.png"),
+                HeadMark.LEAD_FIST.texture());
     }
 
     @Test
@@ -29,8 +29,25 @@ class HeadMarkTest {
     }
 
     @Test
-    void charmedAndRalliedMobWearsTheHeart() {
+    void charmedAndLedMobWearsTheHeart() {
         assertEquals(Optional.of(HeadMark.CHARMED_HEART), HeadMark.of(true, true));
+    }
+
+    /**
+     * A doomed mob wears Doom's mark until it is struck; a charm or a lead, which turn the mob, show over it.
+     * decision doom-makes-the-next-hit-deal-bonus-by-time-doomed
+     */
+    @Test
+    void doomedMobWearsTheDoomMark() {
+        assertEquals(Optional.of(HeadMark.DOOM_MARK), HeadMark.of(false, false, true));
+        assertEquals(Identifier.fromNamespaceAndPath(Goo.MODID, "textures/entity/doom_mark.png"),
+                HeadMark.DOOM_MARK.texture());
+    }
+
+    @Test
+    void charmOrLeadShowsOverDoom() {
+        assertEquals(Optional.of(HeadMark.CHARMED_HEART), HeadMark.of(true, false, true));
+        assertEquals(Optional.of(HeadMark.LEAD_FIST), HeadMark.of(false, true, true));
     }
 
     @Test

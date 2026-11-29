@@ -1,0 +1,22 @@
+{
+  "type": "goo:eldritch_nest",
+  "biomes": "#goo:has_structure/eldritch_nest",
+  "step": "surface_structures",
+  "spawn_overrides": {
+    "monster": {
+      "bounding_box": "piece",
+      "spawns": [
+        {
+          "count": {
+            "type": "minecraft:uniform",
+            "max_inclusive": 4,
+            "min_inclusive": 2
+          },
+          "type": "goo:eldritch_monstrosity",
+          "weight": 300
+        }
+      ]
+    }
+  },
+  "terrain_adaptation": "none"
+}

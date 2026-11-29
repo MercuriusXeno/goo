@@ -1,23 +1,27 @@
 package com.mercuriusxeno.goo.client.throwing;
 
 import com.mercuriusxeno.goo.Goo;
+import com.mercuriusxeno.goo.ability.GloveButton;
 import com.mercuriusxeno.goo.ability.GloveSelection;
+import com.mercuriusxeno.goo.ability.HeldRoute;
 import com.mercuriusxeno.goo.ability.program.ChannelAim;
+import com.mercuriusxeno.goo.client.ability.HeldJavelins;
 import com.mercuriusxeno.goo.client.ability.LiftedPalmBlob;
 import com.mercuriusxeno.goo.client.overlay.AimTracker;
-import com.mercuriusxeno.goo.item.GooGloveItem;
+import com.mercuriusxeno.goo.item.GooCasters;
 import com.mercuriusxeno.goo.item.GooSourceScanner;
 import com.mercuriusxeno.goo.network.PalmBlobChargePayload;
 import com.mercuriusxeno.goo.type.GooTypeDefinition;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.neoforged.api.distmarker.Dist;
@@ -97,6 +101,7 @@ public final class GloveUseTracker {
     /** Clears hold and availability state when no player is present. */
     private static void resetState() {
         PRESS.cancel();
+        KnivesHoldSender.end();
         selectedTypeAvailable = false;
     }
 
@@ -108,9 +113,14 @@ public final class GloveUseTracker {
      */
     public static void pressGlove(InteractionHand hand) {
         LocalPlayer player = Minecraft.getInstance().player;
-        if (player != null && SpireCast.selected(player)) {
+        if (player != null && BuildCast.selected(player)) {
             // spire-rips-walls-and-platforms: a footprint cast holds its own presses, never a throw
-            SpireCast.press(player, hand);
+            BuildCast.press(player, hand);
+            return;
+        }
+        if (player != null && PortalAim.selected(GloveAim.selectedAbilityId(player))) {
+            // operator UAT 2026-11-17: right click shoots the orange portal on press, as left click shoots the blue
+            PortalAim.shoot(player, GloveButton.USE);
             return;
         }
         if (!PRESS.isArmed()) {
@@ -143,7 +153,7 @@ public final class GloveUseTracker {
      * @return true for an envelop delivery
      */
     private static boolean selectedEnvelops(Player player) {
-        GloveSelection selection = GloveThrowSender.heldSelection(player);
+        GloveSelection selection = GooCasters.heldSelection(player);
         return selection != null && GloveThrowSender.selectedDelivery(selection.abilityId()).envelops();
     }
 
@@ -180,15 +190,20 @@ public final class GloveUseTracker {
 
     /**
      * Roots a charge-sized selection's charge at the crosshair's target as
-     * the press begins, so its spheroid and its release hold that spot.
+     * the press begins, so its spheroid and its release hold that spot, and
+     * the release carries where the caster's eye stood then.
      * decision blast-roots-to-the-spot-the-cast-began
+     * decision what-starts-in-range-resolves-out-of-range
      *
      * @param player the local player, or null where none stands
      */
     private static void rootASizedCharge(@Nullable LocalPlayer player) {
-        GloveSelection selection = player == null ? null : GloveThrowSender.heldSelection(player);
+        if (player == null) {
+            return;
+        }
+        GloveSelection selection = GooCasters.heldSelection(player);
         if (selection != null && GloveThrowSender.selectedSizesByCharge(selection.abilityId())) {
-            GloveThrowSender.rootTheCharge();
+            GloveThrowSender.rootTheCharge(player.getEyePosition());
         }
     }
 
@@ -256,21 +271,27 @@ public final class GloveUseTracker {
 
     /**
      * Advances the glove press off the held use key; a screen or a hand
-     * that no longer holds the glove drops it.
+     * that no longer holds the player's caster, the glove or raw goo held
+     * bare handed, drops it.
+     * decision raw-goo-items-work-bare-handed-for-the-held-type
      *
      * @param mc     the client
      * @param player the local player
      */
     private static void trackGloveHold(Minecraft mc, LocalPlayer player) {
-        if (mc.screen != null || !(player.getItemInHand(pressHand).getItem() instanceof GooGloveItem)) {
+        if (mc.gui.screen() != null || GooCasters.casterHand(player) != pressHand) {
             if (PRESS.isArmed()) {
                 GlovePoses.drop(player);
             }
             PRESS.cancel();
+            // knives-form-on-right-click-and-throw-on-left-click: a dropped press ends the knives it formed
+            KnivesHoldSender.end();
             return;
         }
         GloveInputGate.PressActions actions = pressActions(player);
         PRESS.tick(mc.options.keyUse.isDown(), actions);
+        // knives-throw-one-per-two-ticks-while-left-click-is-held: the held throw stops as left click lifts
+        KnivesHoldSender.watchTheLeftClick(mc.options.keyAttack.isDown());
         if (selectedEnvelops(player)) {
             // charm-like-abilities-lock-the-highlighted-mob-on-right-click
             CHARM_LIKE.tick(PRESS, actions);
@@ -347,6 +368,99 @@ public final class GloveUseTracker {
         public boolean runsWhileHeld() {
             return selectedRunsWhileHeld(player);
         }
+
+        @Override
+        public boolean throwsOnAttack() {
+            return selectedThrowsOnAttack(player);
+        }
+
+        @Override
+        public boolean throwsFromTheHold() {
+            return KnivesHoldSender.selectedThrowsFromTheHold(player);
+        }
+
+        @Override
+        public boolean throwKnives() {
+            return KnivesHoldSender.throwKnives();
+        }
+
+        @Override
+        public boolean holdsAFormedJavelin() {
+            return HeldJavelins.formedBy(player.getId()) > 0;
+        }
+
+        @Override
+        public void javelinTurned(JavelinTurn turn) {
+            // knives-form-on-right-click-and-throw-on-left-click: the server forms the knives from the hold's first tick
+            if (turn == JavelinTurn.FORMS) {
+                KnivesHoldSender.begin(player);
+            } else if (turn == JavelinTurn.REVERTS) {
+                KnivesHoldSender.end();
+            }
+            if (turn == JavelinTurn.THROWN) {
+                // dart-forms-on-right-click-and-throws-on-left-click: the next javelin forms from the blob behind it
+                LiftedPalmBlob.liftAfresh(player.getId(), player.getEyePosition(), player.level().getGameTime());
+            }
+            // dart-shinks-as-it-forms-and-pitched-down-as-it-reverts: each javelin's shink plays as the server forms it
+            if (turn != JavelinTurn.FORMS) {
+                shink(player, turn);
+            }
+        }
+    }
+
+    /**
+     * Plays at the local player the sound a turn of the javelin asks for:
+     * the shink as it begins forming, the lower shink as it begins reverting.
+     * decision dart-shinks-as-it-forms-and-pitched-down-as-it-reverts
+     *
+     * @param player the local player
+     * @param turn   the javelin's turn
+     */
+    public static void shink(LocalPlayer player, JavelinTurn turn) {
+        GloveSelection selection = GooCasters.heldSelection(player);
+        if (selection == null) {
+            return;
+        }
+        turn.soundOf(GloveThrowSender.selectedDelivery(selection.abilityId()).formSounds()).ifPresent(cue ->
+                BuiltInRegistries.SOUND_EVENT.get(cue.sound()).ifPresent(sound -> player.level().playLocalSound(
+                        player.getX(), player.getY(), player.getZ(), sound.value(), SoundSource.PLAYERS,
+                        cue.volume(), cue.pitch(), false)));
+    }
+
+    /**
+     * Whether the held glove's selection forms a javelin on right click and
+     * throws it on left click.
+     * decision dart-forms-on-right-click-and-throws-on-left-click
+     *
+     * @param player the local player
+     * @return true for a held throw
+     */
+    private static boolean selectedThrowsOnAttack(LocalPlayer player) {
+        GloveSelection selection = GooCasters.heldSelection(player);
+        return selection != null && HeldRoute.throwsOnAttack(GloveThrowSender.selectedDelivery(selection.abilityId()),
+                GloveThrowSender.selectedBadge(selection.abilityId()));
+    }
+
+    /**
+     * Whether right click holds a javelin forming or formed, which the attack key throws.
+     * decision dart-forms-on-right-click-and-throws-on-left-click
+     *
+     * @param player the local player
+     * @return true while the press holds a held throw
+     */
+    public static boolean holdsAJavelin(LocalPlayer player) {
+        return PRESS.holdsAJavelin(pressActions(player));
+    }
+
+    /**
+     * Throws the javelin right click has formed, the attack key's turn.
+     * decision dart-forms-on-right-click-and-throws-on-left-click
+     *
+     * @param player the local player
+     * @return true where a javelin was sent
+     */
+    public static boolean throwTheJavelin(LocalPlayer player) {
+        return PRESS.throwHeld(pressActions(player));
     }
 
     /**
@@ -356,7 +470,7 @@ public final class GloveUseTracker {
      * @return true for a held selection
      */
     private static boolean selectedRunsWhileHeld(LocalPlayer player) {
-        GloveSelection selection = GloveThrowSender.heldSelection(player);
+        GloveSelection selection = GooCasters.heldSelection(player);
         return selection != null && GloveInputGate.runsFromPress(GloveThrowSender.selectedDelivery(selection.abilityId()),
                 GloveThrowSender.selectedBadge(selection.abilityId()));
     }
@@ -438,16 +552,6 @@ public final class GloveUseTracker {
         return PRESS.channelTicks();
     }
 
-    /**
-     * The scatter the live press slings its knives by, which its aim lines
-     * draw and its release sends.
-     * knives-aims-a-spread-fan-not-a-blob-line
-     *
-     * @return the press's scatter seed
-     */
-    public static long scatterSeed() {
-        return PRESS.scatterSeed();
-    }
 
     /**
      * Periodically re-checks whether the selected goo type is in inventory.
@@ -473,20 +577,12 @@ public final class GloveUseTracker {
     }
 
     /**
-     * Reads the selected goo type from whichever hand holds a glove.
+     * Reads the selected goo type off the player's caster.
      *
      * @param player the interacting player
-     * @return the selected goo type, or null if no glove is held or no type is selected
+     * @return the selected goo type, or null if no caster is held or no type is selected
      */
     private static @Nullable ResourceKey<GooTypeDefinition> readSelectedType(LocalPlayer player) {
-        ItemStack main = player.getMainHandItem();
-        if (main.getItem() instanceof GooGloveItem) {
-            return GooGloveItem.getSelectedType(main);
-        }
-        ItemStack off = player.getOffhandItem();
-        if (off.getItem() instanceof GooGloveItem) {
-            return GooGloveItem.getSelectedType(off);
-        }
-        return null;
+        return GooCasters.selectedTypeOf(GooCasters.casterOf(player));
     }
 }

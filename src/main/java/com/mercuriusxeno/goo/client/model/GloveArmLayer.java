@@ -1,7 +1,13 @@
 package com.mercuriusxeno.goo.client.model;
 
 import com.mercuriusxeno.goo.client.GooSubmitter;
+import com.mercuriusxeno.goo.client.TranslucentVisualPath;
+import com.mercuriusxeno.goo.client.ability.AilmentOverlayLayer;
+import com.mercuriusxeno.goo.client.ability.DrawnPalm;
+import com.mercuriusxeno.goo.client.ability.PortalView;
+import com.mercuriusxeno.goo.client.zone.RoomBodyCopyRenderer;
 import com.mercuriusxeno.goo.item.GooGloveItem;
+import com.mercuriusxeno.goo.item.GooItem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.model.geom.ModelPart;
@@ -19,7 +25,9 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.PlayerModelType;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 import java.util.Collections;
@@ -44,6 +52,7 @@ public final class GloveArmLayer extends RenderLayer<AvatarRenderState, PlayerMo
 
     private static final float PIXELS_PER_BLOCK = 16f;
     private static final float MODEL_CENTER = 0.5f;
+    private static final float HALF = 0.5f;
     /** Vanilla's ItemInHandLayer turns and offsets the held item from the arm part by these. */
     private static final float HAND_X_TURN_DEGREES = -90f;
     private static final float HAND_Y_TURN_DEGREES = 180f;
@@ -128,6 +137,20 @@ public final class GloveArmLayer extends RenderLayer<AvatarRenderState, PlayerMo
      * @return the cut's height along the arm part, in pixels
      */
     static float cutHeight(ItemTransform thirdPerson, boolean leftHand, float cuffModelY) {
+        Vector3f cuff = new Vector3f(MODEL_CENTER, cuffModelY / PIXELS_PER_BLOCK, MODEL_CENTER)
+                .mulPosition(gloveModelOnArm(thirdPerson, leftHand));
+        return cuff.y() * PIXELS_PER_BLOCK;
+    }
+
+    /**
+     * The glove's model onto the arm part holding it, as vanilla's ItemInHandLayer draws it: the hand's turn and
+     * offset, then the glove's third-person display transform.
+     *
+     * @param thirdPerson the glove's third-person display transform
+     * @param leftHand    whether the glove is in the left hand
+     * @return the glove's model onto the arm part's pixels, in blocks
+     */
+    public static Matrix4f gloveModelOnArm(ItemTransform thirdPerson, boolean leftHand) {
         PoseStack.Pose pose = new PoseStack.Pose();
         pose.rotate(Axis.XP.rotationDegrees(HAND_X_TURN_DEGREES));
         pose.rotate(Axis.YP.rotationDegrees(HAND_Y_TURN_DEGREES));
@@ -135,8 +158,7 @@ public final class GloveArmLayer extends RenderLayer<AvatarRenderState, PlayerMo
         pose.translate(side * HAND_OFFSET_X_PX / PIXELS_PER_BLOCK, HAND_OFFSET_Y_PX / PIXELS_PER_BLOCK,
                 HAND_OFFSET_Z_PX / PIXELS_PER_BLOCK);
         thirdPerson.apply(leftHand, pose);
-        Vector3f cuff = new Vector3f(MODEL_CENTER, cuffModelY / PIXELS_PER_BLOCK, MODEL_CENTER).mulPosition(pose.pose());
-        return cuff.y() * PIXELS_PER_BLOCK;
+        return new Matrix4f(pose.pose());
     }
 
     /**
@@ -174,6 +196,7 @@ public final class GloveArmLayer extends RenderLayer<AvatarRenderState, PlayerMo
         if (state.isSpectator) {
             return;
         }
+        recordCasterPalms(poseStack, state);
         RenderType renderType = GooSubmitter.livingBodyOn(state.skin.body().texturePath(), state.isInvisible,
                 state.isInvisibleToPlayer, state.appearsGlowing());
         if (renderType == null) {
@@ -184,9 +207,84 @@ public final class GloveArmLayer extends RenderLayer<AvatarRenderState, PlayerMo
         for (HumanoidArm side : glovedArms(state)) {
             CutArm cut = cutArmFor(side, state);
             if (cut != null) {
-                submitCutArm(poseStack, collector, side, cut, sleeveShown(state, side), draw);
+                submitCutArm(poseStack, collector, side, cut, sleeveShown(state, side), draw, state);
             }
         }
+    }
+
+    /**
+     * Records where each caster held in a hand, a glove or raw goo, draws its palm this frame, from the arm part's
+     * drawn pose, so the lifted blob stands over the hand the model shows. A body drawn in a portal's view or as a
+     * Zone room's copy stands away from the caster, so it records none.
+     * decision third-person-blob-stands-above-the-drawn-palm
+     *
+     * @param poseStack the body's pose stack, onto the camera-relative world
+     * @param state     the avatar's render state
+     */
+    private void recordCasterPalms(PoseStack poseStack, AvatarRenderState state) {
+        Vec3 camera = TranslucentVisualPath.submittingLevelCamera();
+        if (camera == null || drawnAwayFromTheCaster()) {
+            return;
+        }
+        Matrix4f body = new Matrix4f(poseStack.last().pose());
+        for (HumanoidArm side : casterArms(state)) {
+            ItemStackRenderState held = side == HumanoidArm.RIGHT ? state.rightHandItemState : state.leftHandItemState;
+            if (!held.isEmpty()) {
+                DrawnPalm.Palm palm = DrawnPalm.of(armPose(poseStack, side), body,
+                        gloveModelOnArm(held.firstLayer().itemTransform, side == HumanoidArm.LEFT),
+                        GloveSpecialRenderer.restingPalmCenter());
+                DrawnPalm.record(state.id, side, new Vec3(state.x, state.y, state.z), palm.movedBy(camera));
+            }
+        }
+    }
+
+    private static boolean drawnAwayFromTheCaster() {
+        return PortalView.drawing() || RoomBodyCopyRenderer.drawingCopies();
+    }
+
+    /**
+     * The arm part's drawn transform, as ItemInHandLayer reaches the hand.
+     *
+     * @param poseStack the body's pose stack
+     * @param side      the arm
+     * @return the arm part onto the pose stack's output
+     */
+    private Matrix4f armPose(PoseStack poseStack, HumanoidArm side) {
+        poseStack.pushPose();
+        getParentModel().root().translateAndRotate(poseStack);
+        getParentModel().getArm(side).translateAndRotate(poseStack);
+        Matrix4f arm = new Matrix4f(poseStack.last().pose());
+        poseStack.popPose();
+        return arm;
+    }
+
+    /**
+     * The arms holding a caster: a goo glove, or raw goo held bare handed.
+     * decision raw-goo-items-work-bare-handed-for-the-held-type
+     *
+     * @param mainArm  the entity's main arm
+     * @param mainHand what the main hand holds
+     * @param offHand  what the off hand holds
+     * @return the arms holding a caster, empty for none
+     */
+    static Set<HumanoidArm> casterArms(HumanoidArm mainArm, ItemStack mainHand, ItemStack offHand) {
+        Set<HumanoidArm> arms = EnumSet.noneOf(HumanoidArm.class);
+        if (isCaster(mainHand)) {
+            arms.add(mainArm);
+        }
+        if (isCaster(offHand)) {
+            arms.add(mainArm.getOpposite());
+        }
+        return arms;
+    }
+
+    private static boolean isCaster(ItemStack held) {
+        return held.getItem() instanceof GooGloveItem || held.getItem() instanceof GooItem;
+    }
+
+    private static Set<HumanoidArm> casterArms(AvatarRenderState state) {
+        ItemStack offHand = state.mainArm == HumanoidArm.RIGHT ? state.leftHandItemStack : state.rightHandItemStack;
+        return casterArms(state.mainArm, state.getMainHandItemStack(), offHand);
     }
 
     /**
@@ -198,17 +296,38 @@ public final class GloveArmLayer extends RenderLayer<AvatarRenderState, PlayerMo
      * @param cut       the cut arm
      * @param sleeve    whether the skin shows that arm's sleeve
      * @param draw      how the body draws this frame
+     * @param state     the avatar's render state
      */
     private void submitCutArm(PoseStack poseStack, SubmitNodeCollector collector, HumanoidArm side, CutArm cut,
-            boolean sleeve, BodyDraw draw) {
+            boolean sleeve, BodyDraw draw, AvatarRenderState state) {
         poseStack.pushPose();
         getParentModel().root().translateAndRotate(poseStack);
         getParentModel().getArm(side).translateAndRotate(poseStack);
-        draw.submit(collector, cut.arm(), poseStack);
-        if (sleeve) {
-            draw.submit(collector, cut.sleeve(), poseStack);
-        }
+        submitCutArmParts(collector, poseStack, cut.arm(), sleeve ? cut.sleeve() : null, draw,
+                getParentModel().root(), state);
         poseStack.popPose();
+    }
+
+    /**
+     * Draws a cut arm's parts, already posed, as the body around them draws, ailment overlays included, since the
+     * overlay layer draws the model with the gloved arm hidden.
+     *
+     * @param collector the node collector
+     * @param poseStack the pose stack, at the arm part
+     * @param arm       the cut arm
+     * @param sleeve    its sleeve, or null where the skin hides it
+     * @param draw      how the body draws this frame
+     * @param root      the root of the player model the arm was cut from
+     * @param state     the avatar's render state
+     */
+    static void submitCutArmParts(SubmitNodeCollector collector, PoseStack poseStack, ModelPart arm,
+            @Nullable ModelPart sleeve, BodyDraw draw, ModelPart root, AvatarRenderState state) {
+        draw.submit(collector, arm, poseStack);
+        AilmentOverlayLayer.submitPartOverlays(collector, arm, root, poseStack, draw.lightCoords(), state);
+        if (sleeve != null) {
+            draw.submit(collector, sleeve, poseStack);
+            AilmentOverlayLayer.submitPartOverlays(collector, sleeve, root, poseStack, draw.lightCoords(), state);
+        }
     }
 
     /**
@@ -235,6 +354,58 @@ public final class GloveArmLayer extends RenderLayer<AvatarRenderState, PlayerMo
     }
 
     /**
+     * One whole bare arm and its sleeve in the skin's texture, which raw goo held in first person draws in the
+     * glove body's place.
+     * decision raw-goo-items-work-bare-handed-for-the-held-type
+     *
+     * @param side the arm holding the goo
+     * @param slim whether the skin's arms are slim
+     * @return the arm
+     */
+    static BareArm bareArm(HumanoidArm side, boolean slim) {
+        ArmBox box = ArmBox.of(side, slim);
+        CutArm whole = CutArm.of(box, HAND_END_Y);
+        return new BareArm(whole.arm(), whole.sleeve(), box.minX() + box.width() * HALF, box.width());
+    }
+
+    /**
+     * A whole bare arm, and where it stands in a glove's model: its hand end at the glove's fingers, the arm running
+     * up the glove body's length past the cuff, and its width and depth stretched so the sleeve's outside fills the
+     * glove body's and no further, so the palm blob rests on it where it rests on the glove's palm and the translucent
+     * sleeve never pokes through the translucent blob.
+     *
+     * @param arm     the arm
+     * @param sleeve  the sleeve
+     * @param centerX the arm cube's middle along x, in the arm part's pixels
+     * @param width   the arm cube's width, in pixels
+     */
+    record BareArm(ModelPart arm, ModelPart sleeve, float centerX, float width) {
+
+        /** The glove body's middle along x and z, in glove model pixels. */
+        private static final float BODY_CENTER_PX = 8f;
+        /** The glove body's width and depth, in glove model pixels: x and z both span 5 to 11. */
+        private static final float BODY_WIDTH_PX = 6f;
+        /** The glove body's fingers' end, in glove model pixels, where the arm's hand end stands. */
+        private static final float FINGERS_Y_PX = 0f;
+        private static final float HALF_TURN_DEGREES = 180f;
+
+        /**
+         * Carries the pose from the arm part's pixels into the glove's model: the hand end at the fingers, the
+         * shoulder up past the cuff, turned a half turn about x so the arm runs up the model as the glove body does.
+         *
+         * @param poseStack the pose stack, at the glove's model
+         */
+        void standInGloveBody(PoseStack poseStack) {
+            float sleeveGrowth = SLEEVE_GROWTH + SLEEVE_GROWTH;
+            poseStack.translate(BODY_CENTER_PX / PIXELS_PER_BLOCK, (FINGERS_Y_PX + HAND_END_Y) / PIXELS_PER_BLOCK,
+                    BODY_CENTER_PX / PIXELS_PER_BLOCK);
+            poseStack.scale(BODY_WIDTH_PX / (width + sleeveGrowth), 1f, BODY_WIDTH_PX / (ARM_DEPTH + sleeveGrowth));
+            poseStack.rotate(Axis.XP.rotationDegrees(HALF_TURN_DEGREES));
+            poseStack.translate(-centerX / PIXELS_PER_BLOCK, 0f, 0f);
+        }
+    }
+
+    /**
      * How the body around the cut arm draws this frame, so the arm draws the same.
      *
      * @param renderType   the body's render type
@@ -243,11 +414,11 @@ public final class GloveArmLayer extends RenderLayer<AvatarRenderState, PlayerMo
      * @param tint         the body's tint
      * @param outlineColor the glow outline's color, zero for none
      */
-    private record BodyDraw(RenderType renderType, int lightCoords, int overlayCoords, int tint, int outlineColor) {
+    record BodyDraw(RenderType renderType, int lightCoords, int overlayCoords, int tint, int outlineColor) {
 
         void submit(SubmitNodeCollector collector, ModelPart part, PoseStack poseStack) {
-            collector.submitModelPart(part, poseStack, renderType, lightCoords, overlayCoords, null, false, false,
-                    tint, null, outlineColor);
+            collector.submitModelPart(part, poseStack, renderType, lightCoords, overlayCoords, null,
+                    tint, outlineColor);
         }
     }
 

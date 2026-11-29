@@ -2,7 +2,7 @@
   "gooType": "weird",
   "displayName": "goo.ability.weird.goop",
   "cost_mechanics": "goo.ability.weird.goop.cost_mechanics",
-  "badge": "channeled",
+  "badge": "residual",
   "order": 0,
   "cost": 96,
   "cost_formula": "%s/m³",
@@ -10,14 +10,13 @@
     "kind": "stream",
     "drains_on_placement": true,
     "throw_speed": 0.84,
-    "drips_per_tick": 1,
-    "cone": 16,
+    "drips_per_tick": 2,
+    "cone": 15,
     "ticks_per_charge": 20,
     "particle": "goo:goop_spray_drip",
     "sound": { "id": "minecraft:block.honey_block.slide", "every": 10, "volume": 1.0, "pitch": 1.0, "pitch_spread": 0.1 }
   },
   "behaviors": [
-    { "type": "cool_lava" },
     { "type": "coat" },
     {
       "type": "target",

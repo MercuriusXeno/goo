@@ -4,7 +4,18 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.mercuriusxeno.goo.ability.program.AilmentKind;
+import com.mercuriusxeno.goo.client.GooRenderTypes;
+import com.mercuriusxeno.goo.client.ability.AilmentOverlayLayer;
 import com.mercuriusxeno.goo.item.GooGloveItem;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.builders.CubeDeformation;
+import net.minecraft.client.model.geom.builders.LayerDefinition;
+import net.minecraft.client.model.player.PlayerModel;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.entity.ClientMannequin;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.entity.player.AvatarRenderer;
@@ -26,11 +37,16 @@ import java.nio.charset.StandardCharsets;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.Map;
+import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -157,6 +173,14 @@ class GloveArmLayerTest {
             assertEquals(EnumSet.noneOf(HumanoidArm.class), GloveArmLayer.glovedArms(HumanoidArm.RIGHT, bare(), bare()));
         }
 
+        // decision third-person-blob-stands-above-the-drawn-palm: raw goo held bare handed casts from its palm too
+        @Test
+        void aGloveOrRawGooInEitherHandIsACasterArm() {
+            assertEquals(EnumSet.allOf(HumanoidArm.class), GloveArmLayer.casterArms(HumanoidArm.RIGHT, glove(),
+                    holding(mock(com.mercuriusxeno.goo.item.GooItem.class))));
+            assertEquals(EnumSet.noneOf(HumanoidArm.class), GloveArmLayer.casterArms(HumanoidArm.RIGHT, bare(), bare()));
+        }
+
         @Test
         void anotherItemInTheHandCutsNoArm() {
             Item sword = mock(Item.class);
@@ -166,6 +190,45 @@ class GloveArmLayerTest {
     }
 
     /** The layer stands on the renderers every player skin draws through. */
+    /**
+     * The cut arm drawn in the gloved arm's place wears the ailment overlays the rest of the body wears, so a gloved
+     * arm is never left bare under Undying's shimmer or any other overlay.
+     * decision undying-spends-dire-to-survive-a-killing-blow
+     */
+    @Nested
+    class CutArmOverlay {
+
+        private final ModelPart root = LayerDefinition.create(PlayerModel.createMesh(CubeDeformation.NONE, false), 64, 64)
+                .bakeRoot();
+        private final ModelPart arm = root.getChild("right_arm");
+        private final SubmitNodeCollector collector = mock(SubmitNodeCollector.class);
+        private final GloveArmLayer.BodyDraw draw = new GloveArmLayer.BodyDraw(mock(RenderType.class), 0, 0, -1, 0);
+
+        private AvatarRenderState wearing(AilmentKind kind) {
+            when(collector.order(anyInt())).thenReturn(collector);
+            AvatarRenderState state = new AvatarRenderState();
+            state.setRenderData(AilmentOverlayLayer.AILMENTS, List.of(new AilmentOverlayLayer.StampedAilment(kind, 1f)));
+            return state;
+        }
+
+        @Test
+        void cutArmWearsTheOverlayTheBodyWears() {
+            GloveArmLayer.submitCutArmParts(collector, new PoseStack(), arm, null, draw, root,
+                    wearing(AilmentKind.UNDYING));
+            verify(collector).submitModelPart(eq(arm), any(), eq(GooRenderTypes.GOO_AILMENT_OVERLAY_TYPE), anyInt(),
+                    anyInt(), isNull(), anyInt(), anyInt());
+        }
+
+        @Test
+        void invisibleBodyLaysNoOverlayOnItsCutArm() {
+            AvatarRenderState state = wearing(AilmentKind.UNDYING);
+            state.isInvisible = true;
+            GloveArmLayer.submitCutArmParts(collector, new PoseStack(), arm, null, draw, root, state);
+            verify(collector, never()).submitModelPart(any(), any(), eq(GooRenderTypes.GOO_AILMENT_OVERLAY_TYPE),
+                    anyInt(), anyInt(), any(), anyInt(), anyInt());
+        }
+    }
+
     @Nested
     class Registration {
 

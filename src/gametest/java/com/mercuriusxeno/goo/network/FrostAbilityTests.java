@@ -2,12 +2,8 @@ package com.mercuriusxeno.goo.network;
 
 import com.mercuriusxeno.goo.ability.AbilityDefinition;
 import com.mercuriusxeno.goo.ability.AbilityRegistry;
-import com.mercuriusxeno.goo.ability.frost.FrostCurve;
-import com.mercuriusxeno.goo.ability.frost.FrozenEvents;
-import com.mercuriusxeno.goo.ability.hearts.HeartKind;
-import com.mercuriusxeno.goo.ability.hearts.HeartOverlay;
+import com.mercuriusxeno.goo.ability.program.FreezeBlocksStep;
 import com.mercuriusxeno.goo.ability.program.NovaStep;
-import com.mercuriusxeno.goo.block.ability.PrismBlockEntity;
 import com.mercuriusxeno.goo.data.GooValueTable;
 import com.mercuriusxeno.goo.entity.RollingGoo;
 import com.mercuriusxeno.goo.gametest.GooTestFunctions;
@@ -16,24 +12,21 @@ import com.mercuriusxeno.goo.gametest.RegistersGameTests;
 import com.mercuriusxeno.goo.item.GooStacks;
 import com.mercuriusxeno.goo.registry.GooAttachments;
 import com.mercuriusxeno.goo.registry.GooBlocks;
-import com.mercuriusxeno.goo.registry.GooServerState;
 import com.mercuriusxeno.goo.type.GooTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Witch;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -45,8 +38,7 @@ import java.util.function.Consumer;
  * Gametests for the frost abilities: each lands a frost ability the way the
  * glove would and reads the frozen gauges and the world it leaves.
  * Decisions nova-ring-grows-with-the-hold,
- * cold-streams-wind-lines-and-snowflakes, orb-carries-a-swirling-nova,
- * glacial-prism-holds-the-area-frozen, iceborn-frozen-hearts-thaw-on-fire.
+ * cold-streams-wind-lines-and-snowflakes, orb-carries-a-swirling-nova.
  */
 @RegistersGameTests
 public final class FrostAbilityTests {
@@ -54,13 +46,11 @@ public final class FrostAbilityTests {
     private static final String NOVA_FREEZES_WATER_AND_LAVA = "nova_freezes_water_and_lava_in_its_ring";
     private static final String COLD_BREAKS_GRASS = "cold_breaks_the_grass_in_its_cone";
     private static final String COLD_FREEZES_WATER_AND_LAVA = "cold_freezes_water_and_lava_in_its_cone";
+    private static final String COLD_COOLS_MOLTEN_IRON_AND_LAVA = "cold_cools_molten_iron_and_lava_in_its_cone";
+    private static final String FREEZE_COOLS_ONLY_THE_MOLTEN_SOURCE = "freeze_cools_only_the_molten_source";
     private static final String ORB_FREEZES_PATH = "orb_freezes_path_and_pool";
     private static final String ORB_ENDS_ON_A_MOB = "orb_ends_on_a_mob";
     private static final String ORB_ENDS_AT_ITS_RANGE = "orb_ends_at_its_range";
-    private static final String GLACIAL_HOLDS_THE_GAUGE = "glacial_holds_the_gauge";
-    private static final String GLACIAL_SURVIVES_A_RELOAD = "glacial_survives_a_reload";
-    private static final String ICEBORN_FREEZES_SURROUNDINGS = "iceborn_freezes_surroundings";
-    private static final String ICEBORN_THAWS_ON_FIRE = "iceborn_thaws_on_fire";
     private static final String FROZEN_WITCH_DRINKS_NO_POTION = "frozen_witch_drinks_no_potion";
     private static final String FROZEN_WITCH_FALLS_AND_THAWS = "frozen_witch_falls_and_thaws";
 
@@ -76,13 +66,13 @@ public final class FrostAbilityTests {
         GooTestFunctions.registerTest(registrar, COLD_BREAKS_GRASS, FrostAbilityTests::coldBreaksTheGrassInItsCone);
         GooTestFunctions.registerTest(registrar, COLD_FREEZES_WATER_AND_LAVA,
                 FrostAbilityTests::coldFreezesWaterAndLavaInItsCone);
+        GooTestFunctions.registerTest(registrar, COLD_COOLS_MOLTEN_IRON_AND_LAVA,
+                FrostAbilityTests::coldCoolsMoltenIronAndLavaInItsCone);
+        GooTestFunctions.registerTest(registrar, FREEZE_COOLS_ONLY_THE_MOLTEN_SOURCE,
+                FrostAbilityTests::freezeCoolsOnlyTheMoltenSource);
         GooTestFunctions.registerTest(registrar, ORB_FREEZES_PATH, FrostAbilityTests::orbFreezesPathAndPool);
         GooTestFunctions.registerTest(registrar, ORB_ENDS_ON_A_MOB, FrostAbilityTests::orbEndsOnAMob);
         GooTestFunctions.registerTest(registrar, ORB_ENDS_AT_ITS_RANGE, FrostAbilityTests::orbEndsAtItsRange);
-        GooTestFunctions.registerTest(registrar, GLACIAL_HOLDS_THE_GAUGE, FrostAbilityTests::glacialHoldsTheGauge);
-        GooTestFunctions.registerTest(registrar, GLACIAL_SURVIVES_A_RELOAD, FrostAbilityTests::glacialSurvivesAReload);
-        GooTestFunctions.registerTest(registrar, ICEBORN_FREEZES_SURROUNDINGS, FrostAbilityTests::icebornFreezesSurroundings);
-        GooTestFunctions.registerTest(registrar, ICEBORN_THAWS_ON_FIRE, FrostAbilityTests::icebornThawsOnFire);
         GooTestFunctions.registerTest(registrar, FROZEN_WITCH_DRINKS_NO_POTION, FrostAbilityTests::frozenWitchDrinksNoPotion);
         GooTestFunctions.registerTest(registrar, FROZEN_WITCH_FALLS_AND_THAWS, FrostAbilityTests::frozenWitchFallsAndThaws);
     }
@@ -102,6 +92,10 @@ public final class FrostAbilityTests {
     private static final BlockPos NOVA_LAVA_POS = new BlockPos(1, 0, 3);
     private static final String SHOULD_ICE_IN_THE_RING = "Nova's ring should freeze the water it reaches to ice";
     private static final String SHOULD_OBSIDIAN_IN_THE_RING = "Nova's ring should freeze the lava it reaches to obsidian";
+    /** Still molten iron in a stone basin inside a third-held ring, walled from the water's spread. */
+    private static final BlockPos NOVA_MOLTEN_IRON_POS = new BlockPos(2, 0, 2);
+    private static final String SHOULD_IRON_CORE_IN_THE_RING =
+            "Nova's ring should cool the molten iron it reaches to iron core";
     private static final Identifier FROST_COLD = Identifier.parse("goo:frost_cold");
     private static final BlockPos STREAMER_POS = new BlockPos(0, 1, 2);
     /** Grass three blocks east of the streamer, inside Cold's cone below the look. */
@@ -117,6 +111,27 @@ public final class FrostAbilityTests {
     private static final BlockPos COLD_LAVA_POS = new BlockPos(6, 0, 2);
     private static final String SHOULD_ICE_IN_THE_CONE = "Cold's cone should freeze the water it reaches to ice";
     private static final String SHOULD_OBSIDIAN_IN_THE_CONE = "Cold's cone should freeze the lava it reaches to obsidian";
+    /**
+     * Still molten iron on Cold's axis, a block short of the lava so neither meets the other; no basin walls it, since
+     * a wall standing in the cone would end Cold's aim short of the lava.
+     */
+    private static final BlockPos COLD_MOLTEN_IRON_POS = new BlockPos(4, 0, 2);
+    private static final String SHOULD_IRON_CORE_IN_THE_CONE =
+            "Cold's cone should cool the molten iron it reaches to iron core";
+    /** Still molten iron in a stone basin beside the Orb's roll, inside its freeze sphere, walled from the pools. */
+    private static final BlockPos ORB_MOLTEN_IRON_POS = new BlockPos(1, 0, 4);
+    private static final String SHOULD_IRON_CORE_BESIDE_THE_ROLL =
+            "The Orb's freeze sphere should cool the molten iron beside its roll to iron core";
+    /** A molten iron source, flowing molten iron and flowing lava in a row, two blocks apart. */
+    private static final BlockPos FREEZE_SOURCE_POS = new BlockPos(1, 0, 3);
+    private static final BlockPos FREEZE_FLOWING_IRON_POS = new BlockPos(3, 0, 3);
+    private static final BlockPos FREEZE_FLOWING_LAVA_POS = new BlockPos(5, 0, 3);
+    /** A flowing cell's level, one step down from its source. */
+    private static final int FLOWING_LEVEL = 2;
+    /** Reaches the three cells, each two blocks from the middle one's center. */
+    private static final double FREEZE_REACH = 2.5;
+    private static final String SHOULD_IRON_CORE_AT_THE_SOURCE = "A freeze should cool a molten iron source to iron core";
+    private static final String SHOULD_FLOW_ON = "A freeze should leave flowing %s liquid, stands %s";
     private static final Identifier FROST_ORB = Identifier.parse("goo:frost_orb");
     /** Two still water blocks in the floor under the Orb's path. */
     private static final BlockPos POOL_NEAR = new BlockPos(2, 0, 2);
@@ -155,43 +170,6 @@ public final class FrostAbilityTests {
     private static final String SHOULD_STILL_ROLL = "The Orb should still be rolling short of its range";
     private static final String SHOULD_END_AT_RANGE_FROM =
             "The Orb should end once it has rolled its range; it stands %s from its start, entity ticking %s";
-    /** A prism in the bay's corner, a zombie beside it and its twin in the far corner past Glacial's reach. */
-    private static final BlockPos GLACIAL_PRISM_POS = new BlockPos(0, 1, 0);
-    private static final BlockPos GLACIAL_INSIDE_POS = new BlockPos(1, 1, 1);
-    private static final BlockPos GLACIAL_OUTSIDE_POS = new BlockPos(5, 1, 5);
-    /** Still water in the floor two blocks from the prism, inside Glacial's reach. */
-    private static final BlockPos GLACIAL_WATER_POS = new BlockPos(2, 0, 0);
-    /** Cold, whose on_prism reaction is the glacial (decision channeled-hosts-convert-prisms-over-the-hold). */
-    private static final Identifier COLD = Identifier.parse("goo:frost_cold");
-    private static final String GLACIAL_COMBO = COLD.toString();
-    /** Three blocks south of the glacial prism, where the player holds Cold on it. */
-    private static final BlockPos GLACIAL_STAND_POS = new BlockPos(0, 1, 3);
-    /** Half a zombie's gauge, thawing a hundredth a tick with no hold, gone in fifty ticks outside the field. */
-    private static final float HALF_A_ZOMBIE = 10f;
-    private static final FrostCurve FAST_THAW = new FrostCurve(0, 0.01f, 0.5f);
-    private static final int GLACIAL_HOLD_TICKS = 200;
-    /** Ticks past a reload, well past a lapsed field's two, by which a running prism has renewed it. */
-    private static final int RELOAD_SETTLE_TICKS = 10;
-    private static final String SHOULD_BE_GLACIAL = "Cold held on the prism should make it glacial, stands %s";
-    private static final String SHOULD_HOLD_INSIDE = "The zombie inside the glacial field should hold its gauge, stands %s";
-    private static final String SHOULD_RUN_AFTER_RELOAD =
-            "A glacial prism loaded from its save should still run its combo, holds %s, program %s";
-    private static final String SHOULD_ICE_INSIDE = "Water inside the glacial field should stand as magicked ice";
-    private static final String SHOULD_THAW_OUTSIDE = "The zombie past the glacial field should thaw, stands %s";
-    private static final BlockPos ICEBORN_POS = new BlockPos(1, 1, 1);
-    /** Still lava and water in the floor and a burning zombie, all within Iceborn's reach of 3. */
-    private static final BlockPos ICEBORN_LAVA_POS = new BlockPos(3, 0, 1);
-    private static final BlockPos ICEBORN_WATER_POS = new BlockPos(1, 0, 3);
-    /** frost_iceborn.json's leech passes every five ticks; ten ticks see two. */
-    private static final int LEECH_TICKS = 10;
-    /** Past two of the Iceborn ice's one-second checks after the player leaves. */
-    private static final int THAW_AFTER_LEAVING_TICKS = 45;
-    private static final float FIRE_DAMAGE = 1f;
-    private static final String SHOULD_OBSIDIAN = "Lava near an Iceborn player should freeze to obsidian";
-    private static final String SHOULD_RIME = "Water near an Iceborn player should freeze to Iceborn ice";
-    private static final String SHOULD_THAW_ICE = "Iceborn ice should thaw back to water once the player has gone";
-    private static final String SHOULD_MELT_OBSIDIAN = "Iceborn obsidian should melt back to lava once the player has gone";
-    private static final String SHOULD_THAW_HEARTS = "Fire should thaw every frozen heart and end Iceborn, stands %s";
     private static final String ABILITY_REQUIRED = "Ability registry must hold frost_nova";
     private static final String SHOULD_FREEZE = "A full Nova should freeze the %s zombie, stands %s";
     private static final String SHOULD_HURT = "Nova's ring should hurt the %s zombie it crosses";
@@ -222,8 +200,8 @@ public final class FrostAbilityTests {
      * @param helper the gametest helper
      */
     public static void novaHeldReachesBothZombies(GameTestHelper helper) {
-        Mob near = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, NEAR_POS);
-        Mob far = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, FAR_POS);
+        Mob near = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, NEAR_POS);
+        Mob far = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, FAR_POS);
         ServerPlayer caster = caster(helper);
         helper.runAfterDelay(SETTLE_TICKS, () -> {
             release(caster, fullHoldTicks(helper));
@@ -247,12 +225,15 @@ public final class FrostAbilityTests {
     public static void novaFreezesWaterAndLavaInItsRing(GameTestHelper helper) {
         helper.setBlock(NOVA_WATER_POS, Blocks.WATER);
         helper.setBlock(NOVA_LAVA_POS, Blocks.LAVA);
+        basin(helper, NOVA_MOLTEN_IRON_POS, GooBlocks.MOLTEN_IRON.get());
         ServerPlayer caster = caster(helper);
         helper.runAfterDelay(SETTLE_TICKS, () -> {
             release(caster, fullHoldTicks(helper) / THIRD);
             helper.getLevel().getServer().getPlayerList().remove(caster);
             helper.assertTrue(helper.getBlockState(NOVA_WATER_POS).is(Blocks.ICE), SHOULD_ICE_IN_THE_RING);
             helper.assertTrue(helper.getBlockState(NOVA_LAVA_POS).is(Blocks.OBSIDIAN), SHOULD_OBSIDIAN_IN_THE_RING);
+            helper.assertTrue(helper.getBlockState(NOVA_MOLTEN_IRON_POS).is(GooBlocks.IRON_CORE.get()),
+                    SHOULD_IRON_CORE_IN_THE_RING);
             helper.succeed();
         });
     }
@@ -316,6 +297,64 @@ public final class FrostAbilityTests {
     }
 
     /**
+     * Cold held ten ticks at the floor cools the molten iron source in its cone
+     * to iron core and the lava source to obsidian, each by the pair the molten
+     * groups hold at its position (decisions frost-cools-molten-blocks-into-molten-cooled-blocks,
+     * every-frost-freeze-turns-a-molten-iron-source-to-iron-core).
+     *
+     * @param helper the gametest helper
+     */
+    public static void coldCoolsMoltenIronAndLavaInItsCone(GameTestHelper helper) {
+        helper.setBlock(COLD_MOLTEN_IRON_POS, GooBlocks.MOLTEN_IRON.get());
+        helper.setBlock(COLD_LAVA_POS, Blocks.LAVA);
+        ServerPlayer streamer = SelfDeliveryTests.invoker(helper, GooTypes.FROST);
+        Vec3 stand = Vec3.atBottomCenterOf(helper.absolutePos(STREAMER_POS));
+        streamer.setPos(stand.x, stand.y, stand.z);
+        streamer.setYRot(FACING_EAST);
+        streamer.setXRot(AT_THE_FLOOR);
+        AbilityDefinition cold = AbilityRegistry.of(helper.getLevel()).getAbility(FROST_COLD);
+        helper.assertTrue(cold != null, ABILITY_REQUIRED);
+        KnownRecipes.teachRequires(streamer, cold);
+        GooStreamPayload tick = GooStreamPayload.unplaned(GooTypes.id(GooTypes.FROST), FROST_COLD.toString(),
+                streamer.getEyePosition(), streamer.getEyePosition());
+        for (int held = 1; held <= COLD_HOLD_TICKS; held++) {
+            helper.runAfterDelay(held, () -> GooStreamHandler.streamTick(streamer, tick));
+        }
+        helper.runAfterDelay(COLD_HOLD_TICKS + 1, () -> {
+            helper.getLevel().getServer().getPlayerList().remove(streamer);
+            helper.assertTrue(helper.getBlockState(COLD_MOLTEN_IRON_POS).is(GooBlocks.IRON_CORE.get()),
+                    SHOULD_IRON_CORE_IN_THE_CONE);
+            helper.assertTrue(helper.getBlockState(COLD_LAVA_POS).is(Blocks.OBSIDIAN), SHOULD_OBSIDIAN_IN_THE_CONE);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A freeze over a molten iron source, a flowing molten iron cell and a
+     * flowing lava cell cools the source to iron core and leaves both flowing
+     * cells liquid: only a source cools (decision every-frost-freeze-turns-a-molten-iron-source-to-iron-core).
+     *
+     * @param helper the gametest helper
+     */
+    public static void freezeCoolsOnlyTheMoltenSource(GameTestHelper helper) {
+        BlockState flowingIron = GooBlocks.MOLTEN_IRON.get().defaultBlockState()
+                .setValue(LiquidBlock.LEVEL, FLOWING_LEVEL);
+        BlockState flowingLava = Blocks.LAVA.defaultBlockState().setValue(LiquidBlock.LEVEL, FLOWING_LEVEL);
+        helper.setBlock(FREEZE_SOURCE_POS, GooBlocks.MOLTEN_IRON.get());
+        helper.setBlock(FREEZE_FLOWING_IRON_POS, flowingIron);
+        helper.setBlock(FREEZE_FLOWING_LAVA_POS, flowingLava);
+        FreezeBlocksStep.freezeWithin(helper.getLevel(), Vec3.atCenterOf(helper.absolutePos(FREEZE_FLOWING_IRON_POS)),
+                FREEZE_REACH, false);
+        BlockState ironAfter = helper.getBlockState(FREEZE_FLOWING_IRON_POS);
+        BlockState lavaAfter = helper.getBlockState(FREEZE_FLOWING_LAVA_POS);
+        helper.assertTrue(helper.getBlockState(FREEZE_SOURCE_POS).is(GooBlocks.IRON_CORE.get()),
+                SHOULD_IRON_CORE_AT_THE_SOURCE);
+        helper.assertTrue(ironAfter.equals(flowingIron), String.format(SHOULD_FLOW_ON, "molten iron", ironAfter));
+        helper.assertTrue(lavaAfter.equals(flowingLava), String.format(SHOULD_FLOW_ON, "lava", lavaAfter));
+        helper.succeed();
+    }
+
+    /**
      * The Orb thrown along the bay over a pool and past a zombie freezes the
      * pool to ice and the zombie as it rolls by, and its freeze sphere freezes
      * the water four blocks beside its roll (decision orb-freeze-sphere-matches-its-nova).
@@ -326,8 +365,9 @@ public final class FrostAbilityTests {
         helper.setBlock(POOL_NEAR, Blocks.WATER);
         helper.setBlock(POOL_FAR, Blocks.WATER);
         helper.setBlock(ORB_WIDE_WATER_POS, Blocks.WATER);
+        basin(helper, ORB_MOLTEN_IRON_POS, GooBlocks.MOLTEN_IRON.get());
         helper.setBlock(ORB_BYSTANDER_POS.below(), Blocks.STONE);
-        Mob bystander = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, ORB_BYSTANDER_POS);
+        Mob bystander = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, ORB_BYSTANDER_POS);
         ServerPlayer thrower = orbThrower(helper);
         helper.runAfterDelay(SETTLE_TICKS, () -> throwOrbEast(helper, thrower));
         helper.runAfterDelay(ORB_ENDED_TICKS, () -> {
@@ -336,6 +376,8 @@ public final class FrostAbilityTests {
             helper.assertTrue(helper.getBlockState(POOL_NEAR).is(Blocks.ICE)
                     && helper.getBlockState(POOL_FAR).is(Blocks.ICE), SHOULD_ICE_THE_POOL);
             helper.assertTrue(helper.getBlockState(ORB_WIDE_WATER_POS).is(Blocks.ICE), SHOULD_ICE_WIDE);
+            helper.assertTrue(helper.getBlockState(ORB_MOLTEN_IRON_POS).is(GooBlocks.IRON_CORE.get()),
+                    SHOULD_IRON_CORE_BESIDE_THE_ROLL);
             helper.assertTrue(gauge > 0, String.format(SHOULD_FREEZE_BYSTANDER, gauge));
             helper.assertTrue(noRollingGoo(helper), SHOULD_END);
             helper.succeed();
@@ -349,7 +391,7 @@ public final class FrostAbilityTests {
      */
     public static void orbEndsOnAMob(GameTestHelper helper) {
         helper.setBlock(ORB_BLOCKER_POS.below(), Blocks.STONE);
-        Mob blocker = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, ORB_BLOCKER_POS);
+        Mob blocker = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, ORB_BLOCKER_POS);
         ServerPlayer thrower = orbThrower(helper);
         helper.runAfterDelay(SETTLE_TICKS, () -> throwOrbEast(helper, thrower));
         helper.runAfterDelay(ORB_ENDED_TICKS, () -> {
@@ -438,144 +480,6 @@ public final class FrostAbilityTests {
     }
 
     /**
-     * Cold held on a prism for its hold makes it glacial: over 200 ticks a half frozen
-     * zombie beside it holds its gauge and the water beside it stands as
-     * magicked ice, while its twin past the field thaws out.
-     *
-     * @param helper the gametest helper
-     */
-    public static void glacialHoldsTheGauge(GameTestHelper helper) {
-        helper.setBlock(GLACIAL_PRISM_POS.below(), Blocks.STONE);
-        helper.setBlock(GLACIAL_PRISM_POS, GooBlocks.PRISM.get());
-        helper.setBlock(GLACIAL_WATER_POS, Blocks.WATER);
-        Mob inside = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, GLACIAL_INSIDE_POS);
-        Mob outside = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, GLACIAL_OUTSIDE_POS);
-        float[] held = new float[1];
-        int converted = PrismChanneler.hold(helper, COLD) + 1;
-        ServerPlayer holder = PrismChanneler.holdOn(helper, GooTypes.FROST, COLD, GLACIAL_PRISM_POS,
-                GLACIAL_STAND_POS, converted - 1);
-        helper.runAfterDelay(converted, () -> {
-            helper.getLevel().getServer().getPlayerList().remove(holder);
-            String combo = helper.getBlockEntity(GLACIAL_PRISM_POS, PrismBlockEntity.class).getCombo();
-            helper.assertTrue(GLACIAL_COMBO.equals(combo), String.format(SHOULD_BE_GLACIAL, combo));
-            FrozenEvents.freeze(inside, HALF_A_ZOMBIE, FAST_THAW);
-            FrozenEvents.freeze(outside, HALF_A_ZOMBIE, FAST_THAW);
-            held[0] = inside.getData(GooAttachments.FROZEN).gauge();
-        });
-        helper.runAfterDelay(converted + GLACIAL_HOLD_TICKS, () -> {
-            float insideGauge = inside.getData(GooAttachments.FROZEN).gauge();
-            float outsideGauge = outside.getData(GooAttachments.FROZEN).gauge();
-            helper.assertTrue(insideGauge == held[0], String.format(SHOULD_HOLD_INSIDE, insideGauge));
-            helper.assertTrue(outsideGauge == 0f, String.format(SHOULD_THAW_OUTSIDE, outsideGauge));
-            helper.assertTrue(helper.getBlockState(GLACIAL_WATER_POS).is(GooBlocks.MAGICKED_ICE.get()), SHOULD_ICE_INSIDE);
-            helper.succeed();
-        });
-    }
-
-    /**
-     * An Iceborn player leeches heat: still lava beside them freezes to
-     * obsidian and still water to Iceborn ice, and once they have gone the level's record sends the ice back to water
-     * and the obsidian back to lava.
-     *
-     * @param helper the gametest helper
-     */
-    public static void icebornFreezesSurroundings(GameTestHelper helper) {
-        basin(helper, ICEBORN_LAVA_POS, Blocks.LAVA);
-        basin(helper, ICEBORN_WATER_POS, Blocks.WATER);
-        ServerPlayer player = iceborn(helper);
-        for (int tick = 1; tick <= LEECH_TICKS; tick++) {
-            helper.runAfterDelay(tick, player::doTick);
-        }
-        helper.runAfterDelay(LEECH_TICKS + 1, () -> {
-            helper.getLevel().getServer().getPlayerList().remove(player);
-            helper.assertTrue(helper.getBlockState(ICEBORN_LAVA_POS).is(Blocks.OBSIDIAN), SHOULD_OBSIDIAN);
-            helper.assertTrue(helper.getBlockState(ICEBORN_WATER_POS).is(GooBlocks.ICEBORN_ICE.get()), SHOULD_RIME);
-        });
-        helper.runAfterDelay(LEECH_TICKS + 1 + THAW_AFTER_LEAVING_TICKS, () -> {
-            helper.assertTrue(helper.getBlockState(ICEBORN_WATER_POS).is(Blocks.WATER), SHOULD_THAW_ICE);
-            helper.assertTrue(helper.getBlockState(ICEBORN_LAVA_POS).is(Blocks.LAVA), SHOULD_MELT_OBSIDIAN);
-            helper.succeed();
-        });
-    }
-
-    /**
-     * Fire reaching an Iceborn player thaws every frozen heart at once and ends Iceborn.
-     *
-     * @param helper the gametest helper
-     */
-    public static void icebornThawsOnFire(GameTestHelper helper) {
-        ServerPlayer player = iceborn(helper);
-        player.setGameMode(GameType.SURVIVAL);
-        player.connection.markClientLoaded();
-        helper.runAfterDelay(SETTLE_TICKS, () -> {
-            HeartOverlayTests.hurt(helper, player, player.damageSources().onFire(), FIRE_DAMAGE);
-            HeartOverlay after = player.getData(GooAttachments.HEART_OVERLAY);
-            helper.getLevel().getServer().getPlayerList().remove(player);
-            helper.assertFalse(after.stands(), String.format(SHOULD_THAW_HEARTS, after));
-            helper.succeed();
-        });
-    }
-
-    /**
-     * Sets a still fluid in a one-block stone basin, so once it melts back it
-     * stays where it was rather than flowing off the bay's open floor.
-     *
-     * @param helper the gametest helper
-     * @param pos    where the fluid stands
-     * @param fluid  the fluid's block
-     */
-    private static void basin(GameTestHelper helper, BlockPos pos, Block fluid) {
-        helper.setBlock(pos.below(), Blocks.STONE);
-        for (Direction side : Direction.Plane.HORIZONTAL) {
-            helper.setBlock(pos.relative(side), Blocks.STONE);
-        }
-        helper.setBlock(pos, fluid);
-    }
-
-    private static ServerPlayer iceborn(GameTestHelper helper) {
-        ServerPlayer player = SelfDeliveryTests.invoker(helper, GooTypes.FROST);
-        Vec3 stand = Vec3.atBottomCenterOf(helper.absolutePos(ICEBORN_POS));
-        player.setPos(stand.x, stand.y, stand.z);
-        player.setData(GooAttachments.HEART_OVERLAY, HeartOverlay.NONE.hold(HeartKind.ICEBORN, player.getHealth(),
-                player.getMaxHealth(), HeartOverlay.WHOLE_HIT, helper.getLevel().getGameTime()));
-        return player;
-    }
-
-    /**
-     * A glacial prism saved and loaded back the way a chunk loads it, its
-     * block entity read before it has a level, keeps running its combo: its
-     * field still holds the ground frozen and its program still ticks.
-     *
-     * @param helper the gametest helper
-     */
-    public static void glacialSurvivesAReload(GameTestHelper helper) {
-        helper.setBlock(GLACIAL_PRISM_POS.below(), Blocks.STONE);
-        helper.setBlock(GLACIAL_PRISM_POS, GooBlocks.PRISM.get());
-        BlockPos prismAt = helper.absolutePos(GLACIAL_PRISM_POS);
-        int converted = PrismChanneler.hold(helper, COLD) + 1;
-        ServerPlayer holder = PrismChanneler.holdOn(helper, GooTypes.FROST, COLD, GLACIAL_PRISM_POS,
-                GLACIAL_STAND_POS, converted - 1);
-        helper.runAfterDelay(converted, () -> {
-            helper.getLevel().getServer().getPlayerList().remove(holder);
-            PrismBlockEntity before = helper.getBlockEntity(GLACIAL_PRISM_POS, PrismBlockEntity.class);
-            CompoundTag saved = before.saveWithFullMetadata(helper.getLevel().registryAccess());
-            BlockState state = helper.getLevel().getBlockState(prismAt);
-            BlockEntity reloaded = BlockEntity.loadStatic(prismAt, state, saved, helper.getLevel().registryAccess());
-            helper.assertTrue(reloaded != null, "the prism should load back from its save");
-            helper.getLevel().setBlockEntity(reloaded);
-        });
-        helper.runAfterDelay(converted + RELOAD_SETTLE_TICKS, () -> {
-            PrismBlockEntity after = helper.getBlockEntity(GLACIAL_PRISM_POS, PrismBlockEntity.class);
-            boolean holds = GooServerState.of(helper.getLevel().getServer()).glacialFields().holds(
-                    helper.getLevel().dimension(), Vec3.atCenterOf(helper.absolutePos(GLACIAL_INSIDE_POS)),
-                    helper.getLevel().getGameTime());
-            helper.assertTrue(holds && after.getBehavior() != null,
-                    String.format(SHOULD_RUN_AFTER_RELOAD, holds, after.getBehavior()));
-            helper.succeed();
-        });
-    }
-
-    /**
      * A witch frozen full by Nova drinks no potion while encased: on every
      * tick of the hold her main hand holds no potion and she is not drinking
      * (decision diagnose-and-correct-held-mobs-still-acting).
@@ -583,7 +487,7 @@ public final class FrostAbilityTests {
      * @param helper the gametest helper
      */
     public static void frozenWitchDrinksNoPotion(GameTestHelper helper) {
-        Witch witch = helper.spawn(EntityType.WITCH, WITCH_POS);
+        Witch witch = helper.spawn(EntityTypes.WITCH, WITCH_POS);
         ServerPlayer caster = caster(helper);
         int hold = novaHoldTicks(helper);
         helper.runAfterDelay(SETTLE_TICKS, () -> encaseWithNovas(helper, caster, witch));
@@ -607,7 +511,7 @@ public final class FrostAbilityTests {
      * @param helper the gametest helper
      */
     public static void frozenWitchFallsAndThaws(GameTestHelper helper) {
-        Witch witch = helper.spawn(EntityType.WITCH, WITCH_DROP_POS);
+        Witch witch = helper.spawn(EntityTypes.WITCH, WITCH_DROP_POS);
         ServerPlayer caster = caster(helper);
         double[] frozeAt = new double[1];
         helper.runAfterDelay(SETTLE_TICKS, () -> {
@@ -679,7 +583,23 @@ public final class FrostAbilityTests {
 
     private static void release(ServerPlayer caster, int heldTicks) {
         GooThrowHandler.releaseCharge(caster,
-                new GooChargePayload(GooTypes.id(GooTypes.FROST), FROST_NOVA.toString(), heldTicks, 0L));
+                new GooChargePayload(GooTypes.id(GooTypes.FROST), FROST_NOVA.toString(), heldTicks));
+    }
+
+    /**
+     * Sets a still fluid in a one-block stone basin, so it stays where it was
+     * rather than flowing off the bay's open floor.
+     *
+     * @param helper the gametest helper
+     * @param pos    where the fluid stands
+     * @param fluid  the fluid's block
+     */
+    private static void basin(GameTestHelper helper, BlockPos pos, Block fluid) {
+        helper.setBlock(pos.below(), Blocks.STONE);
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            helper.setBlock(pos.relative(side), Blocks.STONE);
+        }
+        helper.setBlock(pos, fluid);
     }
 
     private static ServerPlayer caster(GameTestHelper helper) {
