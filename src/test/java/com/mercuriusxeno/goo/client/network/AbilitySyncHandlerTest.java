@@ -11,6 +11,7 @@ import com.mercuriusxeno.goo.ability.program.ExtinguishStep;
 import com.mercuriusxeno.goo.ability.program.FlamesStep;
 import com.mercuriusxeno.goo.ability.program.PetrifyStep;
 import com.mercuriusxeno.goo.ability.program.SlashStep;
+import com.mercuriusxeno.goo.ability.program.TendFungiStep;
 import com.mercuriusxeno.goo.client.network.AbilitySyncHandler.ClientAbility;
 import com.mercuriusxeno.goo.data.GooValueTable;
 import com.mercuriusxeno.goo.item.GooFormat;
@@ -219,6 +220,21 @@ class AbilitySyncHandlerTest {
 
             for (AbilitySyncPayload.Entry entry : roundTrip(reap)) {
                 assertEquals(perCropAndHit, ClientAbility.fromEntry(entry).petalLabel(PLENTY, 0));
+            }
+        }
+
+        /** mycosis-pays-per-mob-infected-and-fungus-tended: 26.3 moved Mycosis to sculk goo */
+        @Test
+        void mycosisPetalReadsItsInfectionPriceAndTendingPrice() {
+            AbilityDefinition mycosis = AbilityJson.decode("sculk_mycosis");
+            TendFungiStep tend = mycosis.behaviors().stream().filter(TendFungiStep.class::isInstance)
+                    .map(TendFungiStep.class::cast).findFirst().orElseThrow();
+            String perMobAndFungus = GooFormat.formatMixed(mycosis.cost().exactIn(GooValueTable.EMPTY)) + "/mob + "
+                    + GooFormat.formatMixed(mycosis.cost().unitPriceIn(tend.tendCost(), () -> GooValueTable.EMPTY))
+                    + "/fungus";
+
+            for (AbilitySyncPayload.Entry entry : roundTrip(mycosis)) {
+                assertEquals(perMobAndFungus, ClientAbility.fromEntry(entry).petalLabel(PLENTY, 0));
             }
         }
 

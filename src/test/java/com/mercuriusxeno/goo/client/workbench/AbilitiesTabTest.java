@@ -169,6 +169,12 @@ class AbilitiesTabTest {
             assertEquals(List.of("cost", "hit_cost"), priceFieldsOf("leaf_reap"));
         }
 
+        /** mycosis-pays-per-mob-infected-and-fungus-tended: 26.3 moved Mycosis to sculk goo, sculk_mycosis.json */
+        @Test
+        void mycosisInfectionPriceAndTendingPriceAreItsCostFields() {
+            assertEquals(List.of("cost", "tend_cost"), priceFieldsOf("sculk_mycosis"));
+        }
+
         /** flatten-pays-per-block-broken: 26.3 renamed Flatten to Level, rock_flatten.json to rock_level.json */
         @Test
         void levelsBlockPriceIsItsCostField() {

@@ -1,8 +1,11 @@
 package com.mercuriusxeno.goo.ability.program;
 
+import com.mercuriusxeno.goo.ability.AbilityPrice;
 import com.mercuriusxeno.goo.ability.reap.Reaping;
 import com.mercuriusxeno.goo.block.ability.FungalBudBlock;
+import com.mercuriusxeno.goo.data.GooFraction;
 import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
@@ -19,10 +22,16 @@ import java.util.stream.Stream;
  * loot settled against the wart it is replanted from and standing again at
  * age 0.
  * mycosis-grows-and-reaps-nether-wart
+ *
+ * @param tendCost the mB each fungus the step tends pays, through the host's placement price; zero for tending the
+ *                 ticks held already pay for
  */
-public record TendFungiStep() implements TakesNoEntity {
+public record TendFungiStep(Expr tendCost) implements TakesNoEntity {
 
     private static final String NAME = "tend_fungi";
+    private static final String FIELD_TEND_COST = "tend_cost";
+    /** The tend cost of tending that pays nothing of its own. */
+    private static final Expr NO_TEND_COST = Expr.literal(0);
     /**
      * A held bud ages on one tick in this many, nether wart's own pace, so a
      * bud the spray places ripens over a couple of seconds rather than at once.
@@ -31,14 +40,30 @@ public record TendFungiStep() implements TakesNoEntity {
     static final int BUD_ODDS = 10;
 
     /**
-     * Codec for the step, which takes no params.
+     * Codec for the step's params.
      */
-    public static final MapCodec<TendFungiStep> CODEC = MapCodec.unit(TendFungiStep::new);
+    public static final MapCodec<TendFungiStep> CODEC = RecordCodecBuilder.mapCodec(inst -> inst.group(
+            // mycosis-pays-per-mob-infected-and-fungus-tended
+            Expr.CODEC.validate(AbilityPrice::checkedUnitPrice).optionalFieldOf(FIELD_TEND_COST, NO_TEND_COST)
+                    .forGetter(TendFungiStep::tendCost)
+    ).apply(inst, TendFungiStep::new));
 
     /**
      * The registered type.
      */
     public static final StepType<TendFungiStep> TYPE = new StepType<>(NAME, CODEC);
+
+    /**
+     * A tend step whose tending pays nothing of its own.
+     */
+    public TendFungiStep() {
+        this(NO_TEND_COST);
+    }
+
+    @Override
+    public Stream<Expr> unitPrices() {
+        return AbilityPrice.isNothing(tendCost) ? Stream.empty() : Stream.of(tendCost);
+    }
 
     @Override
     public StepType<TendFungiStep> type() {
@@ -48,10 +73,16 @@ public record TendFungiStep() implements TakesNoEntity {
     @Override
     public boolean tick(StepContext context) {
         ChannelHost host = context.hostAs(ChannelHost.class);
+        PlacementPrice price = host.placementPrice();
+        GooFraction perTend = price.priced(tendCost);
         host.channelAim().ifPresent(aim -> {
             ServerLevel level = host.level();
             for (BlockPos pos : CalcifyStep.blocksInCone(host.eye(), aim.aimPoint(), aim.shape())) {
-                tendFungus(level, pos);
+                // mycosis-pays-per-mob-infected-and-fungus-tended: a fungus the player cannot pay for is left as
+                // it is, and a tick that changes it nothing pays nothing
+                if (price.affords(perTend) && tendFungus(level, pos)) {
+                    price.pay(perTend);
+                }
             }
         });
         return true;
@@ -62,19 +93,21 @@ public record TendFungiStep() implements TakesNoEntity {
      *
      * @param level the server level
      * @param pos   the cell
+     * @return true where the fungus was tended: a ripe wart reaped, or a wart or bud whose random tick changed it
      */
-    private static void tendFungus(ServerLevel level, BlockPos pos) {
+    private static boolean tendFungus(ServerLevel level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
         RandomSource random = TendingRandom.of(level);
         if (state.getBlock() instanceof NetherWartBlock) {
             if (ripeWart(state.getValue(NetherWartBlock.AGE))) {
                 Reaping.replant(level, pos, state, state.setValue(NetherWartBlock.AGE, 0));
-            } else {
-                state.randomTick(level, pos, random);
+                return true;
             }
+            state.randomTick(level, pos, random);
         } else if (state.getBlock() instanceof FungalBudBlock && budAges(random.nextInt(BUD_ODDS))) {
             state.randomTick(level, pos, random);
         }
+        return level.getBlockState(pos) != state;
     }
 
     /**
