@@ -48,6 +48,11 @@ public enum CellSurface {
     SLOW(Frictions.ORDINARY_GROUND),
     /** Spikes': ordinary ground that forms spikes to impale a thing walking on it. */
     IMPALE(Frictions.ORDINARY_GROUND),
+    /**
+     * Spurs': ordinary ground that shoots a bone spike at a thing walking on it, at any height as Spikes' strikes.
+     * spurs-shoots-bone-spikes-at-walkers
+     */
+    SPUR(Frictions.ORDINARY_GROUND),
     /** Vines': ordinary ground underfoot, it entangles a thing crossing it in vines by its layers. */
     ENTANGLE(Frictions.ORDINARY_GROUND),
     /** Phase's: ordinary ground underfoot, it puts what stands in it out of phase. */
@@ -111,11 +116,17 @@ public enum CellSurface {
      * each-shatter-cut-has-a-chance-to-deplete-a-layer
      * rime-goo-is-slippery-to-walk-on
      * spikes-is-a-coat-of-metal-goo-that-impales-what-walks-on-it
+     * spurs-shoots-bone-spikes-at-walkers
      *
-     * @return true where the cell ramps, cuts, glazes or impales what stands on it
+     * @return true where the cell ramps, cuts, glazes, impales or shoots at what stands on it
      */
     public boolean takesTheStepAtAnyHeight() {
-        return ramps() || cuts() || this == GLAZE || this == IMPALE;
+        return ramps() || cuts() || this == GLAZE || strikesWhatStandsOnIt();
+    }
+
+    // Whether the cell strikes what stands on it: Spikes' impale and Spurs' shot.
+    private boolean strikesWhatStandsOnIt() {
+        return this == IMPALE || this == SPUR;
     }
 
     /**

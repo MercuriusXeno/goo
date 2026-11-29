@@ -6,6 +6,7 @@ import com.mercuriusxeno.goo.ability.DeliveryKind;
 import com.mercuriusxeno.goo.ability.DurativeRoute;
 import com.mercuriusxeno.goo.ability.HeldRoute;
 import com.mercuriusxeno.goo.ability.held.HeldEffectsEvents;
+import com.mercuriusxeno.goo.ability.program.BladeStep;
 import com.mercuriusxeno.goo.ability.program.BlinkLanding;
 import com.mercuriusxeno.goo.ability.program.HostKind;
 import com.mercuriusxeno.goo.ability.program.PlayerHost;
@@ -21,6 +22,7 @@ import com.mercuriusxeno.goo.item.ReagentScanner;
 import com.mercuriusxeno.goo.type.GooTypeDefinition;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -62,7 +64,8 @@ public final class GooSelfHandler {
             HeldEffectsEvents.end(player, ability.id());
         } else if (DurativeRoute.isDurative(ability.delivery(), ability.badge())) {
             hold(player, gooType, ability);
-        } else if (invoke(new PlayerHost(player.level(), player), gooType, ability) && !playsItsOwnSound(ability)) {
+        } else if (invoke(new PlayerHost(player.level(), player), gooType, ability)
+                && !playsItsOwnSound(ability.behaviors())) {
             GooEffectScheduler.playThrowSound(player, ability.delivery());
         }
     }
@@ -83,7 +86,7 @@ public final class GooSelfHandler {
             return;
         }
         PlayerHost host = PlayerHost.charged(player.level(), player, ability.delivery().chargeShare(heldTicks));
-        if (invoke(host, gooType, ability) && !playsItsOwnSound(ability)) {
+        if (invoke(host, gooType, ability) && !playsItsOwnSound(ability.behaviors())) {
             GooEffectScheduler.playThrowSound(player, ability.delivery());
         }
     }
@@ -92,11 +95,14 @@ public final class GooSelfHandler {
      * Whether a self ability's program plays its own sound, which stands in
      * for the snowball throw a thrown goo makes: nothing leaves the hand.
      *
-     * @param ability the self ability
-     * @return true when a sound step runs in its program
+     * A Blade step plays its own: the bone block's place as its shotel latches.
+     * decision blade-forms-a-bone-shotel-in-hand
+     *
+     * @param program the self ability's steps
+     * @return true when a sound step or a Blade step runs in its program
      */
-    static boolean playsItsOwnSound(AbilityDefinition ability) {
-        return ability.behaviors().stream().anyMatch(SoundStep.class::isInstance);
+    static boolean playsItsOwnSound(List<Step> program) {
+        return program.stream().anyMatch(step -> step instanceof SoundStep || step instanceof BladeStep);
     }
 
     /**

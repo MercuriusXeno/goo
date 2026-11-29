@@ -4,7 +4,11 @@
     "property": "minecraft:display_context",
     "cases": [
       {
-        "when": ["gui", "ground", "fixed"],
+        "when": [
+          "gui",
+          "ground",
+          "fixed"
+        ],
         "model": {
           "type": "minecraft:model",
           "model": "goo:item/goo_glove"
@@ -12,10 +16,43 @@
       }
     ],
     "fallback": {
-      "type": "minecraft:special",
-      "base": "goo:item/goo_glove",
-      "model": {
-        "type": "goo:glove_goo"
+      "type": "minecraft:condition",
+      "property": "goo:grips_the_shotel",
+      "on_true": {
+        "type": "minecraft:select",
+        "property": "minecraft:display_context",
+        "cases": [
+          {
+            "when": [
+              "firstperson_lefthand",
+              "firstperson_righthand"
+            ],
+            "model": {
+              "type": "minecraft:special",
+              "base": "goo:item/goo_glove_bladed",
+              "model": {
+                "type": "goo:glove_goo",
+                "bladed": true,
+                "first_person": true
+              }
+            }
+          }
+        ],
+        "fallback": {
+          "type": "minecraft:special",
+          "base": "goo:item/goo_glove_bladed",
+          "model": {
+            "type": "goo:glove_goo",
+            "bladed": true
+          }
+        }
+      },
+      "on_false": {
+        "type": "minecraft:special",
+        "base": "goo:item/goo_glove",
+        "model": {
+          "type": "goo:glove_goo"
+        }
       }
     }
   }

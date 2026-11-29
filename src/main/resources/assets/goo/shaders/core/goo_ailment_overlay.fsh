@@ -10,8 +10,8 @@
 
 // A status ailment's overlay over a whole model (decision ailment-overlay-shader-per-ailment):
 // one field per pattern, laid over the model's skin coordinates so it rides the body,
-// tinted by the ailment's color. The facets and the shimmer draw unlit; the stone, the frost
-// and the gel encase the model and take its light. The ailments that mark a mob rather than
+// tinted by the ailment's color. The shimmer draws unlit; Chitin's bone scales, the stone, the
+// frost and the gel encase the model and take its light. The ailments that mark a mob rather than
 // coat it wear the pulsing outline instead (decision ailment-glisten-becomes-a-pulsing-outline).
 
 layout(location = 0) in float sphericalVertexDistance;
@@ -33,7 +33,7 @@ layout(location = 0) out vec4 fragColor;
 #endif
 
 // Must match AilmentPattern's order.
-const int PATTERN_FACETS = 0;
+const int PATTERN_SCALES = 0;
 const int PATTERN_SHIMMER = 1;
 const int PATTERN_STONE = 2;
 const int PATTERN_FROST = 3;
@@ -45,10 +45,25 @@ const float GEL_CELLS = 14.0;
 const float GEL_CYCLES_PER_DAY = 300.0;
 
 const float TAU = 6.2831853;
-// Diamond facets across the skin's coordinates.
-const float FACET_CELLS = 24.0;
-const float FACET_EDGE = 0.08;
-const float FACET_FLASH_CYCLES_PER_DAY = 600.0;
+// Chitin's bone scales (decision chitin-is-scales-moved-from-crystal), as the operator approved them from a drawn
+// preview (operator UAT 2026-11-28): small pointed scales in rows, each row lying over the row below so a scale's
+// pointed tip covers the shoulders of the two under it, divided by a thin seam along each scale's edge and no gap.
+// Sizes are in skin texels: each scale's half width and half height, the spacing across a row and between rows,
+// and the seam's width; the scales read on the skin's smooth coordinate, since a scale two texels wide has too few
+// texels to round.
+const float SCALE_HALF_WIDTH = 1.05;
+const float SCALE_HALF_HEIGHT = 1.7;
+const float SCALE_SPACING_ACROSS = 2.0;
+const float SCALE_SPACING_DOWN = 2.0;
+const float SCALE_SEAM = 0.12;
+const float SCALE_NACRE = 0.18;
+// How opaque the scales draw over the skin, which shows through them (operator UAT 2026-11-28: the scales covered
+// the whole model).
+const float SCALE_OPACITY = 0.45;
+// The pixels a scale is drawn in across one skin texel, the resolution the operator picked from a preview
+// scaled down to 8, 4, 2 and 1 a texel (operator UAT 2026-11-28: the smooth scales read too high res).
+const float SCALE_PIXELS_PER_TEXEL = 4.0;
+const vec3 NACRE = vec3(0.86, 0.9, 1.0);
 // Noise cells of the ender speckle across the skin's coordinates, and how fast it swirls;
 // a cell spans four skin texels (decision mingle-noise-snaps-to-texels).
 const float SHIMMER_CELLS = 16.0;
@@ -61,21 +76,40 @@ const float DRIFT_FAR_SCALE = 1.6;
 const float STONE_CELLS = 12.0;
 const float FROST_CELLS = 16.0;
 
-vec2 turned(vec2 uv, float angle) {
-    float c = cos(angle);
-    float s = sin(angle);
-    return vec2(c * uv.x - s * uv.y, s * uv.x + c * uv.y);
+// Whether a point lies in a scale about a center: rounded above its middle, narrowing to a point below it.
+bool inScale(vec2 point, vec2 center, float halfWidth, float halfHeight) {
+    float across = abs(point.x - center.x) / halfWidth;
+    float down = (point.y - center.y) / halfHeight;
+    if (down < -1.0 || down > 1.0) {
+        return false;
+    }
+    float width = sqrt(max(0.0, 1.0 - down * down));
+    if (down > 0.0) {
+        width *= pow(1.0 - down, 0.35);
+    }
+    return across <= width;
 }
 
-// Diamond cells along their edges, each flashing in its own turn.
-float facetField(vec2 uv, float time) {
-    vec2 diamond = turned(uv * FACET_CELLS, 0.7853982);
-    vec2 inCell = fract(diamond);
-    float toEdge = min(min(inCell.x, 1.0 - inCell.x), min(inCell.y, 1.0 - inCell.y));
-    float edge = 1.0 - smoothstep(0.0, FACET_EDGE, toEdge);
-    float phase = mingleHash(ivec3(floor(diamond), 0)) * TAU;
-    float flash = pow(0.5 + 0.5 * sin(time * TAU * FACET_FLASH_CYCLES_PER_DAY + phase), 8.0);
-    return max(edge, flash);
+// The scale covering a point, the row above lying over the row below: ivory with a faint nacre sheen of the scale's
+// own, darker where it tucks under the scale above and lighter toward its tip, a thin dark seam along its edge.
+vec4 scaleField(vec2 uv, vec3 tint) {
+    vec2 point = (floor(uv * skinTexels.x * SCALE_PIXELS_PER_TEXEL) + 0.5) / SCALE_PIXELS_PER_TEXEL;
+    int firstRow = int(floor(point.y / SCALE_SPACING_DOWN)) - 2;
+    for (int row = firstRow; row < firstRow + 4; row++) {
+        float offset = 0.5 * SCALE_SPACING_ACROSS * float(row & 1);
+        float nearest = floor((point.x - offset) / SCALE_SPACING_ACROSS + 0.5);
+        for (float column = nearest - 1.0; column <= nearest + 1.0; column += 1.0) {
+            vec2 center = vec2(column * SCALE_SPACING_ACROSS + offset, float(row) * SCALE_SPACING_DOWN);
+            if (inScale(point, center, SCALE_HALF_WIDTH, SCALE_HALF_HEIGHT)) {
+                bool seam = !inScale(point, center, SCALE_HALF_WIDTH - SCALE_SEAM, SCALE_HALF_HEIGHT - SCALE_SEAM);
+                float down = (point.y - center.y) / SCALE_HALF_HEIGHT;
+                float shade = seam ? 0.5 : 0.82 + 0.3 * (0.5 + 0.5 * down);
+                vec3 bone = mix(tint, NACRE, SCALE_NACRE * mingleHash(ivec3(int(column), row, 1)));
+                return vec4(bone * shade, SCALE_OPACITY);
+            }
+        }
+    }
+    return vec4(tint * 0.5, SCALE_OPACITY);
 }
 
 // Speckle swirling in place, the ender warp's glitter.
@@ -101,15 +135,19 @@ float driftingShimmerField(vec2 uv, float time) {
 void main() {
     float strength = ailmentColor.a;
     vec3 tint = ailmentColor.rgb;
-    // The noise patterns take one value per skin texel; the facets read no noise and keep the
-    // smooth coordinate (decision mingle-noise-snaps-to-texels).
+    // The noise patterns take one value per skin texel (decision mingle-noise-snaps-to-texels); the scales take four
+    // a texel, too small to round on whole texels.
     vec2 skinTexel = mingleTexelSnap(skinCoord, skinTexels);
     // The cell counts run across the skin; down it they scale by the skin's height over its width, so a cell
     // spans as many skin texels down as across on a skin of any shape
     // (decision diagnose-and-correct-vines-and-ailment-overlay-assuming-a-square-skin).
     vec2 cellAspect = vec2(1.0, skinTexels.y / skinTexels.x);
     vec4 color;
-    if (pattern == PATTERN_STONE) {
+    if (pattern == PATTERN_SCALES) {
+        vec4 scales = scaleField(skinCoord * cellAspect, tint);
+        scales.a *= strength;
+        color = minecraft_mix_light(Light0_Direction, Light1_Direction, normalize(skinNormal), scales) * lightMapColor;
+    } else if (pattern == PATTERN_STONE) {
         float grain = mingleField(vec3(skinTexel * cellAspect * STONE_CELLS, 0.0));
         float crack = 1.0 - smoothstep(0.0, 0.04, abs(grain - 0.5));
         vec4 stone = vec4(tint * mix(0.7, 1.2, grain) * (1.0 - 0.5 * crack), 0.95 * strength);
@@ -125,9 +163,7 @@ void main() {
         color = minecraft_mix_light(Light0_Direction, Light1_Direction, normalize(skinNormal), gel) * lightMapColor;
     } else {
         float shine = 0.0;
-        if (pattern == PATTERN_FACETS) {
-            shine = facetField(skinCoord * cellAspect, GameTime);
-        } else if (pattern == PATTERN_SHIMMER) {
+        if (pattern == PATTERN_SHIMMER) {
             shine = shimmerField(skinTexel * cellAspect, GameTime);
         } else if (pattern == PATTERN_DRIFTING_SHIMMER) {
             shine = driftingShimmerField(skinTexel * cellAspect, GameTime);

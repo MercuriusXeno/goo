@@ -40,7 +40,7 @@ class HeldJavelinsTest {
             Vec3 drawn = HeldJavelins.javelinAt(HeldJavelins.stackOf(CASTER), held - 1, cube, PITCH, YAW,
                     HeldJavelins.EASE_TICKS);
             Vec3 launched = com.mercuriusxeno.goo.ability.crystal.ThrownKnife.launchPointOf(eye, PITCH, YAW, true,
-                    held, true);
+                    held, true, StackHover.JAVELINS);
             assertEquals(0, drawn.distanceTo(launched), WITHIN, "the javelin leaving at " + held + " held");
         }
     }

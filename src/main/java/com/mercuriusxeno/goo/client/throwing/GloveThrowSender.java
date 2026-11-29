@@ -24,6 +24,7 @@ import com.mercuriusxeno.goo.client.ability.CastOrigin;
 import com.mercuriusxeno.goo.client.ability.ChargeEase;
 import com.mercuriusxeno.goo.client.ability.ChargeMotes;
 import com.mercuriusxeno.goo.client.ability.HealVisual;
+import com.mercuriusxeno.goo.client.ability.HeldBlades;
 import com.mercuriusxeno.goo.client.ability.LiftedPalmBlob;
 import com.mercuriusxeno.goo.client.ability.ReserveVisual;
 import com.mercuriusxeno.goo.client.ability.SprayCone;
@@ -425,6 +426,8 @@ public final class GloveThrowSender {
         }
         sendPayload(release.get());
         unrootTheCharge();
+        // blade-forms-a-bone-shotel-in-hand: a whole Blade hold shows its shotel until the server's latch comes back
+        HeldBlades.letGo(player, heldTicks);
         return true;
     }
 
