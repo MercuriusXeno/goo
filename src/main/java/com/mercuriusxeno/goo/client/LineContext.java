@@ -28,6 +28,32 @@ public record LineContext(PoseStack.Pose pose, VertexConsumer c) {
     public void emitEdge(float ax, float ay, float az,
                          float bx, float by, float bz,
                          int color, float lineWidth) {
+        emitShadedEdge(ax, ay, az, bx, by, bz, color, color, lineWidth);
+    }
+
+    /**
+     * Emits one camera-relative line segment between two world-space points,
+     * colored at each end, so the line render type blends from one color to
+     * the other along it.
+     * wind-lines-draw-straight-runs-as-one-segment
+     *
+     * @param cam       the camera position
+     * @param from      the segment's start in world space
+     * @param to        the segment's end in world space
+     * @param fromColor the ARGB color at its start
+     * @param toColor   the ARGB color at its end
+     * @param lineWidth the line width in pixels
+     */
+    public void emitShadedSegment(Vec3 cam, Vec3 from, Vec3 to, int fromColor, int toColor, float lineWidth) {
+        emitShadedEdge(
+            (float) (from.x - cam.x), (float) (from.y - cam.y), (float) (from.z - cam.z),
+            (float) (to.x - cam.x), (float) (to.y - cam.y), (float) (to.z - cam.z),
+            fromColor, toColor, lineWidth);
+    }
+
+    private void emitShadedEdge(float ax, float ay, float az,
+                                float bx, float by, float bz,
+                                int fromColor, int toColor, float lineWidth) {
         float dx = bx - ax;
         float dy = by - ay;
         float dz = bz - az;
@@ -38,9 +64,9 @@ public record LineContext(PoseStack.Pose pose, VertexConsumer c) {
             dz /= len;
         }
         c.addVertex(pose, ax, ay, az)
-            .setColor(color).setNormal(pose, dx, dy, dz).setLineWidth(lineWidth);
+            .setColor(fromColor).setNormal(pose, dx, dy, dz).setLineWidth(lineWidth);
         c.addVertex(pose, bx, by, bz)
-            .setColor(color).setNormal(pose, dx, dy, dz).setLineWidth(lineWidth);
+            .setColor(toColor).setNormal(pose, dx, dy, dz).setLineWidth(lineWidth);
     }
 
     /**

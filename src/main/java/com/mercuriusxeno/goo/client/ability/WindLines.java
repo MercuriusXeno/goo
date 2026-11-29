@@ -80,8 +80,16 @@ public final class WindLines {
     static final double TWIST_EASE = 0.5;
     /** Ticks of the path the trailing line spans behind its head while it rushes straight. */
     static final double TAIL_TICKS = 10;
-    /** Points the line draws through, enough that its curve reads smooth. */
-    private static final int TAIL_SAMPLES = 32;
+    /**
+     * Points spaced over the tail's lag that the curl draws through, enough that its curve reads smooth.
+     * wind-lines-draw-straight-runs-as-one-segment
+     */
+    static final int TAIL_SAMPLES = 32;
+    /**
+     * Segments the straight part of a line's tail draws as, enough to carry its sway's bend.
+     * wind-lines-draw-straight-runs-as-one-segment
+     */
+    static final int STRAIGHT_SEGMENTS = 4;
     static final float LINE_WIDTH = 3.5f;
     /** Snowflakes a line drops along itself each tick it lives. */
     private static final float SNOWFLAKES_PER_LINE_TICK = 0.2f;
@@ -850,16 +858,64 @@ public final class WindLines {
         return age >= 1 ? Vec3.ZERO : toBlob.scale(1 - Math.max(0, age));
     }
 
+    /**
+     * Draws a line from its head back over its tail: the part of the tail
+     * on its curl through TAIL_SAMPLES points spaced over the tail's lag, and
+     * the part still on its straight run as STRAIGHT_SEGMENTS segments, each
+     * fading from one end's tail share to the other's. An inward line twists
+     * its whole run, so it draws every sample.
+     * wind-lines-draw-straight-runs-as-one-segment
+     *
+     * @param lines  the line context drawing it
+     * @param camera the camera's place in the world
+     * @param line   the line
+     * @param age    ticks since it left the glove
+     * @param anchor the shift added to its path
+     */
     static void drawLine(LineContext lines, Vec3 camera, Line line, double age, Vec3 anchor) {
         float life = (float) (age / LIFE_TICKS);
         double lag = tailLagOf(line, age);
+        int sample = 0;
         Vec3 previous = anchor.add(pathPoint(line, age));
-        for (int sample = 1; sample <= TAIL_SAMPLES; sample++) {
-            float tail = (float) sample / TAIL_SAMPLES;
-            Vec3 next = anchor.add(pathPoint(line, age - tail * lag));
-            lines.emitPolyline(camera, new Vec3[] {previous, next}, trailColor(line, life, tail), LINE_WIDTH);
+        while (sample < TAIL_SAMPLES && (line.inward() || sampleAge(age, lag, sample) > STRAIGHT_TICKS)) {
+            sample++;
+            Vec3 next = anchor.add(pathPoint(line, sampleAge(age, lag, sample)));
+            lines.emitPolyline(camera, new Vec3[] {previous, next},
+                    trailColor(line, life, (float) sample / TAIL_SAMPLES), LINE_WIDTH);
             previous = next;
         }
+        if (sample < TAIL_SAMPLES) {
+            drawStraightRun(lines, camera, line, new TailAt(age, lag, life, (double) sample / TAIL_SAMPLES), anchor);
+        }
+    }
+
+    /**
+     * Where a line's tail stands this frame and where its straight part begins.
+     *
+     * @param age          ticks since the line left the glove
+     * @param lag          the tail's lag behind the head, in ticks of the path
+     * @param life         the share of its life the line has lived
+     * @param straightFrom the tail share the straight part begins at, 0 at the head
+     */
+    private record TailAt(double age, double lag, float life, double straightFrom) {
+    }
+
+    private static void drawStraightRun(LineContext lines, Vec3 camera, Line line, TailAt tail, Vec3 anchor) {
+        double share = tail.straightFrom();
+        Vec3 previous = anchor.add(pathPoint(line, tail.age() - share * tail.lag()));
+        int previousColor = trailColor(line, tail.life(), (float) share);
+        for (int segment = 1; segment <= STRAIGHT_SEGMENTS; segment++) {
+            share = tail.straightFrom() + (1 - tail.straightFrom()) * segment / STRAIGHT_SEGMENTS;
+            Vec3 next = anchor.add(pathPoint(line, tail.age() - share * tail.lag()));
+            int nextColor = trailColor(line, tail.life(), (float) share);
+            lines.emitShadedSegment(camera, previous, next, previousColor, nextColor, LINE_WIDTH);
+            previous = next;
+            previousColor = nextColor;
+        }
+    }
+
+    private static double sampleAge(double age, double lag, int sample) {
+        return age - (double) sample / TAIL_SAMPLES * lag;
     }
 
     /**
