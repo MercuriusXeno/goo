@@ -166,6 +166,78 @@ class StackHoverTest {
         }
     }
 
+    /**
+     * Spear's six javelins hover as the pyramid's layer between Dart's three and Knives' ten: rows of 3, 2 and 1 from
+     * the top down, filled by diagonals as the knives fill, 1 2 4 over 3 5 over 6.
+     * decision spear-is-a-barbed-javelin-in-the-dart-family
+     */
+    @Nested
+    class SpearPyramid {
+
+        private static final int SPEARS = 6;
+        /** The spacing width every javelin of the family hovers by, Dart's across its fins. */
+        private final double width = TravelForm.DART.widthAcrossFins();
+        /** The spears, numbered from 1, in each row from the top down, left to right: the diagonal fill. */
+        private final int[][] rows = {{1, 2, 4}, {3, 5}, {6}};
+
+        @Test
+        void sixSpearsFillRowsOfThreeTwoAndOneByDiagonals() {
+            double above = Double.MAX_VALUE;
+            for (int[] row : rows) {
+                double height = StackHover.javelinSlot(row[0] - 1, SPEARS, width, SPEARS).up();
+                assertTrue(height < above, "the row of spear " + row[0] + " should stand below the one before, at "
+                        + height + " under " + above);
+                for (int col = 0; col < row.length; col++) {
+                    StackHover.Slot slot = StackHover.javelinSlot(row[col] - 1, SPEARS, width, SPEARS);
+                    assertEquals(height, slot.up(), DELTA, "spear " + row[col] + " should share its row's height");
+                    if (col > 0) {
+                        double left = StackHover.javelinSlot(row[col - 1] - 1, SPEARS, width, SPEARS).right();
+                        assertTrue(slot.right() > left, "spear " + row[col] + " should stand right of spear "
+                                + row[col - 1] + ": " + slot.right() + " against " + left);
+                    }
+                }
+                above = height;
+            }
+        }
+
+        @Test
+        void thePileIsCenteredOverTheHandAtEveryCount() {
+            for (int held = 1; held <= SPEARS; held++) {
+                double least = Double.MAX_VALUE;
+                double greatest = -Double.MAX_VALUE;
+                for (int index = 0; index < held; index++) {
+                    double right = StackHover.javelinSlot(index, held, width, SPEARS).right();
+                    least = Math.min(least, right);
+                    greatest = Math.max(greatest, right);
+                }
+                assertEquals(0, (least + greatest) / 2, CENTERED, "the pile of " + held + " should be centered");
+            }
+        }
+
+        @Test
+        void eachSpearClearsTheCubeAtEveryCount() {
+            for (int held = 1; held <= SPEARS; held++) {
+                double top = StackHover.cubeTopAt(held, SPEARS);
+                for (int index = 0; index < held; index++) {
+                    double lowest = StackHover.javelinSlot(index, held, width, SPEARS).up()
+                            - StackHover.javelinHalfHeight(width);
+                    assertTrue(lowest > top, "spear " + (index + 1) + " at " + held + " held stands its lowest at "
+                            + lowest + ", under the cube's top " + top);
+                }
+            }
+        }
+
+        @Test
+        void dartsThreeStandAsSpearsBottomTwoRows() {
+            for (int index = 0; index < JAVELINS; index++) {
+                StackHover.Slot dart = StackHover.javelinSlot(index, JAVELINS, width);
+                StackHover.Slot general = StackHover.javelinSlot(index, JAVELINS, width, JAVELINS);
+                assertEquals(dart.right(), general.right(), DELTA, "Dart's javelin " + (index + 1) + " across");
+                assertEquals(dart.up(), general.up(), DELTA, "Dart's javelin " + (index + 1) + " up");
+            }
+        }
+    }
+
     // palm-blob-and-cutaway-cuboid-size-by-the-buffers-volume: the cube's volume is the fill's share of the full cube's
     @org.junit.jupiter.api.Test
     void theCubesVolumeIsTheFillsShareOfTheFullCubes() {
@@ -187,7 +259,7 @@ class StackHoverTest {
                 double largestFill = 1 - 0.9 * held / stack;
                 double top = StackHover.edgeAtFill(largestFill) / 2;
                 for (int index = 0; index < held; index++) {
-                    double lowest = StackHover.slotOf(index, held, javelins).up() - halfHeight;
+                    double lowest = StackHover.slotOf(index, held, javelins, stack).up() - halfHeight;
                     assertTrue(lowest > top, (javelins ? "javelin " : "knife ") + index + " at " + held
                             + " held stands its lowest at " + lowest + ", under the cube's top " + top);
                 }

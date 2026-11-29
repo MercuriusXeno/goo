@@ -133,6 +133,8 @@ public final class GooClientSetup {
      * Property name for the goo texture a stack's type names.
      */
     private static final String PROP_GOO_TEXTURE = "goo_texture";
+    /** The condition a held glove or goo grips Blade's shotel by (decision blade-forms-a-bone-shotel-in-hand). */
+    private static final String PROP_GRIPS_THE_SHOTEL = "grips_the_shotel";
     /**
      * SuppressWarnings annotation value for unchecked casts.
      */
@@ -345,6 +347,17 @@ public final class GooClientSetup {
     @SubscribeEvent
     public static void registerSelectProperties(RegisterSelectItemModelPropertyEvent event) {
         event.register(Identifier.fromNamespaceAndPath(Goo.MODID, PROP_GOO_TEXTURE), GooTextureProperty.TYPE);
+    }
+
+    /**
+     * Registers the condition a held glove or goo grips Blade's shotel by.
+     * decision blade-forms-a-bone-shotel-in-hand
+     *
+     * @param event the event instance
+     */
+    @SubscribeEvent
+    public static void registerConditionalProperties(RegisterConditionalItemModelPropertyEvent event) {
+        event.register(Identifier.fromNamespaceAndPath(Goo.MODID, PROP_GRIPS_THE_SHOTEL), GripsTheShotel.MAP_CODEC);
     }
 
     /**

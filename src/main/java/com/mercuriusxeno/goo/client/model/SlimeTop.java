@@ -168,6 +168,23 @@ public final class SlimeTop {
     }
 
     /**
+     * The floor slab's height along one of its block's sides, where its top meets the rim down that side.
+     *
+     * @param side  a side of the block
+     * @param along model pixels along that side: east along a north or south side, south along an east or west one
+     * @return the height there, in layers out from the floor
+     */
+    public double edgeHeightAtPixel(Direction side, float along) {
+        float at = Math.clamp(along, 0f, GRID[LAST]);
+        return switch (side) {
+            case NORTH -> heightAtPixel(at, GRID[0]);
+            case SOUTH -> heightAtPixel(at, GRID[LAST]);
+            case WEST -> heightAtPixel(GRID[0], at);
+            default -> heightAtPixel(GRID[LAST], at);
+        };
+    }
+
+    /**
      * The height the slab slopes to at a point by the average with the
      * blocks beside it, its drawn height save in a whole cube, which stands
      * full over it: there it is where the edge of the lower goo beside the

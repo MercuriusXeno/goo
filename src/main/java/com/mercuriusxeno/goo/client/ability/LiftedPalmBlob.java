@@ -242,6 +242,19 @@ public final class LiftedPalmBlob {
     }
 
     /**
+     * Whether a glove press lifts the palm blob, Blade's hold lifting none: its blob becomes the shotel growing in
+     * the grip, so none rises off the palm to be seen settling back as the hold lets go.
+     * decision blade-forms-a-bone-shotel-in-hand
+     *
+     * @param press        the glove press
+     * @param formsAShotel whether the press's selection is Blade's
+     * @return true while the press holds a cast that lifts the blob
+     */
+    public static boolean pressLifts(GloveInputGate press, boolean formsAShotel) {
+        return !formsAShotel && pressLifts(press);
+    }
+
+    /**
      * Marks another caster's cast held at a tick the server passed on: a
      * stream or channel it ran, or a charge the caster's client held.
      * every-ability-casts-from-the-lifted-palm-blob
@@ -418,7 +431,7 @@ public final class LiftedPalmBlob {
         }
         HeldJavelins.Stack stack = HeldJavelins.stackOf(casterId);
         return stack == null ? 1f
-                : easedShare(stack.previous(), stack.count(), StackHover.JAVELINS, now - stack.changedAt());
+                : easedShare(stack.previous(), stack.count(), stack.size(), now - stack.changedAt());
     }
 
     /**
@@ -443,7 +456,7 @@ public final class LiftedPalmBlob {
         if (stack == null) {
             return 0;
         }
-        return Math.max(0, stack.count() - stack.previous()) * StackHover.shareOf(StackHover.JAVELINS)
+        return Math.max(0, stack.count() - stack.previous()) * StackHover.shareOf(stack.size())
                 * (1 - HeldJavelins.formedAt(now - stack.changedAt()));
     }
 
@@ -462,7 +475,8 @@ public final class LiftedPalmBlob {
         StackReturn.Released knives = HoveringKnives.returnOf(casterId);
         StackReturn.Released javelins = HeldJavelins.returnOf(casterId);
         return (knives == null ? 0 : StackReturn.outstandingShareOf(knives, StackHover.KNIVES, now))
-                + (javelins == null ? 0 : StackReturn.outstandingShareOf(javelins, StackHover.JAVELINS, now));
+                + (javelins == null ? 0 : StackReturn.outstandingShareOf(javelins,
+                        HeldJavelins.stackSizeOf(casterId), now));
     }
 
     /**

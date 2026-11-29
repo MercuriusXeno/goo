@@ -191,39 +191,25 @@ public record SlimeCoreModel(BlockStateModel shell, BakedQuad.MaterialInfo core,
      * Draws a block's drips over each edge no block of its goo continues
      * past, none for a block on goo of its type, whose goo runs on down the
      * column, each hanging from the sloped top's edge on its side: the drips'
-     * model stands at the block's flat layer height, so it drops by what the
-     * slope leaves that edge short of it.
+     * model stands at the block's flat layer height, so each point of it
+     * drops by what the slope leaves the edge short of it at that point.
      * goo-block-top-slopes-to-the-average-with-the-adjoining-block
+     * diagnose-and-correct-the-residual-side-face-overshooting-its-slope
      *
      * @param at    the block being drawn
      * @param floor the block's floor slab's heights
      * @param parts the parts drawn
      */
     private void collectDrips(Placement at, SlimeTop floor, List<BlockStateModelPart> parts) {
-        float layers = VolumeCellBlock.layersOf(at.state());
+        int layers = VolumeCellBlock.layersOf(at.state());
         drips.forEach((side, drip) -> {
             boolean onItsGoo = at.level().getBlockState(at.pos().below()).is(at.state().getBlock());
             if (!onItsGoo && !at.level().getBlockState(at.pos().relative(side)).is(at.state().getBlock())) {
                 List<BlockStateModelPart> hung = new ArrayList<>();
                 drip.collectParts(at.level(), at.pos(), at.state(), at.random(), hung);
-                float drop = (float) (edgeOf(floor, side) - layers) / VolumeCellBlock.MAX_LAYERS;
-                hung.forEach(part -> parts.add(new LoweredPart(part, drop)));
+                hung.forEach(part -> parts.add(new HungPart(part, new Hanging(floor, side, layers))));
             }
         });
-    }
-
-    /**
-     * @param floor a floor slab's heights
-     * @param side  a side of the block
-     * @return the slab's height along the middle of that side's edge, in layers
-     */
-    private static double edgeOf(SlimeTop floor, Direction side) {
-        return switch (side) {
-            case NORTH -> floor.heightAt(1, 0);
-            case SOUTH -> floor.heightAt(1, SlimeTop.GRID.length - 1);
-            case WEST -> floor.heightAt(0, 1);
-            default -> floor.heightAt(SlimeTop.GRID.length - 1, 1);
-        };
     }
 
     /**
@@ -238,16 +224,27 @@ public record SlimeCoreModel(BlockStateModel shell, BakedQuad.MaterialInfo core,
     }
 
     /**
-     * A part drawn moved up or down.
+     * Where a side's drips hang from.
      *
-     * @param part the part
-     * @param rise how far it moves up, in blocks, down where below 0
+     * @param floor  the block's floor slab's heights
+     * @param side   the side the drips hang over
+     * @param layers the block's fill, the flat height the drips' model stands at
      */
-    private record LoweredPart(BlockStateModelPart part, float rise) implements BlockStateModelPart {
+    private record Hanging(SlimeTop floor, Direction side, int layers) {
+    }
+
+    /**
+     * A part of a side's drips hung from the sloped top's edge on that side.
+     *
+     * @param part    the part, standing at the flat fill
+     * @param hanging where it hangs from
+     */
+    private record HungPart(BlockStateModelPart part, Hanging hanging) implements BlockStateModelPart {
 
         @Override
         public List<BakedQuad> getQuads(@Nullable Direction direction) {
-            return part.getQuads(direction).stream().map(quad -> SlimeTopQuads.risen(quad, rise)).toList();
+            return part.getQuads(direction).stream().flatMap(quad -> SlimeTopQuads.hungFrom(quad, hanging.floor(),
+                    hanging.side(), hanging.layers()).stream()).toList();
         }
 
         @Override

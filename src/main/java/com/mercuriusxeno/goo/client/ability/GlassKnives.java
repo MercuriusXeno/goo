@@ -122,6 +122,8 @@ public final class GlassKnives {
             boolean gone = now - startTick >= ticks() + STUCK_TICKS;
             if (gone && javelin == null) {
                 shatter(level, path.getLast(), SoundEvents.GLASS_BREAK, SHATTER_VOLUME);
+            } else if (gone && isBone(javelin)) {
+                breakBone(level, path.getLast(), SoundEvents.BONE_BLOCK_BREAK);
             }
             return gone;
         }
@@ -136,6 +138,8 @@ public final class GlassKnives {
                 ending = ended;
                 if (javelin == null) {
                     land(level, ended, path.getLast());
+                } else if (isBone(javelin)) {
+                    landBone(level, ended, path.getLast());
                 }
             });
         }
@@ -218,6 +222,25 @@ public final class GlassKnives {
             case STRUCK -> shatter(level, end, SoundEvents.GLASS_BREAK, STRIKE_VOLUME);
             case SPENT -> shatter(level, end, SoundEvents.AMETHYST_CLUSTER_BREAK, SHATTER_VOLUME);
         }
+    }
+
+    // Whether a javelin is Osseous's bone, Spear's spear or Spurs' spike.
+    // spear-is-a-barbed-javelin-in-the-dart-family
+    private static boolean isBone(@Nullable ResourceKey<GooTypeDefinition> javelin) {
+        return GooTypes.OSSEOUS.equals(javelin);
+    }
+
+    // A bone javelin's landing: it cracks against the block it sticks in, and breaks on a mob or where it is spent
+    // (operator UAT 2026-11-28: thrown bone landed silent).
+    // spear-is-a-barbed-javelin-in-the-dart-family
+    private static void landBone(ClientLevel level, GlassKnifePayload.Ending ending, Vec3 end) {
+        breakBone(level, end, ending == GlassKnifePayload.Ending.STUCK ? SoundEvents.BONE_BLOCK_HIT
+                : SoundEvents.BONE_BLOCK_BREAK);
+    }
+
+    private static void breakBone(ClientLevel level, Vec3 at, SoundEvent sound) {
+        level.playLocalSound(at.x, at.y, at.z, sound, SoundSource.PLAYERS, STRIKE_VOLUME, pitch(level.getRandom()),
+                false);
     }
 
     private static void shatter(ClientLevel level, Vec3 at, SoundEvent sound, float volume) {

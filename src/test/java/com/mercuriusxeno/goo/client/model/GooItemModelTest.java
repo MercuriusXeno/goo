@@ -33,13 +33,40 @@ class GooItemModelTest {
     @ValueSource(strings = {"firstperson_lefthand", "firstperson_righthand", "thirdperson_lefthand",
             "thirdperson_righthand"})
     void aHeldContextDrawsThroughTheGlovesRendererOnTheGlovesPlacement(String context) throws IOException {
-        JsonObject model = modelFor(context);
+        JsonObject held = modelFor(context);
+        assertEquals("minecraft:condition", held.get("type").getAsString(), context + " should ask the shotel");
+        assertEquals("goo:grips_the_shotel", held.get("property").getAsString(), context + " should ask the shotel");
+        JsonObject model = held.getAsJsonObject("on_false");
 
         assertEquals("minecraft:special", model.get("type").getAsString(), context + " should draw a special model");
         assertEquals("goo:glove_goo", model.getAsJsonObject("model").get("type").getAsString(),
                 context + " should draw through the glove's renderer");
         assertEquals("goo:item/goo_glove", model.get("base").getAsString(),
                 context + " should stand where the glove stands");
+    }
+
+    /**
+     * Raw goo held bare handed while Blade's shotel stands in it draws the hand gripping the shotel, through the
+     * glove's renderer on a held sword's placement.
+     * decision blade-forms-a-bone-shotel-in-hand
+     *
+     * @param context the display context
+     * @throws IOException where the model cannot be read
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"firstperson_lefthand", "firstperson_righthand", "thirdperson_lefthand",
+            "thirdperson_righthand"})
+    void aHeldContextGripsTheShotelOnASwordsPlacement(String context) throws IOException {
+        JsonObject hand = byContext(modelFor(context).getAsJsonObject("on_true"), context);
+
+        assertEquals("goo:glove_goo", hand.getAsJsonObject("model").get("type").getAsString(),
+                context + " should grip the shotel through the glove's renderer");
+        assertEquals(true, hand.getAsJsonObject("model").get("bladed").getAsBoolean(),
+                context + " should draw the hand gripping the shotel");
+        assertEquals(context.startsWith("firstperson"), hand.getAsJsonObject("model").has("first_person"),
+                context + " should grip with its own view's placement");
+        assertEquals("goo:item/goo_glove_bladed", hand.get("base").getAsString(),
+                context + " should stand where a held sword stands");
     }
 
     @ParameterizedTest
@@ -64,7 +91,11 @@ class GooItemModelTest {
 
     /** The model the item's display-context select answers for a context. */
     private static JsonObject modelFor(String context) throws IOException {
-        JsonObject select = itemModel();
+        return byContext(itemModel(), context);
+    }
+
+    /** The model a display-context select answers for a context. */
+    private static JsonObject byContext(JsonObject select, String context) {
         assertEquals("minecraft:display_context", select.get("property").getAsString(),
                 "the goo item's model should select on the display context");
         for (JsonElement entry : select.getAsJsonArray("cases")) {
