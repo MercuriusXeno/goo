@@ -1,9 +1,15 @@
 package com.mercuriusxeno.goo.ability.crystal;
 
 import com.mercuriusxeno.goo.ability.TravelForm;
+import com.mercuriusxeno.goo.throwing.CoatRay;
+import com.mercuriusxeno.goo.throwing.FenceRails;
 import com.mercuriusxeno.goo.throwing.ProjectileFlight;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -19,7 +25,7 @@ public final class ThrownKnife {
 
     /** The most ticks a knife or javelin flies before it is spent. */
     public static final int MOST_FLIGHT_TICKS = 100;
-    /** How far straight ahead along the look each knife and javelin aims, in blocks: a point on the horizon. */
+    /** How far along the look each knife and javelin's sight line reaches, in blocks, its point there met by nothing. */
     public static final double AIM_AHEAD = 64;
     /** A knives throw takes one of every two knives held. */
     private static final int HALVES = 2;
@@ -122,16 +128,23 @@ public final class ThrownKnife {
     }
 
     /**
-     * The point each knife and javelin aims at: a point far straight ahead
-     * along the look, no block or mob in the way consulted, so every one faces
-     * forward and a throw flies straight ahead from where it hovered.
-     * decision knives-hover-above-the-blob-cube-over-the-hand
+     * The point each knife and javelin aims at: the first thing the sight line meets, a block as the flight's own
+     * clip sees it, a fence by its rails so the line passes their gaps, or a living thing, and the look's point far
+     * ahead where it meets nothing, so a throw goes where the crosshair points from wherever it hovered.
+     * decision ability-goes-where-the-look-intersects
+     * decision knives-and-dart-function-as-projectiles
      *
      * @param player  the player
      * @param partial the partial tick, 1 on the server
      * @return the point
      */
     public static Vec3 aimPointOf(Player player, float partial) {
-        return player.getEyePosition(partial).add(player.getViewVector(partial).scale(AIM_AHEAD));
+        Vec3 eye = player.getEyePosition(partial);
+        Vec3 ahead = eye.add(player.getViewVector(partial).scale(AIM_AHEAD));
+        Vec3 stop = FenceRails.clipping(player.level()).firstHit(eye, ahead).map(CoatRay.BlockStrike::point)
+                .orElse(ahead);
+        EntityHitResult living = ProjectileUtil.getEntityHitResult(player, eye, stop, new AABB(eye, stop).inflate(1),
+                candidate -> candidate instanceof LivingEntity alive && alive.isAlive(), eye.distanceToSqr(stop));
+        return living == null ? stop : living.getLocation();
     }
 }

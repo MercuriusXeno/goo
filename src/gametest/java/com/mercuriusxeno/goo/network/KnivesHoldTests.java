@@ -27,6 +27,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.registries.RegisterEvent;
@@ -143,19 +144,19 @@ public final class KnivesHoldTests {
     private static final String SHOULD_CHARGE = "Payment %s of a 12 1/2 mB cost should take %s mB and bank %s,"
             + " took %s and banked %s";
 
-    private static final String KNIVES_FLY_FROM_THEIR_SLOT_STRAIGHT_AHEAD =
-            "knives_fly_from_their_slot_straight_ahead";
+    private static final String KNIVES_FLY_FROM_THEIR_SLOT_AT_THE_WALL_THE_LOOK_MEETS =
+            "knives_fly_from_their_slot_at_the_wall_the_look_meets";
     /** The wall the crosshair rests on, 5 blocks south of the caster, across the bay's middle. */
     private static final int WALL_Z = 6;
     private static final int WALL_WEST = 5;
     private static final int WALL_EAST = 11;
     private static final int WALL_TOP = 3;
-    /** How far straight ahead the throw aims, past the wall: no block in the way is consulted. */
+    /** How far along the look the sight line is traced, well past the wall it meets. */
     private static final double AIM_AHEAD = 64;
     /** The cosine a launch must clear against the line from its slot to the crosshair's point. */
     private static final double AT_THE_CROSSHAIR = 0.99999;
     private static final String SHOULD_HEAD_AT_THE_CROSSHAIR = "A knife should leave its slot %s heading at the"
-            + " point straight ahead %s, along %s; it left along %s";
+            + " point the look meets on the wall %s, along %s; it left along %s";
 
     private static final String KNIVES_THROW_HALF_THE_HELD_ROUNDED_UP = "knives_throw_half_the_held_rounded_up";
     private static final int HALF_OF_TEN = 5;
@@ -190,8 +191,8 @@ public final class KnivesHoldTests {
                 KnivesHoldTests::knivesFiveTicksApartBothDamageOneMob);
         GooTestFunctions.registerTest(registrar, KNIVES_THROW_HALF_THE_HELD_ROUNDED_UP,
                 KnivesHoldTests::knivesThrowHalfTheHeldRoundedUp);
-        GooTestFunctions.registerTest(registrar, KNIVES_FLY_FROM_THEIR_SLOT_STRAIGHT_AHEAD,
-                KnivesHoldTests::knivesFlyFromTheirSlotStraightAhead);
+        GooTestFunctions.registerTest(registrar, KNIVES_FLY_FROM_THEIR_SLOT_AT_THE_WALL_THE_LOOK_MEETS,
+                KnivesHoldTests::knivesFlyFromTheirSlotAtTheWallTheLookMeets);
     }
 
     /**
@@ -264,13 +265,14 @@ public final class KnivesHoldTests {
 
     /**
      * A mock player facing a stone wall 5 blocks south throws one knife: it
-     * leaves the slot it hovered at heading at the point 64 blocks straight
-     * ahead along the look, past the wall: no block in the way is consulted.
+     * leaves the slot it hovered at heading at the point the look meets on the
+     * wall, where the crosshair rests.
      * decision knives-hover-above-the-blob-cube-over-the-hand
+     * decision ability-goes-where-the-look-intersects
      *
      * @param helper the gametest helper
      */
-    public static void knivesFlyFromTheirSlotStraightAhead(GameTestHelper helper) {
+    public static void knivesFlyFromTheirSlotAtTheWallTheLookMeets(GameTestHelper helper) {
         layTheFloor(helper);
         for (int x = WALL_WEST; x <= WALL_EAST; x++) {
             for (int y = 1; y <= WALL_TOP; y++) {
@@ -284,7 +286,8 @@ public final class KnivesHoldTests {
 
         helper.runAfterDelay(ONE_KNIFE_TICKS, () -> {
             Vec3 eye = caster.getEyePosition();
-            Vec3 crosshair = eye.add(caster.getViewVector(1f).scale(AIM_AHEAD));
+            Vec3 crosshair = helper.getLevel().clip(new ClipContext(eye, eye.add(caster.getViewVector(1f)
+                    .scale(AIM_AHEAD)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, caster)).getLocation();
             KnivesThrowHandler.throwKnife(caster);
             List<ThrownKnives.Flight> flying = state.thrownKnives().flyingFrom(caster);
             helper.getLevel().getServer().getPlayerList().remove(caster);
