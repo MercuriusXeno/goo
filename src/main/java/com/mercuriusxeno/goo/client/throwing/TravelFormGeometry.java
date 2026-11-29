@@ -43,25 +43,39 @@ public final class TravelFormGeometry {
      * A form's body at a morph: its front cone's length and base radius, and
      * the shaft behind the cone's base out to the fins' trailing edge.
      *
-     * @param length the front cone's length
-     * @param radius the shaft's radius and the cone's base radius
-     * @param tail   how far the shaft runs behind the cone's base
+     * @param length the front's length
+     * @param radius the shaft's radius and the front's base radius
+     * @param tail   how far the shaft runs behind the front's base
+     * @param head   how far back from the point the front tapers, the whole front for a cone
      */
-    private record Body(float length, float radius, float tail) {
+    private record Body(float length, float radius, float tail, float head) {
 
         static Body of(TravelForm form, float morphFrac) {
             return new Body(form.frontLength() * morphFrac, form.frontRadius() * morphFrac,
-                    form.fins().sweep() * morphFrac);
+                    form.fins().sweep() * morphFrac, form.headLength() * morphFrac);
+        }
+
+        /**
+         * Where along the axis the front starts to taper: the front's base for a cone, the head's base for Spear's
+         * shaft.
+         * decision spear-is-a-barbed-javelin-in-the-dart-family
+         *
+         * @return the place along the axis, the front's base at 0
+         */
+        float taperFrom() {
+            return Math.max(0f, length - head);
         }
 
         /**
          * The body's radius at a place along its axis.
          *
-         * @param axial the place along the axis, the cone's base at 0 and the tail behind it
+         * @param axial the place along the axis, the front's base at 0 and the tail behind it
          * @return the radius there
          */
         float radiusAt(float axial) {
-            return axial <= 0f || length <= 0f ? radius : radius * Math.max(0f, 1f - axial / length);
+            float tapering = length - taperFrom();
+            return axial <= taperFrom() || tapering <= 0f ? radius
+                    : radius * Math.max(0f, 1f - (axial - taperFrom()) / tapering);
         }
     }
 
@@ -220,7 +234,8 @@ public final class TravelFormGeometry {
     // The body's sides, shaft and cone as one, each side cut at the block marks along the body.
     private static void emitBody(RenderContext ctx, Body body, Vector3f dir, float[] basis,
                                  GooRenderUtil.UvRect uv) {
-        TreeSet<Float> cuts = new TreeSet<>(List.of(0f, body.tail(), body.tail() + body.length()));
+        TreeSet<Float> cuts = new TreeSet<>(List.of(0f, body.tail(), body.tail() + body.taperFrom(),
+                body.tail() + body.length()));
         for (int mark = 1; mark < body.tail() + body.length(); mark++) {
             cuts.add((float) mark);
         }

@@ -5,6 +5,7 @@ import com.mercuriusxeno.goo.ability.GloveButton;
 import com.mercuriusxeno.goo.ability.GloveSelection;
 import com.mercuriusxeno.goo.ability.HeldRoute;
 import com.mercuriusxeno.goo.ability.program.ChannelAim;
+import com.mercuriusxeno.goo.client.ability.HeldBlades;
 import com.mercuriusxeno.goo.client.ability.HeldJavelins;
 import com.mercuriusxeno.goo.client.ability.LiftedPalmBlob;
 import com.mercuriusxeno.goo.client.overlay.AimTracker;
@@ -313,7 +314,8 @@ public final class GloveUseTracker {
      * @param player the local player
      */
     private static void liftThePalmBlob(Minecraft mc, LocalPlayer player) {
-        if (mc.level == null || !selectedTypeAvailable || !LiftedPalmBlob.pressLifts(PRESS)) {
+        if (mc.level == null || !selectedTypeAvailable
+                || !LiftedPalmBlob.pressLifts(PRESS, HeldBlades.selectionFormsAShotel(player))) {
             return;
         }
         LiftedPalmBlob.held(player.getId(), player.getEyePosition(), mc.level.getGameTime());

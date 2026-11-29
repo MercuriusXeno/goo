@@ -8,6 +8,7 @@ import com.mercuriusxeno.goo.client.TranslucentVisual.SortedDraw;
 import com.mercuriusxeno.goo.client.TranslucentVisualPath;
 import com.mercuriusxeno.goo.client.ability.ChargeMotes;
 import com.mercuriusxeno.goo.client.ability.GloveGlow;
+import com.mercuriusxeno.goo.client.ability.HeldBlades;
 import com.mercuriusxeno.goo.client.ability.LiftedPalmBlob;
 import com.mercuriusxeno.goo.client.ability.PalmBlobHop;
 import com.mercuriusxeno.goo.client.ability.PhaseLook;
@@ -28,7 +29,9 @@ import com.mercuriusxeno.goo.type.GooTypeDefinition;
 import com.mercuriusxeno.goo.type.GooTypes;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.QuadInstance;
+import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -168,10 +171,27 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
      *
      * @return camera-relative goo center, or null if never captured
      */
+    /** Whether this renderer draws the hand gripping Blade's shotel, under a held sword's transforms. */
+    private final boolean bladed;
+    /** Whether the gripping hand draws in first person, its forearm leaving the frame. */
+    private final boolean firstPerson;
+
     /**
      * Creates a glove special renderer.
      */
     public GloveSpecialRenderer() {
+        this(false, false);
+    }
+
+    /**
+     * Creates a glove special renderer, drawing the hand gripping Blade's shotel or casting.
+     *
+     * @param bladed      whether the hand grips the shotel
+     * @param firstPerson whether the gripping hand draws in first person
+     */
+    public GloveSpecialRenderer(boolean bladed, boolean firstPerson) {
+        this.bladed = bladed;
+        this.firstPerson = firstPerson;
     }
 
     /**
@@ -692,7 +712,8 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
         }
         return new GloveData(stack.getItem(), type, channelGlowOf(type, stack), LiftedPalmBlob.restingShareOf(stack),
                 // palm-blob-lifts-as-the-spray-source
-                type != null && LiftedPalmBlob.liftedFrom(stack), LiftedPalmBlob.heldInView(stack));
+                type != null && LiftedPalmBlob.liftedFrom(stack), LiftedPalmBlob.heldInView(stack), HumanoidArm.RIGHT,
+                HeldBlades.formedInStack(stack));
     }
 
     /**
@@ -711,7 +732,8 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
             handArm = GooCasters.drawnInMainHand(player, stack) ? player.getMainArm() : player.getMainArm().getOpposite();
         }
         return new GloveData(stack.getItem(), type, channelGlowOf(type, stack), LiftedPalmBlob.restingShareOf(stack),
-                type != null && LiftedPalmBlob.liftedFrom(stack), LiftedPalmBlob.heldInView(stack), handArm);
+                type != null && LiftedPalmBlob.liftedFrom(stack), LiftedPalmBlob.heldInView(stack), handArm,
+                HeldBlades.formedInStack(stack));
     }
 
     /**
@@ -742,18 +764,71 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
                        PoseStack poseStack, SubmitNodeCollector nodeCollector,
                        int packedLight, int packedOverlay, boolean hasFoil, int outlineColor) {
         poseStack.pushPose();
+        if (bladed) {
+            submitGripping(data, poseStack, nodeCollector, packedLight, firstPerson);
+            poseStack.popPose();
+            return;
+        }
 
+        submitHand(data, poseStack, nodeCollector, packedLight);
+
+        if (data != null && data.selectedType() != null) {
+            submitPalm(data, poseStack, nodeCollector);
+        }
+
+        poseStack.popPose();
+    }
+
+    // The glove body, or the bare arm under held raw goo.
+    private static void submitHand(@Nullable GloveData data, PoseStack poseStack, SubmitNodeCollector nodeCollector,
+                                   int packedLight) {
         Item gloveItem = data != null ? data.item() : GooItems.GOO_GLOVE.get();
         if (gloveItem instanceof GooItem) {
             submitBareArm(data, poseStack, nodeCollector, packedLight);
         } else {
             submitGloveBody(poseStack, nodeCollector, packedLight, gloveItem);
         }
+    }
 
-        if (data != null && data.selectedType() != null) {
-            submitPalm(data, poseStack, nodeCollector);
+    /**
+     * Submits the hand gripping Blade's shotel, under a held sword's transforms: the glove, or the bare arm under
+     * raw goo, turned from its palm-up casting pose to close round the grip, and the operator's bone_shotel sprite
+     * in the grip, grown from the grip as far as the hold has formed it and whole once it latches. The goo the palm
+     * held is the shotel now, so no palm blob draws.
+     * decision blade-forms-a-bone-shotel-in-hand
+     *
+     * @param data          the held caster's render data
+     * @param poseStack     the pose stack, at the item's model under the held sword's transforms
+     * @param nodeCollector the render node collector
+     * @param packedLight   packed light value
+     * @param firstPerson   whether the hand draws in first person
+     */
+    private static void submitGripping(@Nullable GloveData data, PoseStack poseStack,
+                                       SubmitNodeCollector nodeCollector, int packedLight, boolean firstPerson) {
+        poseStack.pushPose();
+        ShotelGrip.turnTheHandOntoTheGrip(poseStack, firstPerson);
+        submitHand(data, poseStack, nodeCollector, packedLight);
+        poseStack.popPose();
+        float formed = data == null ? 1f : data.shotelFormed();
+        if (formed <= 0f) {
+            return;
         }
-
+        QuadCollection shotel = GloveBodyModels.shotel();
+        if (shotel.getAll().isEmpty()) {
+            return;
+        }
+        poseStack.pushPose();
+        ShotelGrip.growTheShotelFromTheGrip(poseStack, formed);
+        nodeCollector.submitCustomGeometry(poseStack,
+                shotel.getAll().getFirst().materialInfo().itemRenderType(), (pose, c) -> {
+                    QuadInstance qi = new QuadInstance();
+                    qi.setColor(COLOR_WHITE);
+                    qi.setLightCoords(packedLight);
+                    qi.setOverlayCoords(OverlayTexture.NO_OVERLAY);
+                    for (BakedQuad quad : shotel.getAll()) {
+                        c.putBakedQuad(pose, quad, qi);
+                    }
+                });
         poseStack.popPose();
     }
 
@@ -811,9 +886,27 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
      * @param heldInView   whether the local player holds this glove before the eyes in first person, so the
      *                     hand's pass draws its lifted blob
      * @param handArm      the arm whose hand holds the stack before the eyes, which held raw goo draws bare
+     * @param shotelFormed how far Blade's shotel has formed in the stack's grip, 0 none to 1 whole
      */
     public record GloveData(Item item, @Nullable ResourceKey<GooTypeDefinition> selectedType, float channelGlow,
-                            float blobScale, boolean palmLifted, boolean heldInView, HumanoidArm handArm) {
+                            float blobScale, boolean palmLifted, boolean heldInView, HumanoidArm handArm,
+                            float shotelFormed) {
+
+        /**
+         * Render data for a stack forming no shotel.
+         *
+         * @param item         the glove item instance
+         * @param selectedType the selected goo type, or null if none selected
+         * @param channelGlow  how strongly the light around the held goo glows
+         * @param blobScale    the palm blob's size against its rest size
+         * @param palmLifted   whether the palm blob stands lifted
+         * @param heldInView   whether the local player holds this glove before the eyes in first person
+         * @param handArm      the arm whose hand holds the stack before the eyes
+         */
+        public GloveData(Item item, @Nullable ResourceKey<GooTypeDefinition> selectedType, float channelGlow,
+                         float blobScale, boolean palmLifted, boolean heldInView, HumanoidArm handArm) {
+            this(item, selectedType, channelGlow, blobScale, palmLifted, heldInView, handArm, 0f);
+        }
 
         /**
          * Render data for a stack held in the right hand.
@@ -834,15 +927,23 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
 
     /**
      * Unbaked factory for the glove special renderer. Registered as
-     * "goo:glove_goo" in the special model renderer registry.
+     * "goo:glove_goo" in the special model renderer registry; "bladed" true
+     * draws the hand gripping Blade's shotel, and "first_person" true grips it
+     * with the forearm leaving the frame.
+     *
+     * @param bladed      whether the hand grips Blade's shotel
+     * @param firstPerson whether the gripping hand draws in first person
      */
-    public record Unbaked() implements SpecialModelRenderer.Unbaked<GloveData> {
+    public record Unbaked(boolean bladed, boolean firstPerson) implements SpecialModelRenderer.Unbaked<GloveData> {
 
         /**
          * Codec for data-driven item model deserialization.
          */
-        public static final MapCodec<GloveSpecialRenderer.Unbaked> MAP_CODEC =
-                MapCodec.unit(new GloveSpecialRenderer.Unbaked());
+        public static final MapCodec<GloveSpecialRenderer.Unbaked> MAP_CODEC = RecordCodecBuilder.mapCodec(
+                instance -> instance.group(Codec.BOOL.optionalFieldOf("bladed", false)
+                        .forGetter(GloveSpecialRenderer.Unbaked::bladed), Codec.BOOL.optionalFieldOf("first_person",
+                        false).forGetter(GloveSpecialRenderer.Unbaked::firstPerson)).apply(instance,
+                        GloveSpecialRenderer.Unbaked::new));
 
         @Override
         public MapCodec<GloveSpecialRenderer.Unbaked> type() {
@@ -851,7 +952,7 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
 
         @Override
         public SpecialModelRenderer<GloveData> bake(SpecialModelRenderer.BakingContext context) {
-            return new GloveSpecialRenderer();
+            return new GloveSpecialRenderer(bladed, firstPerson);
         }
     }
 }

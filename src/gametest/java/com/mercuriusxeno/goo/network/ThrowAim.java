@@ -1,10 +1,15 @@
 package com.mercuriusxeno.goo.network;
 
+import com.mercuriusxeno.goo.ability.AbilityDefinition;
+import com.mercuriusxeno.goo.ability.AbilityRegistry;
+import com.mercuriusxeno.goo.ability.GloveSelection;
+import com.mercuriusxeno.goo.ability.crystal.StackHover;
 import com.mercuriusxeno.goo.ability.crystal.ThrownKnife;
 import com.mercuriusxeno.goo.item.GooCasters;
 import com.mercuriusxeno.goo.throwing.CoatRay;
 import com.mercuriusxeno.goo.throwing.DripArc;
 import com.mercuriusxeno.goo.throwing.ProjectileFlight;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 import java.util.Optional;
@@ -27,8 +32,18 @@ final class ThrowAim {
     /** A knife's speed, which a javelin's tops (crystal_knives.json, metal_dart.json). */
     private static final double KNIFE_SPEED = 1.5;
 
-    // The stack a throw leaves from: the count held, whether it holds javelins, and the glove's side.
-    private record Stack(int held, boolean javelins, boolean gloveRight) {
+    // The stack a throw leaves from: the count held, whether it holds javelins, the glove's side, and the most the
+    // selected ability stacks.
+    private record Stack(int held, boolean javelins, boolean gloveRight, int size) {
+    }
+
+    // The most the caster's selected ability stacks, Dart's three where it selects none.
+    private static int stackSizeOf(ServerPlayer caster) {
+        GloveSelection selection = GooCasters.heldSelection(caster);
+        AbilityDefinition ability = selection == null ? null
+                : AbilityRegistry.of(caster.level()).getAbility(Identifier.parse(selection.abilityId()));
+        return ability == null || !ability.delivery().stacksJavelins() ? StackHover.JAVELINS
+                : ability.delivery().charge().stack();
     }
 
     private ThrowAim() {
@@ -43,7 +58,8 @@ final class ThrowAim {
      * @param speed  the throw's speed, blocks a tick
      */
     static void aimAt(ServerPlayer caster, Vec3 target, int held, double speed) {
-        Stack stack = new Stack(held, speed > KNIFE_SPEED, GooCasters.casterOnTheRight(caster));
+        Stack stack = new Stack(held, speed > KNIFE_SPEED, GooCasters.casterOnTheRight(caster),
+                stackSizeOf(caster));
         float yaw = yawToward(caster.getEyePosition(), target);
         float pitch = 0f;
         // the throw heads from its slot beside the eye at a point far straight ahead, so the look turns until that
@@ -60,7 +76,7 @@ final class ThrowAim {
     private static Vec3 launchOf(ServerPlayer caster, float pitch, float yaw, Stack stack) {
         look(caster, pitch, yaw);
         Vec3 slot = ThrownKnife.launchPointOf(caster.getEyePosition(), pitch, yaw, stack.gloveRight(), stack.held(),
-                stack.javelins());
+                stack.javelins(), stack.size());
         return ThrownKnife.drawnFromOf(slot, ThrownKnife.headingFrom(slot, ThrownKnife.aimPointOf(caster, 1f)),
                 stack.javelins(), 1f);
     }
@@ -105,7 +121,7 @@ final class ThrowAim {
                                          Vec3 target) {
         look(caster, pitch, yaw);
         Vec3 slot = ThrownKnife.launchPointOf(caster.getEyePosition(), pitch, yaw, stack.gloveRight(), stack.held(),
-                stack.javelins());
+                stack.javelins(), stack.size());
         Vec3 crosshair = ThrownKnife.aimPointOf(caster, 1f);
         Vec3 position = ThrownKnife.drawnFromOf(slot, ThrownKnife.headingFrom(slot, crosshair), stack.javelins(), 1f);
         Vec3 across = new Vec3(target.x - position.x, 0, target.z - position.z);

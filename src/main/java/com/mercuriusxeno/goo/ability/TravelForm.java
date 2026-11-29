@@ -24,11 +24,12 @@ public enum TravelForm {
      */
     DART(1.25f, 0.025f, new Fins(3, 0.225f, 0.08f, 0.075f, 0.09f), Barbs.NONE),
     /**
-     * Spear's javelin: a longer, thinner needle than Dart's with no fins or fletching, barbed by two rings of
-     * three backward hooks along its point.
+     * Spear's javelin: longer than Dart's with no fins or fletching, a shaft about a pixel thick running to a short
+     * pointed head, barbed by two rings of three backward hooks behind its point (operator UAT 2026-11-28: a
+     * needle tapering its whole length read as tiny).
      * decision spear-is-a-barbed-javelin-in-the-dart-family
      */
-    SPEAR(1.4f, 0.02f, Fins.NONE, new Barbs(3, 2, 1.0f, 0.3f, 0.1f, 0.05f, 0.06f));
+    SPEAR(1.4f, 0.035f, 0.3f, Fins.NONE, new Barbs(3, 2, 1.22f, 0.12f, 0.08f, 0.07f, 0.05f));
 
     private static final String WHAT = "travel form";
     /** The fins stand out on both sides of the shaft across any width taken through it. */
@@ -43,12 +44,18 @@ public enum TravelForm {
 
     private final float frontLength;
     private final float frontRadius;
+    private final float headLength;
     private final Fins fins;
     private final Barbs barbs;
 
     TravelForm(float frontLength, float frontRadius, Fins fins, Barbs barbs) {
+        this(frontLength, frontRadius, frontLength, fins, barbs);
+    }
+
+    TravelForm(float frontLength, float frontRadius, float headLength, Fins fins, Barbs barbs) {
         this.frontLength = frontLength;
         this.frontRadius = frontRadius;
+        this.headLength = headLength;
         this.fins = fins;
         this.barbs = barbs;
     }
@@ -113,6 +120,17 @@ public enum TravelForm {
     /** @return the forward cone's length in blocks, whole */
     public float frontLength() {
         return frontLength;
+    }
+
+    /**
+     * How far back from the point the front tapers, at its whole size: the whole front for a form tapering from
+     * its base, the head alone for Spear's shaft.
+     * decision spear-is-a-barbed-javelin-in-the-dart-family
+     *
+     * @return the head's length in blocks
+     */
+    public float headLength() {
+        return headLength;
     }
 
     /** @return the forward cone's base radius in blocks, whole */
