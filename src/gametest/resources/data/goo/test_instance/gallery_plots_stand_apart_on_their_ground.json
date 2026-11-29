@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:function",
+  "function": "goo:gallery_plots_stand_apart_on_their_ground",
+  "environment": "minecraft:default",
+  "structure": "goo:test_bay",
+  "max_ticks": 20,
+  "setup_ticks": 0,
+  "required": true,
+  "padding": 32
+}

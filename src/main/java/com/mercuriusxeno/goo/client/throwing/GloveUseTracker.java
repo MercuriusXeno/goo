@@ -5,9 +5,11 @@ import com.mercuriusxeno.goo.ability.GloveButton;
 import com.mercuriusxeno.goo.ability.GloveSelection;
 import com.mercuriusxeno.goo.ability.HeldRoute;
 import com.mercuriusxeno.goo.ability.program.ChannelAim;
+import com.mercuriusxeno.goo.client.ability.HeldBlades;
 import com.mercuriusxeno.goo.client.ability.HeldJavelins;
 import com.mercuriusxeno.goo.client.ability.LiftedPalmBlob;
 import com.mercuriusxeno.goo.client.overlay.AimTracker;
+import com.mercuriusxeno.goo.client.sound.ShotelGrowthSound;
 import com.mercuriusxeno.goo.item.GooCasters;
 import com.mercuriusxeno.goo.item.GooSourceScanner;
 import com.mercuriusxeno.goo.network.PalmBlobChargePayload;
@@ -301,6 +303,8 @@ public final class GloveUseTracker {
         GloveThrowSender.wubTheCharge(player);
         // blast-charge-pulls-green-motes-into-the-shell-and-the-blob: the charge draws motes in as it grows
         GloveThrowSender.pullTheChargeMotes(player);
+        // blade-shotel-grows-to-a-swept-bone-over-a-creak: a Blade hold's first tick starts its growing sound
+        ShotelGrowthSound.tick(player);
     }
 
     /**
@@ -313,7 +317,8 @@ public final class GloveUseTracker {
      * @param player the local player
      */
     private static void liftThePalmBlob(Minecraft mc, LocalPlayer player) {
-        if (mc.level == null || !selectedTypeAvailable || !LiftedPalmBlob.pressLifts(PRESS)) {
+        if (mc.level == null || !selectedTypeAvailable
+                || !LiftedPalmBlob.pressLifts(PRESS, HeldBlades.selectionFormsAShotel(player))) {
             return;
         }
         LiftedPalmBlob.held(player.getId(), player.getEyePosition(), mc.level.getGameTime());

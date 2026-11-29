@@ -13,7 +13,8 @@ import net.neoforged.neoforge.client.model.standalone.StandaloneModelKey;
 
 /**
  * Standalone baked models for per-tier glove body rendering.
- * Each tier (leather, netherite, exorite) has its own body model and texture.
+ * Each tier (leather, netherite, exorite) has its own body model and texture,
+ * and Blade's shotel, which the gripping glove draws in its grip.
  */
 public final class GloveBodyModels {
 
@@ -29,6 +30,9 @@ public final class GloveBodyModels {
     private static final StandaloneModelKey<QuadCollection> LEATHER_KEY = makeKey("glove_body");
     private static final StandaloneModelKey<QuadCollection> NETHERITE_KEY = makeKey("glove_netherite_body");
     private static final StandaloneModelKey<QuadCollection> EXORITE_KEY = makeKey("glove_exorite_body");
+    /** Model path for Blade's shotel, the operator's bone_shotel sprite as an item draws it. */
+    private static final String SHOTEL_MODEL = "item/bone_shotel";
+    private static final StandaloneModelKey<QuadCollection> SHOTEL_KEY = makeKey("bone_shotel");
 
     private GloveBodyModels() {}
 
@@ -41,6 +45,18 @@ public final class GloveBodyModels {
         registerModel(event, LEATHER_KEY, LEATHER_MODEL);
         registerModel(event, NETHERITE_KEY, NETHERITE_MODEL);
         registerModel(event, EXORITE_KEY, EXORITE_MODEL);
+        registerModel(event, SHOTEL_KEY, SHOTEL_MODEL);
+    }
+
+    /**
+     * The baked model of Blade's shotel, the operator's sprite as an item draws it, which the gripping glove draws
+     * grown from its grip.
+     * decision blade-forms-a-bone-shotel-in-hand
+     *
+     * @return the model
+     */
+    public static QuadCollection shotel() {
+        return Minecraft.getInstance().getModelManager().getStandaloneModel(SHOTEL_KEY);
     }
 
     /**

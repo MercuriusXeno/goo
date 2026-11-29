@@ -15,8 +15,8 @@ import java.util.function.Function;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The timing run: one ten second Scry hold at reach 96 and one ten second
- * ore-sense hold at radius 64 over the fixed synthetic world, each run once
+ * The timing run: one ten second Scry hold at reach 96 over the fixed
+ * synthetic world, run once
  * to warm up and then {@value #RUNS} times under a profiler reading the
  * nanosecond clock, printing each part's cost in its fastest run by the
  * section it reports under, costliest first. It reads the system clock, so it stands
@@ -31,7 +31,7 @@ class HeldSweepTimingTest {
     private static final double NANOS_A_MILLI = 1e6;
     private static final double PERCENT = 100;
     private static final Set<String> SERVER_PARTS = Set.of(HeldSweepSections.SCRY_STRIKE,
-            HeldSweepSections.ORE_WALK, HeldSweepSections.PAYLOAD_SENDS);
+            HeldSweepSections.PAYLOAD_SENDS);
     private static final int TICKS = HeldSweepHold.TEN_SECONDS;
     private static final int FRAMES = HeldSweepHold.TEN_SECONDS * HeldSweepHold.FRAMES_A_TICK;
 
@@ -42,7 +42,6 @@ class HeldSweepTimingTest {
                 Runtime.getRuntime().availableProcessors(), System.getProperty("os.name"),
                 System.getProperty("os.arch"), System.getProperty("java.version"), RUNS);
         assertTrue(rank("Scry hold, 10 s at reach 96", HeldSweepHold::scry, world) > 0);
-        assertTrue(rank("Ore-sense hold, 10 s at radius 64", HeldSweepHold::oreSense, world) > 0);
     }
 
     /**

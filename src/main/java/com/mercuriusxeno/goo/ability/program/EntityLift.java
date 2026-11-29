@@ -1,11 +1,14 @@
 package com.mercuriusxeno.goo.ability.program;
 
+import com.mercuriusxeno.goo.ability.typhoon.Breath;
+import com.mercuriusxeno.goo.registry.GooAttachments;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import java.util.Optional;
 
 /**
  * Carries every entity standing in a column of air upward: its rise is
@@ -16,8 +19,9 @@ import net.minecraft.world.phys.Vec3;
  * column to a short one glides down onto it. A player's own client moves
  * it, so the server only clears a player's fall. Every living entity in
  * either zone regains air, a player included, faster than airless lunar
- * drains it.
+ * drains it, and a player banks the air past its meter in Pneuma's reserve.
  * updraft-is-typhoons-world-goo-that-lifts-the-entities-above-it
+ * residual-air-goo-fills-any-players-pneuma-reserve
  * updraft-goo-lifts-one-block-per-layer
  * updraft-refills-the-air-of-entities-it-propels
  * operator ruling 2026-11-17: a tall zone above the push smooths transitions with slow fall and air control
@@ -42,9 +46,10 @@ final class EntityLift {
      * @param speed       the rise the column carries at, in blocks per tick
      * @param fallCap     the fastest a fall in the glide zone runs, in blocks per tick
      * @param airRefill   the air each living entity in either zone regains a tick
+     * @param pneuma      the loaded Pneuma's step, naming the reserve a player banks; empty where none loads
      */
     static void liftInColumn(ServerLevel level, Vec3 base, double radius, double height, double glideHeight,
-                             double speed, double fallCap, int airRefill) {
+                             double speed, double fallCap, int airRefill, Optional<PneumaStep> pneuma) {
         double reach = height + glideHeight;
         AABB column = columnBox(base, radius, reach);
         for (Entity entity : level.getEntities((Entity) null, column, entity -> !entity.isSpectator())) {
@@ -52,11 +57,12 @@ final class EntityLift {
                 continue;
             }
             entity.resetFallDistance();
+            if (entity instanceof Player player) {
+                breatheIn(player, airRefill, pneuma);
+                continue;
+            }
             if (entity instanceof LivingEntity living) {
                 living.setAirSupply(refilled(living.getAirSupply(), living.getMaxAirSupply(), airRefill));
-            }
-            if (entity instanceof Player) {
-                continue;
             }
             Vec3 now = entity.getDeltaMovement();
             Vec3 carried = carried(now, base.y + height - entity.getY(), speed, fallCap);
@@ -65,6 +71,28 @@ final class EntityLift {
                 entity.syncVelocity = true;
             }
         }
+    }
+
+    /**
+     * Refills a player's air in a column and banks what spills past its
+     * meter in Pneuma's reserve, the immunity window restarting each tick, so
+     * leaving the goo opens Pneuma's airless immunity. The breath attachment
+     * syncs to the player's client as a held Pneuma's does.
+     * residual-air-goo-fills-any-players-pneuma-reserve
+     *
+     * @param player    the player in the column
+     * @param airRefill the air the column refills a tick
+     * @param pneuma    the loaded Pneuma's step; empty refills the air to its meter alone
+     */
+    private static void breatheIn(Player player, int airRefill, Optional<PneumaStep> pneuma) {
+        if (pneuma.isEmpty()) {
+            player.setAirSupply(refilled(player.getAirSupply(), player.getMaxAirSupply(), airRefill));
+            return;
+        }
+        Breath.Refilled breathed = pneuma.get().breathedIn(player.getData(GooAttachments.BREATH),
+                player.getAirSupply(), player.getMaxAirSupply(), airRefill, player.level().getGameTime());
+        player.setAirSupply(breathed.air());
+        player.setData(GooAttachments.BREATH, breathed.breath());
     }
 
     /**
@@ -95,6 +123,18 @@ final class EntityLift {
         if (toTop > 0) {
             return risen(velocity, speed, toTop);
         }
+        return glided(velocity, fallCap);
+    }
+
+    /**
+     * A velocity in the glide zone: its fall runs no faster than the cap and
+     * a rise stays.
+     *
+     * @param velocity the velocity now
+     * @param fallCap  the fastest a fall runs, in blocks per tick
+     * @return the glided velocity
+     */
+    static Vec3 glided(Vec3 velocity, double fallCap) {
         return new Vec3(velocity.x, Math.max(velocity.y, -fallCap), velocity.z);
     }
 

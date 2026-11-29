@@ -1,0 +1,65 @@
+package com.mercuriusxeno.goo.lab;
+
+import com.mercuriusxeno.goo.block.alienstructure.AlienMaterial;
+import com.mercuriusxeno.goo.block.alienstructure.PillarStyle;
+import com.mercuriusxeno.goo.lunar.WarrenRuinShapes.Shape;
+
+/**
+ * What a gallery entry places in its plot, named without the game's registries, and the goo key it shows: the
+ * structure key the gallery guard holds every goo structure to, or the warren ruin feature its grid lays.
+ * decision lab-builds-a-lunar-gallery-of-every-structure-varietal
+ * decision thread-landing-a-structure-adds-it-to-the-gallery
+ */
+public sealed interface GalleryExhibit {
+
+    /**
+     * The goo key this exhibit shows.
+     *
+     * @return the key, such as {@code goo:meteorite}
+     */
+    String shows();
+
+    /**
+     * One template of the goo:lunar_ruin pool, placed through its pool element.
+     *
+     * @param template the template's id, such as {@code goo:lunar_ruin/vault}
+     */
+    record BasinRuin(String template) implements GalleryExhibit {
+        /** The basin ruins' structure. */
+        static final String STRUCTURE = "goo:lunar_ruin";
+
+        @Override
+        public String shows() {
+            return STRUCTURE;
+        }
+    }
+
+    /**
+     * A lunar landmark structure, its one piece stood on the plot's ground.
+     *
+     * @param structure the structure's id, such as {@code goo:meteorite}
+     */
+    record Landmark(String structure) implements GalleryExhibit {
+        @Override
+        public String shows() {
+            return structure;
+        }
+    }
+
+    /**
+     * One warrens ruin shape cut from one material throughout, its pillars in one style, unturned.
+     *
+     * @param shape    the shape
+     * @param material the material every part is cut from
+     * @param style    the style its pillars are carved in
+     */
+    record WarrenRuin(Shape shape, AlienMaterial material, PillarStyle style) implements GalleryExhibit {
+        /** The warrens ruins' feature type. */
+        static final String FEATURE = "goo:warren_ruin";
+
+        @Override
+        public String shows() {
+            return FEATURE;
+        }
+    }
+}

@@ -61,13 +61,32 @@ public final class HeldJavelins {
 
     /**
      * A caster's stack: the javelins formed, the count before the last
-     * change, and the game time it changed.
+     * change, the game time it changed, and the most the hold stacks.
      *
      * @param count     the javelins formed
      * @param previous  the javelins formed before the change
      * @param changedAt the game time of the change
+     * @param size      the most the hold stacks, Dart's 3 or Spear's 6
      */
-    record Stack(int count, int previous, long changedAt) {
+    record Stack(int count, int previous, long changedAt, int size) {
+    }
+
+    /**
+     * The most a caster's selected javelin ability stacks: Spear's six, Dart's three, and Dart's three where the
+     * caster selects no javelin ability or no level stands.
+     * decision spear-is-a-barbed-javelin-in-the-dart-family
+     *
+     * @param casterId the caster's entity id
+     * @return the stack's size
+     */
+    static int stackSizeOf(int casterId) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.level == null || !(mc.level.getEntity(casterId) instanceof Player caster)) {
+            return StackHover.JAVELINS;
+        }
+        AbilitySyncHandler.ClientAbility ability = BlobRest.selectedAbility(caster);
+        return ability == null || !ability.delivery().stacksJavelins() ? StackHover.JAVELINS
+                : ability.delivery().charge().stack();
     }
 
     /**
@@ -123,12 +142,24 @@ public final class HeldJavelins {
      * @param now      the game time
      */
     static void formed(int casterId, int formed, long now) {
+        formed(casterId, formed, now, stackSizeOf(casterId));
+    }
+
+    /**
+     * Records a caster's formed count at a game time in a stack of a size: 0 drops the stack.
+     *
+     * @param casterId the caster's entity id
+     * @param formed   the javelins formed
+     * @param now      the game time
+     * @param size     the most the hold stacks
+     */
+    static void formed(int casterId, int formed, long now, int size) {
         if (formed <= 0) {
             STACKS.remove(casterId);
             return;
         }
         Stack was = STACKS.get(casterId);
-        STACKS.put(casterId, new Stack(formed, was == null ? 0 : was.count(), now));
+        STACKS.put(casterId, new Stack(formed, was == null ? 0 : was.count(), now, size));
     }
 
     /**
@@ -166,10 +197,12 @@ public final class HeldJavelins {
      * @return the javelin's point
      */
     static Vec3 javelinAt(Stack stack, int index, Vec3 cube, float xRot, float yRot, double age) {
-        Vec3 slot = StackHover.pointOf(cube, xRot, yRot, StackHover.javelinSlot(index, stack.count()));
+        Vec3 slot = StackHover.pointOf(cube, xRot, yRot,
+                StackHover.javelinSlotInStack(index, stack.count(), stack.size()));
         if (index < stack.previous()) {
             // dart-javelins-hover-over-the-shrinking-blob-cube: a standing javelin shifts as the centered pile widens
-            Vec3 was = StackHover.pointOf(cube, xRot, yRot, StackHover.javelinSlot(index, stack.previous()));
+            Vec3 was = StackHover.pointOf(cube, xRot, yRot,
+                    StackHover.javelinSlotInStack(index, stack.previous(), stack.size()));
             return was.lerp(slot, formedAt(age));
         }
         // weapons-form-from-a-goo-cuboid-leaving-the-palm-blob: the cuboid leaves the blob's middle for the slot
@@ -294,16 +327,23 @@ public final class HeldJavelins {
         }
         StackReturn.Released release = RETURNS.get(caster.getId());
         if (release != null) {
-            for (int index = 0; index < release.released(); index++) {
-                float progress = StackReturn.progressAt(index, release.released(), now - release.at());
-                Vec3 slot = StackHover.pointOf(cube, xRot, yRot, StackHover.javelinSlot(index, release.released()));
-                if (progress < 1f) {
-                    pieces.add(new HoveringKnives.Piece(slot.lerp(cube, StackReturn.travelAt(progress)),
-                            StackReturn.weaponWeightAt(progress)));
-                }
-            }
+            addReturning(pieces, release, stackSizeOf(caster.getId()), cube, xRot, yRot, now);
         }
         return pieces;
+    }
+
+    // Adds each released javelin still on its way back into the palm blob, from its slot toward the blob's middle.
+    private static void addReturning(List<HoveringKnives.Piece> pieces, StackReturn.Released release, int size,
+                                     Vec3 cube, float xRot, float yRot, double now) {
+        for (int index = 0; index < release.released(); index++) {
+            float progress = StackReturn.progressAt(index, release.released(), now - release.at());
+            Vec3 slot = StackHover.pointOf(cube, xRot, yRot,
+                    StackHover.javelinSlotInStack(index, release.released(), size));
+            if (progress < 1f) {
+                pieces.add(new HoveringKnives.Piece(slot.lerp(cube, StackReturn.travelAt(progress)),
+                        StackReturn.weaponWeightAt(progress)));
+            }
+        }
     }
 
     /**
@@ -352,7 +392,7 @@ public final class HeldJavelins {
         for (HoveringKnives.Piece piece : pieces) {
             if (piece.weapon() < 1f) {
                 GooFlightRenderer.emitCuboidAt(pose, c, gooTypeOf(caster), piece.at().subtract(camera),
-                        (float) StackHover.cuboidEdgeOf(StackHover.JAVELINS) * (1f - piece.weapon()));
+                        (float) StackHover.cuboidEdgeOf(stackSizeOf(caster.getId())) * (1f - piece.weapon()));
             }
         }
     }

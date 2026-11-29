@@ -40,8 +40,9 @@ class AilmentKindTest {
     }
 
     @Test
-    void scalesWearsOsseousIvoryWithAPatternOfItsOwn() {
-        assertEquals(AilmentPattern.FACETS, AilmentKind.SCALES.pattern());
+    // chitin-is-scales-moved-from-crystal: Chitin's art is bone scales, not Crystal's facets (operator UAT 2026-11-28)
+    void scalesWearsOsseousIvoryBoneScales() {
+        assertEquals(AilmentPattern.SCALES, AilmentKind.SCALES.pattern());
         int rgb = AilmentKind.SCALES.rgb();
         assertTrue(rgb >> 16 > (rgb & 0xFF), "scales is not ivory, red over blue");
     }
@@ -73,7 +74,7 @@ class AilmentKindTest {
      */
     @Test
     void everyKindDrawingAFieldNamesARemainingPattern() {
-        Set<AilmentPattern> remaining = EnumSet.of(AilmentPattern.FACETS, AilmentPattern.SHIMMER,
+        Set<AilmentPattern> remaining = EnumSet.of(AilmentPattern.SCALES, AilmentPattern.SHIMMER,
                 AilmentPattern.STONE, AilmentPattern.FROST, AilmentPattern.WOBBLE, AilmentPattern.DRIFTING_SHIMMER);
 
         assertEquals(remaining, EnumSet.allOf(AilmentPattern.class));

@@ -1,6 +1,7 @@
 package com.mercuriusxeno.goo.lab;
 
 import com.mercuriusxeno.goo.Goo;
+import com.mercuriusxeno.goo.lunar.Lunar;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
@@ -10,11 +11,13 @@ import net.minecraft.world.level.block.SignBlock;
 
 /**
  * The Goo Lab save's first join: builds the lab at the origin, hands the
- * joining player the kit and teaches them every item recipe, once per save,
- * so a new save opens fitted out with nothing typed; {@code /goo lab build},
- * rebuild, kit, learn and forget stay for later runs.
+ * joining player the kit and teaches them every item recipe, and builds the
+ * lunar gallery in goo:lunar, once per save, so a new save opens fitted out
+ * with nothing typed; {@code /goo lab build}, rebuild, kit, learn and forget
+ * stay for later runs.
  * decision goo-lab-save-builds-and-kits-on-first-join
  * decision goo-lab-save-teaches-every-recipe-on-first-join
+ * decision lab-builds-a-lunar-gallery-of-every-structure-varietal
  */
 public final class LabFirstJoin {
 
@@ -82,7 +85,23 @@ public final class LabFirstJoin {
             LabKit.give(player, level);
         }
         LabKit.learn(player, level);
+        buildGallery(level);
         marker.markBuilt();
+    }
+
+    /**
+     * Builds the lunar gallery in the server's goo:lunar where no gallery stands there, so a gallery another join or a
+     * rebuild left is kept.
+     * decision lab-builds-a-lunar-gallery-of-every-structure-varietal
+     *
+     * @param level any level of the server
+     * @throws CommandSyntaxException when a floor or sign state does not parse
+     */
+    private static void buildGallery(ServerLevel level) throws CommandSyntaxException {
+        ServerLevel lunar = level.getServer().getLevel(Lunar.LEVEL);
+        if (lunar != null && !LunarGalleryBuilder.stands(lunar)) {
+            LunarGalleryBuilder.build(lunar);
+        }
     }
 
     /**

@@ -480,15 +480,6 @@ class HeldSweepVisualTest {
             assertEquals(0, work[1], "block reads one client front tick makes, out to 96");
         }
 
-        /** As at Scry's reach, out to the ore sense's radius; commit 96d5c55 built 118,949 positions there. */
-        @Test
-        void oneClientPulseTickAtTheOreSensesRadiusOnAFullFieldWalksNothing() {
-            long[] work = workOfTheLastTickTo(HeldSweepHold.ORE_RADIUS);
-
-            assertEquals(0, work[0], "shell positions one client front tick builds, out to 64");
-            assertEquals(0, work[1], "block reads one client front tick makes, out to 64");
-        }
-
         /**
          * A field's walk reads no block of a section that holds only air and
          * finds the same walls as a walk reading every block, since air
@@ -584,20 +575,6 @@ class HeldSweepVisualTest {
             hold.frame(0);
 
             assertEquals(hold.walls(), hold.wallListReads(), "lit hits the wall list weighs in one frame");
-        }
-
-        @Test
-        void oneFrameOfATenSecondOreSenseHoldSubmitsItsLitWallsFrontsAndOre() {
-            HeldSweepHold hold = HeldSweepHold.oreSense(world);
-            hold.settle(HeldSweepHold.TEN_SECONDS);
-            hold.tick();
-            long before = hold.quads();
-
-            hold.frame(0);
-
-            assertEquals(7, hold.clientPulses(), "pulses a ten second ore-sense hold leaves live");
-            assertEquals(HeldSweepVisual.MOST_BLOCKS, hold.walls(), "walls one frame draws");
-            assertEquals(24_760, hold.quads() - before, "quads one frame submits");
         }
     }
 

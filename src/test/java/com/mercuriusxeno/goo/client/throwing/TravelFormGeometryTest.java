@@ -114,6 +114,35 @@ class TravelFormGeometryTest {
         return new Vector3f(v.x(), v.y(), v.z());
     }
 
+    // spear-is-a-barbed-javelin-in-the-dart-family: a shaft its full thickness back from a short tapering head
+    // (operator UAT 2026-11-28: a needle tapering its whole length read as tiny)
+    @ParameterizedTest
+    @MethodSource("directions")
+    void theSpearHoldsItsShaftsThicknessBackFromItsHead(Vector3f dir) {
+        Vector3f unit = new Vector3f(dir).normalize();
+        RecordingVertexConsumer consumer = new RecordingVertexConsumer();
+        TravelFormGeometry.emit(new RenderContext(new PoseStack().last(), consumer, LIGHT), TravelForm.SPEAR, unit,
+                1f, UV);
+        // the body is cut a block back from the front's base, a place on the shaft ahead of where the head tapers
+        float onTheShaft = 1f;
+        assertTrue(onTheShaft < TravelForm.SPEAR.frontLength() - TravelForm.SPEAR.headLength(),
+                "the shaft should run past a block before the head tapers");
+        assertEquals(TravelForm.SPEAR.frontRadius(), bodyRadiusOfTheSpearAt(unit, consumer, onTheShaft), TOLERANCE,
+                "the shaft should hold its whole radius up to the head");
+    }
+
+    // The largest distance from the axis of the spear's body vertices standing at a place along it.
+    private static float bodyRadiusOfTheSpearAt(Vector3f unit, RecordingVertexConsumer consumer, float axial) {
+        float radius = 0f;
+        for (RecordingVertexConsumer.Vertex v : consumer.vertices()) {
+            Vector3f point = at(v);
+            if (Math.abs(point.dot(unit) - axial) < TOLERANCE) {
+                radius = Math.max(radius, radialOf(point, unit).length());
+            }
+        }
+        return radius;
+    }
+
     // dart-flutes-draw-as-fins: each fin grows out of the body, not out of its axis inside it
     @ParameterizedTest
     @MethodSource("directions")

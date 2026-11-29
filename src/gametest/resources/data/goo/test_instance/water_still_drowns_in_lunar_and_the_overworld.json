@@ -1,8 +1,8 @@
 {
   "type": "minecraft:function",
-  "function": "goo:knives_fly_from_their_slot_straight_ahead",
+  "function": "goo:water_still_drowns_in_lunar_and_the_overworld",
   "environment": "minecraft:default",
-  "structure": "goo:light_bay",
+  "structure": "goo:test_bay",
   "max_ticks": 100,
   "setup_ticks": 0,
   "required": true

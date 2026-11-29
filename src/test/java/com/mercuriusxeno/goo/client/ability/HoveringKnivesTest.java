@@ -54,7 +54,7 @@ class HoveringKnivesTest {
             Vec3 drawn = HoveringKnives.knifeAt(HoveringKnives.fanOf(CASTER), held - 1, cube, PITCH, YAW,
                     HoveringKnives.EASE_TICKS);
             Vec3 launched = com.mercuriusxeno.goo.ability.crystal.ThrownKnife.launchPointOf(eye, PITCH, YAW, true,
-                    held, false);
+                    held, false, StackHover.KNIVES);
             assertEquals(0, drawn.distanceTo(launched), WITHIN, "the knife leaving at " + held + " held");
         }
     }

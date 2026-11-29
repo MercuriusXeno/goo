@@ -42,6 +42,9 @@
           }
         ]
       }
+    },
+    {
+      "processor_type": "goo:anorthosite_under_regolith"
     }
   ]
 }
