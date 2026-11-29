@@ -211,6 +211,12 @@ class AbilitiesTabTest {
             assertEquals(List.of("cost"), priceFieldsOf("xeno_revert"));
         }
 
+        /** reserve-pays-per-point-banked */
+        @Test
+        void reservesPointPriceIsItsCostField() {
+            assertEquals(List.of("cost"), priceFieldsOf("jelly_reserve"));
+        }
+
         /** flatten-pays-per-block-broken: 26.3 renamed Flatten to Level, rock_flatten.json to rock_level.json */
         @Test
         void levelsBlockPriceIsItsCostField() {

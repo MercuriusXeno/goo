@@ -313,6 +313,17 @@ class AbilitySyncHandlerTest {
             }
         }
 
+        /** reserve-pays-per-point-banked */
+        @Test
+        void reservesPetalReadsItsPointPrice() {
+            AbilityDefinition reserve = AbilityJson.decode("jelly_reserve");
+            String perPoint = GooFormat.formatMixed(reserve.cost().exactIn(GooValueTable.EMPTY)) + "/point";
+
+            for (AbilitySyncPayload.Entry entry : roundTrip(reserve)) {
+                assertEquals(perPoint, ClientAbility.fromEntry(entry).petalLabel(PLENTY, 0));
+            }
+        }
+
         /** flatten-pays-per-block-broken: 26.3 renamed Flatten to Level */
         @Test
         void levelsPetalReadsItsBlockPrice() {

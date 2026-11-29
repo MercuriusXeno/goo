@@ -304,6 +304,7 @@
   "goo.ability.jelly.gluttony.description": "Healing past full becomes extra hearts, and eating past full banks hunger that refills as it drops.",
   "goo.ability.jelly.reserve": "Reserve",
   "goo.ability.jelly.reserve.description": "Channel to bank health and hunger, at a loss, into reserves spent before your own.",
+  "goo.ability.jelly.reserve.cost_mechanics": "Costs %s per point of health or hunger it banks, nothing while the reserves stand at their cap or you at the floor.",
   "goo.ability.jelly.nectar": "Nectar",
   "goo.ability.jelly.nectar.cost_mechanics": "Costs %s per block of Nectar laid, a fifteenth of it per layer.",
   "goo.ability.jelly.nectar.description": "Held stream sprays Nectar, a sweet jelly goo every mob craves: animals eat it a layer at a time to breed or grow, and hostiles fight over it. Aimed near a mob, the spray is thrown onto it.",
