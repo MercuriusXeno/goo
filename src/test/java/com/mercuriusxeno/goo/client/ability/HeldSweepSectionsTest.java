@@ -26,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Each part of a held sweep's work, run once through its own seam under a
  * recording profiler, reports under a profiler section of its own and
- * closes it, so a profile of Scry, Glimmer or Magnet names the part a
+ * closes it, so a profile of Scry, or of Glimmer's or Magnet's ore walk, names the part a
  * frame or a tick went to.
  * decision diagnose-and-correct-the-lag-on-four-sense-abilities
  * decision diagnose-and-correct-scry-lag-building-over-a-long-cast
@@ -34,6 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class HeldSweepSectionsTest {
 
     private static final double ONE_TICK_OUT = 2.4;
+    private static final int ORE_RADIUS = 32;
 
     private final SectionRecorder recorder = SectionRecorder.untimed();
     private final CountingVertexConsumer consumer = new CountingVertexConsumer();
@@ -120,23 +121,20 @@ class HeldSweepSectionsTest {
 
         @Test
         void oreWalkReportsUnderItsOwnSection() {
-            DetectOreStep ore = oreSense();
+            DetectOreStep ore = new DetectOreStep(TagKey.create(Registries.BLOCK,
+                    Identifier.fromNamespaceAndPath("goo", "gem_ores")), GooTypes.CRYSTAL, ORE_RADIUS, 1);
 
             assertEquals(List.of(HeldSweepSections.ORE_WALK),
-                    sectionsOf(() -> ore.revealAt(HeldSweepWorld::oreAt, HeldSweepWorld.CASTER, 1)));
+                    sectionsOf(() -> ore.senseAt(HeldSweepWorld.ORES, HeldSweepWorld.CASTER)));
         }
 
         @Test
         void payloadSendsReportUnderTheirOwnSection() {
             List<HeldSweepPulses.Pulse> live = List.of(new HeldSweepPulses.Pulse(1, HeldSweepWorld.CASTER, 0));
+            ScryStep scry = new ScryStep(GooTypes.ASTRAL, HeldSweepHold.SCRY_REACH, List.of(), List.of());
 
             assertEquals(List.of(HeldSweepSections.PAYLOAD_SENDS),
-                    sectionsOf(() -> oreSense().sendSweeps(live, 1, payload -> { })));
-        }
-
-        private DetectOreStep oreSense() {
-            return new DetectOreStep(TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath("goo", "gem_ores")),
-                    GooTypes.CRYSTAL, HeldSweepHold.ORE_RADIUS, 1);
+                    sectionsOf(() -> scry.sendSweeps(live, 1, payload -> { })));
         }
     }
 }

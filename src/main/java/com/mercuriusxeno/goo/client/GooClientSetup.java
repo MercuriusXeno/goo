@@ -40,6 +40,7 @@ import com.mercuriusxeno.goo.client.ability.PhaseLook;
 import com.mercuriusxeno.goo.client.ability.PhasedSight;
 import com.mercuriusxeno.goo.client.ability.RelayLasers;
 import com.mercuriusxeno.goo.client.ability.SignalRings;
+import com.mercuriusxeno.goo.client.ability.SlimyFoot;
 import com.mercuriusxeno.goo.client.ability.TangleLayer;
 import com.mercuriusxeno.goo.client.ability.TransformationRenderer;
 import com.mercuriusxeno.goo.client.ability.Transformations;
@@ -656,9 +657,13 @@ public final class GooClientSetup {
         WispEchoes.CLIENT.clear();
     }
 
-    /** Clears Crystal's glass knives in flight and hovering, ore sightings, held sweeps, Meteo's scorches and arm poses. */
+    /**
+     * Clears Crystal's glass knives in flight and hovering, ore sightings, the sensed ore, held sweeps, Meteo's
+     * scorches and arm poses.
+     */
     private static void clearCrystalVisuals() {
         OreSightings.CLIENT.clear();
+        SlimyFoot.forget();
         HeldSweepVisual.clear();
         MeteorScorches.clear();
         GlassKnives.clear();

@@ -115,6 +115,7 @@ public final class GooNetworking {
         r.playToClient(GrudgeRingPayload.TYPE, GrudgeRingPayload.STREAM_CODEC);
         r.playToClient(ReapSlashPayload.TYPE, ReapSlashPayload.STREAM_CODEC);
         r.playToClient(OreRevealPayload.TYPE, OreRevealPayload.STREAM_CODEC);
+        r.playToClient(OreSensePayload.TYPE, OreSensePayload.STREAM_CODEC);
         r.playToClient(MeteorScorchPayload.TYPE, MeteorScorchPayload.STREAM_CODEC);
         r.playToClient(GlassKnifePayload.TYPE, GlassKnifePayload.STREAM_CODEC);
         r.playToClient(StackFormedPayload.TYPE, StackFormedPayload.STREAM_CODEC);
