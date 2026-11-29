@@ -20,12 +20,12 @@ import net.minecraft.world.level.levelgen.synth.NormalNoise;
 /**
  * The rilles winding through lunar's basalt basins, as the height in blocks they cut from the ground at a column:
  * long steep-walled channels like dry riverbeds, following the zero line of their own noise, cut only in maria. The
- * biome source places the biome whose climate point lies nearest, so where the eldritch noise reads past its floor
- * by more than the maria noise reads past zero, eldritch ground wins the column; a rille reads maria as the maria
- * noise less that eldritch excess, and cuts only where it stays above zero, so it cuts in maria alone.
+ * biome source places eldritch ground wherever the eldritch noise reads past its floor, over maria and highlands alike,
+ * so a rille cuts only where the eldritch noise stays under its floor and the maria noise reads past zero.
  * decision lunar-surface-gains-giant-craters-mountains-rilles-and-boulder-fields
  * decision moon-is-288-tall-half-of-today
  * decision lunar-surface-has-maria-highlands-shadowed-basins-and-eldritch-ground
+ * decision eldritch-ground-is-a-massive-field-of-alien-buildings
  *
  * @param line     the noise whose zero line a rille follows
  * @param maria    the noise reading basin above zero
@@ -47,7 +47,7 @@ public record RilleField(Noise line, Noise maria, Noise eldritch) implements Den
             Identifier.fromNamespaceAndPath(Goo.MODID, "lunar_eldritch_ground"));
     /** The eldritch reading from which the dimension's biome source places eldritch ground. */
     static final double ELDRITCH_FLOOR = 0.45;
-    /** A rille keeps this far inside maria's edge with eldritch ground, clear of the biome source's rounding. */
+    /** A rille keeps this far inside maria's edges, clear of the biome source's rounding. */
     static final double EDGE_MARGIN = 0.001;
     /** The noise lunar's rilles follow the zero line of. */
     public static final ResourceKey<NormalNoise> LINE_NOISE = ResourceKey.create(Registries.NOISE,
@@ -82,8 +82,8 @@ public record RilleField(Noise line, Noise maria, Noise eldritch) implements Den
     }
 
     /**
-     * The height a rille cuts at a column, from the column's line, maria and eldritch readings: the maria reading,
-     * less however far the eldritch reading passes its floor, stands as the maria reading the channel cuts by.
+     * The height a rille cuts at a column, from the column's line, maria and eldritch readings: none where the eldritch
+     * reading nears its floor, and the maria reading's cut elsewhere.
      *
      * @param lineValue     the line noise at the column
      * @param mariaValue    the maria noise at the column
@@ -91,7 +91,10 @@ public record RilleField(Noise line, Noise maria, Noise eldritch) implements Den
      * @return the cut, at most zero
      */
     static double profile(double lineValue, double mariaValue, double eldritchValue) {
-        return profile(lineValue, mariaValue - Math.max(0.0, eldritchValue - ELDRITCH_FLOOR) - EDGE_MARGIN);
+        if (eldritchValue > ELDRITCH_FLOOR - EDGE_MARGIN) {
+            return 0.0;
+        }
+        return profile(lineValue, mariaValue - EDGE_MARGIN);
     }
 
     /**
