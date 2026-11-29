@@ -20,11 +20,13 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.cow.Cow;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -51,13 +53,24 @@ public final class BladeTests {
     private static final String BLADE_SPARES_A_HIT_WITH_ANOTHER_ITEM = "blade_spares_a_hit_with_another_item";
     private static final String BLADE_IN_THE_OFF_HAND_STRIKES_BARE_HANDED = "blade_in_the_off_hand_strikes_bare_handed";
     private static final String BLADE_STAYS_WHILE_ITS_GOO_STAYS_IN_HAND = "blade_stays_while_its_goo_stays_in_hand";
+    private static final String BLADE_SWEEPS_LIKE_A_SWORD = "blade_sweeps_like_a_sword";
+    private static final String BLADE_SWEEPS_ONLY_WHERE_A_SWORD_WOULD = "blade_sweeps_only_where_a_sword_would";
+    private static final String BLADE_SHORT_OF_OSSEOUS_SWEEPS_NOTHING = "blade_short_of_osseous_sweeps_nothing";
     /** The mB of raw Osseous the bare hand casts Blade from, enough for several strikes. */
     private static final int RAW_GOO = 2_000;
+    /** The most player ticks a strike waits for the attack strength to fill. */
+    private static final int MOST_TICKS_TO_FULL_STRENGTH = 100;
+    /** The partial tick vanilla reads the attack strength at. */
+    private static final float ATTACK_PARTIAL_TICK = 0.5f;
+    /** The health two losses may differ by and still read the same, against float rounding. */
+    private static final float SAME_LOSS = 1.0e-4f;
 
     private static final Identifier OSSEOUS_BLADE = Identifier.fromNamespaceAndPath(Goo.MODID, "osseous_blade");
     private static final Identifier OSSEOUS_SPEAR = Identifier.fromNamespaceAndPath(Goo.MODID, "osseous_spear");
     private static final BlockPos COW_POS = new BlockPos(1, 1, 2);
     private static final BlockPos CONTROL_COW_POS = new BlockPos(3, 1, 2);
+    /** Beside COW_POS, inside the sweep box vanilla inflates around the struck cow. */
+    private static final BlockPos BESIDE_COW_POS = new BlockPos(2, 1, 2);
     private static final int LAST_HOTBAR_SLOT = Inventory.getSelectionSize() - 1;
 
     private static final String NOT_LATCHED = "Blade held through its form time should latch a shotel";
@@ -84,6 +97,18 @@ public final class BladeTests {
             + " off-hand shotel formed";
     private static final String GONE_WITH_ITS_GOO_IN_HAND = "A glove taken up in the off hand should leave a shotel"
             + " formed from main-hand goo standing, the goo still in hand";
+    private static final String STRUCK_LOSS = "The struck cow should lose the shotel's damage %s, and lost %s";
+    private static final String SWEPT_LOSS = "The cow beside should lose vanilla's sweep damage %s, and lost %s";
+    private static final String DRAINED_PER_SWEEP = "A sweeping strike should drain %d Osseous once: %d before, %d"
+            + " after";
+    private static final String SWEPT_UNDER_STRENGTH = "A strike under full attack strength should sweep no cow: the"
+            + " cow beside lost %s";
+    private static final String STRUCK_UNDER_STRENGTH = "A strike under full attack strength should still hurt the"
+            + " struck cow";
+    private static final String SWEPT_SHORT_OF_OSSEOUS = "A strike short of Osseous should sweep no cow: the cow beside"
+            + " lost %s";
+    private static final String STANDS_SHORT_OF_OSSEOUS = "A full-strength strike short of Osseous should dissolve the"
+            + " shotel, and it stands";
 
     private BladeTests() {
     }
@@ -111,6 +136,111 @@ public final class BladeTests {
                 BladeTests::bladeInTheOffHandStrikesBareHanded);
         GooTestFunctions.registerTest(registrar, BLADE_STAYS_WHILE_ITS_GOO_STAYS_IN_HAND,
                 BladeTests::bladeStaysWhileItsGooStaysInHand);
+        GooTestFunctions.registerTest(registrar, BLADE_SWEEPS_LIKE_A_SWORD, BladeTests::bladeSweepsLikeASword);
+        GooTestFunctions.registerTest(registrar, BLADE_SWEEPS_ONLY_WHERE_A_SWORD_WOULD,
+                BladeTests::bladeSweepsOnlyWhereASwordWould);
+        GooTestFunctions.registerTest(registrar, BLADE_SHORT_OF_OSSEOUS_SWEEPS_NOTHING,
+                BladeTests::bladeShortOfOsseousSweepsNothing);
+    }
+
+    /**
+     * A full-strength shotel strike made standing still on the ground sweeps through vanilla's sweep attack: the
+     * struck cow loses the shotel's damage, the cow beside it vanilla's sweep damage, and the strike drains its
+     * Osseous once.
+     * decision blade-shotel-sweeps-like-a-sword
+     *
+     * @param helper the gametest helper
+     */
+    public static void bladeSweepsLikeASword(GameTestHelper helper) {
+        ServerPlayer player = bladed(helper);
+        int drain = drainOf(helper);
+        float shotelDamage = damageOf(helper);
+        float sweepDamage = 1f + (float) (player.getAttributeValue(Attributes.SWEEPING_DAMAGE_RATIO)
+                * player.getAttributeValue(Attributes.ATTACK_DAMAGE));
+        readyAFullStrengthStrike(player);
+        Cow struck = helper.spawn(EntityTypes.COW, COW_POS);
+        Cow beside = helper.spawn(EntityTypes.COW, BESIDE_COW_POS);
+        float struckBefore = struck.getHealth();
+        float besideBefore = beside.getHealth();
+        int osseousBefore = osseousOf(player);
+
+        player.attack(struck);
+
+        float struckLost = struckBefore - struck.getHealth();
+        float besideLost = besideBefore - beside.getHealth();
+        int osseousAfter = osseousOf(player);
+        helper.getLevel().getServer().getPlayerList().remove(player);
+        helper.assertTrue(Math.abs(struckLost - shotelDamage) < SAME_LOSS,
+                String.format(STRUCK_LOSS, shotelDamage, struckLost));
+        helper.assertTrue(Math.abs(besideLost - sweepDamage) < SAME_LOSS,
+                String.format(SWEPT_LOSS, sweepDamage, besideLost));
+        helper.assertTrue(osseousBefore - osseousAfter == drain,
+                String.format(DRAINED_PER_SWEEP, drain, osseousBefore, osseousAfter));
+        helper.succeed();
+    }
+
+    /**
+     * A shotel strike a sword would not sweep, one made under full attack strength standing still on the ground, hits
+     * the struck cow alone.
+     * decision blade-shotel-sweeps-like-a-sword
+     *
+     * @param helper the gametest helper
+     */
+    public static void bladeSweepsOnlyWhereASwordWould(GameTestHelper helper) {
+        ServerPlayer player = bladed(helper);
+        player.resetAttackStrengthTicker();
+        player.setOnGround(true);
+        Cow struck = helper.spawn(EntityTypes.COW, COW_POS);
+        Cow beside = helper.spawn(EntityTypes.COW, BESIDE_COW_POS);
+        float struckBefore = struck.getHealth();
+        float besideBefore = beside.getHealth();
+
+        player.attack(struck);
+
+        float struckLost = struckBefore - struck.getHealth();
+        float besideLost = besideBefore - beside.getHealth();
+        helper.getLevel().getServer().getPlayerList().remove(player);
+        helper.assertTrue(struckLost > 0, STRUCK_UNDER_STRENGTH);
+        helper.assertTrue(besideLost == 0, String.format(SWEPT_UNDER_STRENGTH, besideLost));
+        helper.succeed();
+    }
+
+    /**
+     * A full-strength strike with less Osseous left than the drain dissolves the shotel and sweeps no cow.
+     * decision blade-shotel-sweeps-like-a-sword
+     *
+     * @param helper the gametest helper
+     */
+    public static void bladeShortOfOsseousSweepsNothing(GameTestHelper helper) {
+        ServerPlayer player = bladed(helper);
+        int drain = drainOf(helper);
+        player.getInventory().clearContent();
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(GooItems.GOO_GLOVE.get()));
+        player.getInventory().add(GooStacks.createForOutput(GooTypes.OSSEOUS, drain - 1));
+        readyAFullStrengthStrike(player);
+        Cow struck = helper.spawn(EntityTypes.COW, COW_POS);
+        Cow beside = helper.spawn(EntityTypes.COW, BESIDE_COW_POS);
+        float besideBefore = beside.getHealth();
+
+        player.attack(struck);
+
+        float besideLost = besideBefore - beside.getHealth();
+        boolean stands = blades(helper).bladeOf(player.getUUID()).isPresent();
+        helper.getLevel().getServer().getPlayerList().remove(player);
+        helper.assertFalse(stands, STANDS_SHORT_OF_OSSEOUS);
+        helper.assertTrue(besideLost == 0, String.format(SWEPT_SHORT_OF_OSSEOUS, besideLost));
+        helper.succeed();
+    }
+
+    // Ticks the player until its attack strength is full, a mock player's starting low, and stands it still on the
+    // ground, as a sword's sweep asks.
+    private static void readyAFullStrengthStrike(ServerPlayer player) {
+        for (int tick = 0; tick < MOST_TICKS_TO_FULL_STRENGTH
+                && player.getAttackStrengthScale(ATTACK_PARTIAL_TICK) < 1f; tick++) {
+            player.doTick();
+        }
+        player.setDeltaMovement(Vec3.ZERO);
+        player.setOnGround(true);
     }
 
     /**
@@ -383,6 +513,11 @@ public final class BladeTests {
     private static int drainOf(GameTestHelper helper) {
         AbilityDefinition blade = AbilityRegistry.of(helper.getLevel()).getAbility(OSSEOUS_BLADE);
         return BladeStep.in(blade.behaviors()).orElseThrow().drain();
+    }
+
+    private static float damageOf(GameTestHelper helper) {
+        AbilityDefinition blade = AbilityRegistry.of(helper.getLevel()).getAbility(OSSEOUS_BLADE);
+        return BladeStep.in(blade.behaviors()).orElseThrow().damage();
     }
 
     private static BoneBlades blades(GameTestHelper helper) {

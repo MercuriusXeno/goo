@@ -20,13 +20,27 @@ import java.util.UUID;
 /**
  * The bone shotels standing on the server, one at most to a caster: a shotel latches once a hold of Blade's right
  * click is carried through its whole charge, the caster's hand casts nothing else while it stands, and the next
- * right click dissolves it, as a strike finding too little Osseous does. Each shotel keeps the grip it formed in.
+ * right click dissolves it, as a strike finding too little Osseous does. Each shotel keeps the grip it formed in, and
+ * the attack its caster is making, which tells the mob struck from the mobs its sweep catches.
  * decision blade-forms-a-bone-shotel-in-hand
  * decision blade-dissolves-when-it-leaves-the-hand
+ * decision blade-shotel-sweeps-like-a-sword
  */
 public final class BoneBlades {
 
     private final Map<UUID, Blade> standing = new HashMap<>();
+    private final Map<UUID, Strike> striking = new HashMap<>();
+
+    /**
+     * The attack a shotel's caster is making: the entity it strikes, which alone takes the shotel's damage while the
+     * mobs its sweep catches take vanilla's, and whether a critical hit bars the sweep.
+     * decision blade-shotel-sweeps-like-a-sword
+     *
+     * @param targetId         the id of the entity the attack strikes, a multipart entity's whole
+     * @param critBarsTheSweep whether the attack is a critical hit that disables the sweep
+     */
+    public record Strike(int targetId, boolean critBarsTheSweep) {
+    }
 
     /**
      * One latched shotel.
@@ -144,17 +158,49 @@ public final class BoneBlades {
     }
 
     /**
+     * Records the attack a shotel's caster is making, replacing the one before.
+     *
+     * @param caster the caster's id
+     * @param strike the attack
+     */
+    public void strike(UUID caster, Strike strike) {
+        striking.put(caster, strike);
+    }
+
+    /**
+     * @param caster the caster's id
+     * @return the attack the caster is making, empty for none since its shotel latched
+     */
+    public Optional<Strike> strikeOf(UUID caster) {
+        return Optional.ofNullable(striking.get(caster));
+    }
+
+    /**
+     * Whether the caster's attack strikes the entity, rather than catching it in its sweep.
+     * decision blade-shotel-sweeps-like-a-sword
+     *
+     * @param caster   the caster's id
+     * @param entityId the id of the entity hurt
+     * @return true where the entity is the attack's target
+     */
+    public boolean strikes(UUID caster, int entityId) {
+        return strikeOf(caster).filter(strike -> strike.targetId() == entityId).isPresent();
+    }
+
+    /**
      * Dissolves a caster's shotel.
      *
      * @param caster the caster's id
      * @return whether a shotel stood to dissolve
      */
     public boolean dissolve(UUID caster) {
+        striking.remove(caster);
         return standing.remove(caster) != null;
     }
 
     /** Dissolves every shotel, as a server stop does. */
     public void clear() {
         standing.clear();
+        striking.clear();
     }
 }
