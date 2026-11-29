@@ -25,21 +25,49 @@ import java.util.Optional;
 /**
  * The slimy foot the lifted palm blob reaches out of its cuboid toward the
  * nearest ore a held Glimmer or Magnet sensed: a row of goo cubes of the
- * blob's own type, shrinking from the blob to the foot's tip, drawn for the
- * local player in the hand's pass and in the level alike, and nothing while
- * no ore is sensed.
+ * blob's own type, shrinking from the blob to the foot's tip, wobbling round
+ * a cone about the line to the ore so it peeks past the cuboid whichever way
+ * the ore lies, drawn for the local player in the hand's pass and in the
+ * level alike, and nothing while no ore is sensed.
  * decision glimmer-blob-reaches-a-slimy-foot-toward-the-nearest-gem-ore
  * decision magnet-copies-glimmer-for-metal-ore
  * decision slimy-foot-senses-ore-out-to-thirty-two-blocks
+ * decision slimy-foot-drifts-in-a-cone-toward-the-ore
+ * decision slimy-foot-points-every-direction-and-clears-the-cuboid
  */
 public final class SlimyFoot {
 
     /** Ticks a sense the server sent stays fresh: two of its senses, so one late arrival keeps the foot out. */
     static final int FRESH_TICKS = DetectOreStep.SENSE_EVERY * 2;
-    /** How far the foot's tip reaches from the blob's center, in the blob's greatest half edges: out past its face. */
-    static final float REACH_IN_HALF_EDGES = 2.2f;
-    /** The cubes the foot is drawn as, from the one leaving the blob to the one at its tip. */
-    private static final int SEGMENTS = 4;
+    /** Ticks one drift takes round its cone: two seconds. */
+    static final double DRIFT_CYCLE_TICKS = 40;
+    /** The cone the foot drifts in about the line to the ore, its half angle in degrees. */
+    private static final double CONE_DEGREES = 30;
+    /** The least share of the cone the drift tilts off the line as it wobbles. */
+    private static final double LEAST_SHARE_OF_THE_CONE = 0.55;
+    /** Times a drift cycle the tilt wobbles out to the cone's edge and back: three, so a cycle centers on the ore. */
+    private static final int WOBBLES_A_CYCLE = 3;
+    /** Ticks behind its target the tip lerps from. */
+    private static final double TRAILING_TICKS = 4;
+    /** The share of the way from the target's earlier place to its place now the tip stands at. */
+    private static final float TRAILING_LERP = 0.5f;
+    /** A line this upright or more takes east, not up, to find the cone's sides by. */
+    private static final float MOSTLY_UPRIGHT = 0.9f;
+    private static final Vector3fc UP = new Vector3f(0f, 1f, 0f);
+    private static final Vector3fc EAST = new Vector3f(1f, 0f, 0f);
+    private static final double FULL_TURN = Math.PI * 2;
+    private static final double HALF = 0.5;
+    /**
+     * How far the foot's tip reaches from the blob's center, in the blob's
+     * greatest half edges: far enough that the drift carries it past the
+     * cuboid's outline above the hand, the ore on the sight line included,
+     * and that the drift centers of the view's 26 directions stand a tenth of
+     * the cuboid's width apart on the screen, which they first do at 4.2.
+     * decision slimy-foot-points-every-direction-and-clears-the-cuboid
+     */
+    static final float REACH_IN_HALF_EDGES = 4.5f;
+    /** The cubes the foot is drawn as, from the one leaving the blob to the one at its tip, each touching the next. */
+    private static final int SEGMENTS = 6;
     /** The foot's cube edge where it leaves the blob, against the blob's greatest half edge. */
     private static final float ROOT_EDGE = 0.9f;
     /** The foot's cube edge at its tip, against the blob's greatest half edge. */
@@ -116,13 +144,55 @@ public final class SlimyFoot {
      * @param ore      the ore sensed, or null for none
      * @param facing   the turn the level draws the blob in
      * @param halfEdge the blob's greatest half edge, in blocks
+     * @param time     the game time, with the frame's partial tick
      * @return the tip, or null where no ore is sensed
      */
-    static @Nullable Vector3f tipInTheLevel(Vec3 place, @Nullable Vec3 ore, Quaternionfc facing, float halfEdge) {
+    static @Nullable Vector3f tipInTheLevel(Vec3 place, @Nullable Vec3 ore, Quaternionfc facing, float halfEdge,
+                                            double time) {
         if (ore == null) {
             return null;
         }
-        return tipToward(new Quaternionf(facing).conjugate().transform(ore.subtract(place).toVector3f()), halfEdge);
+        return tipToward(new Quaternionf(facing).conjugate().transform(driftAt(ore.subtract(place).toVector3f(),
+                time)), halfEdge);
+    }
+
+    /**
+     * The direction the foot points at a moment: lerped halfway from where
+     * its drifting target stood a moment back toward where it stands now, so
+     * the tip trails the target round the cone without a jump, and stays in
+     * the cone, since the arc between two directions within it lies within it.
+     * decision slimy-foot-drifts-in-a-cone-toward-the-ore
+     *
+     * @param toward the direction from the blob to the ore
+     * @param time   the game time, with the frame's partial tick
+     * @return the drifted direction, of unit length
+     */
+    static Vector3f driftAt(Vector3fc toward, double time) {
+        return driftTargetAt(toward, time - TRAILING_TICKS).lerp(driftTargetAt(toward, time), TRAILING_LERP)
+                .normalize();
+    }
+
+    /**
+     * Where the foot's drifting target stands at a moment: circling the line
+     * to the ore once a drift cycle, its tilt off the line wobbling between
+     * part of the cone and the whole of it {@value #WOBBLES_A_CYCLE} times a
+     * cycle, so the foot wanders with a vague inaccuracy and over a cycle
+     * centers on the ore.
+     * decision slimy-foot-drifts-in-a-cone-toward-the-ore
+     *
+     * @param toward the direction from the blob to the ore
+     * @param time   the game time, with the frame's partial tick
+     * @return the target's direction, of unit length
+     */
+    static Vector3f driftTargetAt(Vector3fc toward, double time) {
+        Vector3f line = new Vector3f(toward).normalize();
+        Vector3f across = new Vector3f(Math.abs(line.y()) < MOSTLY_UPRIGHT ? UP : EAST).cross(line).normalize();
+        Vector3f aside = new Vector3f(line).cross(across);
+        double round = FULL_TURN * time / DRIFT_CYCLE_TICKS;
+        double wobble = HALF + HALF * Math.sin(WOBBLES_A_CYCLE * round);
+        double tilt = Math.toRadians(CONE_DEGREES) * Mth.lerp(wobble, LEAST_SHARE_OF_THE_CONE, 1);
+        Vector3f off = across.mul((float) Math.cos(round)).add(aside.mul((float) Math.sin(round)));
+        return line.mul((float) Math.cos(tilt)).add(off.mul((float) Math.sin(tilt)));
     }
 
     /**
@@ -134,15 +204,16 @@ public final class SlimyFoot {
      * @param blobInHand the blob's center in the hand pass's camera-relative world axes
      * @param oreInHand  the ore sensed in the same axes, or null for none
      * @param halfEdge   the blob's greatest half edge, in the model
+     * @param time       the game time, with the frame's partial tick
      * @return the tip, or null where no ore is sensed
      */
     public static @Nullable Vector3f tipInTheHand(Matrix4fc toHandPass, Quaternionfc turn, Vector3fc blobInHand,
-                                                  @Nullable Vec3 oreInHand, float halfEdge) {
+                                                  @Nullable Vec3 oreInHand, float halfEdge, double time) {
         if (oreInHand == null) {
             return null;
         }
         Vector3f inTheModel = new Matrix4f(toHandPass).invert()
-                .transformDirection(oreInHand.toVector3f().sub(blobInHand));
+                .transformDirection(driftAt(oreInHand.toVector3f().sub(blobInHand), time));
         return tipToward(new Quaternionf(turn).conjugate().transform(inTheModel), halfEdge);
     }
 

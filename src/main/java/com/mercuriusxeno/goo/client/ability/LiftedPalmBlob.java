@@ -927,7 +927,7 @@ public final class LiftedPalmBlob {
             GooFlightRenderer.renderBlob(pose, buffers, blob.type(), time, shape);
             float halfEdge = SlimyFoot.halfEdgeOf(shape);
             SlimyFoot.emit(pose.last(), buffers.getBuffer(GooSubmitter.renderType()), blob.type(),
-                    SlimyFoot.tipInTheLevel(place, drawn.ore(), drawn.facing(), halfEdge), halfEdge);
+                    SlimyFoot.tipInTheLevel(place, drawn.ore(), drawn.facing(), halfEdge, time), halfEdge);
         }
         if (blob.javelin() > 0f) {
             // shriek-bloom-portal-mitosis-and-dart-still-throw-a-blob: the javelin points along the caster's look

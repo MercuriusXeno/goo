@@ -420,7 +420,8 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
             submitBlob(poseStack, nodeCollector, type, place.inModel(), shape, turn);
             float halfEdge = SlimyFoot.halfEdgeOf(shape);
             submitFoot(poseStack, nodeCollector, type, place.inModel(), turn,
-                    SlimyFoot.tipInTheHand(toHandPass, turn, place.inHand(), lift.oreInHand(), halfEdge), halfEdge);
+                    SlimyFoot.tipInTheHand(toHandPass, turn, place.inHand(), lift.oreInHand(), halfEdge, gameTime()),
+                    halfEdge);
         }
         if (lift.javelin() > 0f && lift.facing() != null) {
             submitJavelin(poseStack, nodeCollector, type, place.inModel(), turn,
