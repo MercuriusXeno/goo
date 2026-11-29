@@ -114,25 +114,6 @@ public final class LabPads {
     }
 
     /**
-     * Answers where a pad under a player carries them: none outside the Goo Lab save's dev launch, else the route of the
-     * pad standing at the block under them.
-     *
-     * @param production whether the launch is a production one
-     * @param levelName  the server's level name
-     * @param inLunar    whether the player stands in goo:lunar, else in the overworld
-     * @param x          the x of the block under the player
-     * @param y          the y of the block under the player
-     * @param z          the z of the block under the player
-     * @return the route, or empty where no pad carries them
-     */
-    public static Optional<Route> routeFrom(boolean production, String levelName, boolean inLunar, int x, int y, int z) {
-        if (!LabFirstJoin.fitsOut(production, levelName)) {
-            return Optional.empty();
-        }
-        return routeAt(inLunar, new LabOffset(x, y, z));
-    }
-
-    /**
      * Carries a player standing on a pad along its route; the step each server tick runs for each player in the Goo
      * Lab save.
      *

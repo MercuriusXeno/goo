@@ -24,8 +24,9 @@ import java.util.function.Consumer;
 /**
  * Gametests for the Goo Lab's pads on a fit-out at the lab's world origin: the lab pad carries a player to the lunar
  * gallery's entrance and the gallery pad carries them back beside the lab pad, each to a spot off the far pad, and both
- * pads stand with their signs after the fit-out and after {@code /goo lab rebuild}. The gametest server's save is no
- * Goo Lab save, so the server tick's gate refuses it; each test runs the pad step the tick runs under that gate.
+ * pads stand with their signs after the fit-out and after {@code /goo lab rebuild}, and the tick's pad step carries no
+ * one outside the Goo Lab save. The gametest server's save is no Goo Lab save, so the tick's gate refuses it; the
+ * carrying tests run the step under that gate.
  * decision lab-pad-takes-you-to-the-lunar-gallery
  */
 @RegistersGameTests
@@ -41,6 +42,12 @@ public final class LabPadTests {
     private static final String OFF_THE_PAD = "The player carried to %s should stand off its pad at %s";
     private static final String PAD_MISSING = "The %s pad at %s should stand %s after the %s, stands %s";
     private static final String SIGN_MISSING = "The %s pad's sign at %s should read %s after the %s";
+    private static final String LAB_PAD_DOES_NOTHING_OUTSIDE_THE_GOO_LAB_SAVE =
+            "lab_pad_does_nothing_outside_the_goo_lab_save";
+    private static final boolean PRODUCTION = true;
+    private static final boolean DEV = false;
+    private static final String STILL_ON_THE_PAD = "On a %s the lab pad should carry no one, leaves the player in %s "
+            + "at %s";
 
     private LabPadTests() {
     }
@@ -55,6 +62,8 @@ public final class LabPadTests {
                 LabPadTests::labPadCarriesToTheGalleryAndBack);
         GooTestFunctions.registerTest(registrar, LAB_PADS_STAND_AFTER_FIT_OUT_AND_REBUILD,
                 LabPadTests::labPadsStandAfterFitOutAndRebuild);
+        GooTestFunctions.registerTest(registrar, LAB_PAD_DOES_NOTHING_OUTSIDE_THE_GOO_LAB_SAVE,
+                LabPadTests::labPadDoesNothingOutsideTheGooLabSave);
     }
 
     /**
@@ -79,6 +88,34 @@ public final class LabPadTests {
                 LabPads.labPad());
         helper.getLevel().getServer().getPlayerList().remove(player);
         helper.succeed();
+    }
+
+    /**
+     * Fits out the Goo Lab at its world origin, stands a mock player on the lab pad and runs the server tick's pad step
+     * as a production launch, then as a dev launch on the gametest server's save, whose level name is not Goo Lab,
+     * asserting after each that the player still stands on the lab pad in the overworld.
+     *
+     * @param helper the gametest helper
+     */
+    @SuppressWarnings(REMOVAL) // vanilla marks the mock server player helper for removal and names no replacement
+    public static void labPadDoesNothingOutsideTheGooLabSave(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        LabFirstJoinTests.fitOut(helper, LabBuilder.worldOrigin(), player, new LabFirstJoinMarker());
+        ServerLevel overworld = helper.getLevel().getServer().overworld();
+        standOn(player, overworld, LabPads.labPad());
+        LabPads.carryAll(overworld.getServer(), PRODUCTION);
+        assertStillOnTheLabPad(helper, player, "production launch");
+        LabPads.carryAll(overworld.getServer(), DEV);
+        assertStillOnTheLabPad(helper, player, "dev launch on " + overworld.getServer().getWorldData().getLevelName());
+        helper.getLevel().getServer().getPlayerList().remove(player);
+        helper.succeed();
+    }
+
+    private static void assertStillOnTheLabPad(GameTestHelper helper, ServerPlayer player, String launch) {
+        helper.assertTrue(player.level().dimension() == Level.OVERWORLD
+                && player.blockPosition().below().equals(blockAt(LabPads.labPad())),
+                String.format(STILL_ON_THE_PAD, launch, player.level().dimension().identifier(),
+                        player.blockPosition()));
     }
 
     /**
