@@ -21,6 +21,8 @@ import com.mercuriusxeno.goo.registry.GooBlocks;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -63,6 +65,13 @@ public final class LunarGalleryTests {
     private static final String GALLERY_SIGNS_NAME_EVERY_PLOT = "gallery_signs_name_every_plot";
     private static final String LAB_REBUILD_REBUILDS_THE_GALLERY = "lab_rebuild_rebuilds_the_gallery";
     private static final String GALLERY_HOLDS_EVERY_STRUCTURE = "gallery_holds_every_structure";
+    private static final String GALLERY_SAVES_ITS_LIGHT = "gallery_saves_its_light";
+    private static final String SECTIONS = "sections";
+    private static final String SECTION_Y = "Y";
+    private static final String SKY_LIGHT = "SkyLight";
+    private static final String UNLIT = "Every gallery chunk should save sky light in section %d, these save none: %s";
+    private static final String STILL_LOADED = "Every gallery chunk should unload with no player in goo:lunar, these "
+            + "stay loaded: %s";
 
     private static final String REMOVAL = "removal";
     private static final String FIT_OUT_FAILED = "First join failed: ";
@@ -105,6 +114,7 @@ public final class LunarGalleryTests {
         GooTestFunctions.registerTest(registrar, LAB_REBUILD_REBUILDS_THE_GALLERY,
                 LunarGalleryTests::labRebuildRebuildsTheGallery);
         GooTestFunctions.registerTest(registrar, GALLERY_HOLDS_EVERY_STRUCTURE, LunarGalleryTests::galleryHoldsEveryStructure);
+        GooTestFunctions.registerTest(registrar, GALLERY_SAVES_ITS_LIGHT, LunarGalleryTests::gallerySavesItsLight);
     }
 
     /**
@@ -201,6 +211,46 @@ public final class LunarGalleryTests {
         assertHoldsItsExhibit(helper, lunar, strayed);
         assertHoldsItsExhibit(helper, lunar, broken);
         helper.succeed();
+    }
+
+    /**
+     * Builds the gallery with no player in goo:lunar, waits until every chunk under a plot's centre has unloaded, as
+     * such chunks do, and asserts each one saved sky light in the section the gallery fills, so the gallery loads lit
+     * rather than pitch black (operator UAT 2026-11-29: the gallery stood pitch black).
+     *
+     * @param helper the gametest helper
+     */
+    public static void gallerySavesItsLight(GameTestHelper helper) {
+        ServerLevel lunar = LunarRuinTests.lunar(helper);
+        try {
+            LunarGalleryBuilder.build(lunar);
+        } catch (CommandSyntaxException e) {
+            helper.fail(BUILD_FAILED + e.getMessage());
+        }
+        BlockPos origin = LunarGalleryBuilder.worldOrigin();
+        Set<ChunkPos> chunks = LunarGalleryBuilder.plots().stream()
+                .map(plot -> ChunkPos.containing(LabBuilder.worldPos(origin, plot.centre()))).collect(Collectors.toSet());
+        int section = SectionPos.blockToSectionCoord(origin.getY());
+        helper.succeedWhen(() -> {
+            List<ChunkPos> loaded = chunks.stream().filter(chunk -> lunar.getChunkSource().hasChunk(chunk.x(),
+                    chunk.z())).toList();
+            helper.assertTrue(loaded.isEmpty(), String.format(STILL_LOADED, loaded));
+            List<ChunkPos> unlit = chunks.stream().filter(chunk -> !storesSkyLight(lunar, chunk, section)).toList();
+            helper.assertTrue(unlit.isEmpty(), String.format(UNLIT, section, unlit));
+        });
+    }
+
+    /** Whether a chunk's saved data holds sky light for one of its sections. */
+    private static boolean storesSkyLight(ServerLevel lunar, ChunkPos chunk, int sectionY) {
+        ListTag sections = lunar.getChunkSource().chunkMap.read(chunk).join()
+                .map(tag -> tag.getListOrEmpty(SECTIONS)).orElse(new ListTag());
+        for (int index = 0; index < sections.size(); index++) {
+            CompoundTag stored = sections.getCompoundOrEmpty(index);
+            if (stored.getByteOr(SECTION_Y, Byte.MIN_VALUE) == sectionY) {
+                return stored.contains(SKY_LIGHT);
+            }
+        }
+        return false;
     }
 
     /**

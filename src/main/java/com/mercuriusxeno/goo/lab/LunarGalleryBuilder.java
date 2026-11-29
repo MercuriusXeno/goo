@@ -18,6 +18,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
@@ -27,6 +28,7 @@ import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.entity.SignTextSlot;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
@@ -114,7 +116,44 @@ public final class LunarGalleryBuilder {
             standSign(lunar, LabBuilder.worldPos(origin, plot.sign()), plot.entry().sign(), blocks);
         }
         layLabPad(lunar, blocks);
+        holdUntilLit(lunar, origin, LunarGallery.bounds(plots));
         return plots;
+    }
+
+    /**
+     * Holds every chunk of the gallery's footprint loaded until the light engine has worked through the blocks the build
+     * set there, then marks it unsaved, so its next save stores that light, and lets it go. The pad alone sets hundreds
+     * of thousands of blocks, whose relight runs well past the moment a chunk built with no player in goo:lunar
+     * unloads; a chunk saved before its relight keeps the gallery's sections unlit, and they draw pitch black once a
+     * player arrives.
+     * decision lab-builds-a-lunar-gallery-of-every-structure-varietal
+     *
+     * @param lunar  goo:lunar
+     * @param origin the gallery's origin
+     * @param bounds the gallery's footprint, in offsets from its origin
+     */
+    private static void holdUntilLit(ServerLevel lunar, BlockPos origin, LabBox bounds) {
+        ChunkPos.rangeClosed(ChunkPos.containing(LabBuilder.worldPos(origin, bounds.min())),
+                ChunkPos.containing(LabBuilder.worldPos(origin, bounds.max()))).forEach(chunk -> {
+                    lunar.getChunkSource().addTicketWithRadius(TicketType.FORCED, chunk, 0);
+                    lunar.getChunkSource().getLightEngine().waitForPendingTasks(chunk.x(), chunk.z())
+                            .thenRunAsync(() -> releaseLit(lunar, chunk), lunar.getServer());
+                });
+    }
+
+    /**
+     * Marks a gallery chunk whose relight has run unsaved, so its next save stores the light, and drops the ticket that
+     * held it.
+     *
+     * @param lunar goo:lunar
+     * @param chunk the chunk
+     */
+    private static void releaseLit(ServerLevel lunar, ChunkPos chunk) {
+        LevelChunk lit = lunar.getChunkSource().getChunkNow(chunk.x(), chunk.z());
+        if (lit != null) {
+            lit.markUnsaved();
+        }
+        lunar.getChunkSource().removeTicketWithRadius(TicketType.FORCED, chunk, 0);
     }
 
     /**
