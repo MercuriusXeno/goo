@@ -1,10 +1,13 @@
 package com.mercuriusxeno.goo.client.ability;
 
+import com.mercuriusxeno.goo.client.model.GloveBodyModels;
 import com.mercuriusxeno.goo.client.particle.ScatteredBoneParticle;
 import com.mercuriusxeno.goo.network.BoneBladePayload;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.resources.model.geometry.QuadCollection;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.player.Player;
@@ -17,7 +20,7 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Blade's shotel scattering back into the hand on every client: a dismissed shotel bursts into bone block particles
+ * Blade's shotel scattering back into the hand on every client: a dismissed shotel bursts into pieces of its own sprite
  * along its length where it last drew, they drift outward a moment, then pull in to the glove's palm, or the held
  * goo for a bare hand, following the palm each frame, and the palm blob swells back in from nothing as they arrive.
  * decision blade-shotel-scatters-into-bone-and-pulls-into-the-palm
@@ -230,11 +233,16 @@ public final class ShotelScatters {
             Vec3 grip = LiftedPalmBlob.palmPlaceOf(caster, partialTick);
             return new DrawnShotel(grip, grip.add(caster.getViewVector(partialTick).scale(UNDRAWN_LENGTH)));
         });
+        QuadCollection shotel = GloveBodyModels.shotel();
+        if (shotel.getAll().isEmpty()) {
+            return;
+        }
+        TextureAtlasSprite sprite = shotel.getAll().getFirst().materialInfo().sprite();
         RandomSource random = level.getRandom();
         List<Vec3> spawns = spawnsAlong(drawn.grip(), drawn.tip());
         for (int bone = 0; bone < spawns.size(); bone++) {
             Vec3 outward = new Vec3(random.nextGaussian(), random.nextGaussian(), random.nextGaussian()).normalize();
-            mc.particleEngine.add(new ScatteredBoneParticle(level, spawns.get(bone), outward, arrivalAgeOf(bone),
+            mc.particleEngine.add(new ScatteredBoneParticle(level, sprite, spawns.get(bone), outward, arrivalAgeOf(bone),
                     tick -> LiftedPalmBlob.palmPlaceOf(caster, tick)));
         }
     }
