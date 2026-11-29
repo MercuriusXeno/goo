@@ -13,6 +13,8 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -314,10 +316,10 @@ class WindLinesTest {
                 assertEquals(List.of(WindLines.LINE_WIDTH), drawnWidths(vacuums, 10));
             }
 
-            /** The distinct widths a line's vertices draw at. */
+            /** The distinct widths a line's vertices draw at, seen by a caster standing at the blob it leaves. */
             private static List<Float> drawnWidths(WindLines.Line line, double age) {
                 RecordedLineVertices drawn = new RecordedLineVertices();
-                WindLines.drawLine(drawn.lines(), Vec3.ZERO, line, age, Vec3.ZERO);
+                WindLines.drawLine(drawn.lines(), line.origin(), line, age, Vec3.ZERO);
                 return drawn.widths().stream().distinct().toList();
             }
 
@@ -619,6 +621,21 @@ class WindLinesTest {
             WindLines.drawLine(drawn.lines(), Vec3.ZERO, inward, 10, Vec3.ZERO);
 
             assertEquals(2 * WindLines.TAIL_SAMPLES, drawn.positions().size());
+        }
+
+        // wind-line-width-falls-by-root-of-distance
+        @ParameterizedTest
+        @ValueSource(doubles = {2, 32, 200})
+        void eachVertexThinsByTheRootOfItsDistancePastEightBlocksToOnePixel(double cameraAbove) {
+            WindLines.drawLine(drawn.lines(), new Vec3(0, cameraAbove, 0), line(SWAYING), 10, Vec3.ZERO);
+
+            assertFalse(drawn.positions().isEmpty());
+            for (int vertex = 0; vertex < drawn.positions().size(); vertex++) {
+                double distance = drawn.positions().get(vertex).length();
+                double width = Math.max(3.5 * Math.sqrt(8 / Math.max(distance, 8)), 1.0);
+                assertEquals(width, drawn.widths().get(vertex), 1e-4,
+                        "vertex " + vertex + " " + distance + " blocks from the camera");
+            }
         }
 
         private static void assertNear(Vec3 expected, Vec3 actual, int vertex) {

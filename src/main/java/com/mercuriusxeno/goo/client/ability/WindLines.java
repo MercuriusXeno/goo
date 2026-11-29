@@ -91,6 +91,13 @@ public final class WindLines {
      */
     static final int STRAIGHT_SEGMENTS = 4;
     static final float LINE_WIDTH = 3.5f;
+    /**
+     * Blocks from the camera within which a line draws LINE_WIDTH wide, past which it thins by 1 / sqrt(distance).
+     * wind-line-width-falls-by-root-of-distance
+     */
+    private static final double FULL_WIDTH_WITHIN = 8;
+    /** The thinnest a line draws, in pixels, since a thinner line flickers and drops out. */
+    private static final double MIN_LINE_WIDTH = 1;
     /** Snowflakes a line drops along itself each tick it lives. */
     private static final float SNOWFLAKES_PER_LINE_TICK = 0.2f;
     private static final int MAX_ALPHA = 200;
@@ -863,8 +870,10 @@ public final class WindLines {
      * on its curl through TAIL_SAMPLES points spaced over the tail's lag, and
      * the part still on its straight run as STRAIGHT_SEGMENTS segments, each
      * fading from one end's tail share to the other's. An inward line twists
-     * its whole run, so it draws every sample.
+     * its whole run, so it draws every sample. Each point draws as wide as
+     * its distance from the camera sets.
      * wind-lines-draw-straight-runs-as-one-segment
+     * wind-line-width-falls-by-root-of-distance
      *
      * @param lines  the line context drawing it
      * @param camera the camera's place in the world
@@ -880,8 +889,8 @@ public final class WindLines {
         while (sample < TAIL_SAMPLES && (line.inward() || sampleAge(age, lag, sample) > STRAIGHT_TICKS)) {
             sample++;
             Vec3 next = anchor.add(pathPoint(line, sampleAge(age, lag, sample)));
-            lines.emitPolyline(camera, new Vec3[] {previous, next},
-                    trailColor(line, life, (float) sample / TAIL_SAMPLES), LINE_WIDTH);
+            int color = trailColor(line, life, (float) sample / TAIL_SAMPLES);
+            lines.emitShadedSegment(camera, endAt(camera, previous, color), endAt(camera, next, color));
             previous = next;
         }
         if (sample < TAIL_SAMPLES) {
@@ -902,16 +911,32 @@ public final class WindLines {
 
     private static void drawStraightRun(LineContext lines, Vec3 camera, Line line, TailAt tail, Vec3 anchor) {
         double share = tail.straightFrom();
-        Vec3 previous = anchor.add(pathPoint(line, tail.age() - share * tail.lag()));
-        int previousColor = trailColor(line, tail.life(), (float) share);
+        LineContext.LineEnd previous = endAt(camera, anchor.add(pathPoint(line, tail.age() - share * tail.lag())),
+                trailColor(line, tail.life(), (float) share));
         for (int segment = 1; segment <= STRAIGHT_SEGMENTS; segment++) {
             share = tail.straightFrom() + (1 - tail.straightFrom()) * segment / STRAIGHT_SEGMENTS;
-            Vec3 next = anchor.add(pathPoint(line, tail.age() - share * tail.lag()));
-            int nextColor = trailColor(line, tail.life(), (float) share);
-            lines.emitShadedSegment(camera, previous, next, previousColor, nextColor, LINE_WIDTH);
+            LineContext.LineEnd next = endAt(camera, anchor.add(pathPoint(line, tail.age() - share * tail.lag())),
+                    trailColor(line, tail.life(), (float) share));
+            lines.emitShadedSegment(camera, previous, next);
             previous = next;
-            previousColor = nextColor;
         }
+    }
+
+    /**
+     * A drawn point of a line, as wide as its distance from the camera
+     * sets: LINE_WIDTH within FULL_WIDTH_WITHIN blocks, thinning by the
+     * square root of the distance past them, never under MIN_LINE_WIDTH.
+     * wind-line-width-falls-by-root-of-distance
+     *
+     * @param camera the camera's place in the world
+     * @param point  the point in the world
+     * @param color  its ARGB color
+     * @return the line end
+     */
+    private static LineContext.LineEnd endAt(Vec3 camera, Vec3 point, int color) {
+        double distance = Math.max(point.distanceTo(camera), FULL_WIDTH_WITHIN);
+        float width = (float) Math.max(LINE_WIDTH * Math.sqrt(FULL_WIDTH_WITHIN / distance), MIN_LINE_WIDTH);
+        return new LineContext.LineEnd(point, color, width);
     }
 
     private static double sampleAge(double age, double lag, int sample) {
