@@ -23,8 +23,8 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 import java.util.function.Consumer;
 
 /**
- * Gametests for lunar's airlessness: a player in goo:lunar loses one air a tick as underwater, takes drowning damage
- * when the air runs out, and keeps it under water breathing, while a player outside lunar refills as vanilla does; a
+ * Gametests for lunar's airlessness: a player in goo:lunar loses one air a tick as underwater, is hurt when the air
+ * runs out, and keeps it under water breathing, while a player outside lunar refills as vanilla does; a
  * player an Updraft cell lifts in lunar gains air while one beside the column loses it.
  * decision astral-air-drains-as-underwater
  * decision updraft-refills-the-air-of-entities-it-propels
@@ -41,14 +41,14 @@ public final class LunarAirTests {
     private static final int AIR_TAKEN_A_TICK = 1;
     private static final int AIR_REFILLED_A_TICK = 4;
     private static final int PART_FULL_AIR = 100;
-    /** One tick before vanilla's drowning threshold of -20 air. */
+    /** One tick before vanilla's out-of-air threshold of -20 air. */
     private static final int LAST_BREATH = -19;
     private static final int WATER_BREATHING_TICKS = 600;
 
     private static final String LUNAR_REQUIRED = "The server should hold goo:lunar";
     private static final String DRAINS = "A player in lunar's %s should lose %d air over %d ticks, %d to %d";
     private static final String NO_SPOT = "No spot within the search lies deep in %s";
-    private static final String DROWNS = "A player out of air in lunar should take drowning damage, health %s to %s";
+    private static final String HURTS = "A player out of air in lunar should be hurt, health %s to %s";
     private static final String HELD = "Water breathing should hold a player's air in lunar, %d to %d";
     private static final String REFILLS = "A player outside lunar should refill %d air a tick, %d to %d";
 
@@ -82,9 +82,8 @@ public final class LunarAirTests {
 
     /**
      * In each of goo:lunar's four surface biomes a survival player's air drains one a tick
-     * (decision lunar-surface-has-maria-highlands-shadowed-basins-and-eldritch-ground), drowning damage lands when it
-     * runs out, water
-     * breathing holds it, and a player in the overworld refills four a tick.
+     * (decision lunar-surface-has-maria-highlands-shadowed-basins-and-eldritch-ground), a hit lands when it runs out,
+     * water breathing holds it, and a player in the overworld refills four a tick.
      *
      * @param helper the gametest helper
      */
@@ -110,7 +109,7 @@ public final class LunarAirTests {
         player.setAirSupply(LAST_BREATH);
         float before = player.getHealth();
         tick(player, 1);
-        helper.assertTrue(player.getHealth() < before, String.format(DROWNS, before, player.getHealth()));
+        helper.assertTrue(player.getHealth() < before, String.format(HURTS, before, player.getHealth()));
 
         player.addEffect(new MobEffectInstance(MobEffects.WATER_BREATHING, WATER_BREATHING_TICKS));
         player.setAirSupply(PART_FULL_AIR);
@@ -226,13 +225,19 @@ public final class LunarAirTests {
      * @param player     the player
      * @param transition where the player goes
      */
-    private static void travel(ServerPlayer player, TeleportTransition transition) {
+    static void travel(ServerPlayer player, TeleportTransition transition) {
         player.teleport(transition);
         player.hasChangedDimension();
         player.connection.markClientLoaded();
     }
 
-    private static void tick(ServerPlayer player, int ticks) {
+    /**
+     * Runs the player's own base tick, where vanilla's breath and NeoForge's breathe and drown events land.
+     *
+     * @param player the player
+     * @param ticks  how many ticks
+     */
+    static void tick(ServerPlayer player, int ticks) {
         for (int tick = 0; tick < ticks; tick++) {
             player.baseTick();
         }
