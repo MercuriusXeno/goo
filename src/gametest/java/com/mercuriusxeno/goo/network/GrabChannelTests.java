@@ -7,9 +7,12 @@ import com.mercuriusxeno.goo.ability.program.GrabStep;
 import com.mercuriusxeno.goo.ability.quantum.Portal;
 import com.mercuriusxeno.goo.ability.quantum.PortalColor;
 import com.mercuriusxeno.goo.ability.quantum.PortalPairs;
+import com.mercuriusxeno.goo.data.GooFraction;
+import com.mercuriusxeno.goo.data.GooValues;
 import com.mercuriusxeno.goo.gametest.GooTestFunctions;
 import com.mercuriusxeno.goo.gametest.KnownRecipes;
 import com.mercuriusxeno.goo.gametest.RegistersGameTests;
+import com.mercuriusxeno.goo.item.GooSourceScanner;
 import com.mercuriusxeno.goo.item.GooStacks;
 import com.mercuriusxeno.goo.registry.GooItems;
 import com.mercuriusxeno.goo.type.GooTypes;
@@ -110,6 +113,7 @@ public final class GrabChannelTests {
                 GrabChannelTests::grabGroupStreamsIntoTheInventory);
         GooTestFunctions.registerTest(registrar, GRAB_HEAVIER_MOB_COMES_SLOWER_AND_SETTLES,
                 GrabChannelTests::grabHeavierMobComesSlowerAndSettles);
+        registerPricing(registrar);
     }
 
     private static final String GRAB_HEAVIER_MOB_COMES_SLOWER_AND_SETTLES =
@@ -1279,6 +1283,131 @@ public final class GrabChannelTests {
             cleanUp.run();
             leave(helper, player);
         });
+    }
+
+    private static final String GRAB_PAYS_PER_SECOND_HELD = "grab_pays_a_price_per_second_a_mob_is_held";
+    private static final String GRAB_PAYS_NOTHING_HOLDING_NOTHING = "grab_pays_nothing_holding_nothing";
+    private static final String GRAB_LETS_GO_UNPAID = "grab_lets_go_of_a_mob_it_cannot_pay_to_hold";
+    /** Two seconds of holding a pig, past the tick that takes it. */
+    private static final int PRICED_HOLD_TICKS = 41;
+    /** Three seconds of a hold reaching for nothing, and of a hold run past its last paid second. */
+    private static final int LONG_HOLD_TICKS = 60;
+    /** Kinetic goo the pricing tests' player holds, thousands: a price for every second a hold holds. */
+    private static final int PRICED_GOO = 20;
+    private static final String SHOULD_HOLD = "Grab should hold the pig for some ticks";
+    private static final String SHOULD_LET_GO = "Grab should let the pig go once it cannot pay the next share";
+    private static final String SHOULD_RUN_OUT = "The player should hold no kinetic goo, holds %d";
+    private static final String DRAINED_WRONG = "The hold should drain %d mb of kinetic goo, drained %d (%d held ticks)";
+
+    /**
+     * Registers Grab's pricing gametests beside the class's others.
+     *
+     * @param registrar the test function registrar
+     */
+    private static void registerPricing(RegisterEvent.RegisterHelper<Consumer<GameTestHelper>> registrar) {
+        GooTestFunctions.registerTest(registrar, GRAB_PAYS_PER_SECOND_HELD, GrabChannelTests::grabPaysPerSecondHeld);
+        GooTestFunctions.registerTest(registrar, GRAB_PAYS_NOTHING_HOLDING_NOTHING,
+                GrabChannelTests::grabPaysNothingHoldingNothing);
+        GooTestFunctions.registerTest(registrar, GRAB_LETS_GO_UNPAID, GrabChannelTests::grabLetsGoOfAMobItCannotPayFor);
+    }
+
+    /**
+     * A Grab held on a pig for two seconds pays its per-second price, its
+     * cost, for each tick that starts with the pig held, and nothing for the
+     * tick that takes it.
+     * grab-pays-per-second-something-is-held
+     *
+     * @param helper the gametest helper
+     */
+    public static void grabPaysPerSecondHeld(GameTestHelper helper) {
+        ServerPlayer player = pricedGrabber(helper);
+        Pig pig = helper.spawn(EntityTypes.PIG, ZOMBIE_POS);
+        int before = kineticHeld(player);
+        int[] owed = {0, 0};
+        GooFraction cost = grabCost(helper);
+        int ticksPerCharge = AbilityRegistry.of(helper.getLevel()).getAbility(KINETIC_GRAB).delivery().ticksPerCharge();
+        for (int held = 1; held <= PRICED_HOLD_TICKS; held++) {
+            int tick = held;
+            helper.runAfterDelay(held, () -> {
+                if (GrabEvents.heldBy(player) != null) {
+                    owed[0] += StreamHolds.shareAt(cost, ticksPerCharge, tick);
+                    owed[1]++;
+                }
+                GooStreamHandler.streamTick(player, holdTick(player, pig));
+            });
+        }
+        helper.runAfterDelay(PRICED_HOLD_TICKS + 1, () -> {
+            int drained = before - kineticHeld(player);
+            helper.getLevel().getServer().getPlayerList().remove(player);
+            helper.assertTrue(owed[1] > 0, SHOULD_HOLD);
+            helper.assertTrue(drained == owed[0], String.format(DRAINED_WRONG, owed[0], drained, owed[1]));
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A Grab held at open air for three seconds holds nothing, and leaves
+     * the player's kinetic goo as it started.
+     * grab-pays-per-second-something-is-held
+     *
+     * @param helper the gametest helper
+     */
+    public static void grabPaysNothingHoldingNothing(GameTestHelper helper) {
+        ServerPlayer player = pricedGrabber(helper);
+        int before = kineticHeld(player);
+        for (int held = 1; held <= LONG_HOLD_TICKS; held++) {
+            helper.runAfterDelay(held, () -> GooStreamHandler.streamTick(player, aimTick(player)));
+        }
+        helper.runAfterDelay(LONG_HOLD_TICKS + 1, () -> {
+            int drained = before - kineticHeld(player);
+            helper.getLevel().getServer().getPlayerList().remove(player);
+            helper.assertTrue(drained == 0, String.format(DRAINED_WRONG, 0, drained, 0));
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A player holding one second's price grabs a pig and keeps holding for
+     * three seconds: once the second is spent the grab cannot pay the next
+     * share, the pig is let go, and the kinetic goo runs out.
+     * grab-pays-per-second-something-is-held
+     *
+     * @param helper the gametest helper
+     */
+    public static void grabLetsGoOfAMobItCannotPayFor(GameTestHelper helper) {
+        ServerPlayer player = pricedGrabber(helper);
+        Pig pig = helper.spawn(EntityTypes.PIG, ZOMBIE_POS);
+        GooSourceScanner.deplete(player, GooTypes.KINETIC, kineticHeld(player) - grabCost(helper).ceiling());
+        holdFor(helper, player, pig, LONG_HOLD_TICKS);
+        helper.runAfterDelay(LONG_HOLD_TICKS + 1, () -> {
+            int left = kineticHeld(player);
+            boolean held = GrabEvents.isHeld(pig);
+            helper.getLevel().getServer().getPlayerList().remove(player);
+            helper.assertFalse(held, SHOULD_LET_GO);
+            helper.assertTrue(left == 0, String.format(SHOULD_RUN_OUT, left));
+            helper.succeed();
+        });
+    }
+
+    /**
+     * Grab's per-second price, its cost, read from the loaded definition.
+     *
+     * @param helper the gametest helper
+     * @return the exact price in mb
+     */
+    private static GooFraction grabCost(GameTestHelper helper) {
+        return AbilityRegistry.of(helper.getLevel()).getAbility(KINETIC_GRAB).cost()
+                .exactIn(GooValues.of(helper.getLevel()));
+    }
+
+    private static int kineticHeld(ServerPlayer player) {
+        return GooSourceScanner.aggregateAvailable(player).getOrDefault(GooTypes.KINETIC, 0);
+    }
+
+    private static ServerPlayer pricedGrabber(GameTestHelper helper) {
+        ServerPlayer player = grabber(helper);
+        player.getInventory().add(GooStacks.createForOutput(GooTypes.KINETIC, PRICED_GOO * GooStacks.THOUSAND));
+        return player;
     }
 
     private static void holdFor(GameTestHelper helper, ServerPlayer player, Entity outlined, int ticks) {

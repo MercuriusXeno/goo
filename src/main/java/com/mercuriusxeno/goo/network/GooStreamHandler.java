@@ -11,11 +11,13 @@ import com.mercuriusxeno.goo.ability.HeldRoute;
 import com.mercuriusxeno.goo.ability.StreamSound;
 import com.mercuriusxeno.goo.ability.end.EndAvailability;
 import com.mercuriusxeno.goo.ability.end.EndWayBack;
+import com.mercuriusxeno.goo.ability.kinetic.GrabEvents;
 import com.mercuriusxeno.goo.ability.program.ChannelAim;
 import com.mercuriusxeno.goo.ability.program.ChannelHost;
 import com.mercuriusxeno.goo.ability.program.DripLanding;
 import com.mercuriusxeno.goo.ability.program.EntityHost;
 import com.mercuriusxeno.goo.ability.program.FloorReach;
+import com.mercuriusxeno.goo.ability.program.GrabStep;
 import com.mercuriusxeno.goo.ability.program.HostKind;
 import com.mercuriusxeno.goo.ability.program.LeafStep;
 import com.mercuriusxeno.goo.ability.program.LeafSteps;
@@ -381,7 +383,7 @@ public final class GooStreamHandler {
         if (tartarus.filter(TartarusCast::refused).isPresent() || !paysReagents(player, ability, held)) {
             return 0;
         }
-        if (ability.delivery().drainsOnPlacement()) {
+        if (paysNoShareThisTick(player, ability)) {
             return held;
         }
         // decision end-gate-in-the-end-is-free-and-returns-you-where-you-portalled-in
@@ -394,6 +396,33 @@ public final class GooStreamHandler {
         }
         GooSourceScanner.deplete(player, gooType, share);
         return held;
+    }
+
+    /**
+     * Whether a held tick drains no share of the cost: a hold paying as what it does happens, or a Grab holding
+     * nothing.
+     *
+     * @param player  the holding player
+     * @param ability the held ability
+     * @return true where the tick takes nothing for time
+     */
+    private static boolean paysNoShareThisTick(ServerPlayer player, AbilityDefinition ability) {
+        return ability.delivery().drainsOnPlacement() || grabHoldsNothing(player, ability);
+    }
+
+    /**
+     * Whether a held Grab holds no body this tick, neither a mob in its hold nor an item its press locked: Grab
+     * pays its per-second price only while it holds something, so reaching for nothing, or the ticks between a
+     * throw and the next pick, drain nothing, and a hold that cannot pay its next share lets its body go.
+     * grab-pays-per-second-something-is-held
+     *
+     * @param player  the holding player
+     * @param ability the held ability
+     * @return true where the ability is a Grab holding nothing
+     */
+    private static boolean grabHoldsNothing(ServerPlayer player, AbilityDefinition ability) {
+        return ability.behaviors().stream().anyMatch(GrabStep.class::isInstance) && GrabEvents.heldBy(player) == null
+                && GrabEvents.lockedItemsOf(player).isEmpty();
     }
 
     /**

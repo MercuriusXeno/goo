@@ -223,6 +223,12 @@ class AbilitiesTabTest {
             assertEquals(List.of("cost"), priceFieldsOf("typhoon_pneuma"));
         }
 
+        /** grab-pays-per-second-something-is-held */
+        @Test
+        void grabsPerSecondPriceIsItsCostField() {
+            assertEquals(List.of("cost"), priceFieldsOf("kinetic_grab"));
+        }
+
         /** flatten-pays-per-block-broken: 26.3 renamed Flatten to Level, rock_flatten.json to rock_level.json */
         @Test
         void levelsBlockPriceIsItsCostField() {
