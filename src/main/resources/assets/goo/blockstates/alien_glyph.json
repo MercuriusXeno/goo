@@ -6,8 +6,8 @@
     "material=iridescent": {
       "model": "goo:block/alien_glyph_iridescent"
     },
-    "material=polished_glass": {
-      "model": "goo:block/alien_glyph_polished_glass"
+    "material=earthen": {
+      "model": "goo:block/alien_glyph_earthen"
     },
     "material=xeno_runes": [
       {

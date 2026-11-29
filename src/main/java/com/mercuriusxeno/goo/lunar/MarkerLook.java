@@ -15,8 +15,8 @@ import java.util.Map;
 public enum MarkerLook implements StringRepresentable {
     /** Smooth black with a column of runes in xeno's violets, the marker's first look. */
     XENO_RUNES,
-    /** Polished black glass with a soft sheen and a lit rim, draft A. */
-    POLISHED_GLASS,
+    /** Earthen: dark earth-grey stone with a soft sheen and a lit rim, draft A. */
+    EARTHEN,
     /** Black split by one thin violet seam, draft D. */
     XENO_SEAM;
 

@@ -24,7 +24,7 @@ class RuinLookTest {
 
     private static final int PLACEMENTS = 200;
     private static final int FEWEST_MATERIALS = 3;
-    private static final Set<AlienMaterial> MARKER_DRAFT_FAMILIES = EnumSet.of(AlienMaterial.POLISHED_GLASS,
+    private static final Set<AlienMaterial> MARKER_DRAFT_FAMILIES = EnumSet.of(AlienMaterial.EARTHEN,
             AlienMaterial.XENO_RUNES, AlienMaterial.XENO_SEAM, AlienMaterial.FRAMED_PANELS);
     /** The new black varietals, by name, so this test compiles before they land. */
     private static final Set<String> NEW_VARIETALS = Set.of("smooth", "chiseled", "inlaid", "hex_cells");

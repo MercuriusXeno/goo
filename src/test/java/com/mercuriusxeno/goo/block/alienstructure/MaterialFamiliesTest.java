@@ -32,7 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class MaterialFamiliesTest {
 
     /** The six families landed before the new varietals: the two refined ones and the four marker-draft families. */
-    static final Set<String> LANDED_BEFORE_VARIETALS = Set.of("glazed", "iridescent", "polished_glass",
+    static final Set<String> LANDED_BEFORE_VARIETALS = Set.of("glazed", "iridescent", "earthen",
             "xeno_runes", "xeno_seam", "framed_panels");
     /** The new black varietals the operator picked from the drafts page. */
     static final Set<String> NEW_VARIETALS = Set.of("smooth", "chiseled", "inlaid", "hex_cells");
@@ -41,7 +41,7 @@ class MaterialFamiliesTest {
             NEW_VARIETALS.stream()).collect(Collectors.toSet());
     private static final int FEWEST_NEW_VARIETALS = 4;
     /** The marker's looks: its first, and drafts A and D. */
-    static final Set<String> MARKER_LOOKS = Set.of("xeno_runes", "polished_glass", "xeno_seam");
+    static final Set<String> MARKER_LOOKS = Set.of("xeno_runes", "earthen", "xeno_seam");
 
     private static JsonObject resourceJson(String path) throws IOException {
         try (InputStream stream = MaterialFamiliesTest.class.getResourceAsStream(path)) {

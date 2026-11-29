@@ -119,7 +119,7 @@ final class RuinDesigns {
                 'P', pillar("y", "inlaid", "banded"),
                 'H', pillar("x", "inlaid", "banded"),
                 'T', tile("hex_cells"),
-                'L', tile("polished_glass"),
+                'L', tile("earthen"),
                 'C', Cell.chest("west", RUIN_LOOT)));
         RuinCanvas hall = new RuinCanvas(HALL_LENGTH, HALL_HEIGHT, HALL_WIDTH, KEEP);
         layHallFloor(hall);
@@ -324,7 +324,7 @@ final class RuinDesigns {
 
     /**
      * The sunken vault: a stepped tomb of seamed alien stone, its lower room buried under the basin floor round the
-     * chest, a polished glass ceiling holed through over it; over the ground the first tier stands framed by a glazed
+     * chest, an earthen ceiling holed through over it; over the ground the first tier stands framed by a glazed
      * plinth and a projecting cornice, runed pillars at its corners and bays, a glyph over its door; the second tier
      * steps in over a tiled roof, a glyph on each face and pillars rising at its corners, open down to the room
      * below. It has collapsed from its south-east corner, its stones spilling out there.
@@ -337,7 +337,7 @@ final class RuinDesigns {
                 'V', stone("glazed"),
                 'G', glyph("xeno_runes"),
                 'P', pillar("y", "xeno_runes", "runed"),
-                'L', tile("polished_glass"),
+                'L', tile("earthen"),
                 'C', Cell.chest("north", RUIN_LOOT)));
         RuinCanvas vault = new RuinCanvas(VAULT_SIDE, VAULT_HEIGHT, VAULT_SIDE, KEEP);
         int far = VAULT_SIDE - 1 - VAULT_OUTER;
