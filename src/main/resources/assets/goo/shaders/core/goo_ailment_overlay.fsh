@@ -58,6 +58,9 @@ const float SCALE_NACRE = 0.18;
 // How opaque the scales draw over the skin, which shows through them (operator UAT 2026-11-28: the scales covered
 // the whole model).
 const float SCALE_OPACITY = 0.45;
+// The pixels a scale is drawn in across one skin texel, the resolution the operator picked from a preview
+// scaled down to 8, 4, 2 and 1 a texel (operator UAT 2026-11-28: the smooth scales read too high res).
+const float SCALE_PIXELS_PER_TEXEL = 4.0;
 const vec3 NACRE = vec3(0.86, 0.9, 1.0);
 // Noise cells of the ender speckle across the skin's coordinates, and how fast it swirls;
 // a cell spans four skin texels (decision mingle-noise-snaps-to-texels).
@@ -84,7 +87,7 @@ bool inScale(vec2 point, vec2 center, float halfWidth, float halfHeight) {
 // The scale covering a point, the row above lying over the row below: ivory with a faint nacre sheen of the scale's
 // own, darker where it tucks under the scale above and lighter toward its tip, a thin dark seam along its edge.
 vec4 scaleField(vec2 uv, vec3 tint) {
-    vec2 point = uv * skinTexels.x;
+    vec2 point = (floor(uv * skinTexels.x * SCALE_PIXELS_PER_TEXEL) + 0.5) / SCALE_PIXELS_PER_TEXEL;
     int firstRow = int(floor(point.y / SCALE_SPACING_DOWN)) - 2;
     for (int row = firstRow; row < firstRow + 4; row++) {
         float offset = 0.5 * SCALE_SPACING_ACROSS * float(row & 1);
@@ -112,8 +115,8 @@ float shimmerField(vec2 uv, float time) {
 void main() {
     float strength = ailmentColor.a;
     vec3 tint = ailmentColor.rgb;
-    // The noise patterns take one value per skin texel (decision mingle-noise-snaps-to-texels); the scales read the
-    // smooth coordinate, too small to round on texels.
+    // The noise patterns take one value per skin texel (decision mingle-noise-snaps-to-texels); the scales take four
+    // a texel, too small to round on whole texels.
     vec2 skinTexel = mingleTexelSnap(skinCoord, skinTexels);
     // The cell counts run across the skin; down it they scale by the skin's height over its width, so a cell
     // spans as many skin texels down as across on a skin of any shape
