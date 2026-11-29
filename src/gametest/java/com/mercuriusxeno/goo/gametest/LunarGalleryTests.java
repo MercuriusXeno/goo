@@ -22,6 +22,9 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
+import net.minecraft.network.protocol.game.ClientboundLightUpdatePacket;
+import net.minecraft.world.entity.Relative;
+import com.mercuriusxeno.goo.lab.LabPads;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.core.registries.Registries;
@@ -70,7 +73,14 @@ public final class LunarGalleryTests {
     private static final String SECTION_Y = "Y";
     private static final String SKY_LIGHT = "SkyLight";
     private static final String UNLIT = "Every gallery chunk should save sky light in section %d, these save none: %s";
-    private static final String STILL_LOADED = "Every gallery chunk should unload with no player in goo:lunar, these "
+    private static final String GALLERY_RELIGHT_REACHES_A_PLAYER_THERE = "gallery_relight_reaches_a_player_there";
+    /** A block's centre across, where the player is stood. */
+    private static final double HALF_BLOCK = 0.5;
+    /** Light data counts one section under the world's lowest before the world's own. */
+    private static final int LIGHT_SECTION_BELOW_WORLD = 1;
+    private static final String NO_RELIGHT_SENT = "The player at the gallery's entrance should be sent the sky light of "
+            + "chunk %s's section %d once the rebuild relights it";
+    private static final String STILL_LOADED ="Every gallery chunk should unload with no player in goo:lunar, these "
             + "stay loaded: %s";
 
     private static final String REMOVAL = "removal";
@@ -115,6 +125,8 @@ public final class LunarGalleryTests {
                 LunarGalleryTests::labRebuildRebuildsTheGallery);
         GooTestFunctions.registerTest(registrar, GALLERY_HOLDS_EVERY_STRUCTURE, LunarGalleryTests::galleryHoldsEveryStructure);
         GooTestFunctions.registerTest(registrar, GALLERY_SAVES_ITS_LIGHT, LunarGalleryTests::gallerySavesItsLight);
+        GooTestFunctions.registerTest(registrar, GALLERY_RELIGHT_REACHES_A_PLAYER_THERE,
+                LunarGalleryTests::galleryRelightReachesAPlayerThere);
     }
 
     /**
@@ -237,6 +249,38 @@ public final class LunarGalleryTests {
             helper.assertTrue(loaded.isEmpty(), String.format(STILL_LOADED, loaded));
             List<ChunkPos> unlit = chunks.stream().filter(chunk -> !storesSkyLight(lunar, chunk, section)).toList();
             helper.assertTrue(unlit.isEmpty(), String.format(UNLIT, section, unlit));
+        });
+    }
+
+    /**
+     * Stands a mock player at the gallery's entrance in goo:lunar, rebuilds the gallery, and waits until the player is
+     * sent the relit sky light of the entrance's chunk in the section the gallery fills, so a gallery rebuilt around a
+     * player lights up where they stand rather than staying black until they leave and come back (operator UAT
+     * 2026-11-29: lit only after leaving and re-entering).
+     *
+     * @param helper the gametest helper
+     */
+    @SuppressWarnings(REMOVAL) // vanilla marks the mock server player helper for removal and names no replacement
+    public static void galleryRelightReachesAPlayerThere(GameTestHelper helper) {
+        ServerLevel lunar = LunarRuinTests.lunar(helper);
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        LabOffset entrance = LabPads.galleryArrival();
+        player.teleportTo(lunar, entrance.x() + HALF_BLOCK, entrance.y(), entrance.z() + HALF_BLOCK,
+                Set.<Relative>of(), player.getYRot(), player.getXRot(), true);
+        PacketRecorder recorder = PacketRecorder.attachTo(player);
+        try {
+            LunarGalleryBuilder.build(lunar);
+        } catch (CommandSyntaxException e) {
+            helper.fail(BUILD_FAILED + e.getMessage());
+        }
+        ChunkPos chunk = ChunkPos.containing(new BlockPos(entrance.x(), entrance.y(), entrance.z()));
+        int sectionIndex = lunar.getSectionIndexFromSectionY(SectionPos.blockToSectionCoord(entrance.y()));
+        helper.succeedWhen(() -> {
+            helper.assertTrue(recorder.sentOf(ClientboundLightUpdatePacket.class).stream()
+                    .anyMatch(sent -> sent.x() == chunk.x() && sent.z() == chunk.z()
+                            && sent.lightData().skyYMask().get(sectionIndex + LIGHT_SECTION_BELOW_WORLD)),
+                    String.format(NO_RELIGHT_SENT, chunk, sectionIndex));
+            lunar.getServer().getPlayerList().remove(player);
         });
     }
 

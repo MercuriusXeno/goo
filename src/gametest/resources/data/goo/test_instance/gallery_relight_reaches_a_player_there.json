@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:function",
+  "function": "goo:gallery_relight_reaches_a_player_there",
+  "environment": "minecraft:default",
+  "structure": "goo:test_bay",
+  "max_ticks": 60000,
+  "setup_ticks": 0,
+  "required": true,
+  "padding": 32
+}

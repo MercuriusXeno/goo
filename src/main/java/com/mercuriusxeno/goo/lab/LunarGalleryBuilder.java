@@ -15,6 +15,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundLightUpdatePacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
@@ -142,8 +143,9 @@ public final class LunarGalleryBuilder {
     }
 
     /**
-     * Marks a gallery chunk whose relight has run unsaved, so its next save stores the light, and drops the ticket that
-     * held it.
+     * Marks a gallery chunk whose relight has run unsaved, so its next save stores the light, sends that light to every
+     * player who holds the chunk, who would otherwise keep it black until they left and came back, and drops the ticket
+     * that held it.
      *
      * @param lunar goo:lunar
      * @param chunk the chunk
@@ -152,6 +154,9 @@ public final class LunarGalleryBuilder {
         LevelChunk lit = lunar.getChunkSource().getChunkNow(chunk.x(), chunk.z());
         if (lit != null) {
             lit.markUnsaved();
+            ClientboundLightUpdatePacket relit = new ClientboundLightUpdatePacket(chunk, lunar.getLightEngine(), null,
+                    null);
+            lunar.getChunkSource().chunkMap.getPlayers(chunk, false).forEach(player -> player.connection.send(relit));
         }
         lunar.getChunkSource().removeTicketWithRadius(TicketType.FORCED, chunk, 0);
     }
