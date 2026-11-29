@@ -2,10 +2,10 @@ package com.mercuriusxeno.goo.client.ability;
 
 import com.mercuriusxeno.goo.ability.AbilityJson;
 import com.mercuriusxeno.goo.ability.program.WindStep;
-import com.mercuriusxeno.goo.client.LineContext;
 import com.mercuriusxeno.goo.client.particle.SnowflakeParticle;
 import com.mercuriusxeno.goo.throwing.ConeShape;
 import com.mercuriusxeno.goo.throwing.StreamCone;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -13,15 +13,11 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.Mockito.atLeastOnce;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
 
 /**
  * A wind line's path: it rushes straight along its axis, swaying slightly,
@@ -320,13 +316,11 @@ class WindLinesTest {
                 assertEquals(List.of(WindLines.LINE_WIDTH), drawnWidths(vacuums, 10));
             }
 
-            /** The distinct widths a line's segments draw at, read off the polylines it emits. */
+            /** The distinct widths a line's vertices draw at, seen by a caster standing at the blob it leaves. */
             private static List<Float> drawnWidths(WindLines.Line line, double age) {
-                LineContext lines = mock(LineContext.class);
-                WindLines.drawLine(lines, Vec3.ZERO, line, age, Vec3.ZERO);
-                ArgumentCaptor<Float> widths = ArgumentCaptor.forClass(Float.class);
-                verify(lines, atLeastOnce()).emitPolyline(any(), any(), anyInt(), widths.capture());
-                return widths.getAllValues().stream().distinct().toList();
+                RecordedLineVertices drawn = new RecordedLineVertices();
+                WindLines.drawLine(drawn.lines(), line.origin(), line, age, Vec3.ZERO);
+                return drawn.widths().stream().distinct().toList();
             }
 
             private static int headAlpha(WindLines.Line line, double age) {
@@ -556,5 +550,97 @@ class WindLinesTest {
         assertEquals(WindLines.WIND_VOLUME * (1 - 5f / WindLines.WIND_FADE_TICKS), WindLines.windVolume(5), 1e-6);
         assertTrue(WindLines.windVolume(1) < WindLines.WIND_VOLUME && WindLines.windVolume(1) > 0);
         assertEquals(0, WindLines.windVolume(WindLines.WIND_FADE_TICKS), 1e-6);
+    }
+
+    /**
+     * The vertices a line draws: its straight run in a few segments carrying its sway's bend, its curl at the
+     * tail's spacing, and Vacuum's twisting line at that spacing its whole run.
+     * wind-lines-draw-straight-runs-as-one-segment
+     */
+    @Nested
+    class DrawnVertices {
+
+        /** How near a drawn vertex stands to its path point, the float a vertex carries allowing. */
+        private static final double VERTEX_EPSILON = 1e-4;
+        private final RecordedLineVertices drawn = new RecordedLineVertices();
+
+        @Test
+        void aLineStillOnItsStraightRunDrawsFourSegmentsFadingAlongThem() {
+            WindLines.Line line = line(SWAYING);
+            double age = 10;
+            float life = (float) (age / WindLines.LIFE_TICKS);
+            double lag = WindLines.tailLag(age);
+
+            WindLines.drawLine(drawn.lines(), Vec3.ZERO, line, age, Vec3.ZERO);
+
+            assertEquals(2 * WindLines.STRAIGHT_SEGMENTS, drawn.positions().size());
+            for (int vertex = 0; vertex < drawn.positions().size(); vertex++) {
+                int point = (vertex + 1) / 2;
+                float tail = (float) point / WindLines.STRAIGHT_SEGMENTS;
+                assertNear(WindLines.pathPoint(line, age - tail * lag), drawn.positions().get(vertex), vertex);
+                assertEquals(WindLines.trailColor(line, life, tail) >>> 24, drawn.colors().get(vertex) >>> 24,
+                        "vertex " + vertex + " should fade to its point's tail share");
+            }
+        }
+
+        @Test
+        void aCurlingLineDrawsItsCurlAtTheTailsSpacingAndItsStraightPartInFourSegments() {
+            WindLines.Line line = line(SWAYING);
+            double age = WindLines.STRAIGHT_TICKS + 5;
+            double lag = WindLines.tailLag(age);
+            List<Vec3> expected = new ArrayList<>();
+            int sample = 0;
+            while (age - (double) sample / WindLines.TAIL_SAMPLES * lag > WindLines.STRAIGHT_TICKS) {
+                expected.add(WindLines.pathPoint(line, age - (double) sample / WindLines.TAIL_SAMPLES * lag));
+                sample++;
+                expected.add(WindLines.pathPoint(line, age - (double) sample / WindLines.TAIL_SAMPLES * lag));
+            }
+            double straightFrom = age - (double) sample / WindLines.TAIL_SAMPLES * lag;
+            double tailEnd = age - lag;
+            for (int segment = 0; segment < WindLines.STRAIGHT_SEGMENTS; segment++) {
+                expected.add(WindLines.pathPoint(line,
+                        straightFrom + (tailEnd - straightFrom) * segment / WindLines.STRAIGHT_SEGMENTS));
+                expected.add(WindLines.pathPoint(line,
+                        straightFrom + (tailEnd - straightFrom) * (segment + 1) / WindLines.STRAIGHT_SEGMENTS));
+            }
+
+            WindLines.drawLine(drawn.lines(), Vec3.ZERO, line, age, Vec3.ZERO);
+
+            assertTrue(sample > 0 && straightFrom > tailEnd, "the tail should reach back before the curl");
+            assertEquals(expected.size(), drawn.positions().size());
+            for (int vertex = 0; vertex < expected.size(); vertex++) {
+                assertNear(expected.get(vertex), drawn.positions().get(vertex), vertex);
+            }
+        }
+
+        @Test
+        void anInwardLineDrawsItsWholeTwistingRunAtTheTailsSpacing() {
+            WindLines.Line inward = new WindLines.Line(Vec3.ZERO, EAST, SOUTH, EAST.cross(SOUTH), STRAIGHT,
+                    SWAYING, 1, 0f, false, 0L, true);
+
+            WindLines.drawLine(drawn.lines(), Vec3.ZERO, inward, 10, Vec3.ZERO);
+
+            assertEquals(2 * WindLines.TAIL_SAMPLES, drawn.positions().size());
+        }
+
+        // wind-line-width-falls-by-root-of-distance
+        @ParameterizedTest
+        @ValueSource(doubles = {2, 32, 200})
+        void eachVertexThinsByTheRootOfItsDistancePastEightBlocksToOnePixel(double cameraAbove) {
+            WindLines.drawLine(drawn.lines(), new Vec3(0, cameraAbove, 0), line(SWAYING), 10, Vec3.ZERO);
+
+            assertFalse(drawn.positions().isEmpty());
+            for (int vertex = 0; vertex < drawn.positions().size(); vertex++) {
+                double distance = drawn.positions().get(vertex).length();
+                double width = Math.max(3.5 * Math.sqrt(8 / Math.max(distance, 8)), 1.0);
+                assertEquals(width, drawn.widths().get(vertex), 1e-4,
+                        "vertex " + vertex + " " + distance + " blocks from the camera");
+            }
+        }
+
+        private static void assertNear(Vec3 expected, Vec3 actual, int vertex) {
+            assertEquals(0, expected.distanceTo(actual), VERTEX_EPSILON,
+                    "vertex " + vertex + " should stand at " + expected + " but stands at " + actual);
+        }
     }
 }
