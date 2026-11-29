@@ -63,6 +63,32 @@ public final class ShotelGrip {
         poseStack.translate(-FIST.x() / PIXELS, -FIST.y() / PIXELS, -FIST.z() / PIXELS);
     }
 
+    /** The shotel's middle in its item model, in blocks, which the turn on the blade's axis runs about. */
+    private static final float MIDDLE = 0.5f;
+    /**
+     * The turn that faces the shotel's hook forward: half a turn about the line from its grip to its tip, the
+     * sprite's diagonal (operator UAT 2026-11-28: the blade faced backwards).
+     */
+    static final Quaternionfc HOOK_FORWARD = new Quaternionf().rotationAxis((float) Math.PI,
+            new Vector3f(1f, 1f, 0f).normalize());
+
+    /**
+     * Grows the shotel from its grip as far as the hold has formed it, and turns it on its blade's axis so its hook
+     * faces forward: a pose at the shotel's item model onto the shotel's own model, scaled about the grip.
+     * decision blade-forms-a-bone-shotel-in-hand
+     *
+     * @param poseStack the pose stack, at the shotel's item model
+     * @param formed    how far the shotel has formed, 0 none to 1 whole
+     */
+    public static void growTheShotelFromTheGrip(PoseStack poseStack, float formed) {
+        poseStack.translate(GRIP.x() / PIXELS, GRIP.y() / PIXELS, GRIP.z() / PIXELS);
+        poseStack.scale(formed, formed, formed);
+        poseStack.translate(-GRIP.x() / PIXELS, -GRIP.y() / PIXELS, -GRIP.z() / PIXELS);
+        poseStack.translate(MIDDLE, MIDDLE, MIDDLE);
+        poseStack.rotate(HOOK_FORWARD);
+        poseStack.translate(-MIDDLE, -MIDDLE, -MIDDLE);
+    }
+
     /**
      * Where a point of the glove's model stands in the shotel's item model, in pixels.
      *

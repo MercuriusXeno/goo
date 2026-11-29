@@ -19,69 +19,33 @@
       "type": "minecraft:condition",
       "property": "goo:grips_the_shotel",
       "on_true": {
-        "type": "minecraft:composite",
-        "models": [
+        "type": "minecraft:select",
+        "property": "minecraft:display_context",
+        "cases": [
           {
-            "type": "minecraft:select",
-            "property": "minecraft:display_context",
-            "cases": [
-              {
-                "when": [
-                  "firstperson_lefthand",
-                  "firstperson_righthand"
-                ],
-                "model": {
-                  "type": "minecraft:special",
-                  "base": "goo:item/goo_glove_bladed",
-                  "model": {
-                    "type": "goo:glove_goo",
-                    "bladed": true,
-                    "first_person": true
-                  }
-                }
-              }
+            "when": [
+              "firstperson_lefthand",
+              "firstperson_righthand"
             ],
-            "fallback": {
+            "model": {
               "type": "minecraft:special",
               "base": "goo:item/goo_glove_bladed",
               "model": {
                 "type": "goo:glove_goo",
-                "bladed": true
+                "bladed": true,
+                "first_person": true
               }
-            }
-          },
-          {
-            "type": "minecraft:range_dispatch",
-            "property": "goo:shotel_formed",
-            "entries": [
-              {
-                "threshold": 0.34,
-                "model": {
-                  "type": "minecraft:model",
-                  "model": "goo:item/bone_shotel_forming_1"
-                }
-              },
-              {
-                "threshold": 0.67,
-                "model": {
-                  "type": "minecraft:model",
-                  "model": "goo:item/bone_shotel_forming_2"
-                }
-              },
-              {
-                "threshold": 1.0,
-                "model": {
-                  "type": "minecraft:model",
-                  "model": "goo:item/bone_shotel"
-                }
-              }
-            ],
-            "fallback": {
-              "type": "minecraft:model",
-              "model": "goo:item/bone_shotel_forming_0"
             }
           }
-        ]
+        ],
+        "fallback": {
+          "type": "minecraft:special",
+          "base": "goo:item/goo_glove_bladed",
+          "model": {
+            "type": "goo:glove_goo",
+            "bladed": true
+          }
+        }
       },
       "on_false": {
         "type": "minecraft:special",

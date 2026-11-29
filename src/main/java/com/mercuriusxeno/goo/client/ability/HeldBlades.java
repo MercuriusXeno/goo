@@ -95,6 +95,28 @@ public final class HeldBlades {
     }
 
     /**
+     * How far the shotel has formed in a stack, for whichever player casts from it: the share its holder's shotel
+     * stands at, none for a stack no player casts a shotel from.
+     * decision blade-forms-a-bone-shotel-in-hand
+     *
+     * @param stack the stack drawn
+     * @return the share formed, 0 none to 1 whole
+     */
+    public static float formedInStack(ItemStack stack) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) {
+            return 0f;
+        }
+        for (Player player : mc.level.players()) {
+            float formed = GooCasters.drawnAsCaster(player, stack) ? formedIn(player, stack) : 0f;
+            if (formed > 0f) {
+                return formed;
+            }
+        }
+        return 0f;
+    }
+
+    /**
      * The share of the shotel a hold has formed: the hold's share of Blade's charge, from a sliver on its first
      * held tick, so the hand grips the forming hilt at once; none for a selection forming no shotel or no hold.
      * decision blade-forms-a-bone-shotel-in-hand

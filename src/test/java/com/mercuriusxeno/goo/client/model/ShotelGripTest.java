@@ -1,5 +1,6 @@
 package com.mercuriusxeno.goo.client.model;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -39,6 +40,31 @@ class ShotelGripTest {
         assertEquals(0f, forearm.z, DELTA, "the first-person forearm should lie in the sprite's plane");
         Vector3f palm = ShotelGrip.GLOVE_ONTO_THE_GRIP_IN_FIRST_PERSON.transform(new Vector3f(0f, 0f, -1f));
         assertEquals(1f, palm.z, DELTA, "the first-person palm should face the blade's flat, faces " + palm);
+    }
+
+    // blade-forms-a-bone-shotel-in-hand: the shotel grows from its grip as the hold charges, the grip standing still
+    @Test
+    void theShotelGrowsFromItsGrip() {
+        PoseStack half = new PoseStack();
+        ShotelGrip.growTheShotelFromTheGrip(half, 0.5f);
+        Vector3f grip = new Vector3f(ShotelGrip.GRIP).div(16f);
+        Vector3f tip = new Vector3f(15.5f, 15.5f, 8f).div(16f);
+
+        assertEquals(0f, half.last().pose().transformPosition(new Vector3f(grip)).distance(grip), DELTA,
+                "the grip should stand still as the shotel grows");
+        Vector3f halfTip = half.last().pose().transformPosition(new Vector3f(tip));
+        assertEquals(tip.distance(grip) / 2f, halfTip.distance(grip), DELTA, "half the hold, half the shotel");
+    }
+
+    // the shotel's hook faces forward: half a turn on the blade's axis, the grip-to-tip diagonal standing still
+    @Test
+    void theHookTurnsForwardOnTheBladesAxis() {
+        Vector3f alongTheBlade = ShotelGrip.HOOK_FORWARD.transform(new Vector3f(1f, 1f, 0f).normalize());
+        Vector3f hookSide = ShotelGrip.HOOK_FORWARD.transform(new Vector3f(1f, -1f, 0f).normalize());
+
+        assertEquals(0f, alongTheBlade.distance(new Vector3f(1f, 1f, 0f).normalize()), DELTA);
+        assertEquals(0f, hookSide.distance(new Vector3f(-1f, 1f, 0f).normalize()), DELTA,
+                "the hook's side should swap to the other side of the blade");
     }
 
     @Test

@@ -133,8 +133,6 @@ public final class GooClientSetup {
     private static final String PROP_GOO_TEXTURE = "goo_texture";
     /** The condition a held glove or goo grips Blade's shotel by (decision blade-forms-a-bone-shotel-in-hand). */
     private static final String PROP_GRIPS_THE_SHOTEL = "grips_the_shotel";
-    /** How far Blade's shotel has formed in a held glove or goo (decision blade-forms-a-bone-shotel-in-hand). */
-    private static final String PROP_SHOTEL_FORMED = "shotel_formed";
     /**
      * SuppressWarnings annotation value for unchecked casts.
      */
@@ -335,8 +333,6 @@ public final class GooClientSetup {
                 Identifier.fromNamespaceAndPath(Goo.MODID, PROP_GOO_SIZE),
                 GooSizeProperty.MAP_CODEC
         );
-        // decision blade-forms-a-bone-shotel-in-hand: the shotel's sprite grows in the grip as the hold charges
-        event.register(Identifier.fromNamespaceAndPath(Goo.MODID, PROP_SHOTEL_FORMED), ShotelFormed.MAP_CODEC);
     }
 
     /**
