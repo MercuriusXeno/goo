@@ -85,7 +85,7 @@ public final class AbilitiesTab {
         private static final Set<String> PRICES = Set.of("cost.cost", "cost_per_knife.cost", "upkeep.upkeep",
                 "cost_per_block.cost_per_block", "wall_cost.wall_cost", "node_percent.node_percent", "zone.enter",
                 "zone.cell_cost", "zone.distance_cost", "damage.hit_cost", "petrify.point_cost",
-                "flames.hit_cost");
+                "flames.hit_cost", "extinguish.fire_cost");
 
         /**
          * @return whether the leaf prices the ability, which the tab shows; it shows no other param

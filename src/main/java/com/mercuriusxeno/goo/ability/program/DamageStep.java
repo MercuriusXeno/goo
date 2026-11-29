@@ -19,6 +19,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
@@ -46,9 +48,12 @@ import java.util.stream.Stream;
  *                          living caster the hit reaches takes nothing
  * @param hitCost           the mB each hit that lands pays, a heal in its place included, through the host's
  *                          placement price; zero for a hit the cost or the ticks held already pay for
+ * @param onHit             the steps run on the target each time the hit lands, paid for by the hit's price, as
+ *                          Cold's freeze lands with its hit
  */
 public record DamageStep(Expr amount, DamageKind source, boolean knockback,
-                         Optional<Expr> invulnerableTicks, boolean iFrames, boolean healsUndead, Expr hitCost)
+                         Optional<Expr> invulnerableTicks, boolean iFrames, boolean healsUndead, Expr hitCost,
+                         List<Step> onHit)
         implements Step {
 
     /**
@@ -70,11 +75,13 @@ public record DamageStep(Expr amount, DamageKind source, boolean knockback,
     private static final String FIELD_I_FRAMES = "i_frames";
     private static final String FIELD_HEALS_UNDEAD = "heals_undead";
     private static final String FIELD_HIT_COST = "hit_cost";
+    private static final String FIELD_ON_HIT = "on_hit";
     /** The hit cost of a hit paying nothing of its own. */
     private static final Expr NO_HIT_COST = Expr.literal(0);
 
     /**
-     * Codec for the step's params.
+     * Codec for the step's params. The child list codec is read lazily
+     * because {@link StepTypes} registers this type while building it.
      */
     public static final MapCodec<DamageStep> CODEC = RecordCodecBuilder.mapCodec(inst -> inst.group(
             Expr.CODEC.fieldOf(FIELD_AMOUNT).forGetter(DamageStep::amount),
@@ -85,7 +92,10 @@ public record DamageStep(Expr amount, DamageKind source, boolean knockback,
             Codec.BOOL.optionalFieldOf(FIELD_HEALS_UNDEAD, false).forGetter(DamageStep::healsUndead),
             // decay-pays-per-block-degraded-and-bite
             Expr.CODEC.validate(AbilityPrice::checkedUnitPrice).optionalFieldOf(FIELD_HIT_COST, NO_HIT_COST)
-                    .forGetter(DamageStep::hitCost)
+                    .forGetter(DamageStep::hitCost),
+            // cold-pays-per-foliage-fire-and-freezing-hit
+            Codec.lazyInitialized(() -> StepTypes.LIST_CODEC).optionalFieldOf(FIELD_ON_HIT, List.of())
+                    .forGetter(DamageStep::onHit)
     ).apply(inst, DamageStep::new));
 
     /**
@@ -132,6 +142,22 @@ public record DamageStep(Expr amount, DamageKind source, boolean knockback,
         this(amount, source, knockback, invulnerableTicks, iFrames, healsUndead, NO_HIT_COST);
     }
 
+    /**
+     * Creates a damage step running nothing beside its hit.
+     *
+     * @param amount            the damage, evaluated when the step runs
+     * @param source            the damage source
+     * @param knockback         whether the hit may push the target
+     * @param invulnerableTicks the immunity ticks the hit leaves, when set; none otherwise
+     * @param iFrames           whether the hit respects the target's i-frames
+     * @param healsUndead       whether an undead target is healed by the amount instead
+     * @param hitCost           the mB each hit that lands pays
+     */
+    public DamageStep(Expr amount, DamageKind source, boolean knockback, Optional<Expr> invulnerableTicks,
+                      boolean iFrames, boolean healsUndead, Expr hitCost) {
+        this(amount, source, knockback, invulnerableTicks, iFrames, healsUndead, hitCost, List.of());
+    }
+
     @Override
     public StepType<DamageStep> type() {
         return TYPE;
@@ -148,6 +174,8 @@ public record DamageStep(Expr amount, DamageKind source, boolean knockback,
         }
         if (landed(host, context)) {
             price.pay(perHit);
+            // cold-pays-per-foliage-fire-and-freezing-hit: what lands with the hit lands only where the hit did
+            new ProgramBehavior(onHit).tick(context.host());
         }
         return true;
     }
@@ -305,7 +333,14 @@ public record DamageStep(Expr amount, DamageKind source, boolean knockback,
     }
 
     @Override
+    public Stream<Step> children() {
+        return onHit.stream();
+    }
+
+    @Override
     public Set<HostCapability> requires() {
-        return Set.of(HostCapability.TARGET);
+        Set<HostCapability> needs = new HashSet<>(Set.of(HostCapability.TARGET));
+        children().forEach(child -> needs.addAll(child.requires()));
+        return needs;
     }
 }

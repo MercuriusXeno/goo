@@ -7,6 +7,7 @@ import com.mercuriusxeno.goo.ability.AbilityJson;
 import com.mercuriusxeno.goo.ability.AbilityPrice;
 import com.mercuriusxeno.goo.ability.program.BoreStep;
 import com.mercuriusxeno.goo.ability.program.DamageStep;
+import com.mercuriusxeno.goo.ability.program.ExtinguishStep;
 import com.mercuriusxeno.goo.ability.program.FlamesStep;
 import com.mercuriusxeno.goo.ability.program.PetrifyStep;
 import com.mercuriusxeno.goo.client.network.AbilitySyncHandler.ClientAbility;
@@ -173,6 +174,24 @@ class AbilitySyncHandlerTest {
 
             for (AbilitySyncPayload.Entry entry : roundTrip(bore)) {
                 assertEquals(perBlockAndHit, ClientAbility.fromEntry(entry).petalLabel(PLENTY, 0));
+            }
+        }
+
+        /** cold-pays-per-foliage-fire-and-freezing-hit */
+        @Test
+        void coldsPetalReadsItsFoliagePriceFirePriceAndHitPrice() {
+            AbilityDefinition cold = AbilityJson.decode("frost_cold");
+            ExtinguishStep extinguish = cold.behaviors().stream().filter(ExtinguishStep.class::isInstance)
+                    .map(ExtinguishStep.class::cast).findFirst().orElseThrow();
+            DamageStep hit = cold.behaviors().stream().filter(DamageStep.class::isInstance)
+                    .map(DamageStep.class::cast).findFirst().orElseThrow();
+            String perBlockFireAndHit = GooFormat.formatMixed(cold.cost().exactIn(GooValueTable.EMPTY)) + "/block + "
+                    + GooFormat.formatMixed(cold.cost().unitPriceIn(extinguish.fireCost(), () -> GooValueTable.EMPTY))
+                    + "/fire + "
+                    + GooFormat.formatMixed(cold.cost().unitPriceIn(hit.hitCost(), () -> GooValueTable.EMPTY)) + "/hit";
+
+            for (AbilitySyncPayload.Entry entry : roundTrip(cold)) {
+                assertEquals(perBlockFireAndHit, ClientAbility.fromEntry(entry).petalLabel(PLENTY, 0));
             }
         }
 

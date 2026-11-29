@@ -151,6 +151,12 @@ class AbilitiesTabTest {
             assertEquals(List.of("cost", "hit_cost"), priceFieldsOf("rock_bore"));
         }
 
+        /** cold-pays-per-foliage-fire-and-freezing-hit */
+        @Test
+        void coldsFoliagePriceFirePriceAndHitPriceAreItsCostFields() {
+            assertEquals(List.of("cost", "fire_cost", "hit_cost"), priceFieldsOf("frost_cold"));
+        }
+
         /** flatten-pays-per-block-broken: 26.3 renamed Flatten to Level, rock_flatten.json to rock_level.json */
         @Test
         void levelsBlockPriceIsItsCostField() {
