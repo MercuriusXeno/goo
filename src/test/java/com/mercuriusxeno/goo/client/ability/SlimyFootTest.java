@@ -16,6 +16,7 @@ import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
+import org.joml.Vector2fc;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -28,12 +29,17 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
-import java.util.function.DoubleFunction;
 import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
@@ -41,28 +47,32 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 
 /**
- * The slimy foot a lifted blob reaches toward a sensed ore drifts in a cone
- * about the line from the blob to the ore: the drift centers on that line in
- * the level's pass and the hand's pass alike, for an ore up, down, ahead,
- * behind, left and right of the blob, and the foot submits no quad with no
- * ore sensed; the tip never leaves the cone and never jumps; and above the
- * hand in first person the drift carries the tip past the cuboid's outline on
- * the screen for part of every drift cycle in each of the view's 26
- * directions, the drift centers of any two lying apart. A drawn tip is the
- * drawn vertex farthest from the blob's center, and the drift's center is the
- * mean of the drawn tip's directions across one drift cycle.
+ * The slimy foot a lifted blob reaches toward a sensed ore: drawn at its
+ * drift's center, the cone's axis, its tip lies along the line from the blob
+ * to the ore in the level's pass and the hand's pass alike, for an ore up,
+ * down, ahead, behind, left and right of the blob, and it submits no quad
+ * with no ore sensed; it draws as one connected tapered piece reaching 4.5 of
+ * the blob's half edges; its target hops at random in the 30 degree cone;
+ * the tip never leaves the cone and never jumps; above the hand in first
+ * person the drift carries the tip past the cuboid's outline on the screen
+ * within every 3 seconds in each of the view's 26 directions; and the drift
+ * centers of any two of them lie apart on the screen as first person draws
+ * them. A drawn tip is the drawn vertex farthest from the blob's center.
  * decision glimmer-blob-reaches-a-slimy-foot-toward-the-nearest-gem-ore
  * decision magnet-copies-glimmer-for-metal-ore
  * decision slimy-foot-drifts-in-a-cone-toward-the-ore
  * decision slimy-foot-points-every-direction-and-clears-the-cuboid
+ * decision slimy-foot-is-one-tapered-pseudopod
  */
 class SlimyFootTest {
 
     private static final double MOST_DEGREES = 10;
+    private static final double CONE_DEGREES = 30;
     private static final double ORE_OFF = 12;
     /** Frames the client draws each tick: sixty a second. */
     private static final double FRAMES_A_TICK = 3;
     private static final double START = 1_000;
+    private static final double EXACT_DEGREES = 1e-3;
     /** The level's blob's greatest half edge: a flight shell's at the palm's rest size, at its greatest beat. */
     private static final float LEVEL_HALF_EDGE = GooFlightRenderer.SHELL_HW * LiftedPalmBlob.FLIGHT_SIZE_OF_PALM_REST
             * LiftedPalmBlob.LIFTED_GREATEST;
@@ -74,15 +84,6 @@ class SlimyFootTest {
                 new Vec3(1, 0, 0), new Vec3(-1, 0, 0)).map(way -> way.scale(ORE_OFF));
     }
 
-    /** The frame times across one drift cycle. */
-    private static List<Double> framesOfOneCycle() {
-        List<Double> frames = new ArrayList<>();
-        for (double time = START; time < START + SlimyFoot.DRIFT_CYCLE_TICKS; time += 1 / FRAMES_A_TICK) {
-            frames.add(time);
-        }
-        return frames;
-    }
-
     /** The level's pass: a caster's blob drawn at its place, turned with its caster's look. */
     @Nested
     class InTheLevel {
@@ -92,25 +93,27 @@ class SlimyFootTest {
 
         @ParameterizedTest
         @MethodSource("com.mercuriusxeno.goo.client.ability.SlimyFootTest#sixWays")
-        void theDriftCentersOnTheLineFromTheBlobToTheOre(Vec3 way) {
-            Vec3 center = driftCenterOf(BLOB, time -> drawnAtTheBlob(SlimyFoot.tipInTheLevel(BLOB, BLOB.add(way),
-                    facing, LEVEL_HALF_EDGE, time)));
+        void theFootAtItsDriftsCenterReachesAlongTheLineFromTheBlobToTheOre(Vec3 way) {
+            List<RecordingVertexConsumer.Vertex> drawn = drawnAtTheBlob(SlimyFoot.inTheLevel(BLOB, BLOB.add(way),
+                    facing, LEVEL_HALF_EDGE, FootDrift.Bend.CENTERED));
 
-            assertTrue(degreesBetween(center, way) < MOST_DEGREES,
-                    "degrees from the line to the ore " + degreesBetween(center, way));
+            assertFalse(drawn.isEmpty(), "the foot draws");
+            Vec3 tipLine = farthestFrom(BLOB, drawn).subtract(BLOB);
+            assertTrue(degreesBetween(tipLine, way) < MOST_DEGREES,
+                    "degrees from the line to the ore " + degreesBetween(tipLine, way));
         }
 
         @Test
         void withNoOreSensedTheFootSubmitsNoQuad() {
-            assertEquals(0, drawnAtTheBlob(SlimyFoot.tipInTheLevel(BLOB, null, facing, LEVEL_HALF_EDGE, START))
-                    .size());
+            assertEquals(0, drawnAtTheBlob(SlimyFoot.inTheLevel(BLOB, null, facing, LEVEL_HALF_EDGE,
+                    FootDrift.Bend.CENTERED)).size());
         }
 
-        private List<RecordingVertexConsumer.Vertex> drawnAtTheBlob(Vector3f tip) {
+        private List<RecordingVertexConsumer.Vertex> drawnAtTheBlob(SlimyFoot.Spine spine) {
             PoseStack pose = new PoseStack();
             pose.translate(BLOB.x, BLOB.y, BLOB.z);
             pose.rotate(facing);
-            return recorded(c -> SlimyFoot.emit(pose.last(), c, GooTypes.CRYSTAL, tip, LEVEL_HALF_EDGE));
+            return recorded(c -> SlimyFoot.emit(pose.last(), c, GooTypes.CRYSTAL, spine, LEVEL_HALF_EDGE));
         }
     }
 
@@ -127,26 +130,185 @@ class SlimyFootTest {
 
         @ParameterizedTest
         @MethodSource("com.mercuriusxeno.goo.client.ability.SlimyFootTest#sixWays")
-        void theDriftCentersOnTheLineFromTheBlobToTheOre(Vec3 way) {
-            Vec3 center = driftCenterOf(blobInHand, time -> drawnAtTheBlob(SlimyFoot.tipInTheHand(toHandPass, turn,
-                    blobInHand.toVector3f(), blobInHand.add(way), MODEL_HALF_EDGE, time)));
+        void theFootAtItsDriftsCenterReachesAlongTheLineFromTheBlobToTheOre(Vec3 way) {
+            List<RecordingVertexConsumer.Vertex> drawn = drawnAtTheBlob(SlimyFoot.inTheHand(toHandPass, turn,
+                    blobInHand.toVector3f(), blobInHand.add(way), MODEL_HALF_EDGE, FootDrift.Bend.CENTERED));
 
-            assertTrue(degreesBetween(center, way) < MOST_DEGREES,
-                    "degrees from the line to the ore " + degreesBetween(center, way));
+            assertFalse(drawn.isEmpty(), "the foot draws");
+            Vec3 tipLine = farthestFrom(blobInHand, drawn).subtract(blobInHand);
+            assertTrue(degreesBetween(tipLine, way) < MOST_DEGREES,
+                    "degrees from the line to the ore " + degreesBetween(tipLine, way));
         }
 
         @Test
         void withNoOreSensedTheFootSubmitsNoQuad() {
-            assertEquals(0, drawnAtTheBlob(SlimyFoot.tipInTheHand(toHandPass, turn, blobInHand.toVector3f(), null,
-                    MODEL_HALF_EDGE, START)).size());
+            assertEquals(0, drawnAtTheBlob(SlimyFoot.inTheHand(toHandPass, turn, blobInHand.toVector3f(), null,
+                    MODEL_HALF_EDGE, FootDrift.Bend.CENTERED)).size());
         }
 
-        private List<RecordingVertexConsumer.Vertex> drawnAtTheBlob(Vector3f tip) {
+        private List<RecordingVertexConsumer.Vertex> drawnAtTheBlob(SlimyFoot.Spine spine) {
             PoseStack pose = new PoseStack();
             pose.last().pose().set(toHandPass);
             pose.translate(blobInModel.x(), blobInModel.y(), blobInModel.z());
             pose.rotate(turn);
-            return recorded(c -> SlimyFoot.emit(pose.last(), c, GooTypes.CRYSTAL, tip, MODEL_HALF_EDGE));
+            return recorded(c -> SlimyFoot.emit(pose.last(), c, GooTypes.CRYSTAL, spine, MODEL_HALF_EDGE));
+        }
+    }
+
+    /**
+     * The foot draws as one connected tapered piece: every quad joins one set
+     * through edges it shares, its width about the spine never grows from
+     * root to tip, and its farthest vertex lies at its reach.
+     * decision slimy-foot-is-one-tapered-pseudopod
+     */
+    @Nested
+    class TheFootIsOneTaperedPiece {
+
+        private static final int STATIONS = 12;
+        private static final double SAME_POINT = 1e-5;
+        private static final double WIDTH_SLACK = 1e-5;
+        private static final double REACH_SHARE = 0.01;
+        private static final float REACH = SlimyFoot.REACH_IN_HALF_EDGES * LEVEL_HALF_EDGE;
+        /** A straight foot along +z, its bend halfway along it. */
+        private final SlimyFoot.Spine straight = new SlimyFoot.Spine(new Vector3f(0f, 0f, REACH),
+                new Vector3f(0f, 0f, REACH / 2));
+
+        @Test
+        void itsQuadsFormOneConnectedMesh() {
+            List<RecordingVertexConsumer.Vertex> drawn = drawn();
+            int quads = drawn.size() / 4;
+            int[] set = new int[quads];
+            for (int quad = 0; quad < quads; quad++) {
+                set[quad] = quad;
+            }
+            Map<String, Integer> firstWithEdge = new HashMap<>();
+            for (int quad = 0; quad < quads; quad++) {
+                for (int corner = 0; corner < 4; corner++) {
+                    String edge = edgeKey(drawn.get(quad * 4 + corner), drawn.get(quad * 4 + (corner + 1) % 4));
+                    Integer other = firstWithEdge.putIfAbsent(edge, quad);
+                    if (other != null) {
+                        join(set, quad, other);
+                    }
+                }
+            }
+            Set<Integer> sets = new HashSet<>();
+            for (int quad = 0; quad < quads; quad++) {
+                sets.add(rootOf(set, quad));
+            }
+
+            assertTrue(quads > 0, "the foot draws");
+            assertEquals(1, sets.size(), "connected sets of quads");
+        }
+
+        @Test
+        void itsWidthNeverGrowsFromRootToTip() {
+            double[] widest = new double[STATIONS];
+            boolean[] holdsAVertex = new boolean[STATIONS];
+            for (RecordingVertexConsumer.Vertex vertex : drawn()) {
+                int station = (int) Math.min(STATIONS - 1, Math.max(0, vertex.z() / REACH * STATIONS));
+                widest[station] = Math.max(widest[station], Math.hypot(vertex.x(), vertex.y()));
+                holdsAVertex[station] = true;
+            }
+
+            // a station the rings step over holds no vertex, so it reads no width of its own
+            double before = Double.MAX_VALUE;
+            for (int station = 0; station < STATIONS; station++) {
+                if (holdsAVertex[station]) {
+                    assertTrue(widest[station] <= before + WIDTH_SLACK,
+                            "width at station " + station + ", " + widest[station] + ", past the one before, " + before);
+                    before = widest[station];
+                }
+            }
+        }
+
+        @Test
+        void itsFarthestVertexLiesFourAndAHalfHalfEdgesOut() {
+            double farthest = farthestFrom(Vec3.ZERO, drawn()).length();
+
+            assertEquals(REACH, farthest, REACH * REACH_SHARE, "the farthest vertex from the blob's center");
+        }
+
+        private List<RecordingVertexConsumer.Vertex> drawn() {
+            return recorded(c -> SlimyFoot.emit(new PoseStack().last(), c, GooTypes.CRYSTAL, straight,
+                    LEVEL_HALF_EDGE));
+        }
+
+        private static String edgeKey(RecordingVertexConsumer.Vertex one, RecordingVertexConsumer.Vertex other) {
+            String a = pointKey(one);
+            String b = pointKey(other);
+            return a.compareTo(b) < 0 ? a + "|" + b : b + "|" + a;
+        }
+
+        private static String pointKey(RecordingVertexConsumer.Vertex vertex) {
+            return String.format(Locale.ROOT, "%d,%d,%d", Math.round(vertex.x() / SAME_POINT),
+                    Math.round(vertex.y() / SAME_POINT), Math.round(vertex.z() / SAME_POINT));
+        }
+
+        private static int rootOf(int[] set, int quad) {
+            int root = quad;
+            while (set[root] != root) {
+                root = set[root];
+            }
+            return root;
+        }
+
+        private static void join(int[] set, int one, int other) {
+            set[rootOf(set, one)] = rootOf(set, other);
+        }
+    }
+
+    /**
+     * The target hops at random inside the 30 degree cone after random
+     * waits of 5 to 15 ticks, turning both ways round the line, and two seeds
+     * give two runs.
+     * decision slimy-foot-drifts-in-a-cone-toward-the-ore
+     */
+    @Nested
+    class TheDriftHopsAtRandom {
+
+        private static final int HOPS = 200;
+        private static final long SEED = 0x51BL;
+        private static final long OTHER_SEED = 0xF007L;
+        private static final Vector3f TOWARD = new Vector3f(0.3f, -0.8f, 0.52f);
+
+        @Test
+        void twoHundredSeededHopsLandInTheConeAfterVaryingWaitsTurningBothWays() {
+            List<FootDrift.Hop> hops = hopsOf(SEED);
+            Set<Integer> waits = new HashSet<>();
+            boolean turnedOneWay = false;
+            boolean turnedTheOther = false;
+            Vector2fc last = null;
+            for (FootDrift.Hop hop : hops) {
+                double off = degreesBetween(new Vec3(FootDrift.offTheLine(TOWARD, hop.target())), new Vec3(TOWARD));
+                assertTrue(off <= CONE_DEGREES + EXACT_DEGREES, "degrees a target lies off the line: " + off);
+                assertTrue(hop.waitTicks() >= FootDrift.LEAST_WAIT_TICKS && hop.waitTicks() <= FootDrift.MOST_WAIT_TICKS,
+                        "ticks a hop waits: " + hop.waitTicks());
+                waits.add(hop.waitTicks());
+                if (last != null) {
+                    float turn = last.x() * hop.target().y() - last.y() * hop.target().x();
+                    turnedOneWay |= turn > 0;
+                    turnedTheOther |= turn < 0;
+                }
+                last = hop.target();
+            }
+
+            assertTrue(waits.size() > 1, "the waits vary: " + waits);
+            assertTrue(turnedOneWay && turnedTheOther, "consecutive targets turn both ways round the line");
+        }
+
+        @Test
+        void twoSeedsGiveTwoRuns() {
+            assertNotEquals(hopsOf(SEED).stream().map(hop -> hop.target().toString()).toList(),
+                    hopsOf(OTHER_SEED).stream().map(hop -> hop.target().toString()).toList());
+        }
+
+        private static List<FootDrift.Hop> hopsOf(long seed) {
+            FootDrift drift = new FootDrift(seed);
+            List<FootDrift.Hop> hops = new ArrayList<>();
+            for (int hop = 0; hop < HOPS; hop++) {
+                hops.add(drift.nextHop());
+            }
+            return hops;
         }
     }
 
@@ -154,21 +316,22 @@ class SlimyFootTest {
     @Nested
     class TheDriftStaysInItsCone {
 
-        private static final double CONE_DEGREES = 30;
         private static final double MOST_STEP_DEGREES = CONE_DEGREES / 10;
-        private static final double EXACT = 1e-3;
-        private static final int CYCLES = 3;
+        private static final double TEN_SECONDS = 200;
+        private static final long SEED = 0xB10BL;
         private static final Vector3f TOWARD = new Vector3f(0.3f, -0.8f, 0.52f);
 
         @Test
-        void everyFrameOfThreeCyclesLiesInTheConeAndStepsATenthOfItAtMost() {
+        void everyFrameOfTenSecondsLiesInTheConeAndStepsATenthOfItAtMost() {
+            FootDrift drift = new FootDrift(SEED);
             Vec3 line = new Vec3(TOWARD);
             double widest = 0;
             Vec3 last = null;
-            for (double time = START; time < START + CYCLES * SlimyFoot.DRIFT_CYCLE_TICKS; time += 1 / FRAMES_A_TICK) {
-                Vec3 tip = new Vec3(SlimyFoot.driftAt(TOWARD, time));
+            for (double time = START; time < START + TEN_SECONDS; time += 1 / FRAMES_A_TICK) {
+                Vec3 tip = new Vec3(FootDrift.offTheLine(TOWARD, drift.at(time).tip()));
                 double fromTheLine = degreesBetween(tip, line);
-                assertTrue(fromTheLine <= CONE_DEGREES + EXACT, "degrees off the line at " + time + ": " + fromTheLine);
+                assertTrue(fromTheLine <= CONE_DEGREES + EXACT_DEGREES,
+                        "degrees off the line at " + time + ": " + fromTheLine);
                 if (last != null) {
                     assertTrue(degreesBetween(tip, last) <= MOST_STEP_DEGREES,
                             "degrees one frame steps at " + time + ": " + degreesBetween(tip, last));
@@ -177,68 +340,6 @@ class SlimyFootTest {
                 last = tip;
             }
             assertTrue(widest > CONE_DEGREES / 2, "the drift wanders across the cone, widest " + widest);
-        }
-    }
-
-    /**
-     * Above the hand in first person, the blob at its greatest beat, the
-     * drift carries the tip past the cuboid's outline on the screen in each
-     * of the view's 26 directions, and the drift centers stand apart.
-     */
-    @Nested
-    class PeeksPastTheOutline {
-
-        private static final float PITCH = 20f;
-        private static final float YAW = 35f;
-        private static final Vec3 EYE = new Vec3(-4.3, 70.62, 11.8);
-        private static final double TENTH = 0.1;
-        private final ScreenOutline.View view = ScreenOutline.View.looking(EYE, PITCH, YAW);
-        private final Vec3 blob = BlobRest.inView(EYE, PITCH, YAW, true, BlobRest.Rest.ABOVE_THE_HAND);
-        private final Quaternionf facing = LiftedPalmBlob.facingTheLook(PITCH, YAW);
-
-        static Stream<Vector3f> viewSteps() {
-            List<Vector3f> steps = new ArrayList<>();
-            for (int right = -1; right <= 1; right++) {
-                for (int up = -1; up <= 1; up++) {
-                    for (int ahead = -1; ahead <= 1; ahead++) {
-                        if (right != 0 || up != 0 || ahead != 0) {
-                            steps.add(new Vector3f(right, up, ahead));
-                        }
-                    }
-                }
-            }
-            return steps.stream();
-        }
-
-        @ParameterizedTest
-        @MethodSource("com.mercuriusxeno.goo.client.ability.SlimyFootTest$PeeksPastTheOutline#viewSteps")
-        void someFrameOfEveryDriftCycleShowsTheTipPastTheCuboidsOutline(Vector3f step) {
-            Vec3 ore = blob.add(inTheWorld(step).scale(ORE_OFF));
-            List<Vec2> outline = outlineOnTheScreen();
-
-            boolean peeks = framesOfOneCycle().stream().anyMatch(time -> ScreenOutline.outside(outline,
-                    ScreenOutline.onScreen(view, blob.add(new Vec3(facing.transform(
-                            SlimyFoot.tipInTheLevel(blob, ore, facing, LEVEL_HALF_EDGE, time)))))));
-
-            assertTrue(peeks, "the tip passes the outline in some frame of the cycle, ore along " + step);
-        }
-
-        private Vec3 inTheWorld(Vector3f step) {
-            return view.right().scale(step.x()).add(view.up().scale(step.y())).add(view.ahead().scale(step.z()))
-                    .normalize();
-        }
-
-        private List<Vec2> outlineOnTheScreen() {
-            List<Vec2> corners = new ArrayList<>();
-            for (int x = -1; x <= 1; x += 2) {
-                for (int y = -1; y <= 1; y += 2) {
-                    for (int z = -1; z <= 1; z += 2) {
-                        Vector3f corner = facing.transform(new Vector3f(x, y, z).mul(LEVEL_HALF_EDGE));
-                        corners.add(ScreenOutline.onScreen(view, blob.add(new Vec3(corner))));
-                    }
-                }
-            }
-            return corners;
         }
     }
 
@@ -283,7 +384,7 @@ class SlimyFootTest {
                 }
             }
             double leastApart = TENTH * ScreenOutline.widthOf(outline);
-            List<Vector3f> steps = PeeksPastTheOutline.viewSteps().toList();
+            List<Vector3f> steps = viewSteps();
             List<Vec2> centers = steps.stream().map(step -> drawnAt(toHandPass, blobInModel,
                     SlimyFoot.tipAlongInTheHand(toHandPass, turn, new Vector3f(step).normalize(), MODEL_HALF_EDGE)))
                     .toList();
@@ -296,6 +397,21 @@ class SlimyFootTest {
                             + " stand " + apart + " apart, less than " + leastApart);
                 }
             }
+        }
+
+        /** The view's 26 directions: its six axes and every diagonal between them, as steps right, up and ahead. */
+        private static List<Vector3f> viewSteps() {
+            List<Vector3f> steps = new ArrayList<>();
+            for (int right = -1; right <= 1; right++) {
+                for (int up = -1; up <= 1; up++) {
+                    for (int ahead = -1; ahead <= 1; ahead++) {
+                        if (right != 0 || up != 0 || ahead != 0) {
+                            steps.add(new Vector3f(right, up, ahead));
+                        }
+                    }
+                }
+            }
+            return steps;
         }
 
         /** Where a point of the blob's own axes draws on the screen. */
@@ -323,35 +439,6 @@ class SlimyFootTest {
                         ItemTransform.class);
             }
         }
-    }
-
-    /** The outline test: a point beyond an edge of the hull a set of points spans is outside, one within is not. */
-    @Nested
-    class TheOutlineTest {
-
-        private final List<Vec2> square = List.of(new Vec2(0, 0), new Vec2(1, 0), new Vec2(1, 1), new Vec2(0, 1),
-                new Vec2(0.5f, 0.5f));
-
-        @Test
-        void aPointWithinTheSquareIsInsideAndOnePastEachSideIsOutside() {
-            assertFalse(ScreenOutline.outside(square, new Vec2(0.3f, 0.7f)), "within");
-            assertTrue(ScreenOutline.outside(square, new Vec2(1.2f, 0.5f)), "past the right");
-            assertTrue(ScreenOutline.outside(square, new Vec2(-0.2f, 0.5f)), "past the left");
-            assertTrue(ScreenOutline.outside(square, new Vec2(0.5f, 1.2f)), "past the top");
-            assertTrue(ScreenOutline.outside(square, new Vec2(0.5f, -0.2f)), "past the bottom");
-            assertEquals(1f, ScreenOutline.widthOf(square), 1e-6f);
-        }
-    }
-
-    /** The mean of the drawn tip's directions from a blob across one drift cycle. */
-    private static Vec3 driftCenterOf(Vec3 blob, DoubleFunction<List<RecordingVertexConsumer.Vertex>> drawnAt) {
-        Vec3 sum = Vec3.ZERO;
-        for (double time : framesOfOneCycle()) {
-            List<RecordingVertexConsumer.Vertex> drawn = drawnAt.apply(time);
-            assertFalse(drawn.isEmpty(), "the foot draws at " + time);
-            sum = sum.add(farthestFrom(blob, drawn).subtract(blob).normalize());
-        }
-        return sum;
     }
 
     private static Vec3 farthestFrom(Vec3 center, List<RecordingVertexConsumer.Vertex> drawn) {

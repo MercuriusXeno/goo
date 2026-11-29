@@ -1,6 +1,9 @@
 package com.mercuriusxeno.goo.client.ability;
 
 import com.mercuriusxeno.goo.ability.program.DetectOreStep;
+import com.mercuriusxeno.goo.client.GooRenderUtil;
+import com.mercuriusxeno.goo.client.GooSubmitter;
+import com.mercuriusxeno.goo.client.RenderContext;
 import com.mercuriusxeno.goo.client.throwing.BlobShape;
 import com.mercuriusxeno.goo.client.throwing.GooFlightRenderer;
 import com.mercuriusxeno.goo.network.OreSensePayload;
@@ -20,46 +23,29 @@ import org.joml.Quaternionfc;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
 import org.jspecify.annotations.Nullable;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * The slimy foot the lifted palm blob reaches out of its cuboid toward the
- * nearest ore a held Glimmer or Magnet sensed: a row of goo cubes of the
- * blob's own type, shrinking from the blob to the foot's tip, wobbling round
- * a cone about the line to the ore so it peeks past the cuboid whichever way
- * the ore lies, drawn for the local player in the hand's pass and in the
- * level alike, and nothing while no ore is sensed.
+ * nearest ore a held Glimmer or Magnet sensed: one tapered pseudopod of the
+ * blob's own goo along a spine from the blob's center to its tip, the spine
+ * bending from a root that trails the tip as the foot drifts at random in a
+ * cone about the line to the ore (FootDrift), drawn for the local player in
+ * the hand's pass and in the level alike, and nothing while no ore is sensed.
  * decision glimmer-blob-reaches-a-slimy-foot-toward-the-nearest-gem-ore
  * decision magnet-copies-glimmer-for-metal-ore
  * decision slimy-foot-senses-ore-out-to-thirty-two-blocks
  * decision slimy-foot-drifts-in-a-cone-toward-the-ore
  * decision slimy-foot-points-every-direction-and-clears-the-cuboid
+ * decision slimy-foot-is-one-tapered-pseudopod
  */
 public final class SlimyFoot {
 
     /** Ticks a sense the server sent stays fresh: two of its senses, so one late arrival keeps the foot out. */
     static final int FRESH_TICKS = DetectOreStep.SENSE_EVERY * 2;
-    /** Ticks one drift takes round its cone: two seconds. */
-    static final double DRIFT_CYCLE_TICKS = 40;
-    /** The cone the foot drifts in about the line to the ore, its half angle in degrees. */
-    private static final double CONE_DEGREES = 30;
-    /** The least share of the cone the drift tilts off the line as it wobbles. */
-    private static final double LEAST_SHARE_OF_THE_CONE = 0.55;
-    /** Times a drift cycle the tilt wobbles out to the cone's edge and back: three, so a cycle centers on the ore. */
-    private static final int WOBBLES_A_CYCLE = 3;
-    /** Ticks behind its target the tip lerps from. */
-    private static final double TRAILING_TICKS = 4;
-    /** The share of the way from the target's earlier place to its place now the tip stands at. */
-    private static final float TRAILING_LERP = 0.5f;
-    /** A line this upright or more takes east, not up, to find the cone's sides by. */
-    private static final float MOSTLY_UPRIGHT = 0.9f;
-    private static final Vector3fc UP = new Vector3f(0f, 1f, 0f);
-    private static final Vector3fc EAST = new Vector3f(1f, 0f, 0f);
-    /** A blob's own three axes. */
-    private static final List<Vector3fc> BLOB_AXES = List.of(EAST, UP, new Vector3f(0f, 0f, 1f));
-    private static final double FULL_TURN = Math.PI * 2;
-    private static final double HALF = 0.5;
     /**
      * How far the foot's tip reaches from the blob's center, in the blob's
      * greatest half edges: far enough that the drift carries it past the
@@ -69,14 +55,32 @@ public final class SlimyFoot {
      * decision slimy-foot-points-every-direction-and-clears-the-cuboid
      */
     static final float REACH_IN_HALF_EDGES = 4.5f;
-    /** The cubes the foot is drawn as, from the one leaving the blob to the one at its tip, each touching the next. */
-    private static final int SEGMENTS = 6;
-    /** The foot's cube edge where it leaves the blob, against the blob's greatest half edge. */
+    /** The foot's width where it leaves the blob, against the blob's greatest half edge. */
     private static final float ROOT_EDGE = 0.9f;
-    /** The foot's cube edge at its tip, against the blob's greatest half edge. */
+    /** The foot's width where its rounded tip begins, against the blob's greatest half edge. */
     private static final float TIP_EDGE = 0.36f;
+    /** The corners round each ring of the foot's tube. */
+    private static final int RING_SIDES = 8;
+    /** The rings along the foot's body, from its root to where its rounded tip begins. */
+    private static final int BODY_RINGS = 10;
+    /** The rings rounding the foot's tip off. */
+    private static final int CAP_RINGS = 4;
+    /** A spine this upright or more takes east, not up, to find its first ring's axes by. */
+    private static final float MOSTLY_UPRIGHT = 0.9f;
+    private static final float HALF = 0.5f;
+    private static final double FULL_TURN = Math.PI * 2;
+    /** A quadratic curve's middle weight, and the factor its derivative takes. */
+    private static final float QUADRATIC = 2f;
+    /** The share of the reach the spine's bend point stands out along the root's direction. */
+    private static final float BEND_SHARE = 0.5f;
     /** A direction shorter than this, squared, points nowhere. */
     private static final float NO_LENGTH = 1e-12f;
+    private static final Vector3fc UP = new Vector3f(0f, 1f, 0f);
+    private static final Vector3fc EAST = new Vector3f(1f, 0f, 0f);
+    /** A blob's own three axes. */
+    private static final List<Vector3fc> BLOB_AXES = List.of(EAST, UP, new Vector3f(0f, 0f, 1f));
+    /** The local player's foot's drift, seeded afresh each run. */
+    private static final FootDrift LOCAL_DRIFT = new FootDrift(ThreadLocalRandom.current().nextLong());
 
     /** The ore the local player's hold last sensed, or null where it sensed none. */
     private static volatile @Nullable BlockPos sensed;
@@ -84,6 +88,16 @@ public final class SlimyFoot {
     private static volatile long sensedAt;
 
     private SlimyFoot() {
+    }
+
+    /**
+     * The spine a foot draws along, in a blob's own axes: from the blob's
+     * center through its bend toward its tip.
+     *
+     * @param tip  the tip
+     * @param bend the point the spine bends toward, out along the root's direction
+     */
+    public record Spine(Vector3fc tip, Vector3fc bend) {
     }
 
     /**
@@ -124,6 +138,17 @@ public final class SlimyFoot {
         return ore == null || now - sensedAt > FRESH_TICKS ? null : Vec3.atCenterOf(ore);
     }
 
+    /**
+     * The local player's foot's bend at a moment.
+     * decision slimy-foot-drifts-in-a-cone-toward-the-ore
+     *
+     * @param now the game time, with the frame's partial tick
+     * @return the bend
+     */
+    public static FootDrift.Bend localBendAt(double now) {
+        return LOCAL_DRIFT.at(now);
+    }
+
     /** Forgets the sensed ore, as a disconnect does. */
     public static void forget() {
         sensed = null;
@@ -140,82 +165,49 @@ public final class SlimyFoot {
     }
 
     /**
-     * The foot's tip in a blob's own axes as the level draws it, turned
+     * The foot's spine in a blob's own axes as the level draws it, turned
      * with its caster's look.
      *
      * @param place    where the blob stands in the world
      * @param ore      the ore sensed, or null for none
      * @param facing   the turn the level draws the blob in
      * @param halfEdge the blob's greatest half edge, in blocks
-     * @param time     the game time, with the frame's partial tick
-     * @return the tip, or null where no ore is sensed
+     * @param bend     the foot's bend off the line to the ore
+     * @return the spine, or null where no ore is sensed
      */
-    static @Nullable Vector3f tipInTheLevel(Vec3 place, @Nullable Vec3 ore, Quaternionfc facing, float halfEdge,
-                                            double time) {
+    static @Nullable Spine inTheLevel(Vec3 place, @Nullable Vec3 ore, Quaternionfc facing, float halfEdge,
+                                      FootDrift.Bend bend) {
         if (ore == null) {
             return null;
         }
-        return tipToward(new Quaternionf(facing).conjugate().transform(driftAt(ore.subtract(place).toVector3f(),
-                time)), halfEdge);
+        Quaternionf intoTheBlob = new Quaternionf(facing).conjugate();
+        Vector3f toward = ore.subtract(place).toVector3f();
+        Vector3f tip = tipToward(intoTheBlob.transform(FootDrift.offTheLine(toward, bend.tip())), halfEdge);
+        Vector3f root = intoTheBlob.transform(FootDrift.offTheLine(toward, bend.root()));
+        return tip == null ? null : new Spine(tip, root.mul(BEND_SHARE * REACH_IN_HALF_EDGES * halfEdge));
     }
 
     /**
-     * The direction the foot points at a moment: lerped halfway from where
-     * its drifting target stood a moment back toward where it stands now, so
-     * the tip trails the target round the cone without a jump, and stays in
-     * the cone, since the arc between two directions within it lies within it.
-     * decision slimy-foot-drifts-in-a-cone-toward-the-ore
-     *
-     * @param toward the direction from the blob to the ore
-     * @param time   the game time, with the frame's partial tick
-     * @return the drifted direction, of unit length
-     */
-    static Vector3f driftAt(Vector3fc toward, double time) {
-        return driftTargetAt(toward, time - TRAILING_TICKS).lerp(driftTargetAt(toward, time), TRAILING_LERP)
-                .normalize();
-    }
-
-    /**
-     * Where the foot's drifting target stands at a moment: circling the line
-     * to the ore once a drift cycle, its tilt off the line wobbling between
-     * part of the cone and the whole of it {@value #WOBBLES_A_CYCLE} times a
-     * cycle, so the foot wanders with a vague inaccuracy and over a cycle
-     * centers on the ore.
-     * decision slimy-foot-drifts-in-a-cone-toward-the-ore
-     *
-     * @param toward the direction from the blob to the ore
-     * @param time   the game time, with the frame's partial tick
-     * @return the target's direction, of unit length
-     */
-    static Vector3f driftTargetAt(Vector3fc toward, double time) {
-        Vector3f line = new Vector3f(toward).normalize();
-        Vector3f across = new Vector3f(Math.abs(line.y()) < MOSTLY_UPRIGHT ? UP : EAST).cross(line).normalize();
-        Vector3f aside = new Vector3f(line).cross(across);
-        double round = FULL_TURN * time / DRIFT_CYCLE_TICKS;
-        double wobble = HALF + HALF * Math.sin(WOBBLES_A_CYCLE * round);
-        double tilt = Math.toRadians(CONE_DEGREES) * Mth.lerp(wobble, LEAST_SHARE_OF_THE_CONE, 1);
-        Vector3f off = across.mul((float) Math.cos(round)).add(aside.mul((float) Math.sin(round)));
-        return line.mul((float) Math.cos(tilt)).add(off.mul((float) Math.sin(tilt)));
-    }
-
-    /**
-     * The foot's tip in a blob's own axes as the hand's pass draws it, in the
-     * glove's model, the ore carried into that pass.
+     * The foot's spine in a blob's own axes as the hand's pass draws it, in
+     * the glove's model, the ore carried into that pass.
      *
      * @param toHandPass the glove's model onto the hand pass's camera-relative world axes
      * @param turn       the blob's turn in the model
      * @param blobInHand the blob's center in the hand pass's camera-relative world axes
      * @param oreInHand  the ore sensed in the same axes, or null for none
      * @param halfEdge   the blob's greatest half edge, in the model
-     * @param time       the game time, with the frame's partial tick
-     * @return the tip, or null where no ore is sensed
+     * @param bend       the foot's bend off the line to the ore
+     * @return the spine, or null where no ore is sensed
      */
-    public static @Nullable Vector3f tipInTheHand(Matrix4fc toHandPass, Quaternionfc turn, Vector3fc blobInHand,
-                                                  @Nullable Vec3 oreInHand, float halfEdge, double time) {
+    public static @Nullable Spine inTheHand(Matrix4fc toHandPass, Quaternionfc turn, Vector3fc blobInHand,
+                                            @Nullable Vec3 oreInHand, float halfEdge, FootDrift.Bend bend) {
         if (oreInHand == null) {
             return null;
         }
-        return tipAlongInTheHand(toHandPass, turn, driftAt(oreInHand.toVector3f().sub(blobInHand), time), halfEdge);
+        Vector3f toward = oreInHand.toVector3f().sub(blobInHand);
+        Vector3f tip = tipAlongInTheHand(toHandPass, turn, FootDrift.offTheLine(toward, bend.tip()), halfEdge);
+        Vector3f root = tipAlongInTheHand(toHandPass, turn, FootDrift.offTheLine(toward, bend.root()), halfEdge);
+        return tip == null || root == null ? null : new Spine(tip, root.mul(BEND_SHARE));
     }
 
     /**
@@ -275,23 +267,145 @@ public final class SlimyFoot {
     }
 
     /**
-     * Emits the foot in a blob's pose: nothing with no tip.
+     * Emits the foot in a blob's pose as one tapered pseudopod: a tube of the
+     * blob's own goo along the spine, closed at the blob's center, narrowing
+     * from its root width to its tip width and rounding off in a half sphere
+     * whose crown is the tip; nothing with no spine.
+     * decision slimy-foot-is-one-tapered-pseudopod
      *
      * @param pose     the pose at the blob's center, in its own axes
      * @param c        a consumer of the translucent goo render type
      * @param type     the blob's goo type
-     * @param tip      the foot's tip, or null for none
+     * @param spine    the foot's spine, or null for none
      * @param halfEdge the blob's greatest half edge
      */
     public static void emit(PoseStack.Pose pose, VertexConsumer c, ResourceKey<GooTypeDefinition> type,
-                            @Nullable Vector3fc tip, float halfEdge) {
-        if (tip == null) {
+                            @Nullable Spine spine, float halfEdge) {
+        if (spine == null) {
             return;
         }
-        for (int segment = 1; segment <= SEGMENTS; segment++) {
-            float along = (float) segment / SEGMENTS;
-            float edge = Mth.lerp(along, ROOT_EDGE, TIP_EDGE) * halfEdge;
-            GooFlightRenderer.emitCuboidAt(pose, c, type, new Vec3(new Vector3f(tip).mul(along)), edge);
+        List<Ring> rings = ringsOf(spine, halfEdge);
+        RenderContext ctx = new RenderContext(pose, c, GooSubmitter.fullbrightLight());
+        int color = GooFlightRenderer.shellColorOf(type);
+        GooRenderUtil.UvRect uv = GooFlightRenderer.spriteUvOf(type);
+        for (int band = 1; band < rings.size(); band++) {
+            float near = (float) (band - 1) / (rings.size() - 1);
+            float far = (float) band / (rings.size() - 1);
+            for (int side = 0; side < RING_SIDES; side++) {
+                Ring from = rings.get(band - 1);
+                Ring to = rings.get(band);
+                emitCorner(ctx, color, uv, from, side, near);
+                emitCorner(ctx, color, uv, from, side + 1, near);
+                emitCorner(ctx, color, uv, to, side + 1, far);
+                emitCorner(ctx, color, uv, to, side, far);
+            }
         }
+    }
+
+    /**
+     * One ring of the pseudopod's tube: its center, its radius and the two
+     * axes across the spine it spans.
+     *
+     * @param center the ring's center
+     * @param radius the ring's radius
+     * @param across one axis across the spine
+     * @param aside  the other, a quarter turn on from the first about the spine
+     */
+    private record Ring(Vector3fc center, float radius, Vector3fc across, Vector3fc aside) {
+
+        /**
+         * The way out from the ring's center to one of its corners.
+         *
+         * @param side the corner, counted round the ring from the first axis toward the second
+         * @return the outward direction, of unit length, the corner's normal
+         */
+        Vector3f outward(int side) {
+            double round = FULL_TURN * side / RING_SIDES;
+            return new Vector3f(across).mul((float) Math.cos(round))
+                    .add(new Vector3f(aside).mul((float) Math.sin(round)));
+        }
+    }
+
+    /**
+     * The pseudopod's rings from root to tip: a point closing it at the
+     * blob's center, the body's rings along the spine's curve narrowing from
+     * root to tip width, and the half sphere's rings closing at the tip. Each
+     * ring's axes are carried from the last ring's, so the tube never twists.
+     *
+     * @param spine    the foot's spine
+     * @param halfEdge the blob's greatest half edge
+     * @return the rings
+     */
+    private static List<Ring> ringsOf(Spine spine, float halfEdge) {
+        float rootRadius = ROOT_EDGE * HALF * halfEdge;
+        float tipRadius = TIP_EDGE * HALF * halfEdge;
+        float tipSpeed = tangentAt(spine, 1f).length();
+        float capFrom = Math.max(HALF, 1f - tipRadius / tipSpeed);
+        List<Ring> rings = new ArrayList<>();
+        Vector3f tangent = tangentAt(spine, 0f).normalize();
+        Vector3f across = new Vector3f(Math.abs(tangent.y()) < MOSTLY_UPRIGHT ? UP : EAST).cross(tangent).normalize();
+        rings.add(new Ring(new Vector3f(), 0f, new Vector3f(across), new Vector3f(tangent).cross(across)));
+        for (int body = 0; body <= BODY_RINGS; body++) {
+            float share = (float) body / BODY_RINGS;
+            float along = capFrom * share;
+            tangent = tangentAt(spine, along).normalize();
+            across = carried(across, tangent);
+            rings.add(new Ring(pointAt(spine, along), Mth.lerp(share, rootRadius, tipRadius), new Vector3f(across),
+                    new Vector3f(tangent).cross(across)));
+        }
+        Vector3f capCenter = pointAt(spine, capFrom);
+        for (int cap = 1; cap <= CAP_RINGS; cap++) {
+            double angle = HALF * Math.PI * cap / CAP_RINGS;
+            rings.add(new Ring(new Vector3f(tangent).mul(tipRadius * (float) Math.sin(angle)).add(capCenter),
+                    tipRadius * (float) Math.cos(angle), new Vector3f(across), new Vector3f(tangent).cross(across)));
+        }
+        return rings;
+    }
+
+    /**
+     * An axis across the spine carried onto the next ring's tangent, so it
+     * stays square to the spine without a twist.
+     *
+     * @param across  the axis across the spine at the last ring
+     * @param tangent the spine's direction at the next ring, of unit length
+     * @return the axis at the next ring, of unit length
+     */
+    private static Vector3f carried(Vector3fc across, Vector3fc tangent) {
+        Vector3f square = new Vector3f(across).sub(new Vector3f(tangent).mul(across.dot(tangent)));
+        return square.lengthSquared() < NO_LENGTH ? new Vector3f(across) : square.normalize();
+    }
+
+    /**
+     * Where the spine stands a share of the way along: a quadratic curve from
+     * the blob's center, drawn toward its bend, to its tip.
+     *
+     * @param spine the foot's spine
+     * @param along the share of the way along, 0 at the blob's center to 1 at the tip
+     * @return the point
+     */
+    private static Vector3f pointAt(Spine spine, float along) {
+        return new Vector3f(spine.bend()).mul(QUADRATIC * along * (1 - along))
+                .add(new Vector3f(spine.tip()).mul(along * along));
+    }
+
+    /**
+     * Which way and how fast the spine runs a share of the way along: the
+     * quadratic curve's derivative.
+     *
+     * @param spine the foot's spine
+     * @param along the share of the way along, 0 at the blob's center to 1 at the tip
+     * @return the derivative, not of unit length
+     */
+    private static Vector3f tangentAt(Spine spine, float along) {
+        return new Vector3f(spine.bend()).mul(QUADRATIC * (1 - QUADRATIC * along))
+                .add(new Vector3f(spine.tip()).mul(QUADRATIC * along));
+    }
+
+    private static void emitCorner(RenderContext ctx, int color, GooRenderUtil.UvRect uv, Ring ring, int side,
+                                   float along) {
+        Vector3f normal = ring.outward(side);
+        Vector3f at = new Vector3f(normal).mul(ring.radius()).add(ring.center());
+        ctx.vertexColored(color, at.x(), at.y(), at.z(), Mth.lerp((float) side / RING_SIDES, uv.u0(), uv.u1()),
+                Mth.lerp(along, uv.v0(), uv.v1()), normal.x(), normal.y(), normal.z());
     }
 }
