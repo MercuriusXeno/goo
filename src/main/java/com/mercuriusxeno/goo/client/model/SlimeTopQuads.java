@@ -346,19 +346,109 @@ public final class SlimeTopQuads {
     }
 
     /**
-     * A quad moved up or down whole, its texture kept.
+     * A quad of a side's drips hung from the floor slab's edge on that side:
+     * cut where the edge bends along the side, each piece's vertices dropped
+     * by what the slab leaves the edge short of the flat fill the drips'
+     * model stands at, at that vertex's place along the side, its texture
+     * kept, so the drips' top runs on the slope's edge corner to corner.
+     * goo-block-top-slopes-to-the-average-with-the-adjoining-block
+     * diagnose-and-correct-the-residual-side-face-overshooting-its-slope
      *
-     * @param quad the quad
-     * @param rise how far it moves up, in blocks, down where below 0
-     * @return the moved quad
+     * @param drip   the quad, in block units, standing at the flat fill
+     * @param floor  the floor slab's heights
+     * @param side   the side the drips hang over
+     * @param layers the block's fill
+     * @return the hung pieces
      */
-    static BakedQuad risen(BakedQuad quad, float rise) {
-        List<Vertex> moved = new ArrayList<>();
+    static List<BakedQuad> hungFrom(BakedQuad drip, SlimeTop floor, Direction side, int layers) {
+        float low = Float.MAX_VALUE;
+        float high = -Float.MAX_VALUE;
         for (int vertex = 0; vertex < BakedQuad.VERTEX_COUNT; vertex++) {
-            Vector3fc at = quad.position(vertex);
-            moved.add(new Vertex(new Vector3f(at.x(), at.y() + rise, at.z()), quad.packedUV(vertex)));
+            low = Math.min(low, alongTheSide(drip.position(vertex), side));
+            high = Math.max(high, alongTheSide(drip.position(vertex), side));
         }
-        return quadOf(moved, quad.direction(), quad.materialInfo());
+        List<Float> bounds = new ArrayList<>(List.of(low));
+        for (float bend : SlimeTop.GRID) {
+            if (bend > low + ON_THE_PLANE && bend < high - ON_THE_PLANE) {
+                bounds.add(bend);
+            }
+        }
+        bounds.add(high);
+        List<BakedQuad> pieces = new ArrayList<>();
+        for (int piece = 0; piece + 1 < bounds.size(); piece++) {
+            pieces.add(hungPiece(drip, new Span(low, high, bounds.get(piece), bounds.get(piece + 1)), floor, side,
+                    layers));
+        }
+        return pieces;
+    }
+
+    /**
+     * One piece of a drip quad between two places along its side, hung from the slab's edge.
+     *
+     * @param drip   the quad
+     * @param span   where the quad and the piece stand along the side
+     * @param floor  the floor slab's heights
+     * @param side   the side the drips hang over
+     * @param layers the block's fill
+     * @return the piece
+     */
+    private static BakedQuad hungPiece(BakedQuad drip, Span span, SlimeTop floor, Direction side, int layers) {
+        List<Vertex> hung = new ArrayList<>();
+        for (int vertex = 0; vertex < BakedQuad.VERTEX_COUNT; vertex++) {
+            Vector3fc at = drip.position(vertex);
+            float along = alongTheSide(at, side);
+            int across = acrossTheSpan(drip, vertex, side);
+            Vector3fc there = drip.position(across);
+            float alongThere = alongTheSide(there, side);
+            float target = along - span.low() < span.high() - along ? span.from() : span.to();
+            float share = Math.abs(alongThere - along) < ON_THE_PLANE ? 0 : (target - along) / (alongThere - along);
+            float drop = (float) (floor.edgeHeightAtPixel(side, target) - layers) / VolumeCellBlock.MAX_LAYERS;
+            Vector3f position = new Vector3f(at).lerp(there, share).add(0, drop, 0);
+            long uv = drip.packedUV(vertex);
+            long uvThere = drip.packedUV(across);
+            hung.add(new Vertex(position, UVPair.pack(lerp(UVPair.unpackU(uv), UVPair.unpackU(uvThere), share),
+                    lerp(UVPair.unpackV(uv), UVPair.unpackV(uvThere), share))));
+        }
+        return quadOf(hung, drip.direction(), drip.materialInfo());
+    }
+
+    /**
+     * @param quad   a quad
+     * @param vertex one of its vertices
+     * @param side   the side it stands on
+     * @return the vertex beside it in winding order that stands farther from it along the side
+     */
+    private static int acrossTheSpan(BakedQuad quad, int vertex, Direction side) {
+        int next = (vertex + 1) % BakedQuad.VERTEX_COUNT;
+        int last = (vertex + BakedQuad.VERTEX_COUNT - 1) % BakedQuad.VERTEX_COUNT;
+        float along = alongTheSide(quad.position(vertex), side);
+        return Math.abs(alongTheSide(quad.position(next), side) - along)
+                >= Math.abs(alongTheSide(quad.position(last), side) - along) ? next : last;
+    }
+
+    /**
+     * @param at   a point, in block units
+     * @param side a side of the block
+     * @return where the point stands along that side, in model pixels: east along a north or south side, south
+     *         along an east or west one
+     */
+    private static float alongTheSide(Vector3fc at, Direction side) {
+        return (side.getAxis() == Direction.Axis.Z ? at.x() : at.z()) * WHOLE;
+    }
+
+    private static float lerp(float from, float to, float share) {
+        return from + (to - from) * share;
+    }
+
+    /**
+     * Where a quad and one piece of it stand along a side, in model pixels.
+     *
+     * @param low  the quad's low end
+     * @param high its high end
+     * @param from the piece's low end
+     * @param to   the piece's high end
+     */
+    private record Span(float low, float high, float from, float to) {
     }
 
     /**
