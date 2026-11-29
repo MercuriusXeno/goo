@@ -122,10 +122,12 @@ public record UpdraftStep(double halfWidth, double rise, double glideHeight, dou
      * Carries every entity whose feet stand in an Updraft cell's column or
      * the glide zone over it, as wide as the step names: a mob rises at the
      * step's rise and falls no faster than its cap, every entity's fall
-     * clears and every living one regains the step's air refill; a player's
-     * own client moves it. Lifting spends none of the cell's layers.
+     * clears and every living one regains the step's air refill, a player
+     * banking what spills past its meter in the loaded Pneuma's reserve; a
+     * player's own client moves it. Lifting spends none of the cell's layers.
      * updraft-goo-is-semi-permanent-and-does-not-deplete
      * updraft-refills-the-air-of-entities-it-propels
+     * residual-air-goo-fills-any-players-pneuma-reserve
      *
      * @param level  the server level
      * @param cell   the Updraft cell
@@ -133,7 +135,7 @@ public record UpdraftStep(double halfWidth, double rise, double glideHeight, dou
      */
     public void liftAbove(ServerLevel level, BlockPos cell, int layers) {
         EntityLift.liftInColumn(level, Vec3.atBottomCenterOf(cell), halfWidth, pushHeight(layers), glideHeight, rise,
-                fallCap, airRefill);
+                fallCap, airRefill, PneumaStep.loadedIn(level));
     }
 
     /**

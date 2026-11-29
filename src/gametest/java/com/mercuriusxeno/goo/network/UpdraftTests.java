@@ -2,7 +2,11 @@ package com.mercuriusxeno.goo.network;
 
 import com.mercuriusxeno.goo.ability.AbilityDefinition;
 import com.mercuriusxeno.goo.ability.AbilityRegistry;
+import com.mercuriusxeno.goo.ability.program.PneumaStep;
 import com.mercuriusxeno.goo.ability.program.UpdraftStep;
+import com.mercuriusxeno.goo.ability.program.Variables;
+import com.mercuriusxeno.goo.ability.typhoon.Breath;
+import com.mercuriusxeno.goo.registry.GooAttachments;
 import com.mercuriusxeno.goo.block.ability.VolumeCellBlock;
 import com.mercuriusxeno.goo.gametest.GooTestFunctions;
 import com.mercuriusxeno.goo.gametest.KnownRecipes;
@@ -111,6 +115,20 @@ public final class UpdraftTests {
             + " lift, reads %d";
     private static final String GLIDE_AIR_NOT_RISEN = "A player in the glide zone should gain air from 0, reads %d";
     private static final String NOT_LIFTED = "After %d ticks the zombie should stand above the cell's top %.2f, stands at %.2f";
+    private static final String BANKS_A_PLAYERS_RESERVE_AIR = "updraft_banks_a_players_reserve_air";
+    private static final String FILLS_A_MOBS_AIR_TO_ITS_METER = "updraft_fills_a_mobs_air_to_its_meter";
+    private static final Identifier PNEUMA = Identifier.parse("goo:typhoon_pneuma");
+    /** The ticks the bank test waits for the cell's first tick before it reads the reserve as never banked. */
+    private static final int FIRST_BANK_WATCH_TICKS = 40;
+    private static final String PNEUMA_REQUIRED = "The ability registry must hold typhoon_pneuma with a pneuma step";
+    private static final String NEVER_BANKED = "A full-air player in an Updraft column should bank reserve air within %d"
+            + " ticks, reserve %d";
+    private static final String FIRST_BANK_WRONG = "A full-air player's first tick in an Updraft column should bank %d"
+            + " reserve air, banked %d";
+    private static final String CAP_WRONG = "A player banking in an Updraft column should stop at Pneuma's reserve cap"
+            + " %d, reserve %d";
+    private static final String MOB_GAIN_SHORT = "A mob in an Updraft column should regain at least %d air a tick, %d to %d";
+    private static final String MOB_AIR_WRONG = "A mob in an Updraft column should stop at its full air %d, reads %d";
 
     private UpdraftTests() {
     }
@@ -128,6 +146,126 @@ public final class UpdraftTests {
         GooTestFunctions.registerTest(registrar, REFILLS_A_LIFTED_ZOMBIES_AIR, UpdraftTests::refillsALiftedZombiesAir);
         GooTestFunctions.registerTest(registrar, REFILLS_AIR_IN_THE_GLIDE_ZONE, UpdraftTests::refillsAirInTheGlideZone);
         GooTestFunctions.registerTest(registrar, GLIDES_A_FALLING_MOB_DOWN, UpdraftTests::glidesAFallingMobDown);
+        GooTestFunctions.registerTest(registrar, BANKS_A_PLAYERS_RESERVE_AIR, UpdraftTests::banksAPlayersReserveAir);
+        GooTestFunctions.registerTest(registrar, FILLS_A_MOBS_AIR_TO_ITS_METER, UpdraftTests::fillsAMobsAirToItsMeter);
+    }
+
+    /**
+     * A survival player with full air who has never held Pneuma stands on a
+     * two-layer cell: the cell's first tick banks its air refill in the
+     * player's reserve, and its later ticks bank on to Pneuma's reserve cap
+     * and stop there. A mock player's own breath never ticks, so only the
+     * cell moves the reserve.
+     * residual-air-goo-fills-any-players-pneuma-reserve
+     *
+     * @param helper the gametest helper
+     */
+    public static void banksAPlayersReserveAir(GameTestHelper helper) {
+        layStone(helper);
+        placeCell(helper, AIR_CELL, AIR_LAYERS);
+        ServerPlayer player = SurvivalPlayers.placeIn(helper);
+        Vec3 feet = Vec3.atBottomCenterOf(helper.absolutePos(AIR_CELL))
+                .add(0, (double) AIR_LAYERS / VolumeCellBlock.MAX_LAYERS, 0);
+        player.setPos(feet.x, feet.y, feet.z);
+        player.setAirSupply(player.getMaxAirSupply());
+        player.setData(GooAttachments.BREATH, Breath.NONE);
+        int refill = airRefilledATick(helper);
+        int cap = pneumaReserveCap(helper);
+        int ticksToTheCap = (int) Math.ceil((double) cap / refill) + 1;
+        int[] ticks = {0};
+        int[] sinceFirstBank = {-1};
+        helper.onEachTick(() -> {
+            int reserve = player.getData(GooAttachments.BREATH).reserve();
+            ticks[0]++;
+            if (sinceFirstBank[0] < 0) {
+                if (reserve == 0) {
+                    helper.assertTrue(ticks[0] < FIRST_BANK_WATCH_TICKS,
+                            String.format(NEVER_BANKED, FIRST_BANK_WATCH_TICKS, reserve));
+                    return;
+                }
+                sinceFirstBank[0] = 0;
+                helper.assertTrue(reserve == refill, String.format(FIRST_BANK_WRONG, refill, reserve));
+            }
+            if (sinceFirstBank[0]++ < ticksToTheCap) {
+                return;
+            }
+            helper.getLevel().getServer().getPlayerList().remove(player);
+            helper.assertTrue(reserve == cap, String.format(CAP_WRONG, cap, reserve));
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A zombie with no air stands on a two-layer cell: from the cell's first
+     * lift it regains at least the cell's air refill each tick until its air
+     * is full, and its air never passes its full meter.
+     * residual-air-goo-fills-any-players-pneuma-reserve
+     * updraft-refills-the-air-of-entities-it-propels
+     *
+     * @param helper the gametest helper
+     */
+    public static void fillsAMobsAirToItsMeter(GameTestHelper helper) {
+        layStone(helper);
+        placeCell(helper, AIR_CELL, AIR_LAYERS);
+        double over = (double) AIR_LAYERS / VolumeCellBlock.MAX_LAYERS + SPAWN_OVER_THE_TOP;
+        Mob zombie = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, Vec3.atBottomCenterOf(AIR_CELL).add(0, over, 0));
+        zombie.setAirSupply(0);
+        int full = zombie.getMaxAirSupply();
+        int refill = airRefilledATick(helper);
+        int fillTicks = RISE_LAG_TICKS + (int) Math.ceil((double) full / refill);
+        double startY = zombie.getY();
+        int[] last = {0};
+        int[] sinceLift = {-1};
+        helper.onEachTick(() -> {
+            int air = zombie.getAirSupply();
+            helper.assertTrue(air <= full, String.format(MOB_AIR_WRONG, full, air));
+            if (sinceLift[0] < 0 && zombie.getY() > startY + FIRST_LIFT_RISE) {
+                sinceLift[0] = 0;
+                last[0] = air;
+                return;
+            }
+            if (sinceLift[0] < 0) {
+                last[0] = air;
+                return;
+            }
+            if (last[0] < full) {
+                helper.assertTrue(air >= Math.min(full, last[0] + refill),
+                        String.format(MOB_GAIN_SHORT, refill, last[0], air));
+            }
+            last[0] = air;
+            if (sinceLift[0]++ < fillTicks) {
+                return;
+            }
+            helper.assertTrue(air == full, String.format(MOB_AIR_WRONG, full, air));
+            helper.succeed();
+        });
+    }
+
+    /**
+     * The most air Pneuma's reserve banks, as goo:typhoon_pneuma's pneuma step names it.
+     *
+     * @param helper the gametest helper
+     * @return the reserve cap, in ticks of breath
+     */
+    public static int pneumaReserveCap(GameTestHelper helper) {
+        return pneumaStep(helper).reserveCap().evaluateInt(Variables.NONE);
+    }
+
+    /**
+     * The ticks Pneuma's airless immunity stands, as goo:typhoon_pneuma's pneuma step names it.
+     *
+     * @param helper the gametest helper
+     * @return the immunity, in ticks
+     */
+    public static int pneumaImmunity(GameTestHelper helper) {
+        return pneumaStep(helper).immunity().evaluateInt(Variables.NONE);
+    }
+
+    private static PneumaStep pneumaStep(GameTestHelper helper) {
+        AbilityDefinition pneuma = AbilityRegistry.of(helper.getLevel()).getAbility(PNEUMA);
+        helper.assertTrue(pneuma != null, PNEUMA_REQUIRED);
+        return pneuma.behaviors().stream().filter(PneumaStep.class::isInstance).map(PneumaStep.class::cast)
+                .findFirst().orElseThrow(() -> new IllegalStateException(PNEUMA_REQUIRED));
     }
 
     /**
