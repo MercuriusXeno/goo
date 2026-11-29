@@ -9,6 +9,7 @@ import com.mercuriusxeno.goo.client.ability.HeldBlades;
 import com.mercuriusxeno.goo.client.ability.HeldJavelins;
 import com.mercuriusxeno.goo.client.ability.LiftedPalmBlob;
 import com.mercuriusxeno.goo.client.overlay.AimTracker;
+import com.mercuriusxeno.goo.client.sound.ShotelGrowthSound;
 import com.mercuriusxeno.goo.item.GooCasters;
 import com.mercuriusxeno.goo.item.GooSourceScanner;
 import com.mercuriusxeno.goo.network.PalmBlobChargePayload;
@@ -302,6 +303,8 @@ public final class GloveUseTracker {
         GloveThrowSender.wubTheCharge(player);
         // blast-charge-pulls-green-motes-into-the-shell-and-the-blob: the charge draws motes in as it grows
         GloveThrowSender.pullTheChargeMotes(player);
+        // blade-shotel-grows-to-a-swept-bone-over-a-creak: a Blade hold's first tick starts its growing sound
+        ShotelGrowthSound.tick(player);
     }
 
     /**

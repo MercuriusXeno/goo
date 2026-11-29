@@ -228,5 +228,17 @@
         "stream": false
       }
     ]
+  },
+  "effects.shotel_grows_bone": {
+    "category": "players",
+    "sounds": [
+      { "name": "minecraft:block/bone_block/step1", "stream": false }
+    ]
+  },
+  "effects.shotel_grows_creak": {
+    "category": "players",
+    "sounds": [
+      { "name": "minecraft:mob/creaking/creaking_unfreeze2", "stream": false }
+    ]
   }
 }

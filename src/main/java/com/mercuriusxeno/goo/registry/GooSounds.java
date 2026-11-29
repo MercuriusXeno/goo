@@ -109,5 +109,15 @@ public final class GooSounds {
         SOUND_EVENTS.register("effects.lunar_tone",
             () -> SoundEvent.createVariableRangeEvent(GooSoundIds.LUNAR_TONE));
 
+    /** Blade's growing shotel's bone layer (decision blade-shotel-grows-to-a-swept-bone-over-a-creak). */
+    public static final DeferredHolder<SoundEvent, SoundEvent> SHOTEL_GROWS_BONE =
+        SOUND_EVENTS.register("effects.shotel_grows_bone",
+            () -> SoundEvent.createVariableRangeEvent(GooSoundIds.SHOTEL_GROWS_BONE));
+
+    /** Blade's growing shotel's creak layer (decision blade-shotel-grows-to-a-swept-bone-over-a-creak). */
+    public static final DeferredHolder<SoundEvent, SoundEvent> SHOTEL_GROWS_CREAK =
+        SOUND_EVENTS.register("effects.shotel_grows_creak",
+            () -> SoundEvent.createVariableRangeEvent(GooSoundIds.SHOTEL_GROWS_CREAK));
+
     private GooSounds() {}
 }

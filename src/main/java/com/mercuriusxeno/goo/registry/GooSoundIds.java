@@ -131,6 +131,20 @@ public final class GooSoundIds {
      */
     public static final Identifier LUNAR_TONE = Identifier.fromNamespaceAndPath(Goo.MODID, "effects.lunar_tone");
 
+    /**
+     * Blade's growing shotel's bone layer: vanilla's bone block step, its pitch swept up across the hold
+     * (decision blade-shotel-grows-to-a-swept-bone-over-a-creak).
+     */
+    public static final Identifier SHOTEL_GROWS_BONE = Identifier.fromNamespaceAndPath(Goo.MODID,
+            "effects.shotel_grows_bone");
+
+    /**
+     * Blade's growing shotel's creak layer: vanilla's creaking unfreezing, under the bone
+     * (decision blade-shotel-grows-to-a-swept-bone-over-a-creak).
+     */
+    public static final Identifier SHOTEL_GROWS_CREAK = Identifier.fromNamespaceAndPath(Goo.MODID,
+            "effects.shotel_grows_creak");
+
     private GooSoundIds() {
     }
 }

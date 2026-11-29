@@ -191,6 +191,17 @@ public final class HeldBlades {
         return formsAShotel(BlobRest.selectedAbility(player));
     }
 
+    /**
+     * The ticks the local player's held caster's selection takes to fill its charge, Blade's for a Blade selection.
+     *
+     * @param player the local player
+     * @return the ticks, 0 for no selection or one that does not charge
+     */
+    public static int selectionChargeTicks(Player player) {
+        AbilitySyncHandler.ClientAbility selected = BlobRest.selectedAbility(player);
+        return selected == null ? 0 : selected.delivery().chargeTicks();
+    }
+
     private static boolean formsAShotel(AbilitySyncHandler.@Nullable ClientAbility selected) {
         return selected != null && BladeStep.in(selected.behaviors()).isPresent();
     }
