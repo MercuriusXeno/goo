@@ -259,8 +259,18 @@ public record PlayerHost(ServerLevel level, ServerPlayer player, Optional<Channe
         List<BlockPos> receivers = cells.stream().filter(pos -> ZapDevice.pulsedByTick(level.getBlockState(pos)))
                 .map(BlockPos::immutable).distinct().toList();
         Goo.LOGGER.debug(LOG_TOGGLES, devices.size(), receivers.size(), cells.size());
-        devices.forEach(device -> ZapDevice.toggleByHand(level, device));
-        receivers.forEach(receiver -> ZapDevice.pulseInPlace(level, receiver));
+        // pulser-pays-per-device-toggled: each device toggled and each receiver pulsed pays a share of the cost, and
+        // one the player cannot pay for stands as it was
+        for (BlockPos device : devices) {
+            if (placementPrice.pay(1)) {
+                ZapDevice.toggleByHand(level, device);
+            }
+        }
+        for (BlockPos receiver : receivers) {
+            if (placementPrice.pay(1)) {
+                ZapDevice.pulseInPlace(level, receiver);
+            }
+        }
     }
 
     @Override

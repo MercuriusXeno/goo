@@ -351,6 +351,7 @@
   "goo.ability.pulse.signal.description": "Held stream sprays Signal, a humming goo that sends a redstone signal as strong as its layers, one to fifteen.",
   "goo.ability.pulse.tick": "Tick",
   "goo.ability.pulse.tick.description": "Channel to rapidly toggle levers, buttons, doors and gates in your aim.",
+  "goo.ability.pulse.tick.cost_mechanics": "Costs %s per device it toggles or pulses, nothing while its aim holds none.",
   "goo.ability.pulse.zap": "Zap",
   "goo.ability.pulse.zap.description": "Ticks the redstone it hits and pulses through walls.",
   "goo.ability.pulse.click": "Click",

@@ -238,6 +238,17 @@ class AbilitySyncHandlerTest {
             }
         }
 
+        /** pulser-pays-per-device-toggled: 26.3 renamed Pulser to Tick */
+        @Test
+        void ticksPetalReadsItsTogglePrice() {
+            AbilityDefinition tick = AbilityJson.decode("pulse_tick");
+            String perToggle = GooFormat.formatMixed(tick.cost().exactIn(GooValueTable.EMPTY)) + "/toggle";
+
+            for (AbilitySyncPayload.Entry entry : roundTrip(tick)) {
+                assertEquals(perToggle, ClientAbility.fromEntry(entry).petalLabel(PLENTY, 0));
+            }
+        }
+
         /** flatten-pays-per-block-broken: 26.3 renamed Flatten to Level */
         @Test
         void levelsPetalReadsItsBlockPrice() {

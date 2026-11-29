@@ -175,6 +175,12 @@ class AbilitiesTabTest {
             assertEquals(List.of("cost", "tend_cost"), priceFieldsOf("sculk_mycosis"));
         }
 
+        /** pulser-pays-per-device-toggled: 26.3 renamed Pulser to Tick, pulse_pulser.json to pulse_tick.json */
+        @Test
+        void ticksTogglePriceIsItsCostField() {
+            assertEquals(List.of("cost"), priceFieldsOf("pulse_tick"));
+        }
+
         /** flatten-pays-per-block-broken: 26.3 renamed Flatten to Level, rock_flatten.json to rock_level.json */
         @Test
         void levelsBlockPriceIsItsCostField() {
