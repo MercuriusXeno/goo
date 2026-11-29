@@ -1,0 +1,43 @@
+package com.mercuriusxeno.goo.lunar;
+
+import com.mercuriusxeno.goo.block.alienstructure.AlienMaterial;
+import com.mercuriusxeno.goo.block.alienstructure.PillarStyle;
+
+/**
+ * What one hut is cut from, fixed for the whole building and drawn from its seed, never per block: its walls and the
+ * glyphs that bear their rune from one material family, its floors, ramps and paths from a second, its pillars from a
+ * third in one carved style, and the look of its cache.
+ * decision buildings-place-material-families-by-design-never-by-roll
+ *
+ * @param walls   the family its plain walls and glyph trim are cut from
+ * @param floors  the family its tiles are cut from
+ * @param pillars the family its pillars are cut from
+ * @param style   the style every pillar is carved in
+ * @param cache   its cache's look, glazed or hex cells
+ */
+public record HutLook(AlienMaterial walls, AlienMaterial floors, AlienMaterial pillars, PillarStyle style,
+        AlienMaterial cache) {
+
+    private static final long WALLS = 0x2545F4914F6CDD1DL;
+    private static final long FLOORS = 0x5851F42D4C957F2DL;
+    private static final long PILLARS = 0x14057B7EF767814FL;
+    private static final long STYLE = 0x1B873593L;
+    private static final long CACHE = 0xCC9E2D51L;
+    private static final AlienMaterial[] CACHE_LOOKS = {AlienMaterial.GLAZED, AlienMaterial.HEX_CELLS};
+
+    /**
+     * The look a hut's seed draws.
+     *
+     * @param seed the building's seed
+     * @return the look
+     */
+    public static HutLook of(long seed) {
+        return new HutLook(pick(AlienMaterial.values(), seed, WALLS), pick(AlienMaterial.values(), seed, FLOORS),
+                pick(AlienMaterial.values(), seed, PILLARS), pick(PillarStyle.values(), seed, STYLE),
+                pick(CACHE_LOOKS, seed, CACHE));
+    }
+
+    private static <T> T pick(T[] values, long seed, long part) {
+        return values[(int) Math.floorMod(EldritchCityPlan.mix(seed ^ part, 0, 0), (long) values.length)];
+    }
+}

@@ -1,0 +1,256 @@
+package com.mercuriusxeno.goo.lunar;
+
+import com.mercuriusxeno.goo.Goo;
+import com.mercuriusxeno.goo.block.alienstructure.AlienCacheBlock;
+import com.mercuriusxeno.goo.block.alienstructure.AlienMaterial;
+import com.mercuriusxeno.goo.block.alienstructure.AlienMaterialBlock;
+import com.mercuriusxeno.goo.block.alienstructure.AlienPillarBlock;
+import com.mercuriusxeno.goo.lunar.EldritchHuts.Part;
+import com.mercuriusxeno.goo.registry.GooBlocks;
+import com.mercuriusxeno.goo.registry.GooStructures;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.StructureManager;
+import net.minecraft.world.level.WorldGenLevel;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.StructurePiece;
+import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
+import net.minecraft.world.level.storage.loot.LootTable;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * One hut of eldritch ground's city, built from its design on the ground at its origin, turned to face its door: it
+ * clears the ground over its footprint, fills under its floor and footings down to the ground in its varietal's footing
+ * block, and lays every block of its design in its look's material families. A dome hut's cache rolls the small
+ * eldritch cache table.
+ * decision eldritch-huts-come-as-dome-stilt-ruined-and-row
+ * decision eldritch-buildings-are-built-from-alien-structure-blocks
+ * decision eldritch-buildings-hold-loot-and-alien-tech-in-place
+ */
+public final class EldritchHutPiece extends StructurePiece {
+
+    /** The small eldritch cache table a hut's cache rolls. */
+    public static final ResourceKey<LootTable> CACHE_LOOT = ResourceKey.create(Registries.LOOT_TABLE,
+            Identifier.fromNamespaceAndPath(Goo.MODID, "chests/eldritch_cache"));
+    /** The footing fills at most this far under a hut's floor to meet lower ground. */
+    static final int FOOTING_DEPTH = 8;
+    /** Block flags for a hut's placement: tell clients, and skip neighbour updates. */
+    private static final int PLACE_FLAGS = Block.UPDATE_CLIENTS;
+    private static final String VARIETAL = "Varietal";
+    private static final String ORIGIN_X = "OX";
+    private static final String GROUND_Y = "OY";
+    private static final String ORIGIN_Z = "OZ";
+    private static final String DOOR = "Door";
+    private static final String SEED = "Seed";
+    private static final String HUTS = "Huts";
+
+    private final HutVarietal varietal;
+    private final int originX;
+    private final int groundY;
+    private final int originZ;
+    private final Direction door;
+    private final long seed;
+    private final int huts;
+
+    /**
+     * A hut on the ground at its origin.
+     *
+     * @param varietal the hut's varietal
+     * @param origin   its origin on the ground's top, where its floor lies
+     * @param door     the way its door faces
+     * @param seed     the building's seed, which sizes and dresses it
+     * @param huts     how many huts a row holds; one for every other varietal
+     */
+    public EldritchHutPiece(HutVarietal varietal, BlockPos origin, Direction door, long seed, int huts) {
+        super(GooStructures.ELDRITCH_HUT_PIECE.get(), 0, box(turned(varietal, door, seed, huts), origin));
+        this.varietal = varietal;
+        this.originX = origin.getX();
+        this.groundY = origin.getY();
+        this.originZ = origin.getZ();
+        this.door = door;
+        this.seed = seed;
+        this.huts = huts;
+    }
+
+    /**
+     * A hut read back from its saved tag.
+     *
+     * @param tag the saved tag
+     */
+    public EldritchHutPiece(CompoundTag tag) {
+        super(GooStructures.ELDRITCH_HUT_PIECE.get(), tag);
+        this.varietal = HutVarietal.values()[tag.getIntOr(VARIETAL, 0)];
+        this.originX = tag.getIntOr(ORIGIN_X, 0);
+        this.groundY = tag.getIntOr(GROUND_Y, 0);
+        this.originZ = tag.getIntOr(ORIGIN_Z, 0);
+        this.door = Direction.from2DDataValue(tag.getIntOr(DOOR, 0));
+        this.seed = tag.getLongOr(SEED, 0L);
+        this.huts = tag.getIntOr(HUTS, 1);
+    }
+
+    @Override
+    protected void addAdditionalSaveData(StructurePieceSerializationContext context, CompoundTag tag) {
+        tag.putInt(VARIETAL, varietal.ordinal());
+        tag.putInt(ORIGIN_X, originX);
+        tag.putInt(GROUND_Y, groundY);
+        tag.putInt(ORIGIN_Z, originZ);
+        tag.putInt(DOOR, door.get2DDataValue());
+        tag.putLong(SEED, seed);
+        tag.putInt(HUTS, huts);
+    }
+
+    /**
+     * A hut's design turned about its origin so its door, designed facing south, faces its own way.
+     *
+     * @param varietal the hut's varietal
+     * @param door     the way its door faces
+     * @param seed     the building's seed
+     * @param huts     how many huts a row holds
+     * @return every block it lays, turned
+     */
+    public static List<EldritchHuts.Block> turned(HutVarietal varietal, Direction door, long seed, int huts) {
+        return EldritchHuts.design(varietal, seed, huts).stream().map(block -> turn(block, door)).toList();
+    }
+
+    private static EldritchHuts.Block turn(EldritchHuts.Block block, Direction door) {
+        int dx = block.dx();
+        int dz = block.dz();
+        return switch (door) {
+            case WEST -> new EldritchHuts.Block(-dz, block.dy(), dx, block.part());
+            case NORTH -> new EldritchHuts.Block(-dx, block.dy(), -dz, block.part());
+            case EAST -> new EldritchHuts.Block(dz, block.dy(), -dx, block.part());
+            default -> block;
+        };
+    }
+
+    private static BoundingBox box(List<EldritchHuts.Block> blocks, BlockPos origin) {
+        return new BoundingBox(origin.getX() + blocks.stream().mapToInt(EldritchHuts.Block::dx).min().orElse(0),
+                origin.getY() - FOOTING_DEPTH,
+                origin.getZ() + blocks.stream().mapToInt(EldritchHuts.Block::dz).min().orElse(0),
+                origin.getX() + blocks.stream().mapToInt(EldritchHuts.Block::dx).max().orElse(0),
+                origin.getY() + EldritchHuts.TOP,
+                origin.getZ() + blocks.stream().mapToInt(EldritchHuts.Block::dz).max().orElse(0));
+    }
+
+    @Override
+    public void postProcess(WorldGenLevel level, StructureManager structureManager, ChunkGenerator generator,
+            RandomSource random, BoundingBox chunkBox, ChunkPos chunkPos, BlockPos referencePos) {
+        List<EldritchHuts.Block> blocks = turned(varietal, door, seed, huts);
+        HutLook look = HutLook.of(seed);
+        clearOver(level, chunkBox, blocks);
+        fillUnder(level, chunkBox, blocks, stateOf(EldritchHuts.footing(varietal), look));
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        for (EldritchHuts.Block block : blocks) {
+            at.set(originX + block.dx(), groundY + block.dy(), originZ + block.dz());
+            if (chunkBox.isInside(at)) {
+                level.setBlock(at, stateOf(block.part(), look), PLACE_FLAGS);
+                if (block.part() == Part.CACHE && level.getBlockEntity(at)
+                        instanceof RandomizableContainerBlockEntity cache) {
+                    cache.setLootTable(CACHE_LOOT, random.nextLong());
+                }
+            }
+        }
+    }
+
+    /**
+     * Clears the ground over the hut's footprint, from its floor's course up to its top, where it lays nothing.
+     *
+     * @param level    the level being built in
+     * @param chunkBox the chunk being built
+     * @param blocks   the hut's blocks, turned
+     */
+    private void clearOver(WorldGenLevel level, BoundingBox chunkBox, List<EldritchHuts.Block> blocks) {
+        Set<BlockPos> designed = new HashSet<>();
+        blocks.forEach(block -> designed.add(new BlockPos(block.dx(), block.dy(), block.dz())));
+        Set<BlockPos> columns = new HashSet<>();
+        blocks.forEach(block -> columns.add(new BlockPos(block.dx(), 0, block.dz())));
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        for (BlockPos column : columns) {
+            for (int dy = 1; dy <= EldritchHuts.TOP; dy++) {
+                at.set(originX + column.getX(), groundY + dy, originZ + column.getZ());
+                if (chunkBox.isInside(at) && !designed.contains(column.atY(dy))) {
+                    level.setBlock(at, Blocks.AIR.defaultBlockState(), PLACE_FLAGS);
+                }
+            }
+        }
+    }
+
+    /**
+     * Fills under every block on the hut's floor course down to the ground, in its footing block.
+     *
+     * @param level    the level being built in
+     * @param chunkBox the chunk being built
+     * @param blocks   the hut's blocks, turned
+     * @param footing  the varietal's footing block
+     */
+    private void fillUnder(WorldGenLevel level, BoundingBox chunkBox, List<EldritchHuts.Block> blocks,
+            BlockState footing) {
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        for (EldritchHuts.Block block : blocks) {
+            if (block.dy() == 0 && block.part() != Part.AIR) {
+                fillColumnUnder(level, chunkBox, at.set(originX + block.dx(), groundY, originZ + block.dz()), footing);
+            }
+        }
+    }
+
+    private static void fillColumnUnder(WorldGenLevel level, BoundingBox chunkBox, BlockPos.MutableBlockPos at,
+            BlockState footing) {
+        for (int depth = 1; depth <= FOOTING_DEPTH; depth++) {
+            at.move(Direction.DOWN);
+            if (!chunkBox.isInside(at) || !level.getBlockState(at).canBeReplaced()) {
+                return;
+            }
+            level.setBlock(at, footing, PLACE_FLAGS);
+        }
+    }
+
+    /**
+     * The block a part lays in a hut's look.
+     *
+     * @param part the part
+     * @param look the hut's look
+     * @return the block
+     */
+    static BlockState stateOf(Part part, HutLook look) {
+        return part.alien() ? alienState(part, look) : groundState(part);
+    }
+
+    private static BlockState alienState(Part part, HutLook look) {
+        return switch (part) {
+            case WALL -> alien(GooBlocks.ALIEN_STONE.get().defaultBlockState(), look.walls());
+            case TRIM -> alien(GooBlocks.ALIEN_GLYPH.get().defaultBlockState(), look.walls());
+            case FLOOR -> alien(GooBlocks.ALIEN_TILE.get().defaultBlockState(), look.floors());
+            case PILLAR -> alien(GooBlocks.ALIEN_PILLAR.get().defaultBlockState(), look.pillars())
+                    .setValue(AlienPillarBlock.STYLE, look.style()).setValue(RotatedPillarBlock.AXIS, Direction.Axis.Y);
+            default -> GooBlocks.ALIEN_CACHE.get().defaultBlockState().setValue(AlienCacheBlock.LOOK, look.cache());
+        };
+    }
+
+    private static BlockState groundState(Part part) {
+        return switch (part) {
+            case END_STONE -> Blocks.END_STONE.defaultBlockState();
+            case OBSIDIAN -> Blocks.OBSIDIAN.defaultBlockState();
+            case ANORTHOSITE -> GooBlocks.ANORTHOSITE.get().defaultBlockState();
+            case DIORITE -> Blocks.DIORITE.defaultBlockState();
+            default -> Blocks.AIR.defaultBlockState();
+        };
+    }
+
+    private static BlockState alien(BlockState block, AlienMaterial material) {
+        return block.setValue(AlienMaterialBlock.MATERIAL, material);
+    }
+}

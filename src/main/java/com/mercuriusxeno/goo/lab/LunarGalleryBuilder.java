@@ -2,8 +2,10 @@ package com.mercuriusxeno.goo.lab;
 
 import com.mercuriusxeno.goo.block.alienstructure.AlienMaterial;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.BasinRuin;
+import com.mercuriusxeno.goo.lab.GalleryExhibit.CityBuilding;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.Landmark;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.WarrenRuin;
+import com.mercuriusxeno.goo.lunar.EldritchHutPiece;
 import com.mercuriusxeno.goo.lunar.LandmarkStructure;
 import com.mercuriusxeno.goo.lunar.RuinLook;
 import com.mercuriusxeno.goo.lunar.WarrenRuinFeature;
@@ -12,6 +14,7 @@ import com.mercuriusxeno.goo.lunar.WarrenRuinShapes.Placement;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.datafixers.util.Pair;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -193,6 +196,7 @@ public final class LunarGalleryBuilder {
                 yield element.getBoundingBox(templates(lunar), ruinCorner(lunar, element, centre), Rotation.NONE);
             }
             case Landmark landmark -> landmarkPiece(lunar, landmark, centre).getBoundingBox();
+            case CityBuilding building -> cityPiece(building, centre).getBoundingBox();
             case WarrenRuin warren -> warrenBox(warren, centre.above());
         };
     }
@@ -209,7 +213,10 @@ public final class LunarGalleryBuilder {
         BlockPos centre = LabBuilder.worldPos(origin, plot.centre());
         switch (plot.entry().exhibit()) {
             case BasinRuin ruin -> placeRuin(lunar, ruin, centre, random);
-            case Landmark landmark -> placeLandmark(lunar, landmark, centre, random);
+            case Landmark landmark -> placePiece(lunar, landmark.structure(), landmarkPiece(lunar, landmark, centre),
+                    random);
+            case CityBuilding building -> placePiece(lunar, CityBuilding.STRUCTURE, cityPiece(building, centre),
+                    random);
             case WarrenRuin warren -> WarrenRuinFeature.lay(lunar, centre.above(), warren.shape(), lookOf(warren),
                     random);
         }
@@ -234,19 +241,18 @@ public final class LunarGalleryBuilder {
     }
 
     /**
-     * Places a landmark's one piece stood on the pad, through a start placed chunk by chunk as the place command
+     * Places a structure's one piece stood on the pad, through a start placed chunk by chunk as the place command
      * places a structure.
      *
-     * @param lunar    goo:lunar
-     * @param landmark the landmark
-     * @param centre   the pad-top block it stands on
-     * @param random   the piece's random
+     * @param lunar       goo:lunar
+     * @param structureId the structure's id, such as {@code goo:meteorite}
+     * @param piece       the piece
+     * @param random      the piece's random
      */
-    private static void placeLandmark(ServerLevel lunar, Landmark landmark, BlockPos centre, RandomSource random) {
-        StructurePiece piece = landmarkPiece(lunar, landmark, centre);
+    private static void placePiece(ServerLevel lunar, String structureId, StructurePiece piece, RandomSource random) {
         Structure structure = lunar.registryAccess().lookupOrThrow(Registries.STRUCTURE)
-                .getValueOrThrow(ResourceKey.create(Registries.STRUCTURE, Identifier.parse(landmark.structure())));
-        StructureStart start = new StructureStart(structure, ChunkPos.containing(centre), 0,
+                .getValueOrThrow(ResourceKey.create(Registries.STRUCTURE, Identifier.parse(structureId)));
+        StructureStart start = new StructureStart(structure, ChunkPos.containing(piece.getBoundingBox().getCenter()), 0,
                 new PiecesContainer(List.of(piece)));
         BoundingBox box = start.getBoundingBox();
         ChunkGenerator generator = lunar.getChunkSource().getGenerator();
@@ -255,6 +261,20 @@ public final class LunarGalleryBuilder {
                 start.placeInChunk(lunar, lunar.structureManager(), generator, random,
                         new BoundingBox(chunk.getMinBlockX(), lunar.getMinY(), chunk.getMinBlockZ(),
                                 chunk.getMaxBlockX(), lunar.getMaxY(), chunk.getMaxBlockZ()), chunk));
+    }
+
+    /**
+     * An eldritch building's piece stood on the pad, its door facing south and its design centred over the pad's
+     * centre.
+     * decision eldritch-huts-come-as-dome-stilt-ruined-and-row
+     *
+     * @param building the building
+     * @param centre   the pad-top block it centres over
+     * @return the piece
+     */
+    private static StructurePiece cityPiece(CityBuilding building, BlockPos centre) {
+        return new EldritchHutPiece(building.varietal(), centre.west(LunarGallery.originWestOfCentre(building)),
+                Direction.SOUTH, building.seed(), building.huts());
     }
 
     private static StructurePiece landmarkPiece(ServerLevel lunar, Landmark landmark, BlockPos centre) {

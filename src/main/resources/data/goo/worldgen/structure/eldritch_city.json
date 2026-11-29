@@ -1,0 +1,7 @@
+{
+  "type": "goo:eldritch_city",
+  "biomes": "#goo:has_structure/eldritch_city",
+  "step": "surface_structures",
+  "spawn_overrides": {},
+  "terrain_adaptation": "none"
+}

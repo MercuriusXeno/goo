@@ -2,6 +2,7 @@ package com.mercuriusxeno.goo.lab;
 
 import com.mercuriusxeno.goo.block.alienstructure.AlienMaterial;
 import com.mercuriusxeno.goo.block.alienstructure.PillarStyle;
+import com.mercuriusxeno.goo.lunar.HutVarietal;
 import com.mercuriusxeno.goo.lunar.WarrenRuinShapes.Shape;
 
 /**
@@ -43,6 +44,24 @@ public sealed interface GalleryExhibit {
         @Override
         public String shows() {
             return structure;
+        }
+    }
+
+    /**
+     * One building of eldritch ground's city, stood on the plot's ground with its door facing south.
+     * decision eldritch-huts-come-as-dome-stilt-ruined-and-row
+     *
+     * @param varietal the hut it builds
+     * @param seed     the building's seed, which sizes and dresses it
+     * @param huts     how many huts a row holds; one for every other varietal
+     */
+    record CityBuilding(HutVarietal varietal, long seed, int huts) implements GalleryExhibit {
+        /** The city's structure. */
+        static final String STRUCTURE = "goo:eldritch_city";
+
+        @Override
+        public String shows() {
+            return STRUCTURE;
         }
     }
 

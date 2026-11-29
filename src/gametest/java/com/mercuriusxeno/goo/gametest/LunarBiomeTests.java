@@ -6,6 +6,8 @@ import com.mercuriusxeno.goo.lunar.Lunar;
 import com.mercuriusxeno.goo.lunar.LunarRolls;
 import com.mercuriusxeno.goo.registry.GooBlocks;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
@@ -16,6 +18,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
 import net.minecraft.world.level.levelgen.RandomState;
+import net.minecraft.world.level.levelgen.structure.Structure;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import java.util.HashSet;
 import java.util.Set;
@@ -163,10 +166,10 @@ public final class LunarBiomeTests {
                     continue;
                 }
                 BlockPos top = surface(lunar, column);
-                if (!lunar.structureManager().getAllStructuresAt(top).isEmpty()) {
+                BlockState state = lunar.getBlockState(top);
+                if (EldritchCityTests.isCityBlock(state) || standsUnderAStructureBesidesTheCity(lunar, top)) {
                     continue;
                 }
-                BlockState state = lunar.getBlockState(top);
                 helper.assertFalse(LunarSurfaceBiomes.isSculkFamily(state),
                         String.format(ELDRITCH_READS_SCULK, column, top.getY(), state));
                 ground.add(state.getBlock());
@@ -175,6 +178,16 @@ public final class LunarBiomeTests {
         Set<Block> wanted = Set.of(Blocks.END_STONE, Blocks.OBSIDIAN, GooBlocks.ANORTHOSITE.get(), Blocks.DIORITE);
         helper.assertTrue(ground.containsAll(wanted), String.format(ELDRITCH_HOLDS_ALL_FOUR, spot, wanted, ground));
         helper.succeed();
+    }
+
+    /**
+     * Whether a block stands inside a structure other than eldritch ground's city, whose lots cover the ground they
+     * stand on and whose blocks the caller reads apart.
+     */
+    private static boolean standsUnderAStructureBesidesTheCity(ServerLevel lunar, BlockPos at) {
+        Registry<Structure> structures = lunar.registryAccess().lookupOrThrow(Registries.STRUCTURE);
+        return lunar.structureManager().getAllStructuresAt(at).keySet().stream()
+                .anyMatch(structure -> !EldritchCityTests.CITY.identifier().equals(structures.getKey(structure)));
     }
 
     /**

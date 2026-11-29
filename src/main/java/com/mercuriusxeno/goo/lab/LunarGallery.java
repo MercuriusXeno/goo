@@ -3,8 +3,11 @@ package com.mercuriusxeno.goo.lab;
 import com.mercuriusxeno.goo.block.alienstructure.AlienMaterial;
 import com.mercuriusxeno.goo.block.alienstructure.PillarStyle;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.BasinRuin;
+import com.mercuriusxeno.goo.lab.GalleryExhibit.CityBuilding;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.Landmark;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.WarrenRuin;
+import com.mercuriusxeno.goo.lunar.EldritchHuts;
+import com.mercuriusxeno.goo.lunar.HutVarietal;
 import com.mercuriusxeno.goo.lunar.WarrenRuinShapes;
 import com.mercuriusxeno.goo.lunar.WarrenRuinShapes.Shape;
 import java.util.ArrayList;
@@ -60,6 +63,12 @@ public final class LunarGallery {
     /** The basin ruin pool's template folder. */
     private static final String RUIN_TEMPLATES = "goo:lunar_ruin/";
     private static final String WORD_GAP = " ";
+    private static final String ELDRITCH_HUT = "Eldritch hut";
+    private static final String ELDRITCH_HUTS_ROW = "eldritch huts";
+    /** An odd seed builds a dome 7 across, the larger of its two sizes. */
+    private static final long LARGE_DOME_SEED = 1L;
+    /** The gallery's row of huts holds four. */
+    private static final int GALLERY_ROW_HUTS = 4;
 
     /** Every structure the gallery shows one by one, a line each; the warrens ruins' grid follows them. */
     private static final List<GalleryEntry> STRUCTURES = List.of(
@@ -69,7 +78,11 @@ public final class LunarGallery {
             basinRuin("split", SMALL_RUIN_REACH),
             landmark("Meteorite", "goo:meteorite", GalleryGround.MARIA, METEORITE_REACH),
             landmark("Eldritch nest", "goo:eldritch_nest", GalleryGround.ELDRITCH_GROUND, NEST_REACH),
-            landmark("Monolith", "goo:monolith", GalleryGround.ELDRITCH_GROUND, MONOLITH_REACH));
+            landmark("Monolith", "goo:monolith", GalleryGround.ELDRITCH_GROUND, MONOLITH_REACH),
+            hut(HutVarietal.DOME, LARGE_DOME_SEED, 1),
+            hut(HutVarietal.STILT, 0L, 1),
+            hut(HutVarietal.RUINED, 0L, 1),
+            hut(HutVarietal.ROW, 0L, GALLERY_ROW_HUTS));
 
     private LunarGallery() {
     }
@@ -150,6 +163,44 @@ public final class LunarGallery {
     private static GalleryEntry landmark(String name, String structure, GalleryGround ground, int reach) {
         return new GalleryEntry(List.of(name, ground.signName()), ground, new Landmark(structure), reach,
                 LANDMARKS_ROW);
+    }
+
+    /**
+     * An eldritch hut's entry, reaching as far as its design does from the plot's centre once the gallery centres it.
+     * decision eldritch-huts-come-as-dome-stilt-ruined-and-row
+     *
+     * @param varietal the hut
+     * @param seed     the building's seed, which sizes and dresses it
+     * @param huts     how many huts a row holds; one for every other varietal
+     * @return the entry
+     */
+    private static GalleryEntry hut(HutVarietal varietal, long seed, int huts) {
+        CityBuilding building = new CityBuilding(varietal, seed, huts);
+        int reach = centredDesign(building).stream()
+                .mapToInt(block -> Math.max(Math.abs(block.dx()), Math.abs(block.dz()))).max().orElse(0);
+        return new GalleryEntry(List.of(ELDRITCH_HUT, varietal.spoken()), GalleryGround.ELDRITCH_GROUND, building,
+                reach, ELDRITCH_HUTS_ROW);
+    }
+
+    /**
+     * How far west of its plot's centre an eldritch building's origin stands, so its design centres there: a row's
+     * first hut stands at its origin and the rest east of it.
+     *
+     * @param building the building
+     * @return the distance west
+     */
+    public static int originWestOfCentre(CityBuilding building) {
+        List<EldritchHuts.Block> blocks = EldritchHuts.design(building.varietal(), building.seed(), building.huts());
+        int west = blocks.stream().mapToInt(EldritchHuts.Block::dx).min().orElse(0);
+        int east = blocks.stream().mapToInt(EldritchHuts.Block::dx).max().orElse(0);
+        return (west + east) / SIDES;
+    }
+
+    private static List<EldritchHuts.Block> centredDesign(CityBuilding building) {
+        int shift = originWestOfCentre(building);
+        return EldritchHuts.design(building.varietal(), building.seed(), building.huts()).stream()
+                .map(block -> new EldritchHuts.Block(block.dx() - shift, block.dy(), block.dz(), block.part()))
+                .toList();
     }
 
     private static GalleryEntry warrenRuin(Shape shape, AlienMaterial material, PillarStyle style) {
