@@ -163,6 +163,12 @@ class AbilitiesTabTest {
             assertEquals(List.of("cost"), priceFieldsOf("leaf_growth"));
         }
 
+        /** reap-pays-per-crop-harvested-and-hit */
+        @Test
+        void reapsCropPriceAndHitPriceAreItsCostFields() {
+            assertEquals(List.of("cost", "hit_cost"), priceFieldsOf("leaf_reap"));
+        }
+
         /** flatten-pays-per-block-broken: 26.3 renamed Flatten to Level, rock_flatten.json to rock_level.json */
         @Test
         void levelsBlockPriceIsItsCostField() {

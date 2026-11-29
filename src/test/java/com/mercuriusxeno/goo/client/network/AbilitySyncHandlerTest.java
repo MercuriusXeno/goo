@@ -10,6 +10,7 @@ import com.mercuriusxeno.goo.ability.program.DamageStep;
 import com.mercuriusxeno.goo.ability.program.ExtinguishStep;
 import com.mercuriusxeno.goo.ability.program.FlamesStep;
 import com.mercuriusxeno.goo.ability.program.PetrifyStep;
+import com.mercuriusxeno.goo.ability.program.SlashStep;
 import com.mercuriusxeno.goo.client.network.AbilitySyncHandler.ClientAbility;
 import com.mercuriusxeno.goo.data.GooValueTable;
 import com.mercuriusxeno.goo.item.GooFormat;
@@ -203,6 +204,21 @@ class AbilitySyncHandlerTest {
 
             for (AbilitySyncPayload.Entry entry : roundTrip(growth)) {
                 assertEquals(perStage, ClientAbility.fromEntry(entry).petalLabel(PLENTY, 0));
+            }
+        }
+
+        /** reap-pays-per-crop-harvested-and-hit */
+        @Test
+        void reapsPetalReadsItsCropPriceAndHitPrice() {
+            AbilityDefinition reap = AbilityJson.decode("leaf_reap");
+            SlashStep slash = reap.behaviors().stream().filter(SlashStep.class::isInstance)
+                    .map(SlashStep.class::cast).findFirst().orElseThrow();
+            String perCropAndHit = GooFormat.formatMixed(reap.cost().exactIn(GooValueTable.EMPTY)) + "/crop + "
+                    + GooFormat.formatMixed(reap.cost().unitPriceIn(slash.hitCost(), () -> GooValueTable.EMPTY))
+                    + "/hit";
+
+            for (AbilitySyncPayload.Entry entry : roundTrip(reap)) {
+                assertEquals(perCropAndHit, ClientAbility.fromEntry(entry).petalLabel(PLENTY, 0));
             }
         }
 
