@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:function",
+  "function": "goo:doomed_zombie_takes_the_bonus_once",
+  "environment": "minecraft:default",
+  "structure": "goo:test_bay",
+  "max_ticks": 120,
+  "setup_ticks": 0,
+  "required": true
+}

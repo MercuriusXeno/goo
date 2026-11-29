@@ -337,6 +337,16 @@ tasks.register('generateLabTemplate', JavaExec) {
     args 'dev/lab'
 }
 
+// The basin ruins' structure templates, drawn layer by layer in code (decision basin-ruin-is-rebuilt-from-alien-structure-blocks)
+tasks.register('generateRuinTemplates', JavaExec) {
+    description = 'Rewrites the lunar ruin structure templates under src/main/resources/data/goo/structure/lunar_ruin/'
+    group = 'goo'
+    classpath = sourceSets.tools.runtimeClasspath
+    mainClass = 'com.mercuriusxeno.goo.tools.RuinTemplateWriter'
+    workingDir = project.projectDir
+    args 'src/main/resources/data/goo/structure'
+}
+
 // Seeds the Goo Lab save from dev/lab/ only when absent, so a worktree's first runClient lists it
 tasks.register('seedLab', Copy) {
     description = 'Copies dev/lab/ into runs/client/saves/Goo Lab when that save is absent'

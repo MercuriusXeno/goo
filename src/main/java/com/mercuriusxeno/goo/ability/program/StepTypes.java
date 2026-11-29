@@ -72,6 +72,7 @@ public final class StepTypes {
         register(LeafSteps.REVERT_HOLD.type());
         register(RegressStep.TYPE);
         register(SpawnSlimeStep.TYPE);
+        register(UndyingStep.TYPE);
         register(DropItemStep.TYPE);
         register(LeafSteps.IGNITE.type());
         register(LeafSteps.LIGHT_FIRE.type());
@@ -151,6 +152,10 @@ public final class StepTypes {
         register(HastenRegrowStep.TYPE);
         register(SlashStep.TYPE);
         register(CharmStep.TYPE);
+        register(DoomStep.TYPE);
+        register(DregsStep.TYPE);
+        register(OminousStep.TYPE);
+        register(DreadStep.TYPE);
         register(PortalStep.TYPE);
         register(LeafSteps.ENCHANT_BOOK.type());
         register(FuseBooksStep.TYPE);

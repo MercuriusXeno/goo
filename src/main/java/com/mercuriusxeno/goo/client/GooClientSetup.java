@@ -16,6 +16,7 @@ import com.mercuriusxeno.goo.client.ability.BlockTransforms;
 import com.mercuriusxeno.goo.client.ability.ChainBurnouts;
 import com.mercuriusxeno.goo.client.ability.ClientPalmBuffers;
 import com.mercuriusxeno.goo.client.ability.DownedPose;
+import com.mercuriusxeno.goo.client.ability.DrainedLifeLayer;
 import com.mercuriusxeno.goo.client.ability.EncasedBodies;
 import com.mercuriusxeno.goo.client.ability.EncasementLayer;
 import com.mercuriusxeno.goo.client.ability.ExitTiltLook;
@@ -293,7 +294,7 @@ public final class GooClientSetup {
                 GooBlocks.UNSTABLE_NITRO.get(), GooBlocks.QUANTUM_PHASE.get(),
                 GooBlocks.NETHER_GLOOM.get(),
                 GooBlocks.ROCK_MORTAR.get(), GooBlocks.YARN_STITCH.get(), GooBlocks.ASTRAL_DOWSING.get(),
-                GooBlocks.XENO_OOZE.get())) {
+                GooBlocks.XENO_OOZE.get(), GooBlocks.DIRE_DREGS.get())) {
             event.register(VolumeCellTint.sources(cell.binding().gooType(), ClientGooTypes::color), cell);
         }
     }
@@ -432,6 +433,7 @@ public final class GooClientSetup {
         registerSprayDrip(event, GooParticles.STITCH_SPRAY_DRIP.get(), BlendPalette.STITCH_YARN_TANS);
         registerSprayDrip(event, GooParticles.DOWSING_SPRAY_DRIP.get(), BlendPalette.DOWSING_STARLIGHT_BLUES);
         registerSprayDrip(event, GooParticles.OOZE_SPRAY_DRIP.get(), BlendPalette.OOZE_XENO_SLATES);
+        registerSprayDrip(event, GooParticles.DREGS_SPRAY_DRIP.get(), BlendPalette.DREGS_DIRE_OMENS);
         event.registerSpriteSet(GooParticles.MOLTEN_SPRAY_DRIP.get(),
                 sprites -> new SprayDripParticle.Provider(sprites, BlendPalette.MOLTEN_BLAZE_ORANGES,
                         CellBinding.MOLTEN.fluidFooting()));
@@ -481,7 +483,8 @@ public final class GooClientSetup {
                 TangleLayer::stampTangle,
                 TransformationRenderer::stampTransformation,
                 PhasedSight::stampPhase,
-                ExitTiltLook::stampTilt);
+                ExitTiltLook::stampTilt,
+                DrainedLifeLayer::stampVictim);
         for (BiConsumer<Entity, EntityRenderState> stamp : stamps) {
             event.registerEntityModifier(new TypeToken<EntityRenderer<Entity, EntityRenderState>>() {
             }, stamp);
@@ -508,6 +511,7 @@ public final class GooClientSetup {
                 EncasementLayer.addTo(renderer, MobShells.of(type, event.getEntityModels()),
                         EncasedBodies.of(type, event.getEntityModels()));
                 TangleLayer.addTo(renderer, MobShells.of(type, event.getEntityModels()));
+                DrainedLifeLayer.addTo(renderer);
             }
         }
         for (PlayerModelType skin : event.getSkins()) {
@@ -517,6 +521,8 @@ public final class GooClientSetup {
             AilmentOverlayLayer.addTo(event.getMannequinRenderer(skin), MobShells.NONE);
             EncasementLayer.addTo(event.getPlayerRenderer(skin), MobShells.NONE, null);
             TangleLayer.addTo(event.getPlayerRenderer(skin), MobShells.NONE);
+            DrainedLifeLayer.addTo(event.getPlayerRenderer(skin));
+            DrainedLifeLayer.addTo(event.getMannequinRenderer(skin));
         }
         GloveArmLayer.addToSkins(event);
     }

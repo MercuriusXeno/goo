@@ -115,7 +115,8 @@ public final class AilmentOverlayLayer<S extends LivingEntityRenderState, M exte
         long tick = entity.level().getGameTime();
         float partialTick = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
         List<StampedAilment> worn = drawn(MobAilments.CLIENT.ailmentsOf(entity.getId(), tick), partialTick);
-        List<StampedAilment> stamped = withCharmOutline(worn, entity.hasData(GooAttachments.CHARMED));
+        List<StampedAilment> stamped = withOminousOutline(withCharmOutline(worn, entity.hasData(GooAttachments.CHARMED)),
+                entity.hasData(GooAttachments.OMINOUS));
         state.setRenderData(AILMENTS, stamped);
         outlineOf(stamped, tick + partialTick, ClientGooTypes::highlight)
                 .ifPresent(color -> state.outlineColor = color);
@@ -154,6 +155,22 @@ public final class AilmentOverlayLayer<S extends LivingEntityRenderState, M exte
         }
         return Stream.concat(worn.stream().filter(ailment -> ailment.kind() != AilmentKind.HEX),
                 Stream.of(new StampedAilment(AilmentKind.HEX, FULL_STRENGTH))).toList();
+    }
+
+    /**
+     * The ailments a frame draws once the omen is counted: an ominous mob wears the pale ominous outline whole for
+     * good, beside what else it wears.
+     * ominous-turns-nearby-mobs-ominous-for-better-loot
+     *
+     * @param worn    the ailments the entity wears
+     * @param ominous whether the entity is ominous
+     * @return the ailments to draw
+     */
+    static List<StampedAilment> withOminousOutline(List<StampedAilment> worn, boolean ominous) {
+        if (!ominous) {
+            return worn;
+        }
+        return Stream.concat(worn.stream(), Stream.of(new StampedAilment(AilmentKind.OMINOUS, FULL_STRENGTH))).toList();
     }
 
     /**
@@ -234,20 +251,18 @@ public final class AilmentOverlayLayer<S extends LivingEntityRenderState, M exte
     }
 
     /**
-     * Draws every overlay an entity wears over one part drawn apart from its model, as a gloved arm cut at the
-     * glove's cuff is: the part hidden on the model takes no overlay there, so the part drawn in its place wears it
-     * (operator UAT 2026-11-28: the gloved arm wore no Chitin, as it wore no Undying).
-     * decision ailment-overlay-shader-per-ailment
+     * Draws the overlay of each ailment the entity wears over one posed part drawn apart from the model, such as the
+     * cut arm a goo glove draws in the arm's place, so that part wears what the rest of the body wears.
      *
      * @param collector   the node collector
-     * @param part        the part drawn apart, posed as the pose stack stands
-     * @param root        the root of the model the part belongs to, whose skin size the patterns read
-     * @param state       the entity's render state, carrying its ailments
-     * @param poseStack   the pose stack, at the part's pose
-     * @param lightCoords the packed light the part draws at
+     * @param part        the posed part
+     * @param root        the root of the model the part belongs to, which gives the skin's size
+     * @param poseStack   the pose stack, at the part
+     * @param lightCoords the packed light
+     * @param state       the entity's render state, carrying its stamped ailments
      */
-    public static void submitOverPart(SubmitNodeCollector collector, ModelPart part, ModelPart root,
-                                      EntityRenderState state, PoseStack poseStack, int lightCoords) {
+    public static void submitPartOverlays(SubmitNodeCollector collector, ModelPart part, ModelPart root,
+                                          PoseStack poseStack, int lightCoords, LivingEntityRenderState state) {
         if (state.isInvisible) {
             return;
         }

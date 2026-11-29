@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:function",
+  "function": "goo:undying_survives_a_death_no_hit_caused",
+  "environment": "minecraft:default",
+  "structure": "goo:test_bay",
+  "max_ticks": 20,
+  "setup_ticks": 0,
+  "required": true
+}

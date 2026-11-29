@@ -61,6 +61,18 @@ class GooTypeColorsTest {
     }
 
     /**
+     * Dire's bright is teal, green and blue each above red.
+     * decision dire-is-ominous-trial-teal-black
+     */
+    @Test
+    void direBrightIsTeal() throws IOException {
+        int bright = Integer.parseInt(channel("dire", "bright"), 16);
+        int red = bright >> 16 & 0xFF;
+        assertTrue((bright >> 8 & 0xFF) > red && (bright & 0xFF) > red,
+                () -> "dire's bright is not teal: " + Integer.toHexString(bright));
+    }
+
+    /**
      * Osseous wears palette 1, bone ivory and nacre.
      * decision osseous-is-ivory-and-nacre-seen-in-game-first
      */

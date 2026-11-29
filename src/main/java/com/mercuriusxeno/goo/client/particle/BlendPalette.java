@@ -184,6 +184,14 @@ public record BlendPalette(float lightRed, float lightGreen, float lightBlue,
             0x92 / 255f, 0x82 / 255f, 0xF5 / 255f, 0x6A / 255f, 0x5A / 255f, 0xCD / 255f);
 
     /**
+     * Dregs' spray drips, from Dire's bright pale core, 8AEEDD, to its wheel near-black, 12302F, the two the dire goo
+     * type's definition names.
+     * dregs-is-dires-residual-a-passive-doom
+     */
+    public static final BlendPalette DREGS_DIRE_OMENS = new BlendPalette(
+            0x8A / 255f, 0xEE / 255f, 0xDD / 255f, 0x12 / 255f, 0x30 / 255f, 0x2F / 255f);
+
+    /**
      * The color a share of the way from the light end to the dark.
      *
      * @param blend the share, 0 at the light end and 1 at the dark

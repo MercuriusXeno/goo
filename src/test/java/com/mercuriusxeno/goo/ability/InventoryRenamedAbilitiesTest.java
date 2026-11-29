@@ -30,6 +30,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * decision kin-becomes-herd-and-rally-becomes-lead-on-yarn
  * decision yore-leaves-and-rewind-moves-to-xeno-as-revert
  * decision gouge-is-cut-and-its-code-kept-for-the-grab-combo
+ * decision undying-spends-dire-to-survive-a-killing-blow
+ * decision doom-makes-the-next-hit-deal-bonus-by-time-doomed
+ * decision ominous-turns-nearby-mobs-ominous-for-better-loot
+ * decision dread-makes-the-mobs-around-you-run
  */
 class InventoryRenamedAbilitiesTest {
 
@@ -68,12 +72,16 @@ class InventoryRenamedAbilitiesTest {
                 Arguments.of("yarn_lead", "Lead"),
                 Arguments.of("rock_build", "Build"),
                 Arguments.of("unstable_nitro", "Nitro"),
-                Arguments.of("xeno_revert", "Revert"));
+                Arguments.of("xeno_revert", "Revert"),
+                Arguments.of("dire_undying", "Undying"),
+                Arguments.of("dire_doom", "Doom"),
+                Arguments.of("dire_ominous", "Ominous"),
+                Arguments.of("dire_dread", "Dread"));
     }
 
     // quantum_phase names the Phase goo (decision phase-goo-puts-what-stands-in-it-out-of-phase).
     @ParameterizedTest
-    @ValueSource(strings = {"ender_zone", "quantum_phase_shift", "rock_spire"})
+    @ValueSource(strings = {"ender_zone", "quantum_phase_shift", "rock_spire", "yore_ancient"})
     void oldKeyShipsNoAbility(String oldId) {
         assertNull(InventoryRenamedAbilitiesTest.class.getResource(ABILITY_JSON.formatted(oldId)), oldId + " json");
         assertNull(InventoryRenamedAbilitiesTest.class.getResource(ABILITY_ICON.formatted(oldId)), oldId + " icon");

@@ -23,8 +23,10 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 /**
  * Tests that the value registry, seeded from the shipped base values and deriving bone meal and the bone block from
- * their vanilla recipes, gives bone Osseous alone and each skull bone plus its mob's other goo.
+ * their vanilla recipes, gives bone Osseous alone and each skull bone plus its mob's other goo, the mob heads and
+ * skulls Dire's omen besides.
  * decision bone-is-osseous-alone-and-skulls-are-bone-plus-mob
+ * decision dire-is-found-in-ominous-and-deadly-things
  */
 class OsseousSourcesTest {
 
@@ -33,11 +35,11 @@ class OsseousSourcesTest {
             "bone", Set.of("osseous"),
             "bone_meal", Set.of("osseous"),
             "bone_block", Set.of("osseous"),
-            "skeleton_skull", Set.of("osseous"),
-            "wither_skeleton_skull", Set.of("osseous", "hex"),
-            "creeper_head", Set.of("osseous", "unstable"),
-            "piglin_head", Set.of("osseous", "nether"),
-            "zombie_head", Set.of("zombie"));
+            "skeleton_skull", Set.of("osseous", "dire"),
+            "wither_skeleton_skull", Set.of("osseous", "hex", "dire"),
+            "creeper_head", Set.of("osseous", "unstable", "dire"),
+            "piglin_head", Set.of("osseous", "nether", "dire"),
+            "zombie_head", Set.of("zombie", "dire"));
     private static GooValueRegistry registry;
 
     @BeforeAll

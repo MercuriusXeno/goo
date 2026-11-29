@@ -19,5 +19,11 @@ public enum AilmentPattern {
      * A translucent gel shell that wobbles and stretches over the model
      * (decision weird-bounces-and-softens-harm).
      */
-    WOBBLE
+    WOBBLE,
+    /**
+     * The shimmer's speckle with its specks travelling: two layers wander on their own looping paths and cross,
+     * so the light moves over the model rather than swelling in place
+     * (decision undying-spends-dire-to-survive-a-killing-blow).
+     */
+    DRIFTING_SHIMMER
 }

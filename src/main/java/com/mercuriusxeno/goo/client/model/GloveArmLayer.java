@@ -296,25 +296,38 @@ public final class GloveArmLayer extends RenderLayer<AvatarRenderState, PlayerMo
      * @param cut       the cut arm
      * @param sleeve    whether the skin shows that arm's sleeve
      * @param draw      how the body draws this frame
-     * @param state     the avatar's render state, carrying the ailments the cut arm wears
+     * @param state     the avatar's render state
      */
     private void submitCutArm(PoseStack poseStack, SubmitNodeCollector collector, HumanoidArm side, CutArm cut,
             boolean sleeve, BodyDraw draw, AvatarRenderState state) {
         poseStack.pushPose();
         getParentModel().root().translateAndRotate(poseStack);
         getParentModel().getArm(side).translateAndRotate(poseStack);
-        draw.submit(collector, cut.arm(), poseStack);
-        if (sleeve) {
-            draw.submit(collector, cut.sleeve(), poseStack);
-        }
-        // ailment-overlay-shader-per-ailment: the hidden arm takes no overlay on the model, so the cut arm wears it
-        AilmentOverlayLayer.submitOverPart(collector, cut.arm(), getParentModel().root(), state, poseStack,
-                draw.lightCoords());
-        if (sleeve) {
-            AilmentOverlayLayer.submitOverPart(collector, cut.sleeve(), getParentModel().root(), state, poseStack,
-                    draw.lightCoords());
-        }
+        submitCutArmParts(collector, poseStack, cut.arm(), sleeve ? cut.sleeve() : null, draw,
+                getParentModel().root(), state);
         poseStack.popPose();
+    }
+
+    /**
+     * Draws a cut arm's parts, already posed, as the body around them draws, ailment overlays included, since the
+     * overlay layer draws the model with the gloved arm hidden.
+     *
+     * @param collector the node collector
+     * @param poseStack the pose stack, at the arm part
+     * @param arm       the cut arm
+     * @param sleeve    its sleeve, or null where the skin hides it
+     * @param draw      how the body draws this frame
+     * @param root      the root of the player model the arm was cut from
+     * @param state     the avatar's render state
+     */
+    static void submitCutArmParts(SubmitNodeCollector collector, PoseStack poseStack, ModelPart arm,
+            @Nullable ModelPart sleeve, BodyDraw draw, ModelPart root, AvatarRenderState state) {
+        draw.submit(collector, arm, poseStack);
+        AilmentOverlayLayer.submitPartOverlays(collector, arm, root, poseStack, draw.lightCoords(), state);
+        if (sleeve != null) {
+            draw.submit(collector, sleeve, poseStack);
+            AilmentOverlayLayer.submitPartOverlays(collector, sleeve, root, poseStack, draw.lightCoords(), state);
+        }
     }
 
     /**
@@ -401,7 +414,7 @@ public final class GloveArmLayer extends RenderLayer<AvatarRenderState, PlayerMo
      * @param tint         the body's tint
      * @param outlineColor the glow outline's color, zero for none
      */
-    private record BodyDraw(RenderType renderType, int lightCoords, int overlayCoords, int tint, int outlineColor) {
+    record BodyDraw(RenderType renderType, int lightCoords, int overlayCoords, int tint, int outlineColor) {
 
         void submit(SubmitNodeCollector collector, ModelPart part, PoseStack poseStack) {
             collector.submitModelPart(part, poseStack, renderType, lightCoords, overlayCoords, null,

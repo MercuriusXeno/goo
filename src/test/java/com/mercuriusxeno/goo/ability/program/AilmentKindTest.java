@@ -21,7 +21,7 @@ class AilmentKindTest {
 
     private static final int RGB_MASK = 0xFFFFFF;
     private static final Set<AilmentKind> OUTLINED =
-            EnumSet.of(AilmentKind.STASIS, AilmentKind.HEX, AilmentKind.GLOW, AilmentKind.ASTRAL);
+            EnumSet.of(AilmentKind.STASIS, AilmentKind.HEX, AilmentKind.GLOW, AilmentKind.ASTRAL, AilmentKind.OMINOUS);
 
     @Test
     void eachAilmentTheListsNameCarriesItsColor() {
@@ -47,6 +47,15 @@ class AilmentKindTest {
         assertTrue(rgb >> 16 > (rgb & 0xFF), "scales is not ivory, red over blue");
     }
 
+    /**
+     * Undying wears the shimmer whose specks travel, so its light moves over the body rather than swelling in place.
+     * decision undying-spends-dire-to-survive-a-killing-blow
+     */
+    @Test
+    void undyingWearsTheDriftingShimmer() {
+        assertEquals(AilmentPattern.DRIFTING_SHIMMER, AilmentKind.UNDYING.pattern());
+    }
+
     @Test
     void eachRemainingAilmentWearsItsOwnLook() {
         assertEquals(AilmentPattern.SHIMMER, AilmentKind.SEAL.pattern());
@@ -66,7 +75,7 @@ class AilmentKindTest {
     @Test
     void everyKindDrawingAFieldNamesARemainingPattern() {
         Set<AilmentPattern> remaining = EnumSet.of(AilmentPattern.SCALES, AilmentPattern.SHIMMER,
-                AilmentPattern.STONE, AilmentPattern.FROST, AilmentPattern.WOBBLE);
+                AilmentPattern.STONE, AilmentPattern.FROST, AilmentPattern.WOBBLE, AilmentPattern.DRIFTING_SHIMMER);
 
         assertEquals(remaining, EnumSet.allOf(AilmentPattern.class));
         for (AilmentKind kind : AilmentKind.values()) {

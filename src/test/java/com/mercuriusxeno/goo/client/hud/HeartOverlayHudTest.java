@@ -136,6 +136,19 @@ class HeartOverlayHudTest {
         assertTrue(HeartOverlayHud.stoneBesideHalfHeart(HeartKind.UNDEAD, 1, 1));
     }
 
+    // undying-spends-dire-to-survive-a-killing-blow: the leftmost heart, the last one lost, reads undying
+    @Test
+    void undyingDrawsTheLeftmostHeartAsTheUndyingHeart() {
+        assertEquals(List.of("goo:hud/heart/undying_full"), undyingSlotSprites(0, 2));
+        assertEquals(List.of("goo:hud/heart/undying_half"), undyingSlotSprites(0, 1));
+    }
+
+    @Test
+    void undyingLeavesEveryOtherHeartToVanilla() {
+        assertTrue(undyingSlotSprites(1, 2).isEmpty());
+        assertTrue(undyingSlotSprites(9, 1).isEmpty());
+    }
+
     @Test
     void stoneBesideAHalfHeartLaysNoWholeSprite() {
         assertTrue(slotSprites(HeartKind.STONESKIN, 1, 1).isEmpty());
@@ -144,7 +157,7 @@ class HeartOverlayHudTest {
     @Test
     void otherKindsDrawTheirHeartSprites() {
         assertEquals(sprites(HeartKind.BARKSKIN, 2, 2),
-                HeartOverlayHud.slotSprites(HeartKind.BARKSKIN, 2, 2).stream().map(Object::toString).toList());
+                HeartOverlayHud.slotSprites(HeartKind.BARKSKIN, 0, 2, 2).stream().map(Object::toString).toList());
     }
 
     /** After the heart effect ends, the overlay it last drew lingers and fades over a second (decision brew-effect-visuals-linger-and-fade-over-a-second-after-the-effect-ends). */
@@ -218,7 +231,12 @@ class HeartOverlayHudTest {
     }
 
     private static List<String> slotSprites(HeartKind kind, int shieldHalves, int realHalves) {
-        return HeartOverlayHud.slotSprites(kind, shieldHalves, realHalves).stream().map(Object::toString)
+        return HeartOverlayHud.slotSprites(kind, 0, shieldHalves, realHalves).stream().map(Object::toString)
+                .toList();
+    }
+
+    private static List<String> undyingSlotSprites(int slot, int realHalves) {
+        return HeartOverlayHud.slotSprites(HeartKind.UNDYING, slot, 0, realHalves).stream().map(Object::toString)
                 .toList();
     }
 

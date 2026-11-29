@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:function",
+  "function": "goo:ominous_turns_the_zombie_within_its_radius",
+  "environment": "minecraft:default",
+  "structure": "goo:test_bay",
+  "max_ticks": 40,
+  "setup_ticks": 0,
+  "required": true
+}
