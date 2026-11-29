@@ -265,6 +265,17 @@ class AbilitySyncHandlerTest {
             }
         }
 
+        /** drain-pays-per-health-leeched */
+        @Test
+        void drainsPetalReadsItsPointPrice() {
+            AbilityDefinition drain = AbilityJson.decode("hex_drain");
+            String perPoint = GooFormat.formatMixed(drain.cost().exactIn(GooValueTable.EMPTY)) + "/health";
+
+            for (AbilitySyncPayload.Entry entry : roundTrip(drain)) {
+                assertEquals(perPoint, ClientAbility.fromEntry(entry).petalLabel(PLENTY, 0));
+            }
+        }
+
         /** flatten-pays-per-block-broken: 26.3 renamed Flatten to Level */
         @Test
         void levelsPetalReadsItsBlockPrice() {

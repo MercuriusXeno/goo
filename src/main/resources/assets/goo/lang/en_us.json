@@ -295,6 +295,7 @@
   "goo.ability.hex.leech.description": "Held stream sprays Leech, a soul-steeped goo that slows whatever it catches while its spirits gnaw at it.",
   "goo.ability.hex.drain": "Drain",
   "goo.ability.hex.drain.description": "Hold to drain health from the creatures in a wide cone ahead.",
+  "goo.ability.hex.drain.cost_mechanics": "Costs %s per point of health it drains from a creature, nothing while its cone holds none it can strike.",
   "goo.ability.jelly.heal": "Heal",
   "goo.ability.jelly.heal.description": "Channel a stream that heals you and every living thing in its cone.",
   "goo.ability.jelly.heal.cost_mechanics": "Costs %s per point of health it restores and %s per point of stone it drains, nothing while every target stands whole.",

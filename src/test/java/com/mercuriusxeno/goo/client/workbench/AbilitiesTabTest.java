@@ -187,6 +187,12 @@ class AbilitiesTabTest {
             assertEquals(List.of("cost", "point_cost"), priceFieldsOf("jelly_heal"));
         }
 
+        /** drain-pays-per-health-leeched */
+        @Test
+        void drainsPointPriceIsItsCostField() {
+            assertEquals(List.of("cost"), priceFieldsOf("hex_drain"));
+        }
+
         /** flatten-pays-per-block-broken: 26.3 renamed Flatten to Level, rock_flatten.json to rock_level.json */
         @Test
         void levelsBlockPriceIsItsCostField() {
