@@ -97,6 +97,14 @@ neoForge {
             if (project.hasProperty('gameTestSelect')) {
                 programArguments.addAll '--tests', project.property('gameTestSelect').toString()
             }
+            // -PgameTestRepeat=40 runs each selected test 40 times, so a flake shows its rate in one run
+            if (project.hasProperty('gameTestRepeat')) {
+                programArguments.addAll '--repeatCount', project.property('gameTestRepeat').toString()
+            }
+            // -PgameTestClock=18000 starts the overworld clock at night, where a long whole-suite run reaches it
+            if (project.hasProperty('gameTestClock')) {
+                systemProperty 'goo.gameTestClock', project.property('gameTestClock').toString()
+            }
             // Folder datapacks the gametest world loads, such as the seventeenth goo type; -PgameTestPacks=<folder>
             // names another root. No workbench draft rides here: the in-game manager runs its dumps in-process
             // (decision hosted-workbench-and-image-captures-leave-tools).
