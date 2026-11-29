@@ -1,0 +1,319 @@
+package com.mercuriusxeno.goo.lab;
+
+import com.mercuriusxeno.goo.block.alienstructure.AlienMaterial;
+import com.mercuriusxeno.goo.lab.GalleryExhibit.BasinRuin;
+import com.mercuriusxeno.goo.lab.GalleryExhibit.Landmark;
+import com.mercuriusxeno.goo.lab.GalleryExhibit.WarrenRuin;
+import com.mercuriusxeno.goo.lunar.LandmarkStructure;
+import com.mercuriusxeno.goo.lunar.RuinLook;
+import com.mercuriusxeno.goo.lunar.WarrenRuinFeature;
+import com.mercuriusxeno.goo.lunar.WarrenRuinShapes.Part;
+import com.mercuriusxeno.goo.lunar.WarrenRuinShapes.Placement;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.datafixers.util.Pair;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.SignBlock;
+import net.minecraft.world.level.block.entity.SignBlockEntity;
+import net.minecraft.world.level.block.entity.SignTextSlot;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructurePiece;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.level.levelgen.structure.pieces.PiecesContainer;
+import net.minecraft.world.level.levelgen.structure.pools.SinglePoolElement;
+import net.minecraft.world.level.levelgen.structure.pools.StructurePoolElement;
+import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
+import net.minecraft.world.level.levelgen.structure.templatesystem.LiquidSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Builds the lunar gallery in goo:lunar: clears its footprint, lays its pad with each plot floored in its entry's
+ * ground, places each entry's exhibit the way generation places it, and stands each plot's sign. A build clears what
+ * stood first, so {@code /goo lab rebuild} rebuilds the gallery from the current list through it.
+ * decision lab-builds-a-lunar-gallery-of-every-structure-varietal
+ */
+public final class LunarGalleryBuilder {
+
+    /** Pad and sign flags: tell clients, wake no neighbour. */
+    private static final int PLACE_FLAGS = Block.UPDATE_CLIENTS;
+    /** The sign, its text facing the walkway south of its plot. */
+    private static final String SIGN_BLOCK = "minecraft:oak_sign[rotation=0]";
+    /** How far the basin ruin's jigsaw start sinks its piece under the surface: lunar_ruin.json's start_height. */
+    private static final int RUIN_SINK = 4;
+    /** A ruin's size halved finds its centre. */
+    private static final int HALVES = 2;
+    private static final ResourceKey<StructureTemplatePool> RUIN_POOL = ResourceKey.create(Registries.TEMPLATE_POOL,
+            Identifier.parse(BasinRuin.STRUCTURE));
+    private static final String NO_RUIN_TEMPLATE = "Pool goo:lunar_ruin holds no element for ";
+    private static final String NOT_A_LANDMARK = "The lunar gallery places landmark structures alone, not ";
+
+    private LunarGalleryBuilder() {
+    }
+
+    /**
+     * Answers the world position of the gallery's origin, its pad's top at the first plot's corner.
+     *
+     * @return the origin
+     */
+    public static BlockPos worldOrigin() {
+        LabOffset origin = LunarGallery.WORLD_ORIGIN;
+        return new BlockPos(origin.x(), origin.y(), origin.z());
+    }
+
+    /**
+     * Answers the gallery's plots, laid from the current list.
+     *
+     * @return the plots
+     */
+    public static List<GalleryPlot> plots() {
+        return LunarGallery.plots(LunarGallery.entries());
+    }
+
+    /**
+     * Answers whether a gallery stands: its first plot's sign holds a sign block.
+     *
+     * @param lunar goo:lunar
+     * @return true when the first plot's sign stands
+     */
+    public static boolean stands(ServerLevel lunar) {
+        return lunar.getBlockState(LabBuilder.worldPos(worldOrigin(), plots().getFirst().sign())).getBlock()
+                instanceof SignBlock;
+    }
+
+    /**
+     * Clears the gallery's footprint and builds the gallery from the current list.
+     *
+     * @param lunar goo:lunar
+     * @return the plots built
+     * @throws CommandSyntaxException when a floor or sign state does not parse
+     */
+    public static List<GalleryPlot> build(ServerLevel lunar) throws CommandSyntaxException {
+        BlockPos origin = worldOrigin();
+        List<GalleryPlot> plots = plots();
+        LabBuilder.clear(lunar, origin, LunarGallery.bounds(plots));
+        HolderLookup<Block> blocks = lunar.registryAccess().lookupOrThrow(Registries.BLOCK);
+        layPad(lunar, origin, plots, blocks);
+        for (int index = 0; index < plots.size(); index++) {
+            GalleryPlot plot = plots.get(index);
+            place(lunar, origin, plot, RandomSource.create(index));
+            standSign(lunar, origin, plot, blocks);
+        }
+        return plots;
+    }
+
+    /**
+     * Answers the box a plot's exhibit is placed in, without placing it.
+     *
+     * @param lunar  goo:lunar
+     * @param origin the gallery's origin
+     * @param plot   the plot
+     * @return the exhibit's box
+     */
+    public static BoundingBox exhibitBox(ServerLevel lunar, BlockPos origin, GalleryPlot plot) {
+        BlockPos centre = LabBuilder.worldPos(origin, plot.centre());
+        return switch (plot.entry().exhibit()) {
+            case BasinRuin ruin -> {
+                StructurePoolElement element = ruinElement(lunar, ruin);
+                yield element.getBoundingBox(templates(lunar), ruinCorner(lunar, element, centre), Rotation.NONE);
+            }
+            case Landmark landmark -> landmarkPiece(lunar, landmark, centre).getBoundingBox();
+            case WarrenRuin warren -> warrenBox(warren, centre.above());
+        };
+    }
+
+    /**
+     * Places a plot's exhibit centred over its pad.
+     *
+     * @param lunar  goo:lunar
+     * @param origin the gallery's origin
+     * @param plot   the plot
+     * @param random the exhibit's random
+     */
+    private static void place(ServerLevel lunar, BlockPos origin, GalleryPlot plot, RandomSource random) {
+        BlockPos centre = LabBuilder.worldPos(origin, plot.centre());
+        switch (plot.entry().exhibit()) {
+            case BasinRuin ruin -> placeRuin(lunar, ruin, centre, random);
+            case Landmark landmark -> placeLandmark(lunar, landmark, centre, random);
+            case WarrenRuin warren -> WarrenRuinFeature.lay(lunar, centre.above(), warren.shape(), lookOf(warren),
+                    random);
+        }
+    }
+
+    /**
+     * Places one basin ruin template through its pool element, so its processor list runs, sunk into the pad as the
+     * ruin's jigsaw start sinks it under the surface.
+     *
+     * @param lunar  goo:lunar
+     * @param ruin   the ruin
+     * @param centre the pad-top block it centres over
+     * @param random the processors' random
+     */
+    private static void placeRuin(ServerLevel lunar, BasinRuin ruin, BlockPos centre, RandomSource random) {
+        StructurePoolElement element = ruinElement(lunar, ruin);
+        StructureTemplateManager templates = templates(lunar);
+        BlockPos corner = ruinCorner(lunar, element, centre);
+        BoundingBox box = element.getBoundingBox(templates, corner, Rotation.NONE);
+        element.place(templates, lunar, lunar.structureManager(), lunar.getChunkSource().getGenerator(), corner, corner,
+                Rotation.NONE, box, random, LiquidSettings.APPLY_WATERLOGGING, false);
+    }
+
+    /**
+     * Places a landmark's one piece stood on the pad, through a start placed chunk by chunk as the place command
+     * places a structure.
+     *
+     * @param lunar    goo:lunar
+     * @param landmark the landmark
+     * @param centre   the pad-top block it stands on
+     * @param random   the piece's random
+     */
+    private static void placeLandmark(ServerLevel lunar, Landmark landmark, BlockPos centre, RandomSource random) {
+        StructurePiece piece = landmarkPiece(lunar, landmark, centre);
+        Structure structure = lunar.registryAccess().lookupOrThrow(Registries.STRUCTURE)
+                .getValueOrThrow(ResourceKey.create(Registries.STRUCTURE, Identifier.parse(landmark.structure())));
+        StructureStart start = new StructureStart(structure, ChunkPos.containing(centre), 0,
+                new PiecesContainer(List.of(piece)));
+        BoundingBox box = start.getBoundingBox();
+        ChunkGenerator generator = lunar.getChunkSource().getGenerator();
+        ChunkPos.rangeClosed(ChunkPos.containing(new BlockPos(box.minX(), 0, box.minZ())),
+                ChunkPos.containing(new BlockPos(box.maxX(), 0, box.maxZ()))).forEach(chunk ->
+                start.placeInChunk(lunar, lunar.structureManager(), generator, random,
+                        new BoundingBox(chunk.getMinBlockX(), lunar.getMinY(), chunk.getMinBlockZ(),
+                                chunk.getMaxBlockX(), lunar.getMaxY(), chunk.getMaxBlockZ()), chunk));
+    }
+
+    private static StructurePiece landmarkPiece(ServerLevel lunar, Landmark landmark, BlockPos centre) {
+        Structure structure = lunar.registryAccess().lookupOrThrow(Registries.STRUCTURE)
+                .getValueOrThrow(ResourceKey.create(Registries.STRUCTURE, Identifier.parse(landmark.structure())));
+        if (!(structure instanceof LandmarkStructure standing)) {
+            throw new IllegalStateException(NOT_A_LANDMARK + landmark.structure());
+        }
+        return standing.pieceAt(centre.getX(), centre.getY(), centre.getZ());
+    }
+
+    private static StructurePoolElement ruinElement(ServerLevel lunar, BasinRuin ruin) {
+        Identifier template = Identifier.parse(ruin.template());
+        return lunar.registryAccess().lookupOrThrow(Registries.TEMPLATE_POOL).getValueOrThrow(RUIN_POOL).getTemplates()
+                .stream().map(Pair::getFirst)
+                .filter(element -> element instanceof SinglePoolElement single
+                        && single.getTemplateLocation().equals(template))
+                .findFirst().orElseThrow(() -> new IllegalStateException(NO_RUIN_TEMPLATE + template));
+    }
+
+    /**
+     * Answers the corner a ruin template is placed from: centred over the pad, its bottom sunk under the pad's top.
+     *
+     * @param lunar   goo:lunar
+     * @param element the ruin's pool element
+     * @param centre  the pad-top block it centres over
+     * @return the corner
+     */
+    private static BlockPos ruinCorner(ServerLevel lunar, StructurePoolElement element, BlockPos centre) {
+        var size = element.getSize(templates(lunar), Rotation.NONE);
+        return new BlockPos(centre.getX() - size.getX() / HALVES, centre.getY() + 1 - RUIN_SINK,
+                centre.getZ() - size.getZ() / HALVES);
+    }
+
+    private static StructureTemplateManager templates(ServerLevel lunar) {
+        return lunar.getServer().getStructureTemplateManager();
+    }
+
+    /**
+     * Answers a warren ruin's look: its one material on every part, its pillar style, unturned.
+     *
+     * @param warren the warren ruin
+     * @return the look
+     */
+    public static RuinLook lookOf(WarrenRuin warren) {
+        Map<Part, AlienMaterial> materials = new EnumMap<>(Part.class);
+        for (Part part : Part.values()) {
+            if (part.member() == part) {
+                materials.put(part, warren.material());
+            }
+        }
+        return new RuinLook(materials, warren.style(), Rotation.NONE);
+    }
+
+    private static BoundingBox warrenBox(WarrenRuin warren, BlockPos spot) {
+        List<Placement> blocks = warren.shape().blocks();
+        return new BoundingBox(spot.getX() + blocks.stream().mapToInt(Placement::dx).min().orElse(0),
+                spot.getY() + warren.shape().lowest(),
+                spot.getZ() + blocks.stream().mapToInt(Placement::dz).min().orElse(0),
+                spot.getX() + blocks.stream().mapToInt(Placement::dx).max().orElse(0),
+                spot.getY() + warren.shape().highest(),
+                spot.getZ() + blocks.stream().mapToInt(Placement::dz).max().orElse(0));
+    }
+
+    /**
+     * Lays the pad: each plot's columns in its ground's floor block, the walkway round them in anorthosite.
+     *
+     * @param lunar  goo:lunar
+     * @param origin the gallery's origin
+     * @param plots  the plots
+     * @param blocks the block lookup the states resolve against
+     * @throws CommandSyntaxException when a floor state does not parse
+     */
+    private static void layPad(ServerLevel lunar, BlockPos origin, List<GalleryPlot> plots, HolderLookup<Block> blocks)
+            throws CommandSyntaxException {
+        LabBox bounds = LunarGallery.bounds(plots);
+        BlockState walkway = LabBuilder.parseState(blocks, LunarGallery.WALKWAY);
+        for (int x = bounds.min().x(); x <= bounds.max().x(); x++) {
+            for (int z = bounds.min().z(); z <= bounds.max().z(); z++) {
+                layColumn(lunar, origin, x, z, walkway);
+            }
+        }
+        for (GalleryPlot plot : plots) {
+            BlockState floor = LabBuilder.parseState(blocks, plot.entry().ground().floor());
+            for (int x = plot.plot().min().x(); x <= plot.plot().max().x(); x++) {
+                for (int z = plot.plot().min().z(); z <= plot.plot().max().z(); z++) {
+                    layColumn(lunar, origin, x, z, floor);
+                }
+            }
+        }
+    }
+
+    private static void layColumn(ServerLevel lunar, BlockPos origin, int x, int z, BlockState block) {
+        for (int y = 1 - LunarGallery.PAD_DEPTH; y <= 0; y++) {
+            lunar.setBlock(origin.offset(x, y, z), block, PLACE_FLAGS);
+        }
+    }
+
+    /**
+     * Stands a plot's sign, its lines naming the entry and its varietal.
+     *
+     * @param lunar  goo:lunar
+     * @param origin the gallery's origin
+     * @param plot   the plot
+     * @param blocks the block lookup the sign state resolves against
+     * @throws CommandSyntaxException when the sign state does not parse
+     */
+    private static void standSign(ServerLevel lunar, BlockPos origin, GalleryPlot plot, HolderLookup<Block> blocks)
+            throws CommandSyntaxException {
+        BlockPos at = LabBuilder.worldPos(origin, plot.sign());
+        lunar.setBlock(at, LabBuilder.parseState(blocks, SIGN_BLOCK), PLACE_FLAGS);
+        if (lunar.getBlockEntity(at) instanceof SignBlockEntity sign) {
+            List<String> lines = plot.entry().sign();
+            sign.updateText(text -> {
+                var lettered = text.asMutable();
+                for (int line = 0; line < lines.size(); line++) {
+                    lettered.setLine(line, Component.literal(lines.get(line)));
+                }
+                return lettered.asImmutable();
+            }, SignTextSlot.FRONT);
+        }
+    }
+}
