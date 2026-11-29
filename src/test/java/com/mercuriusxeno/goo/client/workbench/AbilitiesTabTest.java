@@ -144,6 +144,12 @@ class AbilitiesTabTest {
         void flamesBlockPriceAndBurnPriceAreItsCostFields() {
             assertEquals(List.of("cost", "hit_cost"), priceFieldsOf("blaze_flames"));
         }
+
+        /** bore-pays-per-block-broken-and-hit */
+        @Test
+        void boresBlockPriceAndHitPriceAreItsCostFields() {
+            assertEquals(List.of("cost", "hit_cost"), priceFieldsOf("rock_bore"));
+        }
     }
 
     @Test

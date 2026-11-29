@@ -5,6 +5,7 @@ import com.google.gson.JsonParser;
 import com.mercuriusxeno.goo.ability.AbilityDefinition;
 import com.mercuriusxeno.goo.ability.AbilityJson;
 import com.mercuriusxeno.goo.ability.AbilityPrice;
+import com.mercuriusxeno.goo.ability.program.BoreStep;
 import com.mercuriusxeno.goo.ability.program.DamageStep;
 import com.mercuriusxeno.goo.ability.program.FlamesStep;
 import com.mercuriusxeno.goo.ability.program.PetrifyStep;
@@ -156,6 +157,22 @@ class AbilitySyncHandlerTest {
 
             for (AbilitySyncPayload.Entry entry : roundTrip(flames)) {
                 assertEquals(perBlockAndBurn, ClientAbility.fromEntry(entry).petalLabel(PLENTY, 0));
+            }
+        }
+
+        /** bore-pays-per-block-broken-and-hit */
+        @Test
+        void boresPetalReadsItsBlockPriceAndHitPrice() {
+            AbilityDefinition bore = AbilityJson.decode("rock_bore");
+            BoreStep drill = bore.behaviors().stream().filter(BoreStep.class::isInstance)
+                    .map(BoreStep.class::cast).findFirst().orElseThrow();
+            DamageStep strike = drill.strike().stream().filter(DamageStep.class::isInstance)
+                    .map(DamageStep.class::cast).findFirst().orElseThrow();
+            String perBlockAndHit = GooFormat.formatMixed(bore.cost().exactIn(GooValueTable.EMPTY)) + "/block + "
+                    + GooFormat.formatMixed(AbilityPrice.exactUnitPrice(strike.hitCost())) + "/hit";
+
+            for (AbilitySyncPayload.Entry entry : roundTrip(bore)) {
+                assertEquals(perBlockAndHit, ClientAbility.fromEntry(entry).petalLabel(PLENTY, 0));
             }
         }
     }

@@ -354,6 +354,7 @@
   "goo.ability.pulse.click.description": "Throw your voice: a click travels to wherever you look and sounds there, tripping sculk sensors and drawing a warden to the spot without pointing it back at you.",
   "block.goo.statue": "Statue",
   "goo.ability.rock.bore": "Bore",
+  "goo.ability.rock.bore.cost_mechanics": "Costs %s per block broken and %s per strike that lands on a mob in the tunnel, nothing while it does neither.",
   "goo.ability.rock.bore.description": "Channel a narrow stream that tunnels through mundane blocks and hurts the mobs inside.",
   "goo.ability.rock.level": "Level",
   "goo.ability.rock.level.description": "Hold on a block face to clear the blocks around until they lie level with it.",

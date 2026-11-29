@@ -273,7 +273,8 @@ public record PlayerHost(ServerLevel level, ServerPlayer player, Optional<Channe
         for (LivingEntity living : level.getEntitiesOfClass(LivingEntity.class, bounds, living -> living != player
                 && living.isAlive() && boxes.stream().anyMatch(living.getBoundingBox()::intersects)
                 && EntityScan.passes(living, filters, player, player))) {
-            body.accept(new EntityHost(level, living, player));
+            // bore-pays-per-block-broken-and-hit: a hit on a living thing in the cells pays the hold's price
+            body.accept(EntityHost.paying(level, living, player, placementPrice));
         }
     }
 

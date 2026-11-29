@@ -40,6 +40,7 @@ import java.util.stream.Stream;
  * decision bore-breaks-what-is-in-the-vortex
  * decision bore-drills-the-eye-line-with-steady-progress
  * decision bore-and-flatten-json-carry-two-pace-values
+ * decision bore-pays-per-block-broken-and-hit
  *
  * @param breaks      the block tag naming the blocks bore may break
  * @param pace        how fast the picked blocks progress toward broken, and how many times slower the blocks behind
@@ -110,11 +111,27 @@ public record BoreStep(TagKey<Block> breaks, BreakPace pace, BoreDrillShape shap
         Predicate<BlockPos> breakable = pos -> host.blockIn(pos, breaks);
         host.channelAim().ifPresent(aim -> {
             BorePick pick = BorePick.of(host.eye(), shape, host.gloveOnTheRight(), aim, host::airAt, breakable);
+            PlacementPrice price = host.placementPrice();
             host.gradualBreak().progress(pace.ratesByGroup(List.of(pick.blocks())), host,
-                    pos -> breakWithItsSound(host, pos));
+                    pos -> breakPaidFor(host, price, pos));
             strikeIn(host, pick.tunnel());
         });
         return true;
+    }
+
+    /**
+     * Breaks a block Bore finished once the player pays its price, the
+     * ability's cost; a block the player cannot pay for stands.
+     * decision bore-pays-per-block-broken-and-hit
+     *
+     * @param host  the host breaking it
+     * @param price what the block pays as it breaks
+     * @param pos   the block
+     */
+    private static void breakPaidFor(BlockBreakHost host, PlacementPrice price, BlockPos pos) {
+        if (price.pay(1)) {
+            breakWithItsSound(host, pos);
+        }
     }
 
     /**
