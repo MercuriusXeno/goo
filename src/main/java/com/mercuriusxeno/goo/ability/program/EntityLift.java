@@ -95,6 +95,18 @@ final class EntityLift {
         if (toTop > 0) {
             return risen(velocity, speed, toTop);
         }
+        return glided(velocity, fallCap);
+    }
+
+    /**
+     * A velocity in the glide zone: its fall runs no faster than the cap and
+     * a rise stays.
+     *
+     * @param velocity the velocity now
+     * @param fallCap  the fastest a fall runs, in blocks per tick
+     * @return the glided velocity
+     */
+    static Vec3 glided(Vec3 velocity, double fallCap) {
         return new Vec3(velocity.x, Math.max(velocity.y, -fallCap), velocity.z);
     }
 

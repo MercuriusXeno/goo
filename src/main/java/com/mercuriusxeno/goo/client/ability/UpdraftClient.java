@@ -22,10 +22,12 @@ import java.util.Optional;
  * The client's half of an Updraft cell: the client moves its own player, so
  * after each of its ticks over an Updraft cell it carries the player itself,
  * rising in the push column and falling no faster than the cap in the glide
- * zone over it, and in midair turns its sideways motion toward its keys. The
- * server writes no motion onto a player, so walking over the goo keeps its
- * pace. Creative flight, water, lava and a mount keep their own motion.
+ * zone over it, and in midair turns its sideways motion toward its keys; a
+ * sneaking player takes no rise and sinks at the cap. The server writes no
+ * motion onto a player, so walking over the goo keeps its pace. Creative
+ * flight, water, lava and a mount keep their own motion.
  * updraft-is-typhoons-world-goo-that-lifts-the-entities-above-it
+ * sneaking-cancels-the-upward-float-of-residual-typhoon-goo
  * updraft-goo-lifts-one-block-per-layer
  * operator report 2026-11-17: moving over updraft goo stalled and hitched the player
  * operator ruling 2026-11-17: a tall zone above the push smooths transitions with slow fall and air control
@@ -70,10 +72,32 @@ public final class UpdraftClient {
             return;
         }
         int layers = VolumeCellBlock.layersOf(player.level().getBlockState(cell.get()));
-        step.carried(player.getDeltaMovement(), feet.y - floor.y, layers).ifPresent(carried -> {
-            Vec3 input = AirbornClient.flightInput(player.input.keyPresses);
-            player.setDeltaMovement(player.onGround() ? carried : step.steered(carried, input, player.getYRot()));
-        });
+        Vec3 input = AirbornClient.flightInput(player.input.keyPresses);
+        moved(step, player.getDeltaMovement(), feet.y - floor.y, layers, player.isShiftKeyDown(), player.onGround(),
+                input, player.getYRot()).ifPresent(player::setDeltaMovement);
+    }
+
+    /**
+     * The motion an Updraft cell hands the player: a sneaking player takes no
+     * rise, an unsneaking one rises in the push column, and either one in
+     * midair is turned toward its keys.
+     * sneaking-cancels-the-upward-float-of-residual-typhoon-goo
+     *
+     * @param step          the updraft step
+     * @param velocity      the player's velocity now
+     * @param feetOverFloor the player's feet over the cell's floor, in blocks
+     * @param layers        the cell's layers
+     * @param sneaking      whether the player is sneaking
+     * @param onGround      whether the player stands on the ground
+     * @param input         the movement keys: strafe left as x, forward as z
+     * @param yaw           the player's yaw in degrees
+     * @return the motion, empty outside the column and its glide zone
+     */
+    static Optional<Vec3> moved(UpdraftStep step, Vec3 velocity, double feetOverFloor, int layers, boolean sneaking,
+                                boolean onGround, Vec3 input, float yaw) {
+        Optional<Vec3> carried = sneaking ? step.carriedWhileSneaking(velocity, feetOverFloor, layers)
+                : step.carried(velocity, feetOverFloor, layers);
+        return carried.map(motion -> onGround ? motion : step.steered(motion, input, yaw));
     }
 
     /**
