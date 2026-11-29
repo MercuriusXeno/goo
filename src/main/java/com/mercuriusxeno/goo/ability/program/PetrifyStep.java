@@ -35,8 +35,6 @@ public record PetrifyStep(Expr fill, Expr pointCost) implements Step {
     private static final String FIELD_POINT_COST = "point_cost";
     /** The point cost of a fill paying nothing of its own. */
     private static final Expr NO_POINT_COST = Expr.literal(0);
-    /** The parts of a point a fill's price reads its points in, a power of two so a float's points read exactly. */
-    private static final long POINT_PARTS = 1L << 20;
 
     /**
      * Codec for the step's params.
@@ -85,8 +83,7 @@ public record PetrifyStep(Expr fill, Expr pointCost) implements Step {
     }
 
     /**
-     * The price of the points a tick fills, the point cost times the points,
-     * the points read in {@link #POINT_PARTS} parts so the price stays an exact fraction.
+     * The price of the points a tick fills, the point cost times the points.
      * petrify-pays-per-block-calcified-and-gauge-point
      *
      * @param price  the host's placement price, which prices the point cost
@@ -94,8 +91,7 @@ public record PetrifyStep(Expr fill, Expr pointCost) implements Step {
      * @return the exact mB they cost
      */
     private GooFraction priceOf(PlacementPrice price, float points) {
-        return price.priced(pointCost)
-                .times(GooFraction.of(Math.round((double) points * POINT_PARTS), POINT_PARTS));
+        return PlacementPrice.pointsPriced(price.priced(pointCost), points);
     }
 
     @Override

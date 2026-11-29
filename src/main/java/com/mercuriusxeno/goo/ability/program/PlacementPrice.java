@@ -14,6 +14,9 @@ import com.mercuriusxeno.goo.data.GooFraction;
  */
 public interface PlacementPrice {
 
+    /** The parts of a point a points price reads its points in, a power of two so a float's points read exactly. */
+    long POINT_PARTS = 1L << 20;
+
     /** The price of a stream paying by the tick: everything it does happens unpaid. */
     PlacementPrice FREE = new PlacementPrice() {
         @Override
@@ -83,4 +86,39 @@ public interface PlacementPrice {
      * @return true where the unit was paid for
      */
     boolean pay(GooFraction unitPrice);
+
+    /**
+     * The most points, up to an amount, whose price the player covers: the whole amount where it does, else the
+     * most whole points short of it, so a player holding one point's price buys one point.
+     * heal-pays-per-health-restored-and-gauge-drained
+     *
+     * @param perPoint the exact mB one point costs
+     * @param points   the points a step would make
+     * @return the points the player covers, zero for none
+     */
+    default float affordablePoints(GooFraction perPoint, float points) {
+        if (points <= 0 || affords(pointsPriced(perPoint, points))) {
+            return Math.max(0, points);
+        }
+        for (int whole = (int) Math.ceil(points) - 1; whole > 0; whole--) {
+            if (affords(pointsPriced(perPoint, whole))) {
+                return whole;
+            }
+        }
+        return 0;
+    }
+
+    /**
+     * The exact price of a number of points, the price of one point times the points, the points read in
+     * {@link #POINT_PARTS} parts so the price stays an exact fraction.
+     * petrify-pays-per-block-calcified-and-gauge-point
+     * heal-pays-per-health-restored-and-gauge-drained
+     *
+     * @param perPoint the exact mB one point costs
+     * @param points   the points
+     * @return the exact mB they cost
+     */
+    static GooFraction pointsPriced(GooFraction perPoint, float points) {
+        return perPoint.times(GooFraction.of(Math.round((double) points * POINT_PARTS), POINT_PARTS));
+    }
 }

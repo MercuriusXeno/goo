@@ -86,7 +86,7 @@ public final class AbilitiesTab {
                 "cost_per_block.cost_per_block", "wall_cost.wall_cost", "node_percent.node_percent", "zone.enter",
                 "zone.cell_cost", "zone.distance_cost", "damage.hit_cost", "petrify.point_cost",
                 "flames.hit_cost", "extinguish.fire_cost", "slash.hit_cost",
-                "tend_fungi.tend_cost");
+                "tend_fungi.tend_cost", "drain_petrify.point_cost");
 
         /**
          * @return whether the leaf prices the ability, which the tab shows; it shows no other param

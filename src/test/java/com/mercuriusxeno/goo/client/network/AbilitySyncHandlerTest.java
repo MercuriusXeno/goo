@@ -10,6 +10,7 @@ import com.mercuriusxeno.goo.ability.program.DamageStep;
 import com.mercuriusxeno.goo.ability.program.ExtinguishStep;
 import com.mercuriusxeno.goo.ability.program.FlamesStep;
 import com.mercuriusxeno.goo.ability.program.PetrifyStep;
+import com.mercuriusxeno.goo.ability.program.DrainPetrifyStep;
 import com.mercuriusxeno.goo.ability.program.SlashStep;
 import com.mercuriusxeno.goo.ability.program.TendFungiStep;
 import com.mercuriusxeno.goo.client.network.AbilitySyncHandler.ClientAbility;
@@ -246,6 +247,21 @@ class AbilitySyncHandlerTest {
 
             for (AbilitySyncPayload.Entry entry : roundTrip(tick)) {
                 assertEquals(perToggle, ClientAbility.fromEntry(entry).petalLabel(PLENTY, 0));
+            }
+        }
+
+        /** heal-pays-per-health-restored-and-gauge-drained */
+        @Test
+        void healsPetalReadsItsHealthPriceAndGaugePrice() {
+            AbilityDefinition heal = AbilityJson.decode("jelly_heal");
+            DrainPetrifyStep drain = heal.behaviors().stream().filter(DrainPetrifyStep.class::isInstance)
+                    .map(DrainPetrifyStep.class::cast).findFirst().orElseThrow();
+            String perHealthAndPoint = GooFormat.formatMixed(heal.cost().exactIn(GooValueTable.EMPTY)) + "/health + "
+                    + GooFormat.formatMixed(heal.cost().unitPriceIn(drain.pointCost(), () -> GooValueTable.EMPTY))
+                    + "/point";
+
+            for (AbilitySyncPayload.Entry entry : roundTrip(heal)) {
+                assertEquals(perHealthAndPoint, ClientAbility.fromEntry(entry).petalLabel(PLENTY, 0));
             }
         }
 
