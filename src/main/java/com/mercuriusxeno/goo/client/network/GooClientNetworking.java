@@ -24,6 +24,7 @@ import com.mercuriusxeno.goo.client.ability.MeteorScorches;
 import com.mercuriusxeno.goo.client.ability.PartnerView;
 import com.mercuriusxeno.goo.client.ability.ReapSlashBlades;
 import com.mercuriusxeno.goo.client.ability.ScanVisuals;
+import com.mercuriusxeno.goo.client.ability.SlimyFoot;
 import com.mercuriusxeno.goo.client.ability.SpikesRise;
 import com.mercuriusxeno.goo.client.ability.SprayMist;
 import com.mercuriusxeno.goo.client.ability.StreamMotes;
@@ -68,6 +69,7 @@ import com.mercuriusxeno.goo.network.NovaRingPayload;
 import com.mercuriusxeno.goo.network.OpenNamingScreenPayload;
 import com.mercuriusxeno.goo.network.OpenValuesManagerPayload;
 import com.mercuriusxeno.goo.network.OreRevealPayload;
+import com.mercuriusxeno.goo.network.OreSensePayload;
 import com.mercuriusxeno.goo.network.PalmBlobLiftPayload;
 import com.mercuriusxeno.goo.network.PalmBufferPayload;
 import com.mercuriusxeno.goo.network.PartnerChunkPayload;
@@ -175,8 +177,8 @@ public final class GooClientNetworking {
     }
 
     /**
-     * Registers the handlers for the abilities' own visuals: the held sweeps of
-     * astral's Scry, crystal's Glimmer and metal's Magnet,
+     * Registers the handlers for the abilities' own visuals: the sweeps of
+     * astral's Scry, the ore crystal's Glimmer and metal's Magnet sense and reveal,
      * glow's Laser, hex's leech and tomes, metal's Spikes rising, frost's Nova rings and
      * leaf's Reap swells.
      *
@@ -192,6 +194,7 @@ public final class GooClientNetworking {
         event.register(GrudgeRingPayload.TYPE, GrudgeRings::handle);
         event.register(ReapSlashPayload.TYPE, ReapSlashBlades::handle);
         event.register(OreRevealPayload.TYPE, OreRevealHandler::handle);
+        event.register(OreSensePayload.TYPE, SlimyFoot::onPayload);
         event.register(MeteorScorchPayload.TYPE, MeteorScorches::onPayload);
         event.register(GlassKnifePayload.TYPE, GlassKnives::onPayload);
         // dart-stacks-three-javelins-one-per-ten-ticks: a stack of javelins draws no knives
