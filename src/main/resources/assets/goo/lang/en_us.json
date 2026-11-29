@@ -402,6 +402,7 @@
   "goo.ability.typhoon.pneuma.description": "While held, refills your air and banks the overflow as a reserve for when you cannot breathe.",
   "goo.ability.typhoon.gust": "Gust",
   "goo.ability.typhoon.gust.description": "Channel a wind that pushes mobs in its cone away along your aim.",
+  "goo.ability.typhoon.gust.cost_mechanics": "Costs %s per push it lays on a mob, nothing while its wind blows through an empty cone.",
   "goo.ability.typhoon.updraft": "Updraft",
   "goo.ability.typhoon.updraft.cost_mechanics": "Costs %s per block of Updraft laid, a fifteenth of it per layer.",
   "goo.ability.typhoon.updraft.description": "Held stream sprays Updraft, a breezy goo that lifts whatever stands above it a block for each layer.",

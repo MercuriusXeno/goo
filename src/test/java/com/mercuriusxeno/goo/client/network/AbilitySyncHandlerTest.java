@@ -287,6 +287,17 @@ class AbilitySyncHandlerTest {
             }
         }
 
+        /** gust-pays-per-push-on-a-mob */
+        @Test
+        void gustsPetalReadsItsPushPrice() {
+            AbilityDefinition gust = AbilityJson.decode("typhoon_gust");
+            String perPush = GooFormat.formatMixed(gust.cost().exactIn(GooValueTable.EMPTY)) + "/push";
+
+            for (AbilitySyncPayload.Entry entry : roundTrip(gust)) {
+                assertEquals(perPush, ClientAbility.fromEntry(entry).petalLabel(PLENTY, 0));
+            }
+        }
+
         /** flatten-pays-per-block-broken: 26.3 renamed Flatten to Level */
         @Test
         void levelsPetalReadsItsBlockPrice() {

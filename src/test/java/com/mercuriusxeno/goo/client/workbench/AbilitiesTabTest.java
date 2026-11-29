@@ -199,6 +199,12 @@ class AbilitiesTabTest {
             assertEquals(List.of("cost"), priceFieldsOf("glow_laser"));
         }
 
+        /** gust-pays-per-push-on-a-mob */
+        @Test
+        void gustsPushPriceIsItsCostField() {
+            assertEquals(List.of("cost"), priceFieldsOf("typhoon_gust"));
+        }
+
         /** flatten-pays-per-block-broken: 26.3 renamed Flatten to Level, rock_flatten.json to rock_level.json */
         @Test
         void levelsBlockPriceIsItsCostField() {
