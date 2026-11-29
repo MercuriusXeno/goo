@@ -82,6 +82,10 @@ public final class SlimyFoot {
     /** The local player's foot's drift, seeded afresh each run. */
     private static final FootDrift LOCAL_DRIFT = new FootDrift(ThreadLocalRandom.current().nextLong());
 
+    /** The local player's foot's reach. */
+    private static final FootReach LOCAL_REACH = new FootReach();
+    /** The last ore the local player's foot reached toward, which it retracts toward once the sense is lost. */
+    private static volatile @Nullable Vec3 lastOre;
     /** The ore the local player's hold last sensed, or null where it sensed none. */
     private static volatile @Nullable BlockPos sensed;
     /** The game time that sense arrived. */
@@ -98,6 +102,17 @@ public final class SlimyFoot {
      * @param bend the point the spine bends toward, out along the root's direction
      */
     public record Spine(Vector3fc tip, Vector3fc bend) {
+
+        /**
+         * This spine grown or shrunk along its length from the blob's center.
+         * decision slimy-foot-grows-out-while-held-and-retracts-on-release
+         *
+         * @param reach the share of its length it reaches
+         * @return the spine at that reach
+         */
+        public Spine reaching(float reach) {
+            return new Spine(new Vector3f(tip).mul(reach), new Vector3f(bend).mul(reach));
+        }
     }
 
     /**
@@ -139,6 +154,35 @@ public final class SlimyFoot {
     }
 
     /**
+     * The local player's foot at a moment: the ore it reaches toward and how
+     * far out it reaches, growing while the hold runs and senses an ore and
+     * retracting once either stops, toward the last ore sensed.
+     * decision slimy-foot-grows-out-while-held-and-retracts-on-release
+     *
+     * @param now     the game time, with the frame's partial tick
+     * @param holding whether the local player's hold runs now
+     * @return the foot, or null where it has retracted or no ore was ever sensed
+     */
+    static @Nullable LocalFoot localFootAt(double now, boolean holding) {
+        Vec3 fresh = oreSensedAt(now);
+        if (fresh != null) {
+            lastOre = fresh;
+        }
+        float reach = LOCAL_REACH.at(now, holding && fresh != null);
+        Vec3 ore = lastOre;
+        return reach > 0f && ore != null ? new LocalFoot(ore, reach) : null;
+    }
+
+    /**
+     * The local player's foot as a frame draws it.
+     *
+     * @param ore   the ore it reaches toward
+     * @param reach the share of its length it reaches, above 0 to 1
+     */
+    record LocalFoot(Vec3 ore, float reach) {
+    }
+
+    /**
      * The local player's foot's bend at a moment.
      * decision slimy-foot-drifts-in-a-cone-toward-the-ore
      *
@@ -152,6 +196,7 @@ public final class SlimyFoot {
     /** Forgets the sensed ore, as a disconnect does. */
     public static void forget() {
         sensed = null;
+        lastOre = null;
     }
 
     /**

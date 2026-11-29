@@ -439,9 +439,11 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
             BlobShape shape = lift.shape().scaled(1f - lift.javelin());
             submitBlob(poseStack, nodeCollector, type, place.inModel(), shape, turn);
             float halfEdge = SlimyFoot.halfEdgeOf(shape);
+            SlimyFoot.Spine spine = SlimyFoot.inTheHand(toHandPass, turn, place.inHand(), lift.oreInHand(), halfEdge,
+                    SlimyFoot.localBendAt(gameTime()));
+            // slimy-foot-grows-out-while-held-and-retracts-on-release
             submitFoot(poseStack, nodeCollector, type, place.inModel(), turn,
-                    SlimyFoot.inTheHand(toHandPass, turn, place.inHand(), lift.oreInHand(), halfEdge,
-                            SlimyFoot.localBendAt(gameTime())), halfEdge);
+                    spine == null ? null : spine.reaching(lift.footReach()), halfEdge);
         }
         if (lift.javelin() > 0f && lift.facing() != null) {
             submitJavelin(poseStack, nodeCollector, type, place.inModel(), turn,

@@ -258,6 +258,65 @@ class SlimyFootTest {
     }
 
     /**
+     * Held, the foot grows from nothing to its length over 10 ticks;
+     * released, it retracts to nothing over 6, never reversing and never
+     * stepping more than a tenth of its reach between frames; drawn at half
+     * its reach, it reaches half its length.
+     * decision slimy-foot-grows-out-while-held-and-retracts-on-release
+     */
+    @Nested
+    class TheFootGrowsAndRetracts {
+
+        private static final double HOLD_TICKS = 30;
+        private static final double AFTER_THE_RELEASE = 10;
+        private static final double MOST_STEP = 0.1;
+        private static final float EXACT = 1e-4f;
+
+        @Test
+        void aThirtyTickHoldGrowsItOverTenTicksAndItsReleaseRetractsItOverSix() {
+            FootReach reach = new FootReach();
+            List<Float> growing = new ArrayList<>();
+            for (double time = START; time < START + HOLD_TICKS; time += 1 / FRAMES_A_TICK) {
+                growing.add(reach.at(time, true));
+            }
+            float grown = reach.at(START + FootReach.GROW_TICKS, true);
+            List<Float> retracting = new ArrayList<>();
+            for (double time = START + HOLD_TICKS; time < START + HOLD_TICKS + AFTER_THE_RELEASE;
+                 time += 1 / FRAMES_A_TICK) {
+                retracting.add(reach.at(time, false));
+            }
+
+            assertEquals(0f, growing.getFirst(), EXACT, "the reach on the press");
+            assertEquals(1f, grown, EXACT, "the reach on the hold's tenth tick");
+            assertEquals(0f, retracting.get((int) (FootReach.RETRACT_TICKS * FRAMES_A_TICK)), EXACT,
+                    "the reach six ticks after the release");
+            for (int frame = 1; frame < growing.size(); frame++) {
+                assertTrue(growing.get(frame) >= growing.get(frame - 1), "the growth reverses at frame " + frame);
+                assertTrue(growing.get(frame) - growing.get(frame - 1) <= MOST_STEP, "the growth steps at frame "
+                        + frame + " by " + (growing.get(frame) - growing.get(frame - 1)));
+            }
+            for (int frame = 1; frame < retracting.size(); frame++) {
+                assertTrue(retracting.get(frame) <= retracting.get(frame - 1), "the retraction reverses at frame "
+                        + frame);
+                assertTrue(retracting.get(frame - 1) - retracting.get(frame) <= MOST_STEP, "the retraction steps at "
+                        + "frame " + frame + " by " + (retracting.get(frame - 1) - retracting.get(frame)));
+            }
+        }
+
+        @Test
+        void drawnAtHalfItsReachTheFootReachesHalfItsLength() {
+            float length = SlimyFoot.REACH_IN_HALF_EDGES * LEVEL_HALF_EDGE;
+            SlimyFoot.Spine straight = new SlimyFoot.Spine(new Vector3f(0f, 0f, length),
+                    new Vector3f(0f, 0f, length / 2));
+
+            double farthest = farthestFrom(Vec3.ZERO, recorded(c -> SlimyFoot.emit(new PoseStack().last(), c,
+                    GooTypes.CRYSTAL, straight.reaching(0.5f), LEVEL_HALF_EDGE))).length();
+
+            assertEquals(length / 2, farthest, length / 2 * 0.01, "the farthest vertex at half the reach");
+        }
+    }
+
+    /**
      * The target hops at random inside the 30 degree cone after random
      * waits of 5 to 15 ticks, turning both ways round the line, and two seeds
      * give two runs.

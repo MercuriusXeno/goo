@@ -703,11 +703,13 @@ public final class LiftedPalmBlob {
      *                     axes, or null where it turns with the glove
      * @param form         the travel form the blob becomes in the hand, the blob for none
      * @param javelin      how far the blob has become that form, 0 the cuboid to 1 the form whole
-     * @param oreInHand    the ore a held sense found, in the hand pass's camera-relative world axes, or null
-     *                     where none is sensed
+     * @param oreInHand    the ore the slimy foot reaches toward, in the hand pass's camera-relative world axes, or
+     *                     null where the foot has retracted
+     * @param footReach    the share of its length the slimy foot reaches, 0 to 1
      */
     public record HandLift(float share, Vec3 sourceInHand, BlobShape shape, float stand,
-                           @Nullable Quaternionf facing, TravelForm form, float javelin, @Nullable Vec3 oreInHand) {
+                           @Nullable Quaternionf facing, TravelForm form, float javelin, @Nullable Vec3 oreInHand,
+                           float footReach) {
 
         /**
          * A lift whose blob stays a cuboid.
@@ -719,7 +721,7 @@ public final class LiftedPalmBlob {
          * @param facing       the turn facing the blob along the look once off the palm, or null
          */
         public HandLift(float share, Vec3 sourceInHand, BlobShape shape, float stand, @Nullable Quaternionf facing) {
-            this(share, sourceInHand, shape, stand, facing, TravelForm.BLOB, 0f, null);
+            this(share, sourceInHand, shape, stand, facing, TravelForm.BLOB, 0f, null, 0f);
         }
     }
 
@@ -747,13 +749,13 @@ public final class LiftedPalmBlob {
         Delivery delivery = PalmJavelin.selectedDelivery(GooCasters.casterOf(mc.player));
         float javelin = PalmJavelin.morphAt(delivery, pose.share());
         // glimmer-blob-reaches-a-slimy-foot-toward-the-nearest-gem-ore: the ore carried into the hand pass
-        Vec3 ore = SlimyFoot.oreSensedAt(now);
+        SlimyFoot.LocalFoot foot = SlimyFoot.localFootAt(now, running(mc.player.getId(), (long) now));
         return Optional.of(new HandLift(pose.share(), HandPassView.toHandPass(source, camera.rotation(),
                 camera.getFov(), bob),
                 drawnShapeAt(pose, now).scaled(stackShareOf(mc.player.getId(), now)), pose.stand(),
                 facingInView(javelin, camera), PalmJavelin.formOf(delivery), javelin,
-                ore == null ? null : HandPassView.toHandPass(ore.subtract(camera.position()), camera.rotation(),
-                        camera.getFov(), bob)));
+                foot == null ? null : HandPassView.toHandPass(foot.ore().subtract(camera.position()),
+                        camera.rotation(), camera.getFov(), bob), foot == null ? 0f : foot.reach()));
     }
 
     /**
@@ -904,8 +906,10 @@ public final class LiftedPalmBlob {
         }
         Quaternionf facing = facingOf(caster, partial);
         // glimmer-blob-reaches-a-slimy-foot-toward-the-nearest-gem-ore: the local player's foot in third person
-        Vec3 ore = caster == mc.player ? SlimyFoot.oreSensedAt(mc.level.getGameTime() + (double) partial) : null;
-        return blobOf(casterId, partial).map(blob -> new Drawn(blob, facing, ore));
+        double now = mc.level.getGameTime() + (double) partial;
+        SlimyFoot.LocalFoot foot = caster == mc.player ? SlimyFoot.localFootAt(now, running(casterId, (long) now))
+                : null;
+        return blobOf(casterId, partial).map(blob -> new Drawn(blob, facing, foot));
     }
 
     /**
@@ -925,9 +929,9 @@ public final class LiftedPalmBlob {
      *
      * @param blob   the blob
      * @param facing the turn that faces it along its caster's look
-     * @param ore    the ore its caster's held sense found, which its foot reaches toward, or null for none
+     * @param foot   its caster's slimy foot, or null for none
      */
-    private record Drawn(Blob blob, Quaternionf facing, @Nullable Vec3 ore) {
+    private record Drawn(Blob blob, Quaternionf facing, SlimyFoot.@Nullable LocalFoot foot) {
     }
 
     private static void drawBlob(PoseStack pose, RenderTypeBuffers buffers, Drawn drawn, Vec3 camera, float time) {
@@ -940,9 +944,11 @@ public final class LiftedPalmBlob {
             BlobShape shape = blob.shape().scaled(FLIGHT_SIZE_OF_PALM_REST * (1f - blob.javelin()));
             GooFlightRenderer.renderBlob(pose, buffers, blob.type(), time, shape);
             float halfEdge = SlimyFoot.halfEdgeOf(shape);
+            SlimyFoot.LocalFoot foot = drawn.foot();
+            SlimyFoot.Spine spine = foot == null ? null : SlimyFoot.inTheLevel(place, foot.ore(), drawn.facing(),
+                    halfEdge, SlimyFoot.localBendAt(time));
             SlimyFoot.emit(pose.last(), buffers.getBuffer(GooSubmitter.renderType()), blob.type(),
-                    SlimyFoot.inTheLevel(place, drawn.ore(), drawn.facing(), halfEdge, SlimyFoot.localBendAt(time)),
-                    halfEdge);
+                    spine == null ? null : spine.reaching(foot.reach()), halfEdge);
         }
         if (blob.javelin() > 0f) {
             // shriek-bloom-portal-mitosis-and-dart-still-throw-a-blob: the javelin points along the caster's look
