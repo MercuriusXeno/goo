@@ -63,6 +63,7 @@
     "ClientLevelGooValuesMixin",
     "ClientLevelMeltKeepsMixin",
     "ClientLevelSculkerEchoMixin",
+    "ClientLevelUpdraftWindMixin",
     "CloudRendererSculkerMixin",
     "ClientPacketListenerGooMixin",
     "ClientPacketListenerGateCarryMixin",
