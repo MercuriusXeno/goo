@@ -41,11 +41,18 @@ public final class LunarSuffocationTests {
     private static final String LUNAR_SUFFOCATION_SITS_IN_DROWNS_TAGS = "lunar_suffocation_sits_in_drowns_tags";
     private static final String WATER_STILL_DROWNS_IN_LUNAR_AND_THE_OVERWORLD =
             "water_still_drowns_in_lunar_and_the_overworld";
+    private static final String NO_KNOCKBACK_KEEPS_GOOS_ENVIRONMENTAL_HARM =
+            "no_knockback_keeps_goos_environmental_harm";
 
     private static final ResourceKey<Level> LUNAR = ResourceKey.create(Registries.DIMENSION,
             Identifier.fromNamespaceAndPath(Goo.MODID, "lunar"));
     private static final ResourceKey<DamageType> LUNAR_SUFFOCATION = ResourceKey.create(Registries.DAMAGE_TYPE,
             Identifier.fromNamespaceAndPath(Goo.MODID, "lunar_suffocation"));
+    /** The goo damage types minecraft:no_knockback holds: holy's Wisps smite, molten iron and lunar suffocation. */
+    private static final List<ResourceKey<DamageType>> KNOCK_NO_ONE_BACK = List.of(
+            ResourceKey.create(Registries.DAMAGE_TYPE, Identifier.fromNamespaceAndPath(Goo.MODID, "holy")),
+            ResourceKey.create(Registries.DAMAGE_TYPE, Identifier.fromNamespaceAndPath(Goo.MODID, "molten_iron")),
+            LUNAR_SUFFOCATION);
     /** One tick before vanilla's out-of-air threshold of -20 air. */
     private static final int LAST_BREATH = -19;
     /** Ticks enough to cross the threshold once and breathe on past it. */
@@ -64,7 +71,8 @@ public final class LunarSuffocationTests {
             + " SoundEvents.PLAYER_HURT, read %s with %s";
     private static final String BYPASSES_ARMOR = "minecraft:drown should sit in minecraft:bypasses_armor, sits in %s";
     private static final String SHARES_TAG = "goo:lunar_suffocation should sit in %s as minecraft:drown does";
-    private static final String DROWNS = "A player out of air under water in %s should take minecraft:drown and no"
+    private static final String KNOCKS_NO_ONE_BACK = "%s should sit in minecraft:no_knockback";
+    private static final String DROWNS ="A player out of air under water in %s should take minecraft:drown and no"
             + " goo:lunar_suffocation, took %s";
 
     private LunarSuffocationTests() {
@@ -84,6 +92,23 @@ public final class LunarSuffocationTests {
                 LunarSuffocationTests::lunarSuffocationSitsInDrownsTags);
         GooTestFunctions.registerTest(registrar, WATER_STILL_DROWNS_IN_LUNAR_AND_THE_OVERWORLD,
                 LunarSuffocationTests::waterStillDrownsInLunarAndTheOverworld);
+        GooTestFunctions.registerTest(registrar, NO_KNOCKBACK_KEEPS_GOOS_ENVIRONMENTAL_HARM,
+                LunarSuffocationTests::noKnockbackKeepsGoosEnvironmentalHarm);
+    }
+
+    /**
+     * minecraft:no_knockback, as the server loaded it, holds goo:holy, goo:molten_iron and goo:lunar_suffocation, so
+     * lunar suffocation joining the tag leaves a Wisps cell's holy smite knocking no undead back, as before.
+     * decision undead-touching-wisps-goo-erupt-in-flames-and-take-holy-damage-by-fill
+     *
+     * @param helper the gametest helper
+     */
+    public static void noKnockbackKeepsGoosEnvironmentalHarm(GameTestHelper helper) {
+        for (ResourceKey<DamageType> type : KNOCK_NO_ONE_BACK) {
+            helper.assertTrue(damageType(helper, type).is(DamageTypeTags.NO_KNOCKBACK),
+                    String.format(KNOCKS_NO_ONE_BACK, type.identifier()));
+        }
+        helper.succeed();
     }
 
     /**
