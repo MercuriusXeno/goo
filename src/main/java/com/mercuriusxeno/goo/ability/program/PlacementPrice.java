@@ -1,5 +1,6 @@
 package com.mercuriusxeno.goo.ability.program;
 
+import com.mercuriusxeno.goo.ability.AbilityPrice;
 import com.mercuriusxeno.goo.data.GooFraction;
 
 /**
@@ -38,6 +39,19 @@ public interface PlacementPrice {
      * @return true where the placement was paid for and may land
      */
     boolean pay(int placementsPerCost);
+
+    /**
+     * A step's own price field for one unit, as the exact mB this price charges for it: its numbers as they
+     * stand, its items and $prefabs read in the ability's goo type where this price prices one, nothing for
+     * them where it prices none.
+     * decision ability-cost-builds-as-a-one-type-by-type-value
+     *
+     * @param unitPrice the step's price field
+     * @return the exact mB one unit costs
+     */
+    default GooFraction priced(Expr unitPrice) {
+        return unitPrice.variables().isEmpty() ? AbilityPrice.exactUnitPrice(unitPrice) : GooFraction.ZERO;
+    }
 
     /**
      * Whether the player covers a step's own price for one unit, charging nothing.

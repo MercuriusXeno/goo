@@ -22,6 +22,7 @@ import com.mercuriusxeno.goo.ability.program.ZoneStep;
 import com.mercuriusxeno.goo.client.ClientGooValues;
 import com.mercuriusxeno.goo.client.throwing.BlinkAim;
 import com.mercuriusxeno.goo.data.GooFraction;
+import com.mercuriusxeno.goo.data.IGooValueLookup;
 import com.mercuriusxeno.goo.data.KnownItems;
 import com.mercuriusxeno.goo.item.GooFormat;
 import com.mercuriusxeno.goo.network.AbilitySyncPayload;
@@ -36,6 +37,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 /**
@@ -598,7 +600,7 @@ public final class AbilitySyncHandler {
 
         private List<String> formulaArguments() {
             if (pricedByWhatItLays() || pricedPerKnife()) {
-                return unitPriceArguments(costPrice.exactIn(ClientGooValues::current));
+                return unitPriceArguments(ClientGooValues::current);
             }
             if (delivery.sizesByCharge()) {
                 return List.of(GooFormat.formatMixed(pricePerCubeOfRadius()));
@@ -828,7 +830,7 @@ public final class AbilitySyncHandler {
                         Integer.toString(distancePrice.nodePercent()));
             }
             if (pricedByWhatItLays()) {
-                return unitPriceArguments(costPrice.exactIn(lookup.values()));
+                return unitPriceArguments(lookup.values());
             }
             return stepPriceArguments();
         }
@@ -839,12 +841,15 @@ public final class AbilitySyncHandler {
          * goop-drains-per-cubic-meter-of-slime-placed
          * decay-pays-per-block-degraded-and-bite
          *
-         * @param cost the ability's cost, exact
+         * decision ability-cost-builds-as-a-one-type-by-type-value
+         *
+         * @param values the goo values the cost and each step price read, as the cost reads them
          * @return the prices, formatted
          */
-        private List<String> unitPriceArguments(GooFraction cost) {
-            return Stream.concat(Stream.of(cost), behaviors.stream().flatMap(ClientAbility::withDescendants)
-                            .flatMap(Step::unitPrices).map(AbilityPrice::exactUnitPrice))
+        private List<String> unitPriceArguments(Supplier<? extends IGooValueLookup> values) {
+            return Stream.concat(Stream.of(costPrice.exactIn(values)),
+                            behaviors.stream().flatMap(ClientAbility::withDescendants).flatMap(Step::unitPrices)
+                                    .map(unitPrice -> costPrice.unitPriceIn(unitPrice, values)))
                     .map(GooFormat::formatMixed).toList();
         }
 

@@ -42,7 +42,6 @@ public record AbilityPrice(Expr amount, @Nullable ResourceKey<GooTypeDefinition>
     private static final int DECIMAL_PLACES = 9;
     private static final String NAMES_NO_ITEM = "Ability cost reads '%s', which names no item or $prefab";
     private static final String UNTYPED_ITEMS = "A price naming items needs the goo type they price in";
-    private static final String UNIT_PRICE_NAMES_AN_ITEM = "A unit price is a number of mB and names no item, not '%s'";
 
     /**
      * Refuses an amount naming no type where it reads an item.
@@ -64,10 +63,10 @@ public record AbilityPrice(Expr amount, @Nullable ResourceKey<GooTypeDefinition>
     /**
      * @param amount the number or the expression the JSON wrote
      * @param type   the ability's goo type
-     * @return the price, typed only where the amount names an item
+     * @return the price, typed whatever its amount reads, so a step's own price beside it reads the same type
      */
     public static AbilityPrice of(Expr amount, ResourceKey<GooTypeDefinition> type) {
-        return new AbilityPrice(amount, amount.variables().isEmpty() ? null : type);
+        return new AbilityPrice(amount, type);
     }
 
     /**
@@ -90,17 +89,17 @@ public record AbilityPrice(Expr amount, @Nullable ResourceKey<GooTypeDefinition>
     }
 
     /**
-     * Accepts a step's own price for one unit, a number of non-negative mB, whole or not, naming no item, so it
-     * prices the same on both sides with no goo type behind it.
+     * Accepts a step's own price for one unit as the cost is accepted: a number of non-negative mB, whole or not,
+     * or an expression whose every name is an item id or a $prefab, priced in the ability's goo type beside the
+     * cost (the operator's ruling: every price field scales the way the cost does).
      * decay-pays-per-block-degraded-and-bite
+     * decision ability-cost-builds-as-a-one-type-by-type-value
      *
      * @param amount the amount as the JSON wrote it
-     * @return the amount, or an error naming the item it reads
+     * @return the amount, or an error naming what it reads
      */
     public static DataResult<Expr> checkedUnitPrice(Expr amount) {
-        return amount.variables().stream().findFirst()
-                .<DataResult<Expr>>map(name -> DataResult.error(() -> UNIT_PRICE_NAMES_AN_ITEM.formatted(name)))
-                .orElseGet(() -> checked(amount));
+        return checked(amount);
     }
 
     /**
@@ -109,6 +108,22 @@ public record AbilityPrice(Expr amount, @Nullable ResourceKey<GooTypeDefinition>
      */
     public static GooFraction exactUnitPrice(Expr unitPrice) {
         return new AbilityPrice(unitPrice, null).exactIn(GooValueTable.EMPTY);
+    }
+
+    /**
+     * A step's own price for one unit, priced beside this cost: its numbers as they stand, and each item and
+     * $prefab at its value in the ability's goo type, as the cost reads them.
+     * decision ability-cost-builds-as-a-one-type-by-type-value
+     *
+     * @param unitPrice the step's price field
+     * @param values    the goo values its items and prefabs read, asked for only where it names one
+     * @return the exact mB it comes to, never below zero
+     */
+    public GooFraction unitPriceIn(Expr unitPrice, Supplier<? extends IGooValueLookup> values) {
+        if (unitPrice.variables().isEmpty()) {
+            return exactUnitPrice(unitPrice);
+        }
+        return type == null ? GooFraction.ZERO : new AbilityPrice(unitPrice, type).exactIn(values);
     }
 
     /**
@@ -137,7 +152,7 @@ public record AbilityPrice(Expr amount, @Nullable ResourceKey<GooTypeDefinition>
      * @return the exact mB the price comes to, never below zero
      */
     public GooFraction exactIn(Supplier<? extends IGooValueLookup> values) {
-        return exactIn(type == null ? GooValueTable.EMPTY : values.get());
+        return exactIn(amount.variables().isEmpty() ? GooValueTable.EMPTY : values.get());
     }
 
     /**
@@ -145,7 +160,7 @@ public record AbilityPrice(Expr amount, @Nullable ResourceKey<GooTypeDefinition>
      * @return the most whole mB a use may take, the exact price rounded up
      */
     public int in(Supplier<? extends IGooValueLookup> values) {
-        return in(type == null ? GooValueTable.EMPTY : values.get());
+        return in(amount.variables().isEmpty() ? GooValueTable.EMPTY : values.get());
     }
 
     private static GooFraction exact(ExprNode node, Function<String, GooFraction> names) {

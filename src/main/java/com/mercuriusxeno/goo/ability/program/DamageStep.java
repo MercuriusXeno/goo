@@ -141,7 +141,7 @@ public record DamageStep(Expr amount, DamageKind source, boolean knockback,
     public boolean tick(StepContext context) {
         TargetHost host = context.hostAs(TargetHost.class);
         PlacementPrice price = host.placementPrice();
-        GooFraction perHit = AbilityPrice.exactUnitPrice(hitCost);
+        GooFraction perHit = price.priced(hitCost);
         // decay-pays-per-block-degraded-and-bite: a hit the player cannot pay for does not land
         if (!price.affords(perHit)) {
             return true;

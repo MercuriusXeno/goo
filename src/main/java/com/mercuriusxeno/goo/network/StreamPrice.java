@@ -1,6 +1,7 @@
 package com.mercuriusxeno.goo.network;
 
 import com.mercuriusxeno.goo.ability.AbilityDefinition;
+import com.mercuriusxeno.goo.ability.program.Expr;
 import com.mercuriusxeno.goo.ability.program.PlacementPrice;
 import com.mercuriusxeno.goo.data.GooFraction;
 import com.mercuriusxeno.goo.data.GooValues;
@@ -24,6 +25,12 @@ record StreamPrice(ServerPlayer player, AbilityDefinition ability, PaysFrom pays
     @Override
     public boolean pay(int placementsPerCost) {
         return pay(ability.cost().exactIn(GooValues.of(player.level())).dividedBy(placementsPerCost));
+    }
+
+    // ability-cost-builds-as-a-one-type-by-type-value: a step's price field reads the live values as the cost does
+    @Override
+    public GooFraction priced(Expr unitPrice) {
+        return ability.cost().unitPriceIn(unitPrice, () -> GooValues.of(player.level()));
     }
 
     @Override

@@ -187,7 +187,7 @@ public record FlamesStep(Expr damage, int every, int burnSeconds, int cookTicks,
      */
     private void burnCrossed(ChannelHost host, ChannelAim aim, float amount) {
         PlacementPrice price = host.placementPrice();
-        GooFraction perBurn = AbilityPrice.exactUnitPrice(hitCost);
+        GooFraction perBurn = price.priced(hitCost);
         List<TargetHost> inReach = new ArrayList<>();
         host.forEachLivingIn(cellsAround(host.eye(), aim), Set.of(), inReach::add);
         for (TargetHost crossed : FlameRays.crossed(sprayOf(host, aim), inReach,

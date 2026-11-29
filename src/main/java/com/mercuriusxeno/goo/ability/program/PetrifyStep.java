@@ -76,7 +76,8 @@ public record PetrifyStep(Expr fill, Expr pointCost) implements Step {
             Petrification before = mob.getData(GooAttachments.PETRIFICATION);
             Petrification after = before.fill((float) fill.evaluate(context), level.getGameTime());
             // petrify-pays-per-block-calcified-and-gauge-point: a fill the player cannot pay for does not happen
-            if (host.placementPrice().pay(priceOf(after.gauge() - before.gauge()))) {
+            PlacementPrice price = host.placementPrice();
+            if (price.pay(priceOf(price, after.gauge() - before.gauge()))) {
                 petrifyTo(level, mob, after, host.thrower());
             }
         }
@@ -88,11 +89,12 @@ public record PetrifyStep(Expr fill, Expr pointCost) implements Step {
      * the points read in {@link #POINT_PARTS} parts so the price stays an exact fraction.
      * petrify-pays-per-block-calcified-and-gauge-point
      *
+     * @param price  the host's placement price, which prices the point cost
      * @param points the points of the gauge the tick fills
      * @return the exact mB they cost
      */
-    private GooFraction priceOf(float points) {
-        return AbilityPrice.exactUnitPrice(pointCost)
+    private GooFraction priceOf(PlacementPrice price, float points) {
+        return price.priced(pointCost)
                 .times(GooFraction.of(Math.round((double) points * POINT_PARTS), POINT_PARTS));
     }
 
