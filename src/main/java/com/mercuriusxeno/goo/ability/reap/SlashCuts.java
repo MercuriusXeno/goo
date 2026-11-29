@@ -166,15 +166,29 @@ public final class SlashCuts {
         Throw thrown = cut.thrown();
         ReapSlash slash = thrown.slash();
         DamageSource attack = cutBy(level.damageSources(), level.getEntity(thrown.slasherId()));
-        Pay pay = cut.pay();
         for (LivingEntity body : level.getEntitiesOfClass(LivingEntity.class, slash.reachBox(feet),
                 body -> body.getId() != thrown.slasherId() && body.isAlive())) {
-            // reap-pays-per-crop-harvested-and-hit: a cut the player cannot pay for does not land
-            if (slash.reaches(feet, body.position(), body.getBbWidth() * HALF, age)
-                    && pay.price().affords(pay.perHit()) && cut.struck().add(body.getId())
-                    && hurt(level, body, attack, cut.damage())) {
-                pay.price().pay(pay.perHit());
+            if (slash.reaches(feet, body.position(), body.getBbWidth() * HALF, age)) {
+                cutPaidFor(level, cut, body, attack);
             }
+        }
+    }
+
+    /**
+     * Cuts a body the slash reached and has not yet cut, once the player covers the hit price, and pays it
+     * where the cut landed; a cut the player cannot pay for does not land.
+     * reap-pays-per-crop-harvested-and-hit
+     *
+     * @param level  the server level
+     * @param cut    the slash cutting
+     * @param body   the body reached
+     * @param attack the slasher's attack
+     */
+    private static void cutPaidFor(ServerLevel level, Cut cut, LivingEntity body, DamageSource attack) {
+        Pay pay = cut.pay();
+        if (pay.price().affords(pay.perHit()) && cut.struck().add(body.getId())
+                && hurt(level, body, attack, cut.damage())) {
+            pay.price().pay(pay.perHit());
         }
     }
 
