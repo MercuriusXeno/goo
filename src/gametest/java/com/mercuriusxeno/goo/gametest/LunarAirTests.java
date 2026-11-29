@@ -1,7 +1,10 @@
 package com.mercuriusxeno.goo.gametest;
 
 import com.mercuriusxeno.goo.Goo;
+import com.mercuriusxeno.goo.ability.typhoon.Breath;
 import com.mercuriusxeno.goo.block.ability.VolumeCellBlock;
+import com.mercuriusxeno.goo.network.UpdraftTests;
+import com.mercuriusxeno.goo.registry.GooAttachments;
 import com.mercuriusxeno.goo.registry.GooBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -67,6 +70,22 @@ public final class LunarAirTests {
     private static final String COLUMN_REFILLS = "In lunar the player the Updraft cell lifts should gain air and the one"
             + " outside its column lose it, from %d: inside %d, outside %d";
 
+    private static final String UPDRAFT_RESERVE_CARRIES_A_PLAYER_OUT = "updraft_reserve_carries_a_player_out";
+    /** Where the reserve test lays its cell, apart from the refill test's and every other lunar site. */
+    private static final int RESERVE_SITE_X = 2440;
+    /** The reserve the player banks in the column before the test moves it out. */
+    private static final int BANKED_BEFORE_LEAVING = 100;
+    /** The ticks past the immunity by which the reserve must have started to fall. */
+    private static final int DRAW_SLACK_TICKS = 2;
+    private static final String HELD_THROUGH_IMMUNITY = "A player leaving an Updraft column in lunar should keep its air"
+            + " %d and reserve %d for %d ticks, %d ticks out reads air %d reserve %d";
+    private static final String RESERVE_NOT_DRAWN = "After Pneuma's immunity a player out of the Updraft column should"
+            + " draw on its reserve %d before its air %d, reads air %d reserve %d";
+    private static final String NEVER_BANKED = "A player on the Updraft cell in lunar should bank %d reserve air, banked"
+            + " %d";
+    /** The ticks the reserve test lets the player bank before it reads the reserve as never banked. */
+    private static final int BANK_WATCH_TICKS = 60;
+
     private LunarAirTests() {
     }
 
@@ -78,6 +97,78 @@ public final class LunarAirTests {
     public static void register(RegisterEvent.RegisterHelper<Consumer<GameTestHelper>> registrar) {
         GooTestFunctions.registerTest(registrar, LUNAR_AIR_DRAINS_AS_UNDERWATER, LunarAirTests::lunarAirDrainsAsUnderwater);
         GooTestFunctions.registerTest(registrar, UPDRAFT_REFILLS_AIR_IN_LUNAR, LunarAirTests::updraftRefillsAirInLunar);
+        GooTestFunctions.registerTest(registrar, UPDRAFT_RESERVE_CARRIES_A_PLAYER_OUT,
+                LunarAirTests::updraftReserveCarriesAPlayerOut);
+    }
+
+    /**
+     * A survival player who has never held Pneuma stands on an Updraft cell high in lunar until it banks reserve air,
+     * then is moved out of the column: for Pneuma's immunity ticks its air and reserve stand as they were, and then
+     * the reserve falls while the vanilla air stays full. The site stands as the refill test's does.
+     * residual-air-goo-fills-any-players-pneuma-reserve
+     *
+     * @param helper the gametest helper
+     */
+    public static void updraftReserveCarriesAPlayerOut(GameTestHelper helper) {
+        ServerLevel lunar = helper.getLevel().getServer().getLevel(LUNAR);
+        helper.assertTrue(lunar != null, LUNAR_REQUIRED);
+        int chunkX = RESERVE_SITE_X >> 4;
+        int chunkZ = UPDRAFT_SITE_Z >> 4;
+        lunar.setChunkForced(chunkX, chunkZ, true);
+        for (int dx = -ENTITY_TICKING_REACH; dx <= ENTITY_TICKING_REACH; dx++) {
+            for (int dz = -ENTITY_TICKING_REACH; dz <= ENTITY_TICKING_REACH; dz++) {
+                lunar.getChunk(chunkX + dx, chunkZ + dz);
+            }
+        }
+        BlockPos cell = new BlockPos(RESERVE_SITE_X, lunar.getMaxY() - UPDRAFT_SITE_UNDER_THE_TOP, UPDRAFT_SITE_Z);
+        layWalledCell(lunar, cell);
+        Vec3 onTheGoo = Vec3.atBottomCenterOf(cell).add(0, (double) UPDRAFT_LAYERS / VolumeCellBlock.MAX_LAYERS, 0);
+        ServerPlayer player = placeInLunar(helper, lunar, onTheGoo);
+        player.setData(GooAttachments.BREATH, Breath.NONE);
+        int immunity = UpdraftTests.pneumaImmunity(helper);
+        int full = player.getMaxAirSupply();
+        int[] banking = {0};
+        int[] out = {-1};
+        int[] banked = {0};
+        helper.onEachTick(() -> {
+            if (out[0] < 0 && !lunar.isPositionEntityTicking(cell)) {
+                return;
+            }
+            if (out[0] < 0 && banking[0] == 0) {
+                player.setAirSupply(full);
+            }
+            player.baseTick();
+            int air = player.getAirSupply();
+            int reserve = player.getData(GooAttachments.BREATH).reserve();
+            if (out[0] < 0) {
+                banking[0]++;
+                if (reserve < BANKED_BEFORE_LEAVING) {
+                    helper.assertTrue(banking[0] < BANK_WATCH_TICKS,
+                            String.format(NEVER_BANKED, BANKED_BEFORE_LEAVING, reserve));
+                    return;
+                }
+                banked[0] = reserve;
+                out[0] = 0;
+                Vec3 outside = onTheGoo.add(OUTSIDE_OFFSET, 0, 0);
+                player.setPos(outside.x, outside.y, outside.z);
+                return;
+            }
+            out[0]++;
+            // the cell's last tick may fall in the tick before the move, so the window may close a tick early
+            if (out[0] < immunity - 1) {
+                helper.assertTrue(air == full && reserve == banked[0], String.format(HELD_THROUGH_IMMUNITY, full,
+                        banked[0], immunity, out[0], air, reserve));
+                return;
+            }
+            if (out[0] < immunity + DRAW_SLACK_TICKS) {
+                return;
+            }
+            lunar.getServer().getPlayerList().remove(player);
+            lunar.setChunkForced(chunkX, chunkZ, false);
+            helper.assertTrue(air == full && reserve < banked[0],
+                    String.format(RESERVE_NOT_DRAWN, banked[0], full, air, reserve));
+            helper.succeed();
+        });
     }
 
     /**
