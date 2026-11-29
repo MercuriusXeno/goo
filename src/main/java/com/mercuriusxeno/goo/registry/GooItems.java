@@ -87,6 +87,8 @@ public class GooItems {
             GooBlocks.ALIEN_GLYPH);
     public static final DeferredItem<BlockItem> ALIEN_TILE = ITEMS.registerSimpleBlockItem("alien_tile",
             GooBlocks.ALIEN_TILE);
+    public static final DeferredItem<BlockItem> ALIEN_CACHE = ITEMS.registerSimpleBlockItem("alien_cache",
+            GooBlocks.ALIEN_CACHE);
     public static final DeferredItem<BlockItem> VOLATILE_CRYSTAL = ITEMS.registerSimpleBlockItem("volatile_crystal",
             GooBlocks.VOLATILE_CRYSTAL);
     public static final DeferredItem<BlockItem> WIRELESS_EMITTER = ITEMS.registerSimpleBlockItem("wireless_emitter",

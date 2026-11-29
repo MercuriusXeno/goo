@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "look=glazed": {
+      "model": "goo:block/alien_cache_glazed"
+    },
+    "look=hex_cells": {
+      "model": "goo:block/alien_cache_hex_cells"
+    }
+  }
+}

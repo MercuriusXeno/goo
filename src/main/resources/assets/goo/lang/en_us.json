@@ -67,6 +67,8 @@
   "block.goo.alien_pillar": "Alien Pillar",
   "block.goo.alien_glyph": "Alien Glyph",
   "block.goo.alien_tile": "Alien Tile",
+  "block.goo.alien_cache": "Alien Cache",
+  "container.goo.alien_cache": "Alien Cache",
   "block.goo.volatile_crystal": "Volatile Crystal",
   "block.goo.resonator": "Resonator",
   "block.goo.wireless_emitter": "Wireless Emitter",

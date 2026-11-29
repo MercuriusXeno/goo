@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "side": "goo:block/alien_cache_glazed_side",
+    "top": "goo:block/alien_cache_glazed_top",
+    "bottom": "goo:block/alien_cache_glazed_top"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "model": {
+    "type": "minecraft:select",
+    "property": "minecraft:block_state",
+    "block_state_property": "look",
+    "cases": [
+      {
+        "when": "glazed",
+        "model": {
+          "type": "minecraft:model",
+          "model": "goo:block/alien_cache_glazed"
+        }
+      },
+      {
+        "when": "hex_cells",
+        "model": {
+          "type": "minecraft:model",
+          "model": "goo:block/alien_cache_hex_cells"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "goo:block/alien_cache_glazed"
+    }
+  }
+}

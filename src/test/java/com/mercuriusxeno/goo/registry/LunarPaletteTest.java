@@ -203,7 +203,9 @@ class LunarPaletteTest {
             Stream.of("monolith_marker", "monolith_marker_polished_glass", "monolith_marker_xeno_seam"),
             alienStructureSprites(),
             Stream.of("resonator_ring", "resonator_ring_active", "resonator_tip", "resonator_tip_active",
-                    "wireless_emitter", "wireless_emitter_active"))
+                    "wireless_emitter", "wireless_emitter_active"),
+            Stream.of("alien_cache_glazed_side", "alien_cache_glazed_top", "alien_cache_hex_cells_side",
+                    "alien_cache_hex_cells_top"))
             .flatMap(sprites -> sprites).toList();
 
     /**

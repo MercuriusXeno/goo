@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:function",
+  "function": "goo:alien_cache_opens_on_its_loot",
+  "environment": "minecraft:default",
+  "structure": "goo:test_bay",
+  "max_ticks": 20,
+  "setup_ticks": 0,
+  "required": true
+}
