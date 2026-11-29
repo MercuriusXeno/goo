@@ -32,6 +32,8 @@ public final class HeldBlades {
     /** The most ticks a whole hold let go shows its shotel waiting on the server's latch, a second. */
     static final int LATCH_WAIT_TICKS = 20;
     private static final long NOT_RELEASED = Long.MIN_VALUE;
+    /** The caster id of a stack no player casts from. */
+    public static final int NO_CASTER = -1;
     /** The game tick the local player let go a whole Blade hold whose latch has not come back. */
     private static long releasedWholeAt = NOT_RELEASED;
 
@@ -51,6 +53,8 @@ public final class HeldBlades {
                 latchAnswered();
             }
             standing(payload.casterId(), payload.standing());
+            // blade-shotel-scatters-into-bone-and-pulls-into-the-palm: a dissolved shotel bursts into bone
+            ShotelScatters.onStanding(payload);
         });
     }
 
@@ -136,6 +140,26 @@ public final class HeldBlades {
     }
 
     /**
+     * The player casting from a stack, whose shotel it grips and whose scatter swells its palm blob.
+     * decision blade-shotel-scatters-into-bone-and-pulls-into-the-palm
+     *
+     * @param stack the stack drawn
+     * @return the player's entity id, or {@link #NO_CASTER} for a stack no player in the level casts from
+     */
+    public static int casterOfStack(ItemStack stack) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) {
+            return NO_CASTER;
+        }
+        for (Player player : mc.level.players()) {
+            if (GooCasters.drawnAsCaster(player, stack)) {
+                return player.getId();
+            }
+        }
+        return NO_CASTER;
+    }
+
+    /**
      * The share of the shotel a hold has formed at a rendered frame: the hold's share of Blade's charge, its held
      * ticks and the frame's partial tick together, so the shotel grows every frame rather than once a tick; from a
      * sliver on its first held frame, so the hand grips the forming hilt at once; none for a selection forming no
@@ -218,5 +242,6 @@ public final class HeldBlades {
     public static void clear() {
         HOLDING.clear();
         latchAnswered();
+        ShotelScatters.clear();
     }
 }

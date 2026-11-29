@@ -26,6 +26,8 @@ public final class ShotelGrip {
      * column 1 and row 14 of the bone_shotel sprite the operator drew, at the sprite's depth.
      */
     static final Vector3fc GRIP = new Vector3f(1.5f, 1.5f, 8f);
+    /** The shotel's tip in its sprite, in the item model's pixels: the top-right texel's middle, at the sprite's depth. */
+    static final Vector3fc TIP = new Vector3f(15.5f, 15.5f, 8f);
     /** The glove's size in the grip against the shotel's, so the hand stands as large as it does casting. */
     static final float GLOVE_SCALE = 0.8f;
     /**
@@ -84,6 +86,17 @@ public final class ShotelGrip {
         poseStack.translate(MIDDLE, MIDDLE, MIDDLE);
         poseStack.rotate(HOOK_FORWARD);
         poseStack.translate(-MIDDLE, -MIDDLE, -MIDDLE);
+    }
+
+    /**
+     * Where a point of the shotel's sprite stands under a pose at the shotel's own model.
+     *
+     * @param poseStack the pose stack, at the shotel's own model
+     * @param inSprite  the point in the item model, in pixels
+     * @return the point under the pose
+     */
+    public static Vector3f drawnAt(PoseStack poseStack, Vector3fc inSprite) {
+        return poseStack.last().pose().transformPosition(new Vector3f(inSprite).div(PIXELS));
     }
 
     /**

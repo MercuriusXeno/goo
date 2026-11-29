@@ -14,6 +14,7 @@ import com.mercuriusxeno.goo.client.ability.PalmBlobHop;
 import com.mercuriusxeno.goo.client.ability.PhaseLook;
 import com.mercuriusxeno.goo.client.ability.PhasedHands;
 import com.mercuriusxeno.goo.client.ability.PortalView;
+import com.mercuriusxeno.goo.client.ability.ShotelScatters;
 import com.mercuriusxeno.goo.client.ability.SpraySource;
 import com.mercuriusxeno.goo.client.ability.StackInHand;
 import com.mercuriusxeno.goo.client.throwing.BlobShape;
@@ -710,10 +711,24 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
         if (type != null && !GloveUseTracker.isSelectedTypeAvailable()) {
             type = null;
         }
-        return new GloveData(stack.getItem(), type, channelGlowOf(type, stack), LiftedPalmBlob.restingShareOf(stack),
+        int caster = HeldBlades.casterOfStack(stack);
+        return new GloveData(stack.getItem(), type, channelGlowOf(type, stack), restingBlobScaleOf(stack, caster),
                 // palm-blob-lifts-as-the-spray-source
                 type != null && LiftedPalmBlob.liftedFrom(stack), LiftedPalmBlob.heldInView(stack), HumanoidArm.RIGHT,
-                HeldBlades.formedInStack(stack));
+                HeldBlades.formedInStack(stack), caster);
+    }
+
+    /**
+     * The palm blob's size against its rest size: its fill's, swelling back in from nothing as a dismissed shotel's
+     * bone arrives.
+     * decision blade-shotel-scatters-into-bone-and-pulls-into-the-palm
+     *
+     * @param stack  the caster stack
+     * @param caster the entity id of the player casting from it, or {@link HeldBlades#NO_CASTER}
+     * @return the share of the rest size
+     */
+    private static float restingBlobScaleOf(ItemStack stack, int caster) {
+        return LiftedPalmBlob.restingShareOf(stack) * ShotelScatters.palmSwellOf(caster);
     }
 
     /**
@@ -731,9 +746,10 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
         if (player != null) {
             handArm = GooCasters.drawnInMainHand(player, stack) ? player.getMainArm() : player.getMainArm().getOpposite();
         }
-        return new GloveData(stack.getItem(), type, channelGlowOf(type, stack), LiftedPalmBlob.restingShareOf(stack),
+        int caster = HeldBlades.casterOfStack(stack);
+        return new GloveData(stack.getItem(), type, channelGlowOf(type, stack), restingBlobScaleOf(stack, caster),
                 type != null && LiftedPalmBlob.liftedFrom(stack), LiftedPalmBlob.heldInView(stack), handArm,
-                HeldBlades.formedInStack(stack));
+                HeldBlades.formedInStack(stack), caster);
     }
 
     /**
@@ -820,6 +836,9 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
         }
         poseStack.pushPose();
         ShotelGrip.turnTheHookForward(poseStack);
+        if (data != null) {
+            recordTheDrawnShotel(data, poseStack, firstPerson);
+        }
         nodeCollector.submitCustomGeometry(poseStack,
                 shotel.getAll().getFirst().materialInfo().itemRenderType(), (pose, c) -> {
                     QuadInstance qi = new QuadInstance();
@@ -836,6 +855,32 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
                     }
                 });
         poseStack.popPose();
+    }
+
+    /**
+     * Records where a caster's shotel draws this frame in the world, which its dismissal scatters bone along: out of
+     * the hand's pass for the local player's shotel before the eyes, and off the level's camera otherwise. A shotel
+     * drawn in a portal's view or on a Zone room's copy stands away from its caster, so it records none.
+     * decision blade-shotel-scatters-into-bone-and-pulls-into-the-palm
+     *
+     * @param data        the held caster's render data
+     * @param poseStack   the pose stack, at the shotel's own model
+     * @param firstPerson whether the hand draws in first person
+     */
+    private static void recordTheDrawnShotel(GloveData data, PoseStack poseStack, boolean firstPerson) {
+        if (data.caster() == HeldBlades.NO_CASTER || PortalView.drawing() || RoomBodyCopyRenderer.drawingCopies()) {
+            return;
+        }
+        Vec3 grip = new Vec3(ShotelGrip.drawnAt(poseStack, ShotelGrip.GRIP));
+        Vec3 tip = new Vec3(ShotelGrip.drawnAt(poseStack, ShotelGrip.TIP));
+        if (firstPerson && data.heldInView()) {
+            ShotelScatters.recordDrawnInTheHandPass(data.caster(), grip, tip);
+            return;
+        }
+        Vec3 camera = TranslucentVisualPath.submittingLevelCamera();
+        if (camera != null) {
+            ShotelScatters.recordDrawn(data.caster(), camera.add(grip), camera.add(tip));
+        }
     }
 
     /**
@@ -893,10 +938,11 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
      *                     hand's pass draws its lifted blob
      * @param handArm      the arm whose hand holds the stack before the eyes, which held raw goo draws bare
      * @param shotelFormed how far Blade's shotel has formed in the stack's grip, 0 none to 1 whole
+     * @param caster       the entity id of the player casting from the stack, or {@link HeldBlades#NO_CASTER}
      */
     public record GloveData(Item item, @Nullable ResourceKey<GooTypeDefinition> selectedType, float channelGlow,
                             float blobScale, boolean palmLifted, boolean heldInView, HumanoidArm handArm,
-                            float shotelFormed) {
+                            float shotelFormed, int caster) {
 
         /**
          * Render data for a stack forming no shotel.
@@ -911,7 +957,7 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
          */
         public GloveData(Item item, @Nullable ResourceKey<GooTypeDefinition> selectedType, float channelGlow,
                          float blobScale, boolean palmLifted, boolean heldInView, HumanoidArm handArm) {
-            this(item, selectedType, channelGlow, blobScale, palmLifted, heldInView, handArm, 0f);
+            this(item, selectedType, channelGlow, blobScale, palmLifted, heldInView, handArm, 0f, HeldBlades.NO_CASTER);
         }
 
         /**
