@@ -29,6 +29,8 @@ import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * While a Goop or Slick spray runs, its caster's palm blob lifts to the
@@ -451,6 +453,19 @@ class LiftedPalmBlobTest {
 
             assertTrue(press.isPreviewing(), "a release ability held should preview");
             assertTrue(LiftedPalmBlob.pressLifts(press), "a release ability charging should lift the blob");
+        }
+
+        // defect 59: Blade's blob becomes the shotel in the grip, so no blob lifts off the palm to be seen leaving it
+        @Test
+        void bladesHoldLiftsNoBlob() {
+            Delivery charged = mock(Delivery.class);
+            when(charged.kind()).thenReturn(DeliveryKind.SELF);
+            when(charged.charges()).thenReturn(true);
+            GloveInputGate press = heldThroughTicks(new HeldPress(charged, AbilityBadge.HELD));
+
+            assertTrue(press.isPreviewing(), "Blade's hold should preview its charge");
+            assertFalse(LiftedPalmBlob.pressLifts(press, true), "Blade's hold should lift no blob off the palm");
+            assertTrue(LiftedPalmBlob.pressLifts(press, false), "another self charge should lift the blob");
         }
 
         @Test

@@ -77,7 +77,7 @@ public final class KnivesThrowHandler {
             for (int leaving = 0; leaving < count; leaving++) {
                 Vec3 slot = ThrownKnife.launchPointOf(player.getEyePosition(), player.getViewXRot(1f),
                         player.getViewYRot(1f), GooCasters.casterOnTheRight(player), inTheHold - 1 - leaving,
-                        inTheHold, delivery.stacksJavelins());
+                        inTheHold, delivery.stacksJavelins(), delivery.charge().stack());
                 // knives-hover-above-the-blob-cube-over-the-hand: it leaves from where it hovers, drawn from its slot forward
                 Vec3 start = ThrownKnife.drawnFromOf(slot, ThrownKnife.headingFrom(slot, crosshair),
                         delivery.stacksJavelins(), 1f);

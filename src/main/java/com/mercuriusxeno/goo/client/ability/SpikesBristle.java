@@ -40,9 +40,12 @@ import java.util.function.Consumer;
  * against the neighbouring cells too.
  * Each face carries one shade under a fixed light, dark steel to bright,
  * so the faces read apart and the edges show, with no highlight sweeping
- * (operator UAT 2026-11-17).
+ * (operator UAT 2026-11-17). Spurs goo bristles the same way in bone,
+ * ivory to shadowed bone, as Spurs works like Spikes (operator UAT
+ * 2026-11-28: Spurs lay flat as goo and showed no spurs).
  * urchin-rests-bristled-and-spears
  * spikes-is-a-coat-of-metal-goo-that-impales-what-walks-on-it
+ * spurs-shoots-bone-spikes-at-walkers
  */
 @EventBusSubscriber(modid = Goo.MODID, value = Dist.CLIENT)
 public final class SpikesBristle {
@@ -71,6 +74,10 @@ public final class SpikesBristle {
     private static final int SHADOW_STEEL = 0xFF3A3F4A;
     /** The shade of a face turned square to the light. */
     private static final int LIT_STEEL = 0xFFF0F2F6;
+    /** The shade of a bone spur's face turned from the light. */
+    private static final int SHADOW_BONE = 0xFF6B5F48;
+    /** The shade of a bone spur's face turned square to the light: Osseous's ivory. */
+    private static final int LIT_BONE = 0xFFF4ECD6;
     /** The light every face is shaded under, from above, a little to one side. */
     private static final Vector3f LIGHT = new Vector3f(-0.5f, 0.8f, -0.3f).normalize();
     /** The share of the light a face turned from it still catches. */
@@ -80,7 +87,7 @@ public final class SpikesBristle {
     private static final double TWO_PI = 2 * Math.PI;
     private static final int RGB = 0xFFFFFF;
 
-    private static final NearCells<Layout> CELLS = new NearCells<>(SpikesBristle::isSpikes,
+    private static final NearCells<Layout> CELLS = new NearCells<>(SpikesBristle::bristles,
             SpikesBristle::layoutFromSeed);
     private static @Nullable Level cellsLevel;
 
@@ -141,6 +148,17 @@ public final class SpikesBristle {
      */
     static boolean isSpikes(BlockState state) {
         return state.is(GooBlocks.METAL_SPIKES.get());
+    }
+
+    /**
+     * Whether a block state is a cell that bristles: Spikes in steel, Spurs in bone.
+     * spurs-shoots-bone-spikes-at-walkers
+     *
+     * @param state the block state
+     * @return true for a Spikes or Spurs cell
+     */
+    static boolean bristles(BlockState state) {
+        return isSpikes(state) || state.is(GooBlocks.OSSEOUS_SPURS.get());
     }
 
     /**
@@ -205,12 +223,13 @@ public final class SpikesBristle {
         CELLS.cells().forEach((pos, cell) -> {
             float shown = cell.shownAt(partial);
             BlockState state = level.getBlockState(pos);
-            if (shown > 0f && isSpikes(state)) {
+            if (shown > 0f && bristles(state)) {
                 double mid = midline(pos, VolumeCellBlock.layersOf(state));
+                Shades shades = isSpikes(state) ? Shades.STEEL : Shades.BONE;
                 for (Pyramid pyramid : cell.layout().pyramids()) {
                     Vector3f base = new Vector3f((float) (pos.getX() + pyramid.x() - camera.x),
                             (float) (mid - camera.y), (float) (pos.getZ() + pyramid.z() - camera.z));
-                    emitPyramid(pose, steel, base, pyramid.height() * shown, BASE_RADIUS * shown);
+                    emitPyramid(pose, steel, base, pyramid.height() * shown, BASE_RADIUS * shown, shades);
                 }
             }
         });
@@ -228,12 +247,28 @@ public final class SpikesBristle {
      * @param radius its base radius in blocks
      */
     static void emitPyramid(PoseStack.Pose pose, VertexConsumer steel, Vector3f base, float height, float radius) {
+        emitPyramid(pose, steel, base, height, radius, Shades.STEEL);
+    }
+
+    /**
+     * Emits one triangular pyramid standing straight up from its base, each face in its own shade of a material
+     * under the fixed light.
+     *
+     * @param pose   the pose, camera-relative
+     * @param steel  the vertex consumer
+     * @param base   the pyramid's base center, camera-relative
+     * @param height its height in blocks
+     * @param radius its base radius in blocks
+     * @param shades the material's shades, turned from the light and square to it
+     */
+    static void emitPyramid(PoseStack.Pose pose, VertexConsumer steel, Vector3f base, float height, float radius,
+                            Shades shades) {
         Vector3f apex = new Vector3f(base).add(0f, height, 0f);
         Vector3f[] corners = cornersOf(base, radius);
         for (int side = 0; side < PYRAMID_SIDES; side++) {
             Vector3f from = corners[side];
             Vector3f to = corners[(side + 1) % PYRAMID_SIDES];
-            int tone = faceShade(from, to, apex, base);
+            int tone = faceShade(from, to, apex, base, shades);
             vertex(pose, steel, from, tone);
             vertex(pose, steel, to, tone);
             vertex(pose, steel, apex, tone);
@@ -252,7 +287,8 @@ public final class SpikesBristle {
         Vector3f[] corners = cornersOf(base, BASE_RADIUS);
         int[] tones = new int[PYRAMID_SIDES];
         for (int side = 0; side < PYRAMID_SIDES; side++) {
-            tones[side] = faceShade(corners[side], corners[(side + 1) % PYRAMID_SIDES], apex, base) & RGB;
+            tones[side] = faceShade(corners[side], corners[(side + 1) % PYRAMID_SIDES], apex, base, Shades.STEEL)
+                    & RGB;
         }
         return tones;
     }
@@ -273,17 +309,31 @@ public final class SpikesBristle {
      * @param from the face's first base corner
      * @param to   its second base corner
      * @param apex the pyramid's apex
-     * @param base the pyramid's base center, which the face's normal points away from
+     * @param base   the pyramid's base center, which the face's normal points away from
+     * @param shades the material's shades
      * @return the face's opaque ARGB shade
      */
-    private static int faceShade(Vector3f from, Vector3f to, Vector3f apex, Vector3f base) {
+    private static int faceShade(Vector3f from, Vector3f to, Vector3f apex, Vector3f base, Shades shades) {
         Vector3f normal = new Vector3f(to).sub(from).cross(new Vector3f(apex).sub(from)).normalize();
         Vector3f outward = new Vector3f(from).add(to).mul(HALF).sub(base);
         if (normal.dot(outward) < 0f) {
             normal.negate();
         }
         float lit = AMBIENT + (1f - AMBIENT) * Math.max(0f, normal.dot(LIGHT));
-        return ARGB.srgbLerp(lit, SHADOW_STEEL, LIT_STEEL);
+        return ARGB.srgbLerp(lit, shades.shadow(), shades.lit());
+    }
+
+    /**
+     * A bristle's material: its face turned from the light and its face square to it.
+     *
+     * @param shadow the opaque ARGB shade turned from the light
+     * @param lit    the opaque ARGB shade square to the light
+     */
+    record Shades(int shadow, int lit) {
+        /** Spikes' steel. */
+        static final Shades STEEL = new Shades(SHADOW_STEEL, LIT_STEEL);
+        /** Spurs' bone. */
+        static final Shades BONE = new Shades(SHADOW_BONE, LIT_BONE);
     }
 
     private static void vertex(PoseStack.Pose pose, VertexConsumer steel, Vector3f at, int tone) {

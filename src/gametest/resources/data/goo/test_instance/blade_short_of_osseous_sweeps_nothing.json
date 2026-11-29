@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:function",
+  "function": "goo:blade_short_of_osseous_sweeps_nothing",
+  "environment": "minecraft:default",
+  "structure": "goo:test_bay",
+  "max_ticks": 40,
+  "setup_ticks": 0,
+  "required": true
+}
