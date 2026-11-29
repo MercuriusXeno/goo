@@ -85,24 +85,42 @@ public record PotionStep(Identifier effect, Expr duration, Expr amplifier, boole
             Goo.LOGGER.warn(LOG_UNKNOWN_EFFECT, effect);
             return true;
         }
-        TargetHost host = context.hostAs(TargetHost.class);
-        // mycosis-pays-per-mob-infected-and-fungus-tended: an infection the player cannot pay for is not laid
-        boolean infects = newEffectPaysCost && !host.target().hasEffect(holder.get());
+        layPaidFor(context.hostAs(TargetHost.class), new MobEffectInstance(holder.get(), ticks, level, false, visible));
+        return true;
+    }
+
+    /**
+     * Lays the effect on the host's target, paying a share of the ability's cost where the step pays for a new
+     * effect and the target carries none; a new effect the player cannot pay for is not laid.
+     * mycosis-pays-per-mob-infected-and-fungus-tended
+     *
+     * @param host  the target's host
+     * @param laid  the effect as it is laid
+     */
+    private void layPaidFor(TargetHost host, MobEffectInstance laid) {
+        boolean infects = newEffectPaysCost && !host.target().hasEffect(laid.getEffect());
         PlacementPrice price = infects ? host.placementPrice() : PlacementPrice.FREE;
         GooFraction perInfection = price.placementShare(1);
-        if (infects && !price.affords(perInfection)) {
-            return true;
+        if (price.affords(perInfection) && lay(host, laid) && infects) {
+            price.pay(perInfection);
         }
+    }
+
+    /**
+     * Lays the effect on the host's target, a goo effect remembering who applied it.
+     *
+     * @param host the target's host
+     * @param laid the effect as it is laid
+     * @return true where the target took the effect
+     */
+    private boolean lay(TargetHost host, MobEffectInstance laid) {
         if (Goo.MODID.equals(effect.getNamespace())) {
             // a goo effect's later ticks, Mycosis's among them, name this thrower or the field's placer
             // lingering-goo-effect-credits-whoever-applied-it
             // standing-goo-thing-credits-whoever-placed-it
             LingeringAppliers.remember(host.target(), effect, host.creditedTo());
         }
-        if (host.target().addEffect(new MobEffectInstance(holder.get(), ticks, level, false, visible)) && infects) {
-            price.pay(perInfection);
-        }
-        return true;
+        return host.target().addEffect(laid);
     }
 
     @Override
