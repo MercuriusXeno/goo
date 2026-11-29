@@ -56,7 +56,10 @@ public final class GlimmerChannelTests {
     private static final BlockPos DIAMOND_B = new BlockPos(4, 0, 2);
     /** One lapis ore buried in the floor across the bay. */
     private static final BlockPos LAPIS = new BlockPos(4, 0, 5);
+    /** A diamond 12 blocks east of where the caster stands, down march_bay's length: past the reveal's 8. */
+    private static final BlockPos DIAMOND_PAST_THE_REVEAL = new BlockPos(13, 0, 3);
     private static final int HOLD_TICKS = 3;
+    private static final String SHOULD_NOT_REVEAL = "The reveal should hold no ore 12 blocks out at %s, found %s";
     private static final String SHOULD_SEND_NEAREST = "The hold should send the caster the nearest gem ore %s, sent %s";
     private static final String ABILITY_REQUIRED = "Ability registry must hold crystal_glimmer";
     private static final String SHOULD_SPEND = "A hold should spend crystal goo, %d of %d left";
@@ -78,6 +81,7 @@ public final class GlimmerChannelTests {
         helper.setBlock(DIAMOND_A, Blocks.DIAMOND_ORE);
         helper.setBlock(DIAMOND_B, Blocks.DIAMOND_ORE);
         helper.setBlock(LAPIS, Blocks.LAPIS_ORE);
+        helper.setBlock(DIAMOND_PAST_THE_REVEAL, Blocks.DIAMOND_ORE);
         AbilityDefinition glimmer = AbilityRegistry.of(helper.getLevel()).getAbility(CRYSTAL_GLIMMER);
         helper.assertTrue(glimmer != null, ABILITY_REQUIRED);
         ServerPlayer caster = SelfDeliveryTests.invoker(helper, GooTypes.CRYSTAL);
@@ -101,6 +105,10 @@ public final class GlimmerChannelTests {
             List<OreVeins.Vein> veins = sense.senseAt(helper.getLevel(), caster.position()).reveal().veins();
             assertFound(helper, veins, DIAMOND_ORE);
             assertFound(helper, veins, LAPIS_ORE);
+            // decision ore-shows-through-blocks-out-to-eight
+            BlockPos far = helper.absolutePos(DIAMOND_PAST_THE_REVEAL);
+            helper.assertTrue(veins.stream().noneMatch(vein -> vein.blocks().contains(far)),
+                    String.format(SHOULD_NOT_REVEAL, far, veins));
             // glimmer-blob-reaches-a-slimy-foot-toward-the-nearest-gem-ore
             Optional<BlockPos> sent = SentOreSenses.SERVER.lastSentTo(caster.getUUID())
                     .flatMap(OreSensePayload::nearest);

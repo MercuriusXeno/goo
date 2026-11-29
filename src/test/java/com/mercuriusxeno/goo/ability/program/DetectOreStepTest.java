@@ -2,6 +2,7 @@ package com.mercuriusxeno.goo.ability.program;
 
 import com.mercuriusxeno.goo.ability.AbilityJson;
 import com.mercuriusxeno.goo.ability.crystal.OreSource;
+import com.mercuriusxeno.goo.ability.crystal.OreVeins;
 import com.mercuriusxeno.goo.type.GooTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
@@ -10,6 +11,7 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Block;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -56,6 +58,25 @@ class DetectOreStepTest {
         assertEquals(Optional.empty(), nearestOf("crystal_glimmer", Map.of(CASTER.south(33), DIAMOND)));
     }
 
+    /**
+     * The reveal reaches 8 blocks while the foot still senses out to 32.
+     * decision ore-shows-through-blocks-out-to-eight
+     */
+    @Test
+    void glimmerRevealsTheDiamondAtSixAloneAndSensesTheOneAtTwentyOnceTheNearOneIsGone() {
+        Map<BlockPos, Identifier> both = Map.of(CASTER.east(6), DIAMOND, CASTER.west(20), DIAMOND);
+        Map<BlockPos, Identifier> farOnly = Map.of(CASTER.west(20), DIAMOND);
+
+        DetectOreStep.Sense withBoth = senseOver("crystal_glimmer", both);
+        DetectOreStep.Sense withFarOnly = senseOver("crystal_glimmer", farOnly);
+
+        assertEquals(List.of(List.of(CASTER.east(6))), withBoth.reveal().veins().stream()
+                .map(OreVeins.Vein::blocks).toList(), "the reveal with ore at 6 and 20");
+        assertEquals(Optional.of(CASTER.east(6)), withBoth.nearest(), "the sensed ore with ore at 6 and 20");
+        assertEquals(List.of(), withFarOnly.reveal().veins(), "the reveal with ore at 20 alone");
+        assertEquals(Optional.of(CASTER.west(20)), withFarOnly.nearest(), "the sensed ore with ore at 20 alone");
+    }
+
     @Test
     void theShippedMagnetRevealsAsMetalAndTheShippedGlimmerAsCrystal() {
         assertEquals(GooTypes.METAL, senseOf("metal_magnet").senseAt(HeldSweepWorld.ORES, HeldSweepWorld.CASTER)
@@ -66,9 +87,13 @@ class DetectOreStepTest {
 
     /** The ore a shipped ability's sense finds nearest the caster over a field, each ore of the step's tag alone. */
     private static Optional<BlockPos> nearestOf(String ability, Map<BlockPos, Identifier> field) {
+        return senseOver(ability, field).nearest();
+    }
+
+    private static DetectOreStep.Sense senseOver(String ability, Map<BlockPos, Identifier> field) {
         DetectOreStep sense = senseOf(ability);
         OreSource ores = OreSource.everywhere(pos -> ofTag(field.get(pos), sense.tag()));
-        return sense.senseAt(ores, HeldSweepWorld.CASTER).nearest();
+        return sense.senseAt(ores, HeldSweepWorld.CASTER);
     }
 
     private static @Nullable Identifier ofTag(@Nullable Identifier ore, TagKey<Block> tag) {

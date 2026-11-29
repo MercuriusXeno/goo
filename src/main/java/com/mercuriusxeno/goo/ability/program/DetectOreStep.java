@@ -37,7 +37,7 @@ import java.util.stream.Stream;
  * Glimmer's and Magnet's ore sense: while held it finds the nearest ore of
  * its tag within its radius of the caster and sends the caster that block,
  * which the palm blob reaches its slimy foot toward, and reveals every vein
- * within the radius to show through walls. It sends no sweep. A sense walks
+ * within {@value #REVEAL_REACH} blocks to show through walls. It sends no sweep. A sense walks
  * the whole sphere, so it runs on the press and every half second of the
  * hold rather than every tick, each walk reading no block of a section whose
  * palette holds none of the tag's ore:
@@ -45,6 +45,7 @@ import java.util.stream.Stream;
  * decision glimmer-blob-reaches-a-slimy-foot-toward-the-nearest-gem-ore
  * decision magnet-copies-glimmer-for-metal-ore
  * decision slimy-foot-senses-ore-out-to-thirty-two-blocks
+ * decision ore-shows-through-blocks-out-to-eight
  * decision glitter-sphere-icons-gem-ore-groups
  *
  * @param tag    the block tag the sense finds
@@ -57,6 +58,12 @@ public record DetectOreStep(TagKey<Block> tag, ResourceKey<GooTypeDefinition> go
 
     /** Held ticks from one sense of the ore around the caster to the next: half a second. */
     public static final int SENSE_EVERY = 10;
+    /**
+     * Blocks from the caster the revealed ore shows through walls out to,
+     * its own number beside the radius the foot senses out to.
+     * decision ore-shows-through-blocks-out-to-eight
+     */
+    public static final int REVEAL_REACH = 8;
     private static final String NAME = "detect_ore";
 
     /** Codec for the step's params. */
@@ -133,8 +140,8 @@ public record DetectOreStep(TagKey<Block> tag, ResourceKey<GooTypeDefinition> go
     }
 
     /**
-     * The sense around a caster: every vein within the radius of the
-     * caster's block, and the vein block nearest it.
+     * The sense around a caster: the ore block within the radius nearest
+     * the caster's block, and every vein within the reveal's reach of it.
      *
      * @param ores     the ore around the caster
      * @param casterAt where the caster stands
@@ -142,12 +149,17 @@ public record DetectOreStep(TagKey<Block> tag, ResourceKey<GooTypeDefinition> go
      */
     public Sense senseAt(OreSource ores, Vec3 casterAt) {
         BlockPos center = BlockPos.containing(casterAt);
-        List<OreVeins.Vein> veins = HeldSweepSections.profiled(HeldSweepSections.ORE_WALK,
-                () -> OreVeins.firstReachedIn(center, 0, radius, radius, ores));
-        Optional<BlockPos> nearest = veins.stream().flatMap(vein -> vein.blocks().stream())
-                .min(Comparator.comparingDouble(block -> block.distSqr(center)));
-        // decision ore-glow-takes-the-casting-goos-color
-        return new Sense(nearest, new OreRevealPayload(veins, life, goo));
+        return HeldSweepSections.profiled(HeldSweepSections.ORE_WALK, () -> {
+            Optional<BlockPos> nearest = veinsWithin(center, radius, ores).stream()
+                    .flatMap(vein -> vein.blocks().stream())
+                    .min(Comparator.comparingDouble(block -> block.distSqr(center)));
+            // decision ore-glow-takes-the-casting-goos-color
+            return new Sense(nearest, new OreRevealPayload(veinsWithin(center, REVEAL_REACH, ores), life, goo));
+        });
+    }
+
+    private static List<OreVeins.Vein> veinsWithin(BlockPos center, int reach, OreSource ores) {
+        return OreVeins.firstReachedIn(center, 0, reach, reach, ores);
     }
 
     /**

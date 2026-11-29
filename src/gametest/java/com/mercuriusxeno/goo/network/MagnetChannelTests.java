@@ -46,7 +46,10 @@ public final class MagnetChannelTests {
     private static final BlockPos IRON_B = new BlockPos(4, 0, 2);
     /** One ancient debris buried in the floor across the bay. */
     private static final BlockPos DEBRIS = new BlockPos(4, 0, 5);
+    /** An iron ore 12 blocks east of where the caster stands, down march_bay's length: past the reveal's 8. */
+    private static final BlockPos IRON_PAST_THE_REVEAL = new BlockPos(13, 0, 3);
     private static final int HOLD_TICKS = 3;
+    private static final String SHOULD_NOT_REVEAL = "The reveal should hold no ore 12 blocks out at %s, found %s";
     private static final String ABILITY_REQUIRED = "Ability registry must hold metal_magnet";
     private static final String SHOULD_SPEND = "A hold should spend metal goo, %d of %d left";
     private static final String NO_SENSE = "metal_magnet should name a detect_ore step";
@@ -77,6 +80,7 @@ public final class MagnetChannelTests {
         helper.setBlock(IRON_A, Blocks.IRON_ORE);
         helper.setBlock(IRON_B, Blocks.IRON_ORE);
         helper.setBlock(DEBRIS, Blocks.ANCIENT_DEBRIS);
+        helper.setBlock(IRON_PAST_THE_REVEAL, Blocks.IRON_ORE);
         AbilityDefinition magnet = AbilityRegistry.of(helper.getLevel()).getAbility(METAL_MAGNET);
         helper.assertTrue(magnet != null, ABILITY_REQUIRED);
         ServerPlayer caster = SelfDeliveryTests.invoker(helper, GooTypes.METAL);
@@ -99,6 +103,10 @@ public final class MagnetChannelTests {
             List<OreVeins.Vein> veins = sense.senseAt(helper.getLevel(), caster.position()).reveal().veins();
             assertFound(helper, veins, IRON_ORE);
             assertFound(helper, veins, ANCIENT_DEBRIS);
+            // decision ore-shows-through-blocks-out-to-eight
+            BlockPos far = helper.absolutePos(IRON_PAST_THE_REVEAL);
+            helper.assertTrue(veins.stream().noneMatch(vein -> vein.blocks().contains(far)),
+                    String.format(SHOULD_NOT_REVEAL, far, veins));
             // magnet-copies-glimmer-for-metal-ore
             Optional<BlockPos> sent = SentOreSenses.SERVER.lastSentTo(caster.getUUID())
                     .flatMap(OreSensePayload::nearest);
