@@ -425,9 +425,29 @@ public final class GooFlightRenderer {
      */
     public static void emitShell(PoseStack.Pose pose, VertexConsumer c,
                                  ResourceKey<GooTypeDefinition> type, BlobShape shape) {
-        int color = ARGB.color(SHELL_ALPHA, ClientGooTypes.color(type));
+        int color = shellColorOf(type);
         RenderContext ctx = new RenderContext(pose, c, GooSubmitter.fullbrightLight());
         ctx.emitBox(color, boxAbout(shape.scaled(SHELL_HW)), spriteToUv(type));
+    }
+
+    /**
+     * The color a blob's shell draws in: the goo type's color, translucent.
+     *
+     * @param type the goo type
+     * @return the ARGB color
+     */
+    public static int shellColorOf(ResourceKey<GooTypeDefinition> type) {
+        return ARGB.color(SHELL_ALPHA, ClientGooTypes.color(type));
+    }
+
+    /**
+     * The goo type's fluid sprite as a UV rectangle, the texture a blob draws with.
+     *
+     * @param type the goo type
+     * @return the UV rectangle
+     */
+    public static GooRenderUtil.UvRect spriteUvOf(ResourceKey<GooTypeDefinition> type) {
+        return spriteToUv(type);
     }
 
     /**

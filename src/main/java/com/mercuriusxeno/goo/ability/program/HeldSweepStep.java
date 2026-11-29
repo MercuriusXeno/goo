@@ -7,10 +7,12 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * A held step that sweeps: Scry, Glimmer and Magnet each send overlapping
- * pulses, each at its step's own pace, one payload for each live pulse each tick,
- * which the caster's client draws through the one held-sweep visual.
+ * A step that sweeps: Scry sends overlapping pulses at its own pace, one
+ * payload for each live pulse each tick, which the caster's client draws
+ * through the one held-sweep visual. Glimmer and Magnet left the sweep for
+ * the slimy foot.
  * decision held-sweeps-share-one-fast-shell-visual
+ * decision glimmer-blob-reaches-a-slimy-foot-toward-the-nearest-gem-ore
  */
 public interface HeldSweepStep extends Step {
 
@@ -30,7 +32,7 @@ public interface HeldSweepStep extends Step {
 
     /**
      * Whether the sweep's fronts outline the mobs they cross on the caster's
-     * client: Scry's do, the ore senses' do not.
+     * client.
      *
      * @return true for a sweep that paints mobs
      */

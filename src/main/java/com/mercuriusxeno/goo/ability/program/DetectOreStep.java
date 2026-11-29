@@ -4,6 +4,7 @@ import com.mercuriusxeno.goo.ability.crystal.OreSource;
 import com.mercuriusxeno.goo.ability.crystal.OreVeins;
 import com.mercuriusxeno.goo.network.EntityVisuals;
 import com.mercuriusxeno.goo.network.OreRevealPayload;
+import com.mercuriusxeno.goo.network.OreSensePayload;
 import com.mercuriusxeno.goo.type.GooTypeDefinition;
 import com.mercuriusxeno.goo.type.GooTypes;
 import com.mojang.serialization.Codec;
@@ -12,6 +13,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.TagKey;
@@ -23,35 +25,46 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
-import java.util.HashSet;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
-import java.util.function.Function;
+import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 /**
- * Glimmer's and Magnet's ore sense: a press sends a pulse at once and a
- * hold another every second, each front leaving where the caster
- * stood at the held sweeps' steady pace, fronts overlapping. Each tick it
- * sends the caster every live pulse to draw through the held-sweep visual,
- * and walks only the band of blocks a front crossed, once for each spot a
- * pulse left from, to send the ore veins first reached there to show
- * through walls:
- * {@code detect_ore tag=goo:gem_ores goo=crystal radius=64 life=100}.
- * decision held-sweeps-share-one-fast-shell-visual
+ * Glimmer's and Magnet's ore sense: while held it finds the nearest ore of
+ * its tag within its radius of the caster and sends the caster that block,
+ * which the palm blob reaches its slimy foot toward, and reveals every vein
+ * within {@value #REVEAL_REACH} blocks to show through walls. It sends no sweep. A sense walks
+ * the whole sphere, so it runs on the press and every half second of the
+ * hold rather than every tick, each walk reading no block of a section whose
+ * palette holds none of the tag's ore:
+ * {@code detect_ore tag=goo:gem_ores goo=crystal radius=32 life=100}.
+ * decision glimmer-blob-reaches-a-slimy-foot-toward-the-nearest-gem-ore
+ * decision magnet-copies-glimmer-for-metal-ore
+ * decision slimy-foot-senses-ore-out-to-thirty-two-blocks
+ * decision ore-shows-through-blocks-out-to-eight
  * decision glitter-sphere-icons-gem-ore-groups
  *
  * @param tag    the block tag the sense finds
- * @param goo    the goo type whose colors tint the sweep
- * @param radius the radius in blocks each pulse reaches
+ * @param goo    the goo type whose color the revealed ore glows in
+ * @param radius the radius in blocks the sense reaches
  * @param life   ticks each vein's ore shows through walls once revealed
  */
 public record DetectOreStep(TagKey<Block> tag, ResourceKey<GooTypeDefinition> goo, int radius, int life)
-        implements HeldSweepStep, TakesNoEntity {
+        implements Step, TakesNoEntity {
 
+    /** Held ticks from one sense of the ore around the caster to the next: half a second. */
+    public static final int SENSE_EVERY = 10;
+    /**
+     * Blocks from the caster the revealed ore shows through walls out to,
+     * its own number beside the radius the foot senses out to.
+     * decision ore-shows-through-blocks-out-to-eight
+     */
+    public static final int REVEAL_REACH = 8;
     private static final String NAME = "detect_ore";
-    /** Blocks the ore sense's front travels each second. */
-    private static final double BLOCKS_A_SECOND = 48;
 
     /** Codec for the step's params. */
     public static final MapCodec<DetectOreStep> CODEC = RecordCodecBuilder.mapCodec(inst -> inst.group(
@@ -69,15 +82,6 @@ public record DetectOreStep(TagKey<Block> tag, ResourceKey<GooTypeDefinition> go
         return TYPE;
     }
 
-    /**
-     * Glimmer's and Magnet's fronts keep 48 blocks a second while Scry's slows.
-     * decision scry-ring-crosses-its-reach-in-two-seconds
-     */
-    @Override
-    public HeldSweepPace pace() {
-        return new HeldSweepPace(radius, BLOCKS_A_SECOND);
-    }
-
     @Override
     public boolean tick(StepContext context) {
         int held = context.hostAs(ChannelHost.class).channelAim().map(ChannelAim::held)
@@ -86,64 +90,76 @@ public record DetectOreStep(TagKey<Block> tag, ResourceKey<GooTypeDefinition> go
             return true;
         }
         LivingEntity caster = context.hostAs(TargetHost.class).target();
-        long now = caster.level().getGameTime();
-        List<HeldSweepPulses.Pulse> pulses = HeldSweepPulses.SERVER.advance(caster.getUUID(), caster.position(),
-                held, now, pace());
-        sendSweeps(pulses, now, payload -> EntityVisuals.sendToSelf(caster, payload));
-        Set<Vec3> walked = new HashSet<>();
-        for (HeldSweepPulses.Pulse pulse : pulses) {
-            // a later front from the spot an earlier one left walks blocks that front already walked
-            if (walked.add(pulse.origin())) {
-                OreRevealPayload reveal = revealAt(caster.level(), pulse.origin(), pulse.ageAt(now));
-                if (!reveal.veins().isEmpty()) {
-                    EntityVisuals.sendToSelf(caster, reveal);
-                }
-            }
-        }
+        heldTick(caster.getUUID(), held, caster.position(), new LevelOres(caster.level(), tag),
+                payload -> EntityVisuals.sendToSelf(caster, payload));
         return true;
     }
 
     /**
-     * One tick of a pulse: the veins its front first reached on the tick.
+     * The nearest ore a sense found and the veins it reveals.
      *
-     * @param level     the level the sense walks
-     * @param origin    where the pulse began
-     * @param pulseTick the pulse's tick, 1 on its first
-     * @return the reveal to send the caster
+     * @param nearest the nearest ore block within the radius, empty where none stands
+     * @param reveal  the veins within the radius, to show through walls
      */
-    public OreRevealPayload revealAt(Level level, Vec3 origin, int pulseTick) {
-        return revealAt(new LevelOres(level, tag), origin, pulseTick);
+    public record Sense(Optional<BlockPos> nearest, OreRevealPayload reveal) {
     }
 
     /**
-     * One tick of a pulse over the ore a world holds, read block by block:
-     * the veins its front first reached on the tick.
+     * One held tick of the sense around a caster: on the press and every
+     * {@value #SENSE_EVERY} ticks after, it sends the caster the nearest ore
+     * and, where any stands in reach, the veins revealed.
      *
-     * @param oreAt     each block's ore id, or null where none of the tag's ore stands
-     * @param origin    where the pulse began
-     * @param pulseTick the pulse's tick, 1 on its first
-     * @return the reveal to send the caster
+     * @param casterId the caster
+     * @param held     the hold's age, 1 on the press
+     * @param casterAt where the caster stands
+     * @param ores     the ore around the caster
+     * @param send     sends a payload to the caster's client
      */
-    public OreRevealPayload revealAt(Function<BlockPos, @Nullable Identifier> oreAt, Vec3 origin, int pulseTick) {
-        return revealAt(OreSource.everywhere(oreAt), origin, pulseTick);
+    public void heldTick(UUID casterId, int held, Vec3 casterAt, OreSource ores, Consumer<CustomPacketPayload> send) {
+        if ((held - ChannelAim.FIRST_TICK) % SENSE_EVERY != 0) {
+            return;
+        }
+        Sense sense = senseAt(ores, casterAt);
+        OreSensePayload sensed = new OreSensePayload(sense.nearest());
+        SentOreSenses.SERVER.sent(casterId, sensed);
+        send.accept(sensed);
+        if (!sense.reveal().veins().isEmpty()) {
+            send.accept(sense.reveal());
+        }
     }
 
     /**
-     * One tick of a pulse over the ore a world holds: the veins its front
-     * first reached on the tick, read only in the sections that may hold ore.
+     * The sense around a caster over the ore a level holds.
      *
-     * @param ores      the ore the front can find
-     * @param origin    where the pulse began
-     * @param pulseTick the pulse's tick, 1 on its first
-     * @return the reveal to send the caster
+     * @param level    the level the sense walks
+     * @param casterAt where the caster stands
+     * @return the nearest ore and the veins revealed
      */
-    public OreRevealPayload revealAt(OreSource ores, Vec3 origin, int pulseTick) {
-        HeldSweepPace pace = pace();
-        List<OreVeins.Vein> veins = HeldSweepSections.profiled(HeldSweepSections.ORE_WALK,
-                () -> OreVeins.firstReachedIn(BlockPos.containing(origin), pace.radiusAt(pulseTick - 1),
-                        pace.radiusAt(pulseTick), radius, ores));
-        // decision ore-glow-takes-the-casting-goos-color
-        return new OreRevealPayload(veins, life, goo);
+    public Sense senseAt(Level level, Vec3 casterAt) {
+        return senseAt(new LevelOres(level, tag), casterAt);
+    }
+
+    /**
+     * The sense around a caster: the ore block within the radius nearest
+     * the caster's block, and every vein within the reveal's reach of it.
+     *
+     * @param ores     the ore around the caster
+     * @param casterAt where the caster stands
+     * @return the nearest ore and the veins revealed
+     */
+    public Sense senseAt(OreSource ores, Vec3 casterAt) {
+        BlockPos center = BlockPos.containing(casterAt);
+        return HeldSweepSections.profiled(HeldSweepSections.ORE_WALK, () -> {
+            Optional<BlockPos> nearest = veinsWithin(center, radius, ores).stream()
+                    .flatMap(vein -> vein.blocks().stream())
+                    .min(Comparator.comparingDouble(block -> block.distSqr(center)));
+            // decision ore-glow-takes-the-casting-goos-color
+            return new Sense(nearest, new OreRevealPayload(veinsWithin(center, REVEAL_REACH, ores), life, goo));
+        });
+    }
+
+    private static List<OreVeins.Vein> veinsWithin(BlockPos center, int reach, OreSource ores) {
+        return OreVeins.firstReachedIn(center, 0, reach, reach, ores);
     }
 
     /**

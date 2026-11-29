@@ -15,6 +15,7 @@ import com.mercuriusxeno.goo.client.ability.PhaseLook;
 import com.mercuriusxeno.goo.client.ability.PhasedHands;
 import com.mercuriusxeno.goo.client.ability.PortalView;
 import com.mercuriusxeno.goo.client.ability.ShotelScatters;
+import com.mercuriusxeno.goo.client.ability.SlimyFoot;
 import com.mercuriusxeno.goo.client.ability.SpraySource;
 import com.mercuriusxeno.goo.client.ability.StackInHand;
 import com.mercuriusxeno.goo.client.throwing.BlobShape;
@@ -436,14 +437,47 @@ public class GloveSpecialRenderer implements SpecialModelRenderer<GloveSpecialRe
         Quaternionf turn = liftedTurn(toHandPass, FirstPersonSwing.unswung(toHandPass), lift);
         LiftedPlace place = liftedPlace(toHandPass, lift);
         if (lift.javelin() < 1f) {
-            submitBlob(poseStack, nodeCollector, type, place.inModel(), lift.shape().scaled(1f - lift.javelin()),
-                    turn);
+            BlobShape shape = lift.shape().scaled(1f - lift.javelin());
+            submitBlob(poseStack, nodeCollector, type, place.inModel(), shape, turn);
+            float halfEdge = SlimyFoot.halfEdgeOf(shape);
+            SlimyFoot.Spine spine = SlimyFoot.inTheHand(toHandPass, turn, place.inHand(), lift.oreInHand(), halfEdge,
+                    SlimyFoot.localBendAt(gameTime()));
+            // slimy-foot-grows-out-while-held-and-retracts-on-release
+            submitFoot(poseStack, nodeCollector, type, place.inModel(), turn,
+                    spine == null ? null : spine.reaching(lift.footReach()), halfEdge);
         }
         if (lift.javelin() > 0f && lift.facing() != null) {
             submitJavelin(poseStack, nodeCollector, type, place.inModel(), turn,
                     lookInTheBlob(toHandPass, turn, lift.facing()), lift);
         }
         submitBlobWisps(poseStack, nodeCollector, place.inHand());
+    }
+
+    /**
+     * Submits the slimy foot a lifted blob reaches toward a sensed ore, about
+     * the blob's center and in its turn: nothing with no spine.
+     * decision glimmer-blob-reaches-a-slimy-foot-toward-the-nearest-gem-ore
+     *
+     * @param poseStack     the pose stack, at the glove's model
+     * @param nodeCollector the render node collector
+     * @param type          the goo type
+     * @param center        the blob's center in the model, in block coords
+     * @param turn          the blob's turn in the model
+     * @param spine         the foot's spine in the blob's axes, or null for none
+     * @param halfEdge      the blob's greatest half edge in the model
+     */
+    private static void submitFoot(PoseStack poseStack, SubmitNodeCollector nodeCollector,
+                                   ResourceKey<GooTypeDefinition> type, Vector3fc center, Quaternionfc turn,
+                                   SlimyFoot.@Nullable Spine spine, float halfEdge) {
+        if (spine == null) {
+            return;
+        }
+        poseStack.pushPose();
+        poseStack.translate(center.x(), center.y(), center.z());
+        poseStack.rotate(turn);
+        nodeCollector.submitCustomGeometry(poseStack, GooSubmitter.renderType(),
+                (pose, c) -> SlimyFoot.emit(pose, c, type, spine, halfEdge));
+        poseStack.popPose();
     }
 
     /**

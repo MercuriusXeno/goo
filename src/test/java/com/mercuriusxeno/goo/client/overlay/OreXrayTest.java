@@ -43,18 +43,23 @@ import java.util.function.Function;
 import java.util.function.ToIntFunction;
 import java.util.stream.Collectors;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 
 /**
- * One frame of the revealed ore over the fixed synthetic world draws the
- * same ore blocks, each side where it stands at its scale, in the same
- * colors as commit b423a17 did, before the ore sense's draw cost was cut,
- * while the veins fade in; it reads each showing block's model once; and the
- * glow takes the casting goo type's tint while the ore draws white.
+ * One frame of the revealed ore over the fixed synthetic world, every vein
+ * out to 64 showing, draws only the blocks within 8 of the caster's eye, each
+ * side where it stands at its scale, in the colors captured when the reveal
+ * narrowed to 8, while the veins fade in; it reads each drawn block's model
+ * once; a block draws whole under 2 blocks from the eye, fainter farther, and
+ * not at all from 8; and the glow takes the casting goo type's tint while the
+ * ore draws white.
  * decision glitter-sphere-icons-gem-ore-groups
  * decision diagnose-and-correct-the-lag-on-four-sense-abilities
  * decision ore-glow-takes-the-casting-goos-color
+ * decision ore-shows-through-blocks-out-to-eight
  */
 class OreXrayTest {
 
@@ -65,6 +70,8 @@ class OreXrayTest {
     private static final Vec3 CAMERA = HeldSweepWorld.CASTER.add(0, 1.62, 0);
     /** The glow color commit b423a17 drew in, Glimmer's pale blue. */
     private static final int CAPTURED_GLOW_RGB = 0xA8E8FF;
+    /** A drawn block's quads: one on each of its six sides, in each of the two passes. */
+    private static final int QUADS_A_DRAWN_BLOCK = 12;
 
     private final Map<Direction, BakedQuad> sides = new EnumMap<>(Direction.class);
     private final List<BlockStateModelPart> cube = List.of(new CubePart(sides));
@@ -91,12 +98,12 @@ class OreXrayTest {
         };
 
         // the captured glow was Glimmer's pale blue, so the type answers it here
-        OreXray.drawOre(partsAt, new PoseStack(), CAMERA, showing, gooType -> CAPTURED_GLOW_RGB,
+        OreXray.drawOre(partsAt, new PoseStack(), CAMERA, CAMERA, showing, gooType -> CAPTURED_GLOW_RGB,
                 pass -> new BufferedPass(recorder, () -> { }));
 
-        assertEquals("757 9084 aa981f4354bb5f09d6b8e201ac8ebee7325da3ff9a6b38ad6ffb1c63c3366a86", showing.size() + " " + recorder.quads.size() + " " + recorder.digest(),
+        assertEquals("757 48 c27384bc20929bc8625a7ad8bbc28dd4e0949dead94554e97cefd559f8a71a70", showing.size() + " " + recorder.quads.size() + " " + recorder.digest(),
                 "blocks showing, quads drawn, and their sorted SHA-256");
-        assertEquals(showing.size(), modelReads, "model reads, one for each block showing");
+        assertEquals(recorder.quads.size() / QUADS_A_DRAWN_BLOCK, modelReads, "model reads, one for each block drawn");
     }
 
     /**
@@ -110,10 +117,12 @@ class OreXrayTest {
         private static final String BUNDLED_JSON_FORMAT = "/data/goo/goo/goo_type/%s.json";
         private static final int WHITE = 0xFFFFFF;
         private static final long SETTLED = REVEALED_AT + 50;
+        /** Two iron blocks four blocks from the camera, inside the reveal's 8. */
         private static final OreVeins.Vein VEIN = new OreVeins.Vein(Identifier.withDefaultNamespace("iron_ore"),
-                new Vec3(10.5, 0.5, 1), List.of(new BlockPos(10, 0, 0), new BlockPos(10, 0, 1)));
+                new Vec3(4.5, 0.5, 1), List.of(new BlockPos(4, 0, 0), new BlockPos(4, 0, 1)));
+        /** One diamond on the camera's other side, inside the reveal's 8. */
         private static final OreVeins.Vein FAR_VEIN = new OreVeins.Vein(Identifier.withDefaultNamespace("diamond_ore"),
-                new Vec3(30.5, 0.5, 0.5), List.of(new BlockPos(30, 0, 0)));
+                new Vec3(-2.5, 0.5, 0.5), List.of(new BlockPos(-3, 0, 0)));
 
         @Test
         void aVeinMagnetRevealedGlowsInMetalsTintAndItsOreDrawsWhite() throws IOException {
@@ -157,7 +166,7 @@ class OreXrayTest {
             OreSightings.CLIENT.reveal(REVEALED_AT, List.of(VEIN), LIFE, gooType);
             Map<OreXray.OrePass, QuadRecorder> recorders = new LinkedHashMap<>();
 
-            OreXray.drawOre(pos -> cube, new PoseStack(), CAMERA, OreXray.showingAt(SETTLED), typeColor,
+            OreXray.drawOre(pos -> cube, new PoseStack(), CAMERA, CAMERA, OreXray.showingAt(SETTLED), typeColor,
                     pass -> new BufferedPass(recorders.computeIfAbsent(pass, opened -> new QuadRecorder()), () -> { }));
 
             Map<OreXray.OrePass, Set<Integer>> drawn = new LinkedHashMap<>();
@@ -182,15 +191,59 @@ class OreXrayTest {
         }
     }
 
+    /**
+     * A revealed block draws at the alpha it has today under 2 blocks from
+     * the caster's eye, fainter between, and nothing at 8 or beyond, its
+     * nearness measured from the eye to the block's center.
+     * decision ore-shows-through-blocks-out-to-eight
+     */
+    @Nested
+    class FadesByNearness {
+
+        private static final Vec3 EYE = new Vec3(0.5, 0.5, 0.5);
+        /** The square root of two blocks from the eye, under 2. */
+        private static final BlockPos NEAR = new BlockPos(1, 1, 0);
+        /** Five blocks from the eye, a three-four-five step. */
+        private static final BlockPos MIDWAY = new BlockPos(3, 4, 0);
+        /** Eight blocks from the eye. */
+        private static final BlockPos AT_EIGHT = new BlockPos(8, 0, 0);
+        private static final int OPAQUE = 255;
+
+        @Test
+        void oneFrameDrawsTheNearBlockWholeTheMidwayBlockFainterAndTheBlockAtEightNotAtAll() {
+            for (Direction side : Direction.values()) {
+                sides.put(side, mock(BakedQuad.class));
+            }
+            List<OreSightings.Sighting> showing = List.of(new OreSightings.Sighting(NEAR, 1f, GooTypes.CRYSTAL),
+                    new OreSightings.Sighting(MIDWAY, 1f, GooTypes.CRYSTAL),
+                    new OreSightings.Sighting(AT_EIGHT, 1f, GooTypes.CRYSTAL));
+            Map<OreXray.OrePass, QuadRecorder> recorders = new LinkedHashMap<>();
+
+            OreXray.drawOre(pos -> cube, new PoseStack(), Vec3.ZERO, EYE, showing, gooType -> 0,
+                    pass -> new BufferedPass(recorders.computeIfAbsent(pass, opened -> new QuadRecorder()), () -> { }));
+
+            Map<BlockPos, Integer> alphaAt = recorders.get(OreXray.ORE_PASS).alphaAt;
+            int full = Math.round(OreXray.ORE_PASS.alpha() * OPAQUE);
+            assertEquals(full, alphaAt.get(NEAR), "the ore pass's alpha under 2 blocks");
+            assertTrue(alphaAt.get(MIDWAY) > 0 && alphaAt.get(MIDWAY) < full,
+                    "the ore pass's alpha at 5 blocks, " + alphaAt.get(MIDWAY));
+            assertFalse(alphaAt.containsKey(AT_EIGHT), "the block at 8 submits no quad");
+            assertFalse(recorders.get(OreXray.GLOW_PASS).alphaAt.containsKey(AT_EIGHT), "nor glows");
+        }
+    }
+
     /** Records each baked quad a draw puts: where it stands, its scale, its side and its color. */
     private final class QuadRecorder implements VertexConsumer {
 
         private final List<String> quads = new ArrayList<>();
         private final List<Integer> colors = new ArrayList<>();
+        /** Each block's alpha, read with the camera at the origin so a quad stands at its block. */
+        private final Map<BlockPos, Integer> alphaAt = new LinkedHashMap<>();
 
         @Override
         public void putBakedQuad(PoseStack.Pose pose, BakedQuad quad, QuadInstance instance) {
             Matrix4f matrix = new Matrix4f(pose.pose());
+            alphaAt.put(BlockPos.containing(matrix.m30(), matrix.m31(), matrix.m32()), instance.getColor(0) >>> 24);
             Direction side = sides.entrySet().stream().filter(entry -> entry.getValue() == quad)
                     .map(Map.Entry::getKey).findFirst().orElseThrow();
             quads.add(String.format(Locale.ROOT, "%s,%s,%s,%s,%s,%08x", matrix.m30(), matrix.m31(), matrix.m32(),
