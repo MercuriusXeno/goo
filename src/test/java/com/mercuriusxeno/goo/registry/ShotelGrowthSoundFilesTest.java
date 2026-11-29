@@ -14,28 +14,35 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Blade's growing sound plays the two vanilla files the operator heard as pick F, each event listing its one file,
- * and GooSounds registers both events.
- * decision blade-shotel-grows-to-a-swept-bone-over-a-creak
+ * Blade's growing sound plays the eight vanilla files sampler pick D played, each event listing its one file, and
+ * GooSounds registers every event.
+ * decision blade-shotel-grows-to-a-creak-and-knock
  */
 class ShotelGrowthSoundFilesTest {
 
     private static final String SOUNDS_JSON = "/assets/goo/sounds.json";
+    private static final int TAKES = 4;
 
     @Test
-    void theBoneLayerPlaysTheBoneBlocksFirstStep() throws IOException {
-        assertOneFile(GooSoundIds.SHOTEL_GROWS_BONE, "minecraft:block/bone_block/step1");
+    void eachSwayPlaysItsCreakingSway() throws IOException {
+        for (int take = 0; take < TAKES; take++) {
+            assertOneFile(GooSoundIds.SHOTEL_GROWS_SWAYS.get(take), "minecraft:mob/creaking/creaking_sway" + (take + 1));
+        }
     }
 
     @Test
-    void theCreakLayerPlaysTheCreakingsSecondUnfreeze() throws IOException {
-        assertOneFile(GooSoundIds.SHOTEL_GROWS_CREAK, "minecraft:mob/creaking/creaking_unfreeze2");
+    void eachKnockPlaysItsBoneBlockStep() throws IOException {
+        for (int take = 0; take < TAKES; take++) {
+            assertOneFile(GooSoundIds.SHOTEL_GROWS_KNOCKS.get(take), "minecraft:block/bone_block/step" + (take + 1));
+        }
     }
 
     @Test
-    void gooSoundsRegistersBothLayers() {
-        assertEquals(GooSoundIds.SHOTEL_GROWS_BONE, GooSounds.SHOTEL_GROWS_BONE.getId());
-        assertEquals(GooSoundIds.SHOTEL_GROWS_CREAK, GooSounds.SHOTEL_GROWS_CREAK.getId());
+    void gooSoundsRegistersEveryTake() {
+        for (int take = 0; take < TAKES; take++) {
+            assertEquals(GooSoundIds.SHOTEL_GROWS_SWAYS.get(take), GooSounds.SHOTEL_GROWS_SWAYS.get(take).getId());
+            assertEquals(GooSoundIds.SHOTEL_GROWS_KNOCKS.get(take), GooSounds.SHOTEL_GROWS_KNOCKS.get(take).getId());
+        }
     }
 
     private static void assertOneFile(Identifier id, String file) throws IOException {

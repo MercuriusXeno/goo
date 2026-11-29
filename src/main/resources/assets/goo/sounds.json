@@ -229,16 +229,52 @@
       }
     ]
   },
-  "effects.shotel_grows_bone": {
+  "effects.shotel_grows_sway1": {
+    "category": "players",
+    "sounds": [
+      { "name": "minecraft:mob/creaking/creaking_sway1", "stream": false }
+    ]
+  },
+  "effects.shotel_grows_sway2": {
+    "category": "players",
+    "sounds": [
+      { "name": "minecraft:mob/creaking/creaking_sway2", "stream": false }
+    ]
+  },
+  "effects.shotel_grows_sway3": {
+    "category": "players",
+    "sounds": [
+      { "name": "minecraft:mob/creaking/creaking_sway3", "stream": false }
+    ]
+  },
+  "effects.shotel_grows_sway4": {
+    "category": "players",
+    "sounds": [
+      { "name": "minecraft:mob/creaking/creaking_sway4", "stream": false }
+    ]
+  },
+  "effects.shotel_grows_knock1": {
     "category": "players",
     "sounds": [
       { "name": "minecraft:block/bone_block/step1", "stream": false }
     ]
   },
-  "effects.shotel_grows_creak": {
+  "effects.shotel_grows_knock2": {
     "category": "players",
     "sounds": [
-      { "name": "minecraft:mob/creaking/creaking_unfreeze2", "stream": false }
+      { "name": "minecraft:block/bone_block/step2", "stream": false }
+    ]
+  },
+  "effects.shotel_grows_knock3": {
+    "category": "players",
+    "sounds": [
+      { "name": "minecraft:block/bone_block/step3", "stream": false }
+    ]
+  },
+  "effects.shotel_grows_knock4": {
+    "category": "players",
+    "sounds": [
+      { "name": "minecraft:block/bone_block/step4", "stream": false }
     ]
   }
 }
