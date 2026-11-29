@@ -122,10 +122,12 @@ public record UpdraftStep(double halfWidth, double rise, double glideHeight, dou
      * Carries every entity whose feet stand in an Updraft cell's column or
      * the glide zone over it, as wide as the step names: a mob rises at the
      * step's rise and falls no faster than its cap, every entity's fall
-     * clears and every living one regains the step's air refill; a player's
-     * own client moves it. Lifting spends none of the cell's layers.
+     * clears and every living one regains the step's air refill, a player
+     * banking what spills past its meter in the loaded Pneuma's reserve; a
+     * player's own client moves it. Lifting spends none of the cell's layers.
      * updraft-goo-is-semi-permanent-and-does-not-deplete
      * updraft-refills-the-air-of-entities-it-propels
+     * residual-air-goo-fills-any-players-pneuma-reserve
      *
      * @param level  the server level
      * @param cell   the Updraft cell
@@ -133,7 +135,7 @@ public record UpdraftStep(double halfWidth, double rise, double glideHeight, dou
      */
     public void liftAbove(ServerLevel level, BlockPos cell, int layers) {
         EntityLift.liftInColumn(level, Vec3.atBottomCenterOf(cell), halfWidth, pushHeight(layers), glideHeight, rise,
-                fallCap, airRefill);
+                fallCap, airRefill, PneumaStep.loadedIn(level));
     }
 
     /**
@@ -148,11 +150,34 @@ public record UpdraftStep(double halfWidth, double rise, double glideHeight, dou
      * @return the carried velocity, empty outside the column and its glide zone
      */
     public Optional<Vec3> carried(Vec3 velocity, double feetOverFloor, int layers) {
-        double push = pushHeight(layers);
-        if (feetOverFloor < 0 || feetOverFloor >= push + glideHeight) {
+        if (!inReach(feetOverFloor, layers)) {
             return Optional.empty();
         }
-        return Optional.of(EntityLift.carried(velocity, push - feetOverFloor, rise, fallCap));
+        return Optional.of(EntityLift.carried(velocity, pushHeight(layers) - feetOverFloor, rise, fallCap));
+    }
+
+    /**
+     * A sneaking player's velocity over an Updraft cell: in the push column
+     * and the glide zone alike it takes the glide zone's treatment, its fall
+     * running no faster than the cap and a rise left as it stands, so the
+     * player sinks slowly and settles on the ground; over the glide zone, or
+     * below the cell's floor, the cell carries nothing.
+     * sneaking-cancels-the-upward-float-of-residual-typhoon-goo
+     *
+     * @param velocity      the velocity now
+     * @param feetOverFloor the player's feet over the cell's floor, in blocks
+     * @param layers        the cell's layers
+     * @return the carried velocity, empty outside the column and its glide zone
+     */
+    public Optional<Vec3> carriedWhileSneaking(Vec3 velocity, double feetOverFloor, int layers) {
+        if (!inReach(feetOverFloor, layers)) {
+            return Optional.empty();
+        }
+        return Optional.of(EntityLift.glided(velocity, fallCap));
+    }
+
+    private boolean inReach(double feetOverFloor, int layers) {
+        return feetOverFloor >= 0 && feetOverFloor < pushHeight(layers) + glideHeight;
     }
 
     /**
