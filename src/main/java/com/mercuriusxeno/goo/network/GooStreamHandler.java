@@ -350,8 +350,10 @@ public final class GooStreamHandler {
      * @param ability the channel ability
      */
     private static void channelOnPlayer(ServerPlayer player, ChannelAim aim, AbilityDefinition ability) {
-        runSteps(PlayerHost.channeling(player.level(), player, aim), HostKind.PLAYER, ability.behaviors(),
-                new CastOn(player.level(), player, ability.id()));
+        // flatten-pays-per-block-broken: a self-delivered hold draining on placement pays as each unit happens
+        runSteps(PlayerHost.channeling(player.level(), player, aim,
+                        placementPrice(player, ability, HeldSpray.GLOVE.paysFrom())), HostKind.PLAYER,
+                ability.behaviors(), new CastOn(player.level(), player, ability.id()));
     }
 
     /**

@@ -175,5 +175,16 @@ class AbilitySyncHandlerTest {
                 assertEquals(perBlockAndHit, ClientAbility.fromEntry(entry).petalLabel(PLENTY, 0));
             }
         }
+
+        /** flatten-pays-per-block-broken: 26.3 renamed Flatten to Level */
+        @Test
+        void levelsPetalReadsItsBlockPrice() {
+            AbilityDefinition level = AbilityJson.decode("rock_level");
+            String perBlock = GooFormat.formatMixed(level.cost().exactIn(GooValueTable.EMPTY)) + "/block";
+
+            for (AbilitySyncPayload.Entry entry : roundTrip(level)) {
+                assertEquals(perBlock, ClientAbility.fromEntry(entry).petalLabel(PLENTY, 0));
+            }
+        }
     }
 }

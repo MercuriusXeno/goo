@@ -74,7 +74,24 @@ public record LevelStep(TagKey<Block> breaks, BreakPace pace) implements TakesNo
     private void breakUnderCursor(ChannelHost host, ChannelAim aim) {
         Predicate<BlockPos> breakable = pos -> host.blockIn(pos, breaks) && host.reaches(pos);
         List<List<BlockPos>> layers = progressingLayers(aim, aim.aimedBlock(host.eye()), breakable);
-        host.gradualBreak().progress(pace.ratesByGroup(layers), host);
+        PlacementPrice price = host.placementPrice();
+        host.gradualBreak().progress(pace.ratesByGroup(layers), host, pos -> breakPaidFor(host, price, pos));
+    }
+
+    /**
+     * Breaks a block the swath finished once the player pays its price, the
+     * ability's cost; a block the player cannot pay for stands while the rest
+     * of the swath goes on.
+     * decision flatten-pays-per-block-broken
+     *
+     * @param host  the channel host
+     * @param price what the block pays as it breaks
+     * @param pos   the block
+     */
+    private static void breakPaidFor(ChannelHost host, PlacementPrice price, BlockPos pos) {
+        if (price.pay(1)) {
+            host.breakBlock(pos);
+        }
     }
 
     /**

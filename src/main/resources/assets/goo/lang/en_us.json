@@ -357,6 +357,7 @@
   "goo.ability.rock.bore.cost_mechanics": "Costs %s per block broken and %s per strike that lands on a mob in the tunnel, nothing while it does neither.",
   "goo.ability.rock.bore.description": "Channel a narrow stream that tunnels through mundane blocks and hurts the mobs inside.",
   "goo.ability.rock.level": "Level",
+  "goo.ability.rock.level.cost_mechanics": "Costs %s per block broken, nothing while it breaks none.",
   "goo.ability.rock.level.description": "Hold on a block face to clear the blocks around until they lie level with it.",
   "goo.ability.rock.petrify": "Petrify",
   "goo.ability.rock.petrify.cost_mechanics": "Costs %s per block calcified and %s per point of a mob's stone gauge filled, nothing while it does neither.",

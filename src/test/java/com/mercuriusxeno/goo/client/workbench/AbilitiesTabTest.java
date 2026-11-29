@@ -150,6 +150,12 @@ class AbilitiesTabTest {
         void boresBlockPriceAndHitPriceAreItsCostFields() {
             assertEquals(List.of("cost", "hit_cost"), priceFieldsOf("rock_bore"));
         }
+
+        /** flatten-pays-per-block-broken: 26.3 renamed Flatten to Level, rock_flatten.json to rock_level.json */
+        @Test
+        void levelsBlockPriceIsItsCostField() {
+            assertEquals(List.of("cost"), priceFieldsOf("rock_level"));
+        }
     }
 
     @Test
