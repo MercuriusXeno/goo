@@ -7,15 +7,13 @@
         {
           "name": "goo:monolith_marker",
           "type": "minecraft:item",
-          "functions": [
-            {
-              "function": "minecraft:copy_state",
-              "block": "goo:monolith_marker",
-              "properties": [
-                "look"
-              ]
-            }
-          ]
+          "modifier": {
+            "block": "goo:monolith_marker",
+            "properties": [
+              "look"
+            ],
+            "type": "minecraft:copy_state"
+          }
         }
       ],
       "condition": {

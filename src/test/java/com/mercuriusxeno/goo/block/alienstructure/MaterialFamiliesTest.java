@@ -1,6 +1,7 @@
 package com.mercuriusxeno.goo.block.alienstructure;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mercuriusxeno.goo.lunar.MarkerLook;
@@ -50,14 +51,22 @@ class MaterialFamiliesTest {
         }
     }
 
-    /** The state properties a block's loot table copies onto its drop. */
+    /**
+     * The state properties a block's loot table copies onto its drop, read where the game reads an entry's item
+     * functions: its modifier, one function or a list, each naming its type.
+     */
     private static Set<String> copiedStates(String block) throws IOException {
         JsonObject entry = resourceJson("/data/goo/loot_table/blocks/" + block + ".json").getAsJsonArray("pools")
                 .get(0).getAsJsonObject().getAsJsonArray("entries").get(0).getAsJsonObject();
-        JsonArray functions = entry.getAsJsonArray("functions");
-        assertNotNull(functions, block + " drops with no functions");
-        JsonArray properties = functions.get(0).getAsJsonObject().getAsJsonArray("properties");
-        return properties.asList().stream().map(p -> p.getAsString()).collect(Collectors.toSet());
+        JsonElement modifier = entry.get("modifier");
+        assertNotNull(modifier, block + " drops with no modifier");
+        for (JsonElement function : modifier.isJsonArray() ? modifier.getAsJsonArray().asList() : List.of(modifier)) {
+            if ("minecraft:copy_state".equals(function.getAsJsonObject().get("type").getAsString())) {
+                JsonArray properties = function.getAsJsonObject().getAsJsonArray("properties");
+                return properties.asList().stream().map(p -> p.getAsString()).collect(Collectors.toSet());
+            }
+        }
+        return Set.of();
     }
 
     @Nested

@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -60,8 +61,10 @@ class AlienCacheTest {
                 .getAsJsonObject().getAsJsonArray("entries").get(0).getAsJsonObject();
         assertEquals(ALIEN_CACHE.toString(), entry.get("name").getAsString());
         Set<String> copied = new HashSet<>();
-        for (JsonElement function : entry.getAsJsonArray("functions")) {
-            if ("minecraft:copy_state".equals(function.getAsJsonObject().get("function").getAsString())) {
+        JsonElement modifier = entry.get("modifier");
+        assertNotNull(modifier, "the cache's drop should carry a modifier");
+        for (JsonElement function : modifier.isJsonArray() ? modifier.getAsJsonArray().asList() : List.of(modifier)) {
+            if ("minecraft:copy_state".equals(function.getAsJsonObject().get("type").getAsString())) {
                 function.getAsJsonObject().getAsJsonArray("properties").forEach(p -> copied.add(p.getAsString()));
             }
         }

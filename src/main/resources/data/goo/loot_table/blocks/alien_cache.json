@@ -7,15 +7,13 @@
         {
           "name": "goo:alien_cache",
           "type": "minecraft:item",
-          "functions": [
-            {
-              "function": "minecraft:copy_state",
-              "block": "goo:alien_cache",
-              "properties": [
-                "look"
-              ]
-            }
-          ]
+          "modifier": {
+            "block": "goo:alien_cache",
+            "properties": [
+              "look"
+            ],
+            "type": "minecraft:copy_state"
+          }
         }
       ],
       "condition": {
