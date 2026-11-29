@@ -3,6 +3,8 @@ package com.mercuriusxeno.goo.command;
 import com.mercuriusxeno.goo.lab.LabBuilder;
 import com.mercuriusxeno.goo.lab.LabKit;
 import com.mercuriusxeno.goo.lab.LabLayout;
+import com.mercuriusxeno.goo.lab.LunarGalleryBuilder;
+import com.mercuriusxeno.goo.lunar.Lunar;
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -10,6 +12,7 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
@@ -156,7 +159,9 @@ public final class LabCommand {
     }
 
     /**
-     * Clears the lab footprint and builds the lab again in place for the command's source.
+     * Clears the lab footprint and builds the lab again in place for the command's source, then clears the lunar
+     * gallery's footprint and builds it again from the current list.
+     * decision lab-builds-a-lunar-gallery-of-every-structure-varietal
      *
      * @param ctx the command context
      * @return the number of placements set
@@ -165,7 +170,12 @@ public final class LabCommand {
     private static int rebuild(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         CommandSourceStack source = ctx.getSource();
         LabBuilder.clear(source.getLevel(), LabBuilder.worldOrigin(), LabBuilder.planFor(source.getLevel()).bounds());
-        return buildAt(source, LabBuilder.worldOrigin());
+        int placed = buildAt(source, LabBuilder.worldOrigin());
+        ServerLevel lunar = source.getServer().getLevel(Lunar.LEVEL);
+        if (lunar != null) {
+            LunarGalleryBuilder.build(lunar);
+        }
+        return placed;
     }
 
     /**

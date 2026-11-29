@@ -242,6 +242,8 @@
   "death.attack.goo.holy": "%1$s was burned away by holy light",
   "death.attack.goo.molten_iron": "%1$s wanted a cast of molten metal",
   "death.attack.goo.molten_iron.player": "%1$s wanted a cast of molten metal",
+  "death.attack.goo.lunar_suffocation": "%1$s suffocated in the void",
+  "death.attack.goo.lunar_suffocation.player": "%1$s suffocated in the void while fighting %2$s",
   "subtitles.goo.earth_rumble": "Earth rumbles",
   "subtitles.goo.boing": "Slime boings",
   "subtitles.goo.vacuum_slurp": "Goo slurps",

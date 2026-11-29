@@ -16,7 +16,10 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -146,6 +149,126 @@ class SlimeCoreModelTest {
             }
         }
         assertEquals(4f / 15, top, EPSILON, "the drips' top should stand at the edge's 4 layers");
+    }
+
+    /**
+     * A lone cell on a solid floor slopes to a quarter of its fill at each
+     * corner and half along each edge's middle, so each side face the shell
+     * draws, its rims and its drips' band alike, tops out on that slope's
+     * edge at every point along its side, standing no lip above it.
+     * goo-block-top-slopes-to-the-average-with-the-adjoining-block
+     * diagnose-and-correct-the-residual-side-face-overshooting-its-slope
+     *
+     * @param fill the cell's layers
+     */
+    @ParameterizedTest
+    @ValueSource(ints = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15})
+    void everySideFaceOfALoneCellMeetsItsSlopesEdge(int fill) {
+        VolumeCellBlock goo = mock(VolumeCellBlock.class);
+        when(goo.onAFloor(any(), any())).thenReturn(true);
+        BlockState cell = cellOf(goo, fill);
+        BlockState stone = mock(BlockState.class);
+        when(stone.isCollisionShapeFullBlock(any(), any())).thenReturn(true);
+        BlockAndTintGetter level = mock(BlockAndTintGetter.class);
+        when(level.getBlockState(any())).thenReturn(mock(BlockState.class));
+        when(level.getBlockState(CELL.below())).thenReturn(stone);
+        BakedQuad.MaterialInfo film = new BakedQuad.MaterialInfo(mock(TextureAtlasSprite.class),
+                ChunkSectionLayer.TRANSLUCENT, null, null, null, 0, null, 0, false);
+        Map<Direction, BlockStateModel> drips = new EnumMap<>(Direction.class);
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            drips.put(side, dripsBandOn(side, fill, film));
+        }
+        BakedQuad.MaterialInfo core = new BakedQuad.MaterialInfo(mock(TextureAtlasSprite.class),
+                ChunkSectionLayer.TRANSLUCENT, null, null, null, VolumeCellTint.CORE_TINT_INDEX, null, 0, false);
+        List<BlockStateModelPart> parts = new ArrayList<>();
+
+        new SlimeCoreModel(mock(BlockStateModel.class), core, film, drips)
+                .collectParts(level, CELL, cell, RandomSource.create(0), parts);
+
+        SlimeTop slope = SlimeTop.of(SlimeCoreModel.layersAround(level, CELL, cell));
+        int faces = 0;
+        for (BlockStateModelPart part : parts) {
+            for (Direction side : Direction.Plane.HORIZONTAL) {
+                List<BakedQuad> sideFaces = new ArrayList<>(part.getQuads(side));
+                part.getQuads(null).stream().filter(quad -> quad.direction() == side && quad.materialInfo() == film)
+                        .forEach(sideFaces::add);
+                for (BakedQuad face : sideFaces) {
+                    assertTopMeetsTheSlope(face, side, slope, fill);
+                    faces++;
+                }
+            }
+        }
+        assertTrue(faces > 0, "the cell should draw its side faces");
+    }
+
+    /**
+     * The drips' model one side stands at a fill, as its block state names
+     * it turned to face that side: one band the side's whole width, 3 pixels
+     * tall, its top at the fill's flat height.
+     */
+    private static BlockStateModel dripsBandOn(Direction side, int fill, BakedQuad.MaterialInfo film) {
+        float top = fill * LAYER_PIXELS;
+        float out = side.getAxisDirection() == Direction.AxisDirection.POSITIVE ? 16.05f : -0.05f;
+        Vector3f from = side.getAxis() == Direction.Axis.Z ? new Vector3f(0, top - 3, out)
+                : new Vector3f(out, top - 3, 0);
+        Vector3f to = side.getAxis() == Direction.Axis.Z ? new Vector3f(16, top, out) : new Vector3f(out, top, 16);
+        BakedQuad band = SlimeCoreQuads.faceOf(from, to, side, film);
+        BlockStateModelPart part = mock(BlockStateModelPart.class);
+        when(part.getQuads(any())).thenReturn(List.of());
+        when(part.getQuads(null)).thenReturn(List.of(band));
+        BlockStateModel model = mock(BlockStateModel.class);
+        doAnswer(call -> call.<List<BlockStateModelPart>>getArgument(4).add(part))
+                .when(model).collectParts(any(), any(), any(), any(), any());
+        return model;
+    }
+
+    /**
+     * Walks a side face's top edge, straight between its top vertices, and
+     * holds it on the slope's edge along that side at every eighth of a pixel.
+     */
+    private static void assertTopMeetsTheSlope(BakedQuad face, Direction side, SlimeTop slope, int fill) {
+        float low = Float.MAX_VALUE;
+        float high = -Float.MAX_VALUE;
+        for (int vertex = 0; vertex < BakedQuad.VERTEX_COUNT; vertex++) {
+            low = Math.min(low, alongOf(face.position(vertex), side));
+            high = Math.max(high, alongOf(face.position(vertex), side));
+        }
+        float lowTop = topAt(face, side, low);
+        float highTop = topAt(face, side, high);
+        for (float at = low; at <= high + EPSILON; at += 1f / 8) {
+            float edge = (high - low) < EPSILON ? lowTop : lowTop + (highTop - lowTop) * (at - low) / (high - low);
+            float slopes = (float) heightOnTheEdge(slope, side, at) * LAYER_PIXELS;
+            assertEquals(slopes, edge, 1e-4f, "fill " + fill + ", " + side + " face's top at " + at
+                    + " px along, over the slope's edge at " + slopes);
+        }
+    }
+
+    /** A face's highest vertex at one end of it along its side, in model pixels. */
+    private static float topAt(BakedQuad face, Direction side, float along) {
+        float top = -Float.MAX_VALUE;
+        for (int vertex = 0; vertex < BakedQuad.VERTEX_COUNT; vertex++) {
+            Vector3fc at = face.position(vertex);
+            if (Math.abs(alongOf(at, side) - along) < EPSILON) {
+                top = Math.max(top, at.y() * 16);
+            }
+        }
+        return top;
+    }
+
+    /** Where a vertex stands along a side, in model pixels. */
+    private static float alongOf(Vector3fc at, Direction side) {
+        return (side.getAxis() == Direction.Axis.Z ? at.x() : at.z()) * 16;
+    }
+
+    /** The slope's height on a side's edge, in layers. */
+    private static double heightOnTheEdge(SlimeTop slope, Direction side, float along) {
+        float clamped = Math.clamp(along, 0f, 16f);
+        return switch (side) {
+            case NORTH -> slope.heightAtPixel(clamped, 0);
+            case SOUTH -> slope.heightAtPixel(clamped, 16);
+            case WEST -> slope.heightAtPixel(0, clamped);
+            default -> slope.heightAtPixel(16, clamped);
+        };
     }
 
     /**

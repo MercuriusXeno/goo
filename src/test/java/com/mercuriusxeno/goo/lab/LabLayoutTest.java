@@ -81,6 +81,11 @@ class LabLayoutTest {
             if (placement.offset().y() != 0 || plan.range().bounds().contains(placement.offset())) {
                 continue;
             }
+            if (placement.offset().equals(LabPads.LAB_PAD)) {
+                // decision lab-pad-takes-you-to-the-lunar-gallery
+                assertEquals(LabPads.PAD_BLOCK, placement.blockState());
+                continue;
+            }
             boolean underPlot = plan.plots().stream().anyMatch(plot -> plot.bounds().contains(placement.offset()));
             assertEquals(underPlot ? LabLayout.PLOT_BLOCK : LabLayout.FLOOR_BLOCK, placement.blockState());
         }

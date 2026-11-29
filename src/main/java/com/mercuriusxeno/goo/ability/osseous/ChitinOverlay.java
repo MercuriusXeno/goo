@@ -19,7 +19,7 @@ import java.util.UUID;
 /**
  * Osseous Chitin on a player's model: while the player's bone-plated hearts
  * stand on the glove, every watcher draws the ivory
- * faceted overlay over the player, a pattern of its own; it clears
+ * bone plates over the player, a pattern of its own; it clears
  * once the plated hearts are gone.
  * decision scales-crystal-hearts-diamond-blue-overlay
  * decision chitin-is-scales-moved-from-crystal

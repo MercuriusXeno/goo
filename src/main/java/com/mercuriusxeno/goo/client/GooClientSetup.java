@@ -40,6 +40,7 @@ import com.mercuriusxeno.goo.client.ability.PhaseLook;
 import com.mercuriusxeno.goo.client.ability.PhasedSight;
 import com.mercuriusxeno.goo.client.ability.RelayLasers;
 import com.mercuriusxeno.goo.client.ability.SignalRings;
+import com.mercuriusxeno.goo.client.ability.SlimyFoot;
 import com.mercuriusxeno.goo.client.ability.TangleLayer;
 import com.mercuriusxeno.goo.client.ability.TransformationRenderer;
 import com.mercuriusxeno.goo.client.ability.Transformations;
@@ -132,6 +133,8 @@ public final class GooClientSetup {
      * Property name for the goo texture a stack's type names.
      */
     private static final String PROP_GOO_TEXTURE = "goo_texture";
+    /** The condition a held glove or goo grips Blade's shotel by (decision blade-forms-a-bone-shotel-in-hand). */
+    private static final String PROP_GRIPS_THE_SHOTEL = "grips_the_shotel";
     /**
      * SuppressWarnings annotation value for unchecked casts.
      */
@@ -344,6 +347,17 @@ public final class GooClientSetup {
     @SubscribeEvent
     public static void registerSelectProperties(RegisterSelectItemModelPropertyEvent event) {
         event.register(Identifier.fromNamespaceAndPath(Goo.MODID, PROP_GOO_TEXTURE), GooTextureProperty.TYPE);
+    }
+
+    /**
+     * Registers the condition a held glove or goo grips Blade's shotel by.
+     * decision blade-forms-a-bone-shotel-in-hand
+     *
+     * @param event the event instance
+     */
+    @SubscribeEvent
+    public static void registerConditionalProperties(RegisterConditionalItemModelPropertyEvent event) {
+        event.register(Identifier.fromNamespaceAndPath(Goo.MODID, PROP_GRIPS_THE_SHOTEL), GripsTheShotel.MAP_CODEC);
     }
 
     /**
@@ -656,9 +670,13 @@ public final class GooClientSetup {
         WispEchoes.CLIENT.clear();
     }
 
-    /** Clears Crystal's glass knives in flight and hovering, ore sightings, held sweeps, Meteo's scorches and arm poses. */
+    /**
+     * Clears Crystal's glass knives in flight and hovering, ore sightings, the sensed ore, held sweeps, Meteo's
+     * scorches and arm poses.
+     */
     private static void clearCrystalVisuals() {
         OreSightings.CLIENT.clear();
+        SlimyFoot.forget();
         HeldSweepVisual.clear();
         MeteorScorches.clear();
         GlassKnives.clear();

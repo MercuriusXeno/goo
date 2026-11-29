@@ -44,6 +44,43 @@ public record LineContext(PoseStack.Pose pose, VertexConsumer c) {
     }
 
     /**
+     * One end of a line segment.
+     *
+     * @param at    where it stands in world space
+     * @param color its ARGB color
+     * @param width its line width in pixels
+     */
+    public record LineEnd(Vec3 at, int color, float width) {
+    }
+
+    /**
+     * Emits one camera-relative line segment between two world-space ends,
+     * each with its own color and width, so the line render type blends
+     * from one end to the other along it.
+     * wind-lines-draw-straight-runs-as-one-segment
+     * wind-line-width-falls-by-root-of-distance
+     *
+     * @param cam  the camera position
+     * @param from the segment's start
+     * @param to   the segment's end
+     */
+    public void emitShadedSegment(Vec3 cam, LineEnd from, LineEnd to) {
+        Vec3 start = from.at().subtract(cam);
+        Vec3 end = to.at().subtract(cam);
+        Vec3 direction = end.subtract(start);
+        Vec3 normal = direction.lengthSqr() > 0 ? direction.normalize() : direction;
+        emitVertex(start, from, normal);
+        emitVertex(end, to, normal);
+    }
+
+    private void emitVertex(Vec3 at, LineEnd end, Vec3 normal) {
+        c.addVertex(pose, (float) at.x, (float) at.y, (float) at.z)
+            .setColor(end.color())
+            .setNormal(pose, (float) normal.x, (float) normal.y, (float) normal.z)
+            .setLineWidth(end.width());
+    }
+
+    /**
      * Emits a polyline through world-space points as camera-relative segments.
      *
      * @param cam       the camera position
