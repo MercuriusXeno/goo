@@ -20,6 +20,7 @@ import org.joml.Quaternionfc;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
 import org.jspecify.annotations.Nullable;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -55,6 +56,8 @@ public final class SlimyFoot {
     private static final float MOSTLY_UPRIGHT = 0.9f;
     private static final Vector3fc UP = new Vector3f(0f, 1f, 0f);
     private static final Vector3fc EAST = new Vector3f(1f, 0f, 0f);
+    /** A blob's own three axes. */
+    private static final List<Vector3fc> BLOB_AXES = List.of(EAST, UP, new Vector3f(0f, 0f, 1f));
     private static final double FULL_TURN = Math.PI * 2;
     private static final double HALF = 0.5;
     /**
@@ -212,9 +215,49 @@ public final class SlimyFoot {
         if (oreInHand == null) {
             return null;
         }
-        Vector3f inTheModel = new Matrix4f(toHandPass).invert()
-                .transformDirection(driftAt(oreInHand.toVector3f().sub(blobInHand), time));
-        return tipToward(new Quaternionf(turn).conjugate().transform(inTheModel), halfEdge);
+        return tipAlongInTheHand(toHandPass, turn, driftAt(oreInHand.toVector3f().sub(blobInHand), time), halfEdge);
+    }
+
+    /**
+     * The foot's tip in a blob's own axes in the glove's model, reaching along
+     * a direction of the hand pass as far as the hand pass draws it: the
+     * glove's display transform scales the model unevenly, so the reach is
+     * measured where the eye sees it, in the blob's greatest half edge as that
+     * pass draws it, and carried back into the model.
+     * decision slimy-foot-points-every-direction-and-clears-the-cuboid
+     *
+     * @param toHandPass the glove's model onto the hand pass's camera-relative world axes
+     * @param turn       the blob's turn in the model
+     * @param alongHand  the direction the foot points, in the hand pass's axes
+     * @param halfEdge   the blob's greatest half edge, in the model
+     * @return the tip, or null where the direction has no length
+     */
+    public static @Nullable Vector3f tipAlongInTheHand(Matrix4fc toHandPass, Quaternionfc turn, Vector3fc alongHand,
+                                                       float halfEdge) {
+        Vector3f inTheHand = tipToward(alongHand, drawnHalfEdge(toHandPass, turn, halfEdge));
+        if (inTheHand == null) {
+            return null;
+        }
+        Vector3f inTheModel = new Matrix4f(toHandPass).invert().transformDirection(inTheHand);
+        return new Quaternionf(turn).conjugate().transform(inTheModel);
+    }
+
+    /**
+     * A blob's greatest half edge as the hand pass draws it: the longest of
+     * its three half edges carried out of the model.
+     *
+     * @param toHandPass the glove's model onto the hand pass's camera-relative world axes
+     * @param turn       the blob's turn in the model
+     * @param halfEdge   the blob's greatest half edge, in the model
+     * @return the half edge, in the hand pass's blocks
+     */
+    static float drawnHalfEdge(Matrix4fc toHandPass, Quaternionfc turn, float halfEdge) {
+        float greatest = 0f;
+        for (Vector3fc axis : BLOB_AXES) {
+            Vector3f edge = turn.transform(new Vector3f(axis).mul(halfEdge));
+            greatest = Math.max(greatest, toHandPass.transformDirection(edge).length());
+        }
+        return greatest;
     }
 
     /**

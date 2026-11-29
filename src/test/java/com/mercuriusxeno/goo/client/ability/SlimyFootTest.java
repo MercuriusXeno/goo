@@ -1,5 +1,8 @@
 package com.mercuriusxeno.goo.client.ability;
 
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonObject;
 import com.mercuriusxeno.goo.client.GooRenderUtil;
 import com.mercuriusxeno.goo.client.RecordingVertexConsumer;
 import com.mercuriusxeno.goo.client.throwing.GooFlightRenderer;
@@ -8,6 +11,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.resources.model.cuboid.ItemTransform;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
@@ -18,6 +22,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.MockedStatic;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -110,7 +118,7 @@ class SlimyFootTest {
     @Nested
     class InTheHand {
 
-        /** The glove's model onto the hand pass, a uniform scale as the glove's display transform lays. */
+        /** The glove's model onto the hand pass, turned, offset and scaled evenly. */
         private final Matrix4f toHandPass = new Matrix4f().translate(0.3f, -0.4f, -0.9f)
                 .rotateXYZ(0.2f, 1.1f, -0.4f).scale(0.6f);
         private final Quaternionf turn = new Quaternionf().rotationXYZ(0.7f, -0.3f, 1.4f);
@@ -215,24 +223,6 @@ class SlimyFootTest {
             assertTrue(peeks, "the tip passes the outline in some frame of the cycle, ore along " + step);
         }
 
-        @Test
-        void noTwoOfTheTwentySixDriftCentersStandWithinATenthOfTheCuboidsWidth() {
-            List<Vec2> outline = outlineOnTheScreen();
-            double leastApart = TENTH * ScreenOutline.widthOf(outline);
-            List<Vector3f> steps = viewSteps().toList();
-            List<Vec2> centers = steps.stream().map(step -> ScreenOutline.onScreen(view,
-                    blob.add(new Vec3(SlimyFoot.tipToward(inTheWorld(step).toVector3f(), LEVEL_HALF_EDGE))))).toList();
-
-            for (int one = 0; one < centers.size(); one++) {
-                for (int other = one + 1; other < centers.size(); other++) {
-                    double apart = Math.hypot(centers.get(one).x - centers.get(other).x,
-                            centers.get(one).y - centers.get(other).y);
-                    assertTrue(apart > leastApart, "drift centers of " + steps.get(one) + " and " + steps.get(other)
-                            + " stand " + apart + " apart, less than " + leastApart);
-                }
-            }
-        }
-
         private Vec3 inTheWorld(Vector3f step) {
             return view.right().scale(step.x()).add(view.up().scale(step.y())).add(view.ahead().scale(step.z()))
                     .normalize();
@@ -249,6 +239,89 @@ class SlimyFootTest {
                 }
             }
             return corners;
+        }
+    }
+
+    /**
+     * In first person, as the hand's pass draws the blob and its foot through
+     * the glove's first-person display transform, the drift centers of the
+     * view's 26 directions stand a tenth of the cuboid's on-screen width apart.
+     * The pass is the view's own axes, the look along -z: vanilla's right-arm
+     * offset, goo_glove.json's firstperson_righthand transform, then the
+     * model's half-block offset, so the display's scale stretches the blob as
+     * the game draws it. The blob stands at the above-the-hand rest fully
+     * lifted, turned standing on the palm, the turn a full lift with no swing
+     * leaves it (GloveSpecialRenderer.liftedTurn).
+     * decision slimy-foot-points-every-direction-and-clears-the-cuboid
+     */
+    @Nested
+    class DriftCentersPartInFirstPerson {
+
+        /** ItemInHandRenderer.applyItemArmTransform's offset of the right hand, before any equip. */
+        private static final Vector3f RIGHT_ARM = new Vector3f(0.56f, -0.52f, -0.72f);
+        private static final float HALF_BLOCK = 0.5f;
+        /** The look along -z: yaw 180 at no pitch. */
+        private static final float YAW_DOWN_NEGATIVE_Z = 180f;
+        private static final double TENTH = 0.1;
+        /** GloveSpecialRenderer.STANDING_ON_THE_PALM. */
+        private final Quaternionf turn = new Quaternionf().rotationX((float) (-Math.PI / 2));
+        private final ScreenOutline.View view = ScreenOutline.View.looking(Vec3.ZERO, 0f, YAW_DOWN_NEGATIVE_Z);
+        private final Vec3 rest = BlobRest.inView(Vec3.ZERO, 0f, YAW_DOWN_NEGATIVE_Z, true,
+                BlobRest.Rest.ABOVE_THE_HAND);
+
+        @Test
+        void noTwoOfTheTwentySixDriftCentersStandWithinATenthOfTheCuboidsWidth() throws IOException {
+            Matrix4f toHandPass = gloveInView();
+            Vector3f blobInModel = new Matrix4f(toHandPass).invert().transformPosition(rest.toVector3f(),
+                    new Vector3f());
+            List<Vec2> outline = new ArrayList<>();
+            for (int x = -1; x <= 1; x += 2) {
+                for (int y = -1; y <= 1; y += 2) {
+                    for (int z = -1; z <= 1; z += 2) {
+                        outline.add(drawnAt(toHandPass, blobInModel, new Vector3f(x, y, z).mul(MODEL_HALF_EDGE)));
+                    }
+                }
+            }
+            double leastApart = TENTH * ScreenOutline.widthOf(outline);
+            List<Vector3f> steps = PeeksPastTheOutline.viewSteps().toList();
+            List<Vec2> centers = steps.stream().map(step -> drawnAt(toHandPass, blobInModel,
+                    SlimyFoot.tipAlongInTheHand(toHandPass, turn, new Vector3f(step).normalize(), MODEL_HALF_EDGE)))
+                    .toList();
+
+            for (int one = 0; one < centers.size(); one++) {
+                for (int other = one + 1; other < centers.size(); other++) {
+                    double apart = Math.hypot(centers.get(one).x - centers.get(other).x,
+                            centers.get(one).y - centers.get(other).y);
+                    assertTrue(apart > leastApart, "drift centers of " + steps.get(one) + " and " + steps.get(other)
+                            + " stand " + apart + " apart, less than " + leastApart);
+                }
+            }
+        }
+
+        /** Where a point of the blob's own axes draws on the screen. */
+        private Vec2 drawnAt(Matrix4f toHandPass, Vector3f blobInModel, Vector3f inTheBlob) {
+            Vector3f inModel = new Vector3f(blobInModel).add(turn.transform(new Vector3f(inTheBlob)));
+            return ScreenOutline.onScreen(view, new Vec3(toHandPass.transformPosition(inModel)));
+        }
+
+        /** The glove's model onto the view, as the first-person hand draws the right-hand glove. */
+        private static Matrix4f gloveInView() throws IOException {
+            PoseStack.Pose pose = new PoseStack.Pose();
+            pose.translate(RIGHT_ARM.x(), RIGHT_ARM.y(), RIGHT_ARM.z());
+            firstPersonRightHand().apply(false, pose);
+            pose.translate(-HALF_BLOCK, -HALF_BLOCK, -HALF_BLOCK);
+            return new Matrix4f(pose.pose());
+        }
+
+        private static ItemTransform firstPersonRightHand() throws IOException {
+            Gson gson = new GsonBuilder().registerTypeAdapter(ItemTransform.class, new ItemTransform.Deserializer())
+                    .create();
+            try (InputStream in = SlimyFootTest.class.getClassLoader()
+                    .getResourceAsStream("assets/goo/models/item/goo_glove.json")) {
+                JsonObject model = gson.fromJson(new InputStreamReader(in, StandardCharsets.UTF_8), JsonObject.class);
+                return gson.fromJson(model.getAsJsonObject("display").get("firstperson_righthand"),
+                        ItemTransform.class);
+            }
         }
     }
 
