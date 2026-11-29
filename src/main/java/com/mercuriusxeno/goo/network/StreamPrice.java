@@ -24,7 +24,12 @@ record StreamPrice(ServerPlayer player, AbilityDefinition ability, PaysFrom pays
 
     @Override
     public boolean pay(int placementsPerCost) {
-        return pay(ability.cost().exactIn(GooValues.of(player.level())).dividedBy(placementsPerCost));
+        return pay(placementShare(placementsPerCost));
+    }
+
+    @Override
+    public GooFraction placementShare(int placementsPerCost) {
+        return ability.cost().exactIn(GooValues.of(player.level())).dividedBy(placementsPerCost);
     }
 
     // ability-cost-builds-as-a-one-type-by-type-value: a step's price field reads the live values as the cost does

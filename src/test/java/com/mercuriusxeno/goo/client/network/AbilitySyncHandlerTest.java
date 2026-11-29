@@ -195,6 +195,17 @@ class AbilitySyncHandlerTest {
             }
         }
 
+        /** growth-pays-per-plant-stage-grown */
+        @Test
+        void growthsPetalReadsItsStagePrice() {
+            AbilityDefinition growth = AbilityJson.decode("leaf_growth");
+            String perStage = GooFormat.formatMixed(growth.cost().exactIn(GooValueTable.EMPTY)) + "/stage";
+
+            for (AbilitySyncPayload.Entry entry : roundTrip(growth)) {
+                assertEquals(perStage, ClientAbility.fromEntry(entry).petalLabel(PLENTY, 0));
+            }
+        }
+
         /** flatten-pays-per-block-broken: 26.3 renamed Flatten to Level */
         @Test
         void levelsPetalReadsItsBlockPrice() {

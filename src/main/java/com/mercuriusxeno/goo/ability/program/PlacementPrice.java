@@ -22,6 +22,11 @@ public interface PlacementPrice {
         }
 
         @Override
+        public GooFraction placementShare(int placementsPerCost) {
+            return GooFraction.ZERO;
+        }
+
+        @Override
         public boolean affords(GooFraction unitPrice) {
             return true;
         }
@@ -39,6 +44,16 @@ public interface PlacementPrice {
      * @return true where the placement was paid for and may land
      */
     boolean pay(int placementsPerCost);
+
+    /**
+     * One placement's share of the ability's cost, as the exact mB it charges, so a step whose unit may or may not
+     * happen asks whether the player covers it before acting and pays it once the unit happened.
+     * growth-pays-per-plant-stage-grown
+     *
+     * @param placementsPerCost the placements one whole cost buys
+     * @return the exact mB one placement costs, nothing for a stream paying by the tick
+     */
+    GooFraction placementShare(int placementsPerCost);
 
     /**
      * A step's own price field for one unit, as the exact mB this price charges for it: its numbers as they

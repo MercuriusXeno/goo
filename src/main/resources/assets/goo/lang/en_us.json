@@ -314,6 +314,7 @@
   "goo.ability.leaf.bloom.description": "Spawns plants by chance around where the blob strikes.",
   "goo.ability.leaf.growth": "Growth",
   "goo.ability.leaf.growth.description": "Channel a breeze that grows plants in its cone and speeds Barkskin's regrowth.",
+  "goo.ability.leaf.growth.cost_mechanics": "Costs %s per stage it grows a plant, nothing while it grows none.",
   "goo.ability.leaf.reap": "Reap",
   "goo.ability.leaf.reap.description": "Swings a flurry of leaf blades in front of you while held, harvesting the ripe crops they cut and replanting any that drop a seed.",
   "goo.ability.leaf.bio": "Bio",
