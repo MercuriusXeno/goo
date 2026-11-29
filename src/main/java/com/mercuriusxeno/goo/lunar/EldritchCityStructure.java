@@ -5,11 +5,8 @@ import com.mercuriusxeno.goo.lunar.EldritchCityPlan.Building;
 import com.mercuriusxeno.goo.registry.GooStructures;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.QuartPos;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.biome.Climate;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureType;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePiecesBuilder;
@@ -27,8 +24,6 @@ public final class EldritchCityStructure extends Structure {
 
     /** The data codec, which takes only the shared settings. */
     public static final MapCodec<EldritchCityStructure> CODEC = simpleCodec(EldritchCityStructure::new);
-    /** A lot's biome is read at this height, over every underground band. */
-    private static final int SURFACE_PROBE_Y = 64;
     /** Keeps the city's road family's roll apart from its buildings'. */
     private static final long ROAD_FAMILY = 0x1F83D9ABFB41BD6BL;
 
@@ -39,12 +34,9 @@ public final class EldritchCityStructure extends Structure {
     @Override
     public Optional<Structure.GenerationStub> findGenerationPoint(Structure.GenerationContext context) {
         ChunkPos chunk = context.chunkPos();
-        Climate.Sampler climate = context.randomState().createClimateSampler(SamplerContext.EMPTY_UNCACHED);
-        var biomes = context.chunkGenerator().getBiomeSource().createResolver(climate);
         List<Building> buildings = EldritchCityPlan.buildingsIn(context.seed(), chunk.getMinBlockX(),
-                chunk.getMinBlockZ(), chunk.getMaxBlockX(), chunk.getMaxBlockZ(), (x, z) -> context.validBiome()
-                        .test(biomes.getNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(SURFACE_PROBE_Y),
-                                QuartPos.fromBlock(z))));
+                chunk.getMinBlockZ(), chunk.getMaxBlockX(), chunk.getMaxBlockZ(),
+                CityGround.of(context.chunkGenerator(), context.randomState(), context.validBiome()));
         if (buildings.isEmpty()) {
             return Optional.empty();
         }

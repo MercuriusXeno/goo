@@ -1,5 +1,6 @@
 package com.mercuriusxeno.goo.lunar;
 
+import net.minecraft.core.Direction;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -115,6 +116,30 @@ public final class EldritchHuts {
             case STILT -> stilt();
             case RUINED -> ruined();
             case ROW -> row(huts);
+        };
+    }
+
+    /**
+     * A hut's design turned about its origin so its door, designed facing south, faces its own way.
+     *
+     * @param varietal the hut's varietal
+     * @param door     the way its door faces
+     * @param seed     the building's seed
+     * @param huts     how many huts a row holds
+     * @return every block it lays, turned
+     */
+    public static List<Block> turned(HutVarietal varietal, Direction door, long seed, int huts) {
+        return design(varietal, seed, huts).stream().map(block -> turn(block, door)).toList();
+    }
+
+    private static Block turn(Block block, Direction door) {
+        int dx = block.dx();
+        int dz = block.dz();
+        return switch (door) {
+            case WEST -> new Block(-dz, block.dy(), dx, block.part());
+            case NORTH -> new Block(-dx, block.dy(), -dz, block.part());
+            case EAST -> new Block(dz, block.dy(), -dx, block.part());
+            default -> block;
         };
     }
 

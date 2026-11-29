@@ -194,6 +194,32 @@ public final class EldritchCityPlan {
             return varietal == HutVarietal.ROW ? rowPaths(doorFront()) : List.of(doorPath(doorFront()));
         }
 
+        /**
+         * Whether the city builds on a column of the building's area: its road, its wall line, its paths, or the
+         * building's footprint and a block round it.
+         *
+         * @param x the column's x
+         * @param z the column's z
+         * @return true where the city builds
+         */
+        public boolean covers(int x, int z) {
+            boolean street = area.onEdge(x, z) || area.onWallLine(x, z);
+            return street || paths().stream().anyMatch(path -> path.holds(x, z)) || footprint().holds(x, z);
+        }
+
+        /**
+         * The building's footprint: the box its turned design covers on the ground, grown a block each way.
+         *
+         * @return the footprint, as a path from its north-west corner to its south-east one
+         */
+        public Path footprint() {
+            List<EldritchHuts.Block> blocks = EldritchHuts.turned(varietal, door, seed, huts);
+            return new Path(originX + blocks.stream().mapToInt(EldritchHuts.Block::dx).min().orElse(0) - 1,
+                    originZ + blocks.stream().mapToInt(EldritchHuts.Block::dz).min().orElse(0) - 1,
+                    originX + blocks.stream().mapToInt(EldritchHuts.Block::dx).max().orElse(0) + 1,
+                    originZ + blocks.stream().mapToInt(EldritchHuts.Block::dz).max().orElse(0) + 1);
+        }
+
         private List<Path> rowPaths(Path front) {
             int westEnd = originX - EldritchHuts.HUT_REACH;
             int eastEnd = originX + (huts - 1) * EldritchHuts.ROW_PITCH + EldritchHuts.HUT_REACH;
@@ -235,6 +261,25 @@ public final class EldritchCityPlan {
             }
         }
         return buildings;
+    }
+
+    /**
+     * Whether the city builds on a column: the column lies in a building's area on its road, its wall line, its paths
+     * or the building's footprint, so the ground's ruin fields keep off it.
+     * decision eldritch-ruin-fields-hold-rubble-foundations-debris-and-scorch
+     *
+     * @param seed   the world's seed
+     * @param x      the column's x
+     * @param z      the column's z
+     * @param ground answers which columns lie on eldritch ground
+     * @return true where the city builds
+     */
+    public static boolean builtUp(long seed, int x, int z, EldritchGround ground) {
+        int column = runAt(seed, COLUMNS, x).index();
+        int row = runAt(seed, ROWS, z).index();
+        Optional<Building> standing = buildingAt(seed, column, row, ground).or(() -> buildingAt(seed, column - 1, row,
+                ground).filter(building -> building.varietal() == HutVarietal.ROW));
+        return standing.map(building -> building.covers(x, z)).orElse(false);
     }
 
     private static boolean within(int coordinate, int min, int max) {

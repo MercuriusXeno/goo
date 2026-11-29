@@ -7,6 +7,7 @@ import com.mercuriusxeno.goo.lab.GalleryExhibit;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.BasinRuin;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.CityBuilding;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.Landmark;
+import com.mercuriusxeno.goo.lab.GalleryExhibit.RuinField;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.WarrenRuin;
 import com.mercuriusxeno.goo.lab.GalleryPlot;
 import com.mercuriusxeno.goo.lab.LabBox;
@@ -101,6 +102,7 @@ public final class LunarGalleryTests {
     private static final String LANDMARK_MARK = "The %s at %s should hold %s in its box %s";
     private static final String HUT_BUILT = "The eldritch %s hut should build alien structure blocks in its box %s";
     private static final String HUT_CACHE = "The eldritch dome hut should hold its cache in its box %s";
+    private static final String RUIN_FIELD_MARK = "The %s ruin field should lay its mark in its box %s";
     private static final String NEST_CACHE = "The eldritch nest at %s should hold its cache in its box %s";
     private static final String WARREN_BLOCK = "The warren ruin %s at %s should lay %s, lays %s";
     private static final String WARREN_LOOK = "The warren ruin %s at %s should lay every alien block in %s %s, lays %s";
@@ -338,8 +340,19 @@ public final class LunarGalleryTests {
             case BasinRuin ruin -> assertHoldsTheTemplate(helper, lunar, ruin, box);
             case Landmark landmark -> assertHoldsTheMark(helper, lunar, landmark, box);
             case CityBuilding building -> assertBuildsTheHut(helper, lunar, building, box);
+            case RuinField field -> assertLaysTheRuinField(helper, lunar, field, box);
             case WarrenRuin warren -> assertLaysTheRuin(helper, lunar, origin, plot, warren, box);
         }
+    }
+
+    /** Asserts a ruin field's box holds the block that marks its shape. */
+    private static void assertLaysTheRuinField(GameTestHelper helper, ServerLevel lunar, RuinField field,
+            BoundingBox box) {
+        boolean marked = false;
+        for (BlockPos at : LunarRuinTests.blocksIn(box)) {
+            marked |= EldritchRuinFieldTests.marks(field.varietal(), lunar.getBlockState(at));
+        }
+        helper.assertTrue(marked, String.format(RUIN_FIELD_MARK, field.varietal().spoken(), box));
     }
 
     /** Asserts an eldritch hut's box holds alien structure blocks, and a dome's its cache. */

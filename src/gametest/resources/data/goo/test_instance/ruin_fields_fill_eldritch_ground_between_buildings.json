@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:function",
+  "function": "goo:ruin_fields_fill_eldritch_ground_between_buildings",
+  "environment": "minecraft:default",
+  "structure": "goo:test_bay",
+  "max_ticks": 20,
+  "setup_ticks": 0,
+  "required": true
+}

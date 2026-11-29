@@ -4,9 +4,12 @@ import com.mercuriusxeno.goo.block.alienstructure.AlienMaterial;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.BasinRuin;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.CityBuilding;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.Landmark;
+import com.mercuriusxeno.goo.lab.GalleryExhibit.RuinField;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.WarrenRuin;
 import com.mercuriusxeno.goo.lunar.EldritchHutPiece;
+import com.mercuriusxeno.goo.lunar.EldritchRuinFieldFeature;
 import com.mercuriusxeno.goo.lunar.LandmarkStructure;
+import com.mercuriusxeno.goo.lunar.RuinFields;
 import com.mercuriusxeno.goo.lunar.RuinLook;
 import com.mercuriusxeno.goo.lunar.WarrenRuinFeature;
 import com.mercuriusxeno.goo.lunar.WarrenRuinShapes.Part;
@@ -33,6 +36,7 @@ import net.minecraft.world.level.block.entity.SignTextSlot;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
@@ -197,6 +201,7 @@ public final class LunarGalleryBuilder {
             }
             case Landmark landmark -> landmarkPiece(lunar, landmark, centre).getBoundingBox();
             case CityBuilding building -> cityPiece(building, centre).getBoundingBox();
+            case RuinField field -> ruinFieldBox(field, centre);
             case WarrenRuin warren -> warrenBox(warren, centre.above());
         };
     }
@@ -217,6 +222,8 @@ public final class LunarGalleryBuilder {
                     random);
             case CityBuilding building -> placePiece(lunar, CityBuilding.STRUCTURE, cityPiece(building, centre),
                     random);
+            case RuinField field -> EldritchRuinFieldFeature.lay(lunar, centre, RuinFields.laid(field.varietal(), false),
+                    random, Heightmap.Types.WORLD_SURFACE);
             case WarrenRuin warren -> WarrenRuinFeature.lay(lunar, centre.above(), warren.shape(), lookOf(warren),
                     random);
         }
@@ -275,6 +282,24 @@ public final class LunarGalleryBuilder {
     private static StructurePiece cityPiece(CityBuilding building, BlockPos centre) {
         return new EldritchHutPiece(building.varietal(), centre.west(LunarGallery.originWestOfCentre(building)),
                 Direction.SOUTH, building.seed(), building.huts());
+    }
+
+    /**
+     * The box a ruin field lays in over the pad's centre: its blocks' reach across, from a block under the pad's top to
+     * the top of its tallest stub.
+     *
+     * @param field  the ruin field
+     * @param centre the pad-top block it centres over
+     * @return the box
+     */
+    private static BoundingBox ruinFieldBox(RuinField field, BlockPos centre) {
+        List<RuinFields.Laid> blocks = RuinFields.laid(field.varietal(), false);
+        return new BoundingBox(centre.getX() + blocks.stream().mapToInt(RuinFields.Laid::dx).min().orElse(0),
+                centre.getY() + blocks.stream().mapToInt(RuinFields.Laid::dy).min().orElse(0),
+                centre.getZ() + blocks.stream().mapToInt(RuinFields.Laid::dz).min().orElse(0),
+                centre.getX() + blocks.stream().mapToInt(RuinFields.Laid::dx).max().orElse(0),
+                centre.getY() + blocks.stream().mapToInt(RuinFields.Laid::dy).max().orElse(0),
+                centre.getZ() + blocks.stream().mapToInt(RuinFields.Laid::dz).max().orElse(0));
     }
 
     private static StructurePiece landmarkPiece(ServerLevel lunar, Landmark landmark, BlockPos centre) {

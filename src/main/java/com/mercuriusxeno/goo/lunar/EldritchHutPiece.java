@@ -76,7 +76,7 @@ public final class EldritchHutPiece extends StructurePiece {
      * @param huts     how many huts a row holds; one for every other varietal
      */
     public EldritchHutPiece(HutVarietal varietal, BlockPos origin, Direction door, long seed, int huts) {
-        super(GooStructures.ELDRITCH_HUT_PIECE.get(), 0, box(turned(varietal, door, seed, huts), origin));
+        super(GooStructures.ELDRITCH_HUT_PIECE.get(), 0, box(EldritchHuts.turned(varietal, door, seed, huts), origin));
         this.varietal = varietal;
         this.originX = origin.getX();
         this.groundY = origin.getY();
@@ -113,30 +113,6 @@ public final class EldritchHutPiece extends StructurePiece {
         tag.putInt(HUTS, huts);
     }
 
-    /**
-     * A hut's design turned about its origin so its door, designed facing south, faces its own way.
-     *
-     * @param varietal the hut's varietal
-     * @param door     the way its door faces
-     * @param seed     the building's seed
-     * @param huts     how many huts a row holds
-     * @return every block it lays, turned
-     */
-    public static List<EldritchHuts.Block> turned(HutVarietal varietal, Direction door, long seed, int huts) {
-        return EldritchHuts.design(varietal, seed, huts).stream().map(block -> turn(block, door)).toList();
-    }
-
-    private static EldritchHuts.Block turn(EldritchHuts.Block block, Direction door) {
-        int dx = block.dx();
-        int dz = block.dz();
-        return switch (door) {
-            case WEST -> new EldritchHuts.Block(-dz, block.dy(), dx, block.part());
-            case NORTH -> new EldritchHuts.Block(-dx, block.dy(), -dz, block.part());
-            case EAST -> new EldritchHuts.Block(dz, block.dy(), -dx, block.part());
-            default -> block;
-        };
-    }
-
     private static BoundingBox box(List<EldritchHuts.Block> blocks, BlockPos origin) {
         return new BoundingBox(origin.getX() + blocks.stream().mapToInt(EldritchHuts.Block::dx).min().orElse(0),
                 origin.getY() - FOOTING_DEPTH,
@@ -149,7 +125,7 @@ public final class EldritchHutPiece extends StructurePiece {
     @Override
     public void postProcess(WorldGenLevel level, StructureManager structureManager, ChunkGenerator generator,
             RandomSource random, BoundingBox chunkBox, ChunkPos chunkPos, BlockPos referencePos) {
-        List<EldritchHuts.Block> blocks = turned(varietal, door, seed, huts);
+        List<EldritchHuts.Block> blocks = EldritchHuts.turned(varietal, door, seed, huts);
         HutLook look = HutLook.of(seed);
         clearOver(level, chunkBox, blocks);
         fillUnder(level, chunkBox, blocks, stateOf(EldritchHuts.footing(varietal), look));

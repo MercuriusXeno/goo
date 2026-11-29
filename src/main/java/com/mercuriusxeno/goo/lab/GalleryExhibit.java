@@ -3,6 +3,7 @@ package com.mercuriusxeno.goo.lab;
 import com.mercuriusxeno.goo.block.alienstructure.AlienMaterial;
 import com.mercuriusxeno.goo.block.alienstructure.PillarStyle;
 import com.mercuriusxeno.goo.lunar.HutVarietal;
+import com.mercuriusxeno.goo.lunar.RuinFields;
 import com.mercuriusxeno.goo.lunar.WarrenRuinShapes.Shape;
 
 /**
@@ -62,6 +63,22 @@ public sealed interface GalleryExhibit {
         @Override
         public String shows() {
             return STRUCTURE;
+        }
+    }
+
+    /**
+     * One ruin field shape of eldritch ground, laid along x on the plot's ground.
+     * decision eldritch-ruin-fields-hold-rubble-foundations-debris-and-scorch
+     *
+     * @param varietal the shape
+     */
+    record RuinField(RuinFields.Varietal varietal) implements GalleryExhibit {
+        /** The ruin fields' feature type. */
+        static final String FEATURE = "goo:eldritch_ruin_field";
+
+        @Override
+        public String shows() {
+            return FEATURE;
         }
     }
 

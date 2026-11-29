@@ -5,9 +5,11 @@ import com.mercuriusxeno.goo.block.alienstructure.PillarStyle;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.BasinRuin;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.CityBuilding;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.Landmark;
+import com.mercuriusxeno.goo.lab.GalleryExhibit.RuinField;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.WarrenRuin;
 import com.mercuriusxeno.goo.lunar.EldritchHuts;
 import com.mercuriusxeno.goo.lunar.HutVarietal;
+import com.mercuriusxeno.goo.lunar.RuinFields;
 import com.mercuriusxeno.goo.lunar.WarrenRuinShapes;
 import com.mercuriusxeno.goo.lunar.WarrenRuinShapes.Shape;
 import java.util.ArrayList;
@@ -69,6 +71,8 @@ public final class LunarGallery {
     private static final long LARGE_DOME_SEED = 1L;
     /** The gallery's row of huts holds four. */
     private static final int GALLERY_ROW_HUTS = 4;
+    private static final String RUIN_FIELD = "Ruin field";
+    private static final String RUIN_FIELDS_ROW = "eldritch ruin fields";
 
     /** Every structure the gallery shows one by one, a line each; the warrens ruins' grid follows them. */
     private static final List<GalleryEntry> STRUCTURES = List.of(
@@ -88,13 +92,17 @@ public final class LunarGallery {
     }
 
     /**
-     * Answers every entry the gallery shows, in the order it lays them: the basin ruins, the landmarks, then the
-     * warrens ruins as one row per shape and pillar style across every material.
+     * Answers every entry the gallery shows, in the order it lays them: the basin ruins, the landmarks, the eldritch
+     * huts, eldritch ground's ruin fields, then the warrens ruins as one row per shape and pillar style across every
+     * material.
      *
      * @return the entries
      */
     public static List<GalleryEntry> entries() {
         List<GalleryEntry> entries = new ArrayList<>(STRUCTURES);
+        for (RuinFields.Varietal varietal : RuinFields.Varietal.values()) {
+            entries.add(ruinField(varietal));
+        }
         for (Shape shape : WarrenRuinShapes.ALL) {
             for (PillarStyle style : PillarStyle.values()) {
                 for (AlienMaterial material : AlienMaterial.values()) {
@@ -201,6 +209,20 @@ public final class LunarGallery {
         return EldritchHuts.design(building.varietal(), building.seed(), building.huts()).stream()
                 .map(block -> new EldritchHuts.Block(block.dx() - shift, block.dy(), block.dz(), block.part()))
                 .toList();
+    }
+
+    /**
+     * A ruin field shape's entry on eldritch ground, reaching as far as its blocks do from the plot's centre.
+     * decision eldritch-ruin-fields-hold-rubble-foundations-debris-and-scorch
+     *
+     * @param varietal the shape
+     * @return the entry
+     */
+    private static GalleryEntry ruinField(RuinFields.Varietal varietal) {
+        int reach = RuinFields.laid(varietal, false).stream()
+                .mapToInt(block -> Math.max(Math.abs(block.dx()), Math.abs(block.dz()))).max().orElse(0);
+        return new GalleryEntry(List.of(RUIN_FIELD, varietal.spoken()), GalleryGround.ELDRITCH_GROUND,
+                new RuinField(varietal), reach, RUIN_FIELDS_ROW);
     }
 
     private static GalleryEntry warrenRuin(Shape shape, AlienMaterial material, PillarStyle style) {
