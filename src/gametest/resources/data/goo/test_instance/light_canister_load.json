@@ -2,7 +2,7 @@
   "type": "minecraft:function",
   "function": "goo:light_canister_load",
   "environment": "minecraft:default",
-  "structure": "goo:light_bay",
+  "structure": "goo:sealed_light_bay",
   "max_ticks": 100,
   "setup_ticks": 0,
   "required": true
