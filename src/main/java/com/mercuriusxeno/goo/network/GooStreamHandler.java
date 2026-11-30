@@ -190,10 +190,8 @@ public final class GooStreamHandler {
             return;
         }
         AbilityDefinition ability = sprayed.get();
-        // flow-halves-a-sprayed-abilitys-interval-each-step: a residual's flow scales its drips, a coned stream's
-        // its beats
-        int divisor = ability.delivery().throwsDrips() ? 1 : setting.flow().intervalDivisor();
-        int held = sprayerShare(player, ability, divisor);
+        HeldSpray spray = HeldSpray.ofSprayer(setting, ability.delivery());
+        int held = sprayerShare(player, ability, spray.intervalDivisor());
         if (Goo.LOGGER.isDebugEnabled()) {
             Goo.LOGGER.debug(LOG_HELD_TICK, ability.id(), player.getName().getString(), held);
         }
@@ -201,8 +199,7 @@ public final class GooStreamHandler {
             return;
         }
         setDownLevelsCarryUnless(player, ability);
-        strikeCone(player, origin, ability, held, new HeldSpray(PaysFrom.SPRAYER_CANISTER, setting.flow().rate(),
-                setting.nozzle(), divisor));
+        strikeCone(player, origin, ability, held, spray);
         // if-it-sprays-the-sprayer-sprays-it: the sprayed stream sounds from the nozzle end
         ability.delivery().sound().filter(sound -> sound.playsOn(held))
                 .ifPresent(sound -> playStreamSound(player, sound, origin));
@@ -499,7 +496,8 @@ public final class GooStreamHandler {
                                    HeldSpray spray) {
         ServerLevel level = player.level();
         // a stream setting reaches_block_reach reaches its caster's block reach; Bore sets none, so keeps its range
-        Delivery delivery = ability.delivery().reachingTo(player.blockInteractionRange());
+        // nozzles-scale-a-sprayed-abilitys-cone-and-reach: a sprayer's nozzle carries the reach its multiple farther
+        Delivery delivery = spray.reaching(ability.delivery().reachingTo(player.blockInteractionRange()));
         StrikeLine line = strikeLineOf(ability, origin, player.getEyePosition(), player.getLookAngle(),
                 player.getScale(), delivery, LookAim.blocksAndLivingSeenBy(player));
         ConeStrike strike = new ConeStrike(new CastOn(level, player, ability.id(), spray), ability, delivery, line,
@@ -540,7 +538,6 @@ public final class GooStreamHandler {
         CastOn cast = strike.cast();
         ServerPlayer player = cast.player();
         Delivery delivery = strike.delivery();
-        Vec3 apex = strike.line().apex();
         List<Step> entitySteps = channelSteps(strike.ability().behaviors(), false);
         if (delivery.range() > 0 || delivery.throwsDrips()) {
             List<LivingEntity> struck = sprayAndStrike(cast, strike.line(), strike.ability(), delivery,
@@ -555,7 +552,7 @@ public final class GooStreamHandler {
                     strike.heals().touched().add(living.getId());
                 }
             }
-            sprayFloors(player, apex, strike.line().axis(), strike.ability(), delivery);
+            sprayFloors(cast, strike.line(), strike.ability(), delivery);
         }
         strikeCaster(cast, strike.ability(), entitySteps, strike, beat);
     }
@@ -639,29 +636,34 @@ public final class GooStreamHandler {
         List<LivingEntity> struck = runPasses(cast, apex, line.axis(), ability, delivery, beat.beatHeld());
         boolean mobFirst = ability.hasTag(AbilityTags.MOB_FIRST);
         if (beat.showsTheTick()) {
-            showTheTick(player, new StrikeLine(apex, aim), delivery, mobFirst ? struck : null, crosshair);
+            showTheTick(cast, new StrikeLine(apex, aim), delivery, mobFirst ? struck : null, crosshair);
         }
         return mobFirst ? SwarmStrike.reached(player, apex, struck, beat.held()) : struck;
     }
 
     /**
-     * Shows a tick of a stream: a mob-first stream's swarm converging on the mob it chases or the block under the
-     * crosshair, or any other stream's particle sprayed onto the point the crosshair lands on.
+     * Shows a tick of a stream through the cone it strikes: a mob-first stream's swarm converging on the mob it
+     * chases or the block under the crosshair, or any other stream's particle sprayed onto the point the crosshair
+     * lands on.
+     * decision nozzles-scale-a-sprayed-abilitys-cone-and-reach: the gnats and the spores carry the nozzle's cone
      *
-     * @param player    the streaming player
+     * @param cast      the tick's cast
      * @param aimed     the cone's apex and the heading from it onto the crosshair
-     * @param delivery  the stream's delivery
+     * @param delivery  the stream's delivery as the spray carries it
      * @param chased    the mob a mob-first swarm chases, alone, or none; null for a stream that is no swarm
      * @param crosshair where the crosshair lands
      */
-    private static void showTheTick(ServerPlayer player, StrikeLine aimed, Delivery delivery,
+    private static void showTheTick(CastOn cast, StrikeLine aimed, Delivery delivery,
                                     @Nullable List<LivingEntity> chased, BlockHitResult crosshair) {
+        ServerPlayer player = cast.player();
         Vec3 apex = aimed.apex();
+        ConeShape shape = cast.spray().shapeOf(delivery);
         if (chased != null) {
-            SwarmStrike.send(player, apex, aimed.axis(), delivery, chased, crosshair);
+            SwarmStrike.send(player, new SwarmStrike.SwarmCast(player.getId(), apex, aimed.axis(), shape,
+                    delivery.livingReach()), chased, crosshair);
             return;
         }
-        sprayParticles(player, apex, aimed.axis(), delivery, new SprayedCone(gloveShapeOf(delivery),
+        sprayParticles(player, apex, aimed.axis(), delivery, new SprayedCone(shape,
                 crosshairReach(delivery.range(), apex.distanceTo(crosshair.getLocation()))));
     }
 
@@ -993,23 +995,22 @@ public final class GooStreamHandler {
     }
 
     /**
-     * Runs the stream's {@code on_blocks} steps on the floors its rays land on
-     * (decision mycosis-spore-stream-buds-and-poisons).
+     * Runs the stream's {@code on_blocks} steps on the floors its rays land on, through the cone the cast strikes
+     * (decisions mycosis-spore-stream-buds-and-poisons, nozzles-scale-a-sprayed-abilitys-cone-and-reach).
      *
-     * @param player  the streaming player
-     * @param apex    the cone's apex
-     * @param axis    the cone's axis
+     * @param cast     the tick's cast
+     * @param line     the cone's apex and axis
      * @param ability  the stream ability
      * @param delivery the stream's delivery as it reaches for the caster this tick
      */
-    private static void sprayFloors(ServerPlayer player, Vec3 apex, Vec3 axis, AbilityDefinition ability,
-                                    Delivery delivery) {
+    private static void sprayFloors(CastOn cast, StrikeLine line, AbilityDefinition ability, Delivery delivery) {
         if (ability.onBlocks().isEmpty()) {
             return;
         }
-        ServerLevel level = player.level();
-        SprayPrograms.runOnFloors(level, FloorReach.struckInCone(level, player, apex, axis, delivery.range(),
-                gloveShapeOf(delivery), FLOOR_RAYS_PER_TICK, level.getRandom()), apex, ability);
+        ServerLevel level = cast.level();
+        SprayPrograms.runOnFloors(level, FloorReach.struckInCone(level, cast.player(), line.apex(), line.axis(),
+                delivery.range(), cast.spray().shapeOf(delivery), FLOOR_RAYS_PER_TICK, level.getRandom()),
+                line.apex(), ability);
     }
 
     /**
@@ -1032,7 +1033,8 @@ public final class GooStreamHandler {
             return;
         }
         ServerPlayer player = cast.player();
-        ChannelAim aim = new ChannelAim(reachEnd, null, gloveShapeOf(delivery), held, reaching);
+        // nozzles-scale-a-sprayed-abilitys-cone-and-reach: the block pass works the cone the cast strikes
+        ChannelAim aim = new ChannelAim(reachEnd, null, cast.spray().shapeOf(delivery), held, reaching);
         runSteps(PlayerHost.channeling(player.level(), player, aim, placementPrice(player, ability, cast.spray().paysFrom())),
                 HostKind.PLAYER, blockSteps, cast);
     }
@@ -1157,8 +1159,9 @@ public final class GooStreamHandler {
     private static List<LivingEntity> runPasses(CastOn cast, Vec3 apex, Vec3 axis, AbilityDefinition ability,
                                                 Delivery delivery, int held) {
         // decay-gnats-degrade-each-block-once: a stream may seek the living past the blocks it works
-        List<LivingEntity> inCone = livingInCone(cast.level(), cast.player(), apex, axis, gloveShapeOf(delivery),
-                delivery.livingReach());
+        // nozzles-scale-a-sprayed-abilitys-cone-and-reach: the living are struck in the cone the cast strikes
+        List<LivingEntity> inCone = livingInCone(cast.level(), cast.player(), apex, axis,
+                cast.spray().shapeOf(delivery), delivery.livingReach());
         // decay-gnats-degrade-each-block-once: a mob in the cone takes the swarm, else the blocks do;
         // the operator's ruling: blocks already painted keep stepping while the swarm bites
         boolean mobFirst = ability.hasTag(AbilityTags.MOB_FIRST);

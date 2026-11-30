@@ -1,6 +1,5 @@
 package com.mercuriusxeno.goo.network;
 
-import com.mercuriusxeno.goo.ability.Delivery;
 import com.mercuriusxeno.goo.registry.GooServerState;
 import com.mercuriusxeno.goo.throwing.ConeShape;
 import net.minecraft.server.level.ServerPlayer;
@@ -23,23 +22,20 @@ final class SwarmStrike {
 
     /**
      * Tells the caster's watchers to launch this tick's gnats, each at its
-     * own speed alone.
+     * own speed alone, through the cone the cast strikes: the glove's round
+     * cone or a sprayer's nozzle's, out to the living reach.
      * glove-stream-motes-carry-the-players-travel-velocity
+     * cone-style-abilities-are-reviewed-for-consistency
+     * decision nozzles-scale-a-sprayed-abilitys-cone-and-reach
      *
      * @param player    the streaming player
-     * @param glove     the glove hand the gnats leave from
-     * @param aim       the heading from the glove onto the crosshair
-     * @param delivery  the stream's delivery, whose cone the gnats fan across
+     * @param cast      the swarm's cast
      * @param chased    the mob the swarm chases, alone, or none
      * @param crosshair the block the crosshair lands on, or a miss at the stream's reach
      */
-    static void send(ServerPlayer player, Vec3 glove, Vec3 aim, Delivery delivery, List<LivingEntity> chased,
-                     BlockHitResult crosshair) {
+    static void send(ServerPlayer player, SwarmCast cast, List<LivingEntity> chased, BlockHitResult crosshair) {
         int preyId = chased.isEmpty() ? GnatSeekPayload.NO_PREY : chased.getFirst().getId();
-        // cone-style-abilities-are-reviewed-for-consistency: the glove's cast, its round cone out to the living reach
-        EntityVisuals.sendToWatchers(player, payloadOf(new SwarmCast(player.getId(), glove, aim,
-                GooStreamHandler.gloveShapeOf(delivery), delivery.livingReach()), preyId,
-                SwarmMotes.moteTarget(crosshair)));
+        EntityVisuals.sendToWatchers(player, payloadOf(cast, preyId, SwarmMotes.moteTarget(crosshair)));
     }
 
     /**

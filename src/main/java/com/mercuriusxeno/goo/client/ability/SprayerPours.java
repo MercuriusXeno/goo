@@ -8,6 +8,7 @@ import com.mercuriusxeno.goo.item.CanisterFluidContent;
 import com.mercuriusxeno.goo.item.CanisterItem;
 import com.mercuriusxeno.goo.item.SprayerItem;
 import com.mercuriusxeno.goo.item.SprayerSetting;
+import com.mercuriusxeno.goo.network.HeldSpray;
 import com.mercuriusxeno.goo.type.GooTypeDefinition;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -24,11 +25,12 @@ import java.util.function.Predicate;
 
 /**
  * Pours the ability the local player's sprayer sprays through that ability's visual in the client's cone visual
- * registry, as the glove pours its own: the cone leaves the sprayer's nozzle end along the look, the ability's own
- * round cone out to its range. Each frame pours the visuals that take a cone each frame, and each client tick those
- * that take one each tick.
+ * registry, as the glove pours its own: the cone leaves the sprayer's nozzle end along the look, the nozzle's shape of
+ * the ability's own cone out to its range times the nozzle's reach multiple, the cone the server strikes. Each frame
+ * pours the visuals that take a cone each frame, and each client tick those that take one each tick.
  * decision if-it-sprays-the-sprayer-sprays-it
  * decision spray-abilities-render-procedurally-bound-to-their-cone
+ * decision nozzles-scale-a-sprayed-abilitys-cone-and-reach
  */
 @EventBusSubscriber(modid = Goo.MODID, value = Dist.CLIENT)
 public final class SprayerPours {
@@ -86,8 +88,11 @@ public final class SprayerPours {
         ClientAbility ability = setting.pickedAbility().map(Identifier::toString)
                 .map(AbilitySyncHandler::findAbility).orElse(null);
         if (ability != null) {
-            ConeVisuals.pourAt(cadence, ability.id().toString(), SprayCone.ofGlove(ability.delivery(),
-                    SprayerUseTracker.nozzleEnd(player, partialTick), player.getViewVector(partialTick)));
+            // nozzles-scale-a-sprayed-abilitys-cone-and-reach: the visual follows the cone the server strikes
+            HeldSpray spray = HeldSpray.ofSprayer(setting, ability.delivery());
+            ConeVisuals.pourAt(cadence, ability.id().toString(), new SprayCone(
+                    SprayerUseTracker.nozzleEnd(player, partialTick), player.getViewVector(partialTick),
+                    spray.shapeOf(ability.delivery()), spray.reaching(ability.delivery()).range()));
         }
     }
 }

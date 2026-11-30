@@ -2,6 +2,7 @@ package com.mercuriusxeno.goo.network;
 
 import com.mercuriusxeno.goo.ability.Delivery;
 import com.mercuriusxeno.goo.item.SprayerNozzle;
+import com.mercuriusxeno.goo.item.SprayerSetting;
 import com.mercuriusxeno.goo.throwing.ConeShape;
 
 /**
@@ -29,8 +30,39 @@ public record HeldSpray(PaysFrom paysFrom, double flowRate, SprayerNozzle nozzle
     public static final HeldSpray GLOVE = new HeldSpray(PaysFrom.INVENTORY, 1.0, SprayerNozzle.SPRAY, 1);
 
     /**
-     * @param delivery the residual's delivery
-     * @return the cone this spray throws the residual's drips in
+     * The spray a sprayer's setting makes of an ability's delivery.
+     *
+     * @param setting  what the sprayer's wheel set on it
+     * @param delivery the sprayed ability's delivery
+     * @return the held spray, paying from the canister
+     */
+    public static HeldSpray ofSprayer(SprayerSetting setting, Delivery delivery) {
+        // flow-halves-a-sprayed-abilitys-interval-each-step: a residual's flow scales its drips, a coned stream's
+        // its beats
+        int divisor = delivery.throwsDrips() ? 1 : setting.flow().intervalDivisor();
+        return new HeldSpray(PaysFrom.SPRAYER_CANISTER, setting.flow().rate(), setting.nozzle(), divisor);
+    }
+
+    /**
+     * The delivery a sprayed coned stream reaches by through this spray: its range and living reach times the
+     * nozzle's reach multiple, the multiple the nozzle carries a residual's drips by; a residual's drips carry by
+     * their exit speed instead, so its delivery stands.
+     * decision nozzles-scale-a-sprayed-abilitys-cone-and-reach
+     *
+     * @param delivery the ability's delivery
+     * @return the delivery as the spray carries it
+     */
+    public Delivery reaching(Delivery delivery) {
+        return delivery.throwsDrips() ? delivery : delivery.reachingFarther(nozzle.reachScale());
+    }
+
+    /**
+     * The cone this spray throws through: the nozzle's shape of the ability's own cone, the round cone for the
+     * glove's, which a sprayed coned stream strikes through as a residual's drips are thrown in it.
+     * decision nozzles-scale-a-sprayed-abilitys-cone-and-reach
+     *
+     * @param delivery the sprayed ability's delivery
+     * @return the cone's widths across and up and down
      */
     public ConeShape shapeOf(Delivery delivery) {
         return nozzle.shape(delivery.coneDegrees());

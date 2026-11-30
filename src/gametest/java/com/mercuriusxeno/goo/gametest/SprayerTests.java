@@ -17,6 +17,7 @@ import com.mercuriusxeno.goo.item.SprayerNozzle;
 import com.mercuriusxeno.goo.item.SprayerSetting;
 import com.mercuriusxeno.goo.network.GooStreamHandler;
 import com.mercuriusxeno.goo.network.SprayerSelectPayload;
+import com.mercuriusxeno.goo.registry.GooAttachments;
 import com.mercuriusxeno.goo.registry.GooBlocks;
 import com.mercuriusxeno.goo.registry.GooItems;
 import com.mercuriusxeno.goo.throwing.CoatRay;
@@ -113,6 +114,24 @@ public final class SprayerTests {
             + " low %.2f, medium %.2f";
     private static final String MEDIUM_SPENT_WRONG = "Medium flow should spend twice the jelly goo low flow does:"
             + " low %d, medium %d";
+    private static final String LINE_NOZZLE_FLATTENS_PETRIFY = "line_nozzle_flattens_petrifys_cone";
+    private static final String JET_NOZZLE_CARRIES_PETRIFY = "jet_nozzle_carries_petrify_farther";
+    private static final Identifier ROCK_PETRIFY = Identifier.fromNamespaceAndPath(Goo.MODID, "rock_petrify");
+    private static final String PETRIFY_REQUIRED = "Ability registry must hold rock_petrify";
+    private static final String LINE_STRUCK_WRONG = "Line should petrify the pig to the side and spare the pig over"
+            + " the axis: side gauge %s, over gauge %s";
+    private static final String JET_FELL_SHORT = "Jet should petrify the pig %.2f blocks out, past Petrify's %.2f"
+            + " block range: gauge %s";
+    /** The rock goo the canister holds, mB. */
+    private static final int CANISTER_ROCK = 20_000;
+    /** A hold long enough for Petrify to fill a struck pig's gauge some. */
+    private static final int PETRIFY_TICKS = 10;
+    /** Blocks ahead along the look the Line test's pigs stand. */
+    private static final double LINE_AHEAD = 4;
+    /** Blocks aside the side pig stands: past the round cone, inside the flattened one, inside the reach. */
+    private static final double LINE_ASIDE = 3;
+    /** Blocks over the axis the high pig's middle stands: inside the round cone, over the flattened one. */
+    private static final double LINE_OVER = 0.75;
     /** The jelly goo the canister holds, mB: past what both holds spend. */
     private static final int CANISTER_JELLY = 20_000;
     /** A golem's health before the spray, far under its most. */
@@ -150,6 +169,93 @@ public final class SprayerTests {
                 SprayerTests::sprayerKeepsASprayableKnownPick);
         GooTestFunctions.registerTest(registrar, MEDIUM_FLOW_HEALS_TWICE_AS_OFTEN,
                 SprayerTests::mediumFlowHealsTwiceAsOftenAsLow);
+        GooTestFunctions.registerTest(registrar, LINE_NOZZLE_FLATTENS_PETRIFY,
+                SprayerTests::lineNozzleFlattensPetrifysCone);
+        GooTestFunctions.registerTest(registrar, JET_NOZZLE_CARRIES_PETRIFY, SprayerTests::jetNozzleCarriesPetrifyFarther);
+    }
+
+    /**
+     * Petrify sprayed through the Line nozzle along a level look: a pig off to the side past Petrify's own round cone
+     * fills its gauge, and a pig just over the axis, inside the round cone and over the flattened one, keeps its
+     * gauge empty.
+     * decision nozzles-scale-a-sprayed-abilitys-cone-and-reach
+     *
+     * @param helper the gametest helper
+     */
+    public static void lineNozzleFlattensPetrifysCone(GameTestHelper helper) {
+        ServerPlayer player = petrifySprayer(helper, SprayerNozzle.LINE);
+        Vec3 eye = player.getEyePosition();
+        Mob side = floatingPigCenteredAt(helper, eye.add(LINE_AHEAD, 0, LINE_ASIDE));
+        Mob high = floatingPigCenteredAt(helper, eye.add(LINE_AHEAD, LINE_OVER, 0));
+        player.lookAt(EntityAnchorArgument.Anchor.EYES, eye.add(1, 0, 0));
+        holdTheSprayerFor(helper, player, 1, PETRIFY_TICKS);
+        helper.runAfterDelay(PETRIFY_TICKS + 1, () -> {
+            float sideGauge = side.getData(GooAttachments.PETRIFICATION).gauge();
+            float highGauge = high.getData(GooAttachments.PETRIFICATION).gauge();
+            helper.getLevel().getServer().getPlayerList().remove(player);
+            helper.assertTrue(sideGauge > 0 && highGauge == 0, String.format(LINE_STRUCK_WRONG, sideGauge, highGauge));
+            helper.succeed();
+        });
+    }
+
+    /**
+     * Petrify sprayed through the Jet nozzle at a pig on the axis past Petrify's own range and inside that range
+     * times Jet's reach multiple: the pig's gauge fills.
+     * decision nozzles-scale-a-sprayed-abilitys-cone-and-reach
+     *
+     * @param helper the gametest helper
+     */
+    public static void jetNozzleCarriesPetrifyFarther(GameTestHelper helper) {
+        AbilityDefinition petrify = AbilityRegistry.of(helper.getLevel()).getAbility(ROCK_PETRIFY);
+        helper.assertTrue(petrify != null, PETRIFY_REQUIRED);
+        double range = petrify.delivery().range();
+        double between = (range + range * SprayerNozzle.JET.reachScale()) / 2;
+        ServerPlayer player = petrifySprayer(helper, SprayerNozzle.JET);
+        Vec3 eye = player.getEyePosition();
+        Mob far = floatingPigCenteredAt(helper, eye.add(between, 0, 0));
+        player.lookAt(EntityAnchorArgument.Anchor.EYES, far.getBoundingBox().getCenter());
+        holdTheSprayerFor(helper, player, 1, PETRIFY_TICKS);
+        helper.runAfterDelay(PETRIFY_TICKS + 1, () -> {
+            float gauge = far.getData(GooAttachments.PETRIFICATION).gauge();
+            helper.getLevel().getServer().getPlayerList().remove(player);
+            helper.assertTrue(gauge > 0, String.format(JET_FELL_SHORT, between, range, gauge));
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A mock player who knows Petrify, holding a sprayer whose canister holds rock goo, Petrify picked under a
+     * nozzle at the middle flow, the floor cleared so nothing stands in the cone.
+     *
+     * @param helper the gametest helper
+     * @param nozzle the nozzle picked
+     * @return the player
+     */
+    private static ServerPlayer petrifySprayer(GameTestHelper helper, SprayerNozzle nozzle) {
+        ServerPlayer player = sprayerOverAFloor(helper);
+        ItemStack canister = new ItemStack(GooItems.CANISTER.get());
+        CanisterItem.addGoo(canister, GooTypes.ROCK, CANISTER_ROCK);
+        SprayerItem.fitCanister(player.getMainHandItem(), canister);
+        SprayerItem.keepSetting(player.getMainHandItem(), new SprayerSetting(Optional.of(GooTypes.ROCK),
+                Optional.of(ROCK_PETRIFY), SprayerFlow.MEDIUM, nozzle));
+        AbilityDefinition petrify = AbilityRegistry.of(helper.getLevel()).getAbility(ROCK_PETRIFY);
+        helper.assertTrue(petrify != null, PETRIFY_REQUIRED);
+        KnownRecipes.teachRequires(player, petrify);
+        return player;
+    }
+
+    /**
+     * A pig held still and floating with its middle at a point.
+     *
+     * @param helper the gametest helper
+     * @param middle where the pig's middle stands, absolute
+     * @return the pig
+     */
+    private static Mob floatingPigCenteredAt(GameTestHelper helper, Vec3 middle) {
+        Mob pig = helper.spawnWithNoFreeWill(EntityTypes.PIG, STAND);
+        pig.setNoGravity(true);
+        pig.setPos(middle.x, middle.y - pig.getBbHeight() / 2, middle.z);
+        return pig;
     }
 
     /**

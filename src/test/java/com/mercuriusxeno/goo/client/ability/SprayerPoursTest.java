@@ -2,6 +2,7 @@ package com.mercuriusxeno.goo.client.ability;
 
 import com.mercuriusxeno.goo.Goo;
 import com.mercuriusxeno.goo.client.network.AbilitySyncHandler;
+import com.mercuriusxeno.goo.client.network.AbilitySyncHandler.ClientAbility;
 import com.mercuriusxeno.goo.client.throwing.SprayerUseTracker;
 import com.mercuriusxeno.goo.item.SprayerFlow;
 import com.mercuriusxeno.goo.item.SprayerNozzle;
@@ -53,6 +54,30 @@ class SprayerPoursTest {
             assertNotNull(poured, "Flames was handed no cone");
             assertNear(SprayerUseTracker.nozzleEnd(Minecraft.getInstance().player, 0f), poured.apex());
             assertNear(SprayingClient.LOOK, poured.axis());
+        }
+    }
+
+    /**
+     * The cone Flames draws from carries the Line nozzle's shape and reach, the cone the server strikes with.
+     * decision nozzles-scale-a-sprayed-abilitys-cone-and-reach
+     */
+    @Test
+    void flamesDrawsFromTheNozzlesConeAndReach() {
+        try (SprayingClient client = SprayingClient.sprayingFromASprayer();
+             MockedStatic<AbilitySyncHandler> synced = mockStatic(AbilitySyncHandler.class)) {
+            ClientAbility flames = SyncedAbilities.of("blaze_flames");
+            synced.when(() -> AbilitySyncHandler.findAbility(FireStream.FLAMES_ID)).thenReturn(flames);
+            SprayerSetting line = new SprayerSetting(Optional.of(GooTypes.BLAZE),
+                    Optional.of(Identifier.fromNamespaceAndPath(Goo.MODID, "blaze_flames")), SprayerFlow.MEDIUM,
+                    SprayerNozzle.LINE);
+
+            SprayerPours.pour(Minecraft.getInstance().player, line, GooTypes.BLAZE::equals,
+                    ConeVisuals.Cadence.EACH_FRAME, 0f);
+
+            SprayCone poured = FireStream.pouredThisFrame();
+            assertNotNull(poured, "Flames was handed no cone");
+            assertEquals(SprayerNozzle.LINE.shape(flames.delivery().coneDegrees()), poured.shape());
+            assertEquals(flames.delivery().range() * SprayerNozzle.LINE.reachScale(), poured.reach(), NEAR);
         }
     }
 
