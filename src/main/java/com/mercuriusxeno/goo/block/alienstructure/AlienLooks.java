@@ -34,6 +34,34 @@ public final class AlienLooks {
     }
 
     /**
+     * The materials alien_facing is cut from: the nine whose stone was redrawn as a flat filler, every material but
+     * Lustrous, whose stone stayed as it was.
+     * decision nine-alien-stones-are-redrawn-as-flat-fillers
+     *
+     * @param material the material
+     * @return whether a Facing is cut from it
+     */
+    public static boolean isFacingMaterial(AlienMaterial material) {
+        return material != AlienMaterial.IRIDESCENT;
+    }
+
+    /**
+     * The looks of alien_facing: one per material its state holds.
+     * decision nine-alien-stones-are-redrawn-as-flat-fillers
+     *
+     * @return each look's state properties
+     */
+    public static List<Map<String, String>> facingLooks() {
+        List<Map<String, String>> looks = new ArrayList<>();
+        for (AlienMaterial material : AlienMaterial.values()) {
+            if (isFacingMaterial(material)) {
+                looks.add(Map.of(MATERIAL, material.getSerializedName()));
+            }
+        }
+        return looks;
+    }
+
+    /**
      * The looks of alien_glyph: one per material, each material bearing its own rune.
      * decision alien-looks-are-block-states-never-separate-blocks
      *

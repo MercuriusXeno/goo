@@ -1,0 +1,36 @@
+{
+  "variants": {
+    "material=glazed": {
+      "model": "goo:block/alien_facing_glazed"
+    },
+    "material=polished_glass": {
+      "model": "goo:block/alien_facing_polished_glass"
+    },
+    "material=xeno_runes": [
+      {
+        "model": "goo:block/alien_facing_xeno_runes_angular"
+      },
+      {
+        "model": "goo:block/alien_facing_xeno_runes_diagonal"
+      }
+    ],
+    "material=xeno_seam": {
+      "model": "goo:block/alien_facing_xeno_seam"
+    },
+    "material=framed_panels": {
+      "model": "goo:block/alien_facing_framed_panels"
+    },
+    "material=smooth": {
+      "model": "goo:block/alien_facing_smooth"
+    },
+    "material=chiseled": {
+      "model": "goo:block/alien_facing_chiseled"
+    },
+    "material=inlaid": {
+      "model": "goo:block/alien_facing_inlaid"
+    },
+    "material=hex_cells": {
+      "model": "goo:block/alien_facing_hex_cells"
+    }
+  }
+}
