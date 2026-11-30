@@ -17,6 +17,7 @@ final class ExprTokenizer {
 
     private static final String SYMBOLS = "+-*/(),";
     private static final char PREFAB_MARK = '$';
+    private static final char TYPE_MARK = '.';
     private static final String ERR_UNEXPECTED = "Unexpected character '%s' in step expression: %s";
 
     private ExprTokenizer() {
@@ -115,12 +116,13 @@ final class ExprTokenizer {
     }
 
     /**
-     * Tells whether the character may continue a name.
+     * Tells whether the character may continue a name: a cost's item or prefab may close on a dot and the goo type
+     * it reads, as tnt.unstable reads TNT's unstable value (decision ability-cost-builds-as-a-one-type-by-type-value).
      *
      * @param c the character
-     * @return true for a letter, a digit, an underscore or the colon of a counter id
+     * @return true for a letter, a digit, an underscore, the colon of a counter id or a type's dot
      */
     private static boolean isNameChar(char c) {
-        return Character.isLetterOrDigit(c) || c == '_' || c == ':';
+        return Character.isLetterOrDigit(c) || c == '_' || c == ':' || c == TYPE_MARK;
     }
 }

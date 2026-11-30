@@ -1,0 +1,164 @@
+package com.mercuriusxeno.goo.lab;
+
+import com.mercuriusxeno.goo.block.alienstructure.AlienMaterial;
+import com.mercuriusxeno.goo.block.alienstructure.PillarStyle;
+import com.mercuriusxeno.goo.lab.GalleryExhibit.BasinRuin;
+import com.mercuriusxeno.goo.lab.GalleryExhibit.Landmark;
+import com.mercuriusxeno.goo.lab.GalleryExhibit.WarrenRuin;
+import com.mercuriusxeno.goo.lunar.WarrenRuinShapes;
+import com.mercuriusxeno.goo.lunar.WarrenRuinShapes.Shape;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * The Goo Lab's lunar gallery: one list of every lunar structure and varietal, and the rows of plots it is laid in on a
+ * flat pad in goo:lunar, each plot spaced from the next so no two exhibits touch. A thread landing a new structure or
+ * varietal adds its entry here, one line each, and the gallery guard fails the suite until it does.
+ * decision lab-builds-a-lunar-gallery-of-every-structure-varietal
+ * decision thread-landing-a-structure-adds-it-to-the-gallery
+ */
+public final class LunarGallery {
+
+    /** The world position of the gallery's origin in goo:lunar: its pad's top, far from the lunar gametests' spots. */
+    public static final LabOffset WORLD_ORIGIN = new LabOffset(-3072, 112, 3072);
+    /** How deep the pad stands under its top, deep enough for the deepest exhibit's footing. */
+    static final int PAD_DEPTH = 12;
+    /** How high over the pad's top the gallery clears the air, over the tallest exhibit. */
+    static final int AIR_HEIGHT = 32;
+    /** The floored ring each plot keeps round its exhibit's reach. */
+    static final int RIM = 1;
+    /** The walkway between two plots side by side. */
+    static final int PLOT_GAP = 1;
+    /** The walkway between two rows, the signs standing in its first course. */
+    static final int ROW_GAP = 2;
+    /** The widest a row stands before the next row starts. */
+    static final int ROW_WIDTH = 120;
+    /** The walkway round the whole gallery. */
+    static final int MARGIN = 4;
+    /** The block the pad is laid in outside every plot. */
+    static final String WALKWAY = "goo:anorthosite";
+
+    private static final String BASIN_RUIN = "Basin ruin";
+    private static final String WARREN_RUIN = "Warren ruin";
+    private static final String BASIN_RUINS_ROW = "basin ruins";
+    private static final String LANDMARKS_ROW = "landmarks";
+    /** A vault or a split ruin, 17 blocks across. */
+    private static final int SMALL_RUIN_REACH = 8;
+    /** A hall or a tower ruin, up to 31 blocks across. */
+    private static final int LONG_RUIN_REACH = 15;
+    /** A meteorite's crater radius. */
+    private static final int METEORITE_REACH = 7;
+    /** An eldritch nest's mound radius, rounded up. */
+    private static final int NEST_REACH = 7;
+    /** A monolith's slab, its footing apron and its pool ring. */
+    private static final int MONOLITH_REACH = 4;
+    /** A warrens ruin shape, up to five blocks across. */
+    private static final int WARREN_RUIN_REACH = 2;
+    /** A plot's two sides round its centre. */
+    private static final int SIDES = 2;
+    /** The basin ruin pool's template folder. */
+    private static final String RUIN_TEMPLATES = "goo:lunar_ruin/";
+    private static final String WORD_GAP = " ";
+
+    /** Every structure the gallery shows one by one, a line each; the warrens ruins' grid follows them. */
+    private static final List<GalleryEntry> STRUCTURES = List.of(
+            basinRuin("vault", SMALL_RUIN_REACH),
+            basinRuin("hall", LONG_RUIN_REACH),
+            basinRuin("tower", LONG_RUIN_REACH),
+            basinRuin("split", SMALL_RUIN_REACH),
+            landmark("Meteorite", "goo:meteorite", GalleryGround.MARIA, METEORITE_REACH),
+            landmark("Eldritch nest", "goo:eldritch_nest", GalleryGround.ELDRITCH_GROUND, NEST_REACH),
+            landmark("Monolith", "goo:monolith", GalleryGround.ELDRITCH_GROUND, MONOLITH_REACH));
+
+    private LunarGallery() {
+    }
+
+    /**
+     * Answers every entry the gallery shows, in the order it lays them: the basin ruins, the landmarks, then the
+     * warrens ruins as one row per shape and pillar style across every material.
+     *
+     * @return the entries
+     */
+    public static List<GalleryEntry> entries() {
+        List<GalleryEntry> entries = new ArrayList<>(STRUCTURES);
+        for (Shape shape : WarrenRuinShapes.ALL) {
+            for (PillarStyle style : PillarStyle.values()) {
+                for (AlienMaterial material : AlienMaterial.values()) {
+                    entries.add(warrenRuin(shape, material, style));
+                }
+            }
+        }
+        return List.copyOf(entries);
+    }
+
+    /**
+     * Lays entries in rows: each row runs along x until it would pass {@link #ROW_WIDTH} or the next entry names
+     * another row, each plot a square round its exhibit's reach and rim, with its sign in the walkway at its front.
+     *
+     * @param entries the entries, in order
+     * @return each entry's plot
+     */
+    public static List<GalleryPlot> plots(List<GalleryEntry> entries) {
+        List<GalleryPlot> plots = new ArrayList<>();
+        int x = 0;
+        int rowZ = 0;
+        int rowDepth = 0;
+        String row = null;
+        for (GalleryEntry entry : entries) {
+            int size = plotSize(entry);
+            if (row != null && (!entry.row().equals(row) || x + size > ROW_WIDTH)) {
+                rowZ += rowDepth + ROW_GAP;
+                x = 0;
+                rowDepth = 0;
+            }
+            row = entry.row();
+            int middle = entry.reach() + RIM;
+            LabBox plot = new LabBox(new LabOffset(x, 1 - PAD_DEPTH, rowZ),
+                    new LabOffset(x + size - 1, AIR_HEIGHT, rowZ + size - 1));
+            plots.add(new GalleryPlot(entry, new LabOffset(x + middle, 0, rowZ + middle), plot,
+                    new LabOffset(x + middle, 1, rowZ + size)));
+            x += size + PLOT_GAP;
+            rowDepth = Math.max(rowDepth, size);
+        }
+        return List.copyOf(plots);
+    }
+
+    /**
+     * Answers the gallery's whole footprint: every plot and the walkway round them, from the pad's bottom to the top of
+     * the cleared air.
+     *
+     * @param plots the plots
+     * @return the footprint, in offsets from the gallery's origin
+     */
+    public static LabBox bounds(List<GalleryPlot> plots) {
+        int maxX = plots.stream().mapToInt(plot -> plot.plot().max().x()).max().orElse(0);
+        int maxZ = plots.stream().mapToInt(plot -> plot.plot().max().z()).max().orElse(0);
+        return new LabBox(new LabOffset(-MARGIN, 1 - PAD_DEPTH, -MARGIN),
+                new LabOffset(maxX + MARGIN, AIR_HEIGHT, maxZ + ROW_GAP + MARGIN));
+    }
+
+    private static int plotSize(GalleryEntry entry) {
+        return SIDES * (entry.reach() + RIM) + 1;
+    }
+
+    private static GalleryEntry basinRuin(String template, int reach) {
+        return new GalleryEntry(List.of(BASIN_RUIN, template), GalleryGround.SHADOWED_BASINS,
+                new BasinRuin(RUIN_TEMPLATES + template), reach, BASIN_RUINS_ROW);
+    }
+
+    private static GalleryEntry landmark(String name, String structure, GalleryGround ground, int reach) {
+        return new GalleryEntry(List.of(name, ground.signName()), ground, new Landmark(structure), reach,
+                LANDMARKS_ROW);
+    }
+
+    private static GalleryEntry warrenRuin(Shape shape, AlienMaterial material, PillarStyle style) {
+        return new GalleryEntry(List.of(WARREN_RUIN, spoken(shape.name()), spoken(material.getSerializedName()),
+                spoken(style.getSerializedName())), GalleryGround.WARRENS, new WarrenRuin(shape, material, style),
+                WARREN_RUIN_REACH, WARREN_RUIN + WORD_GAP + shape.name() + WORD_GAP + style.getSerializedName());
+    }
+
+    private static String spoken(String key) {
+        return key.replace('_', ' ').toLowerCase(Locale.ROOT);
+    }
+}

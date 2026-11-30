@@ -119,12 +119,27 @@ public final class SealEvents {
         RandomSource random = mob.getRandom();
         for (int tryIndex = 0; tryIndex < WARP_TRIES; tryIndex++) {
             Vec3 roll = rollSpot(level, mob.position(), curse.range(), random);
-            if (roll.distanceTo(player.position()) > curse.radius()
+            if (landsPastRadius(roll, player.position(), curse.radius())
                     && mob.randomTeleport(roll.x, roll.y, roll.z, true, state -> false)) {
                 return true;
             }
         }
         return false;
+    }
+
+    /**
+     * Whether a warp roll lands past the curse's radius from the player,
+     * measured across the ground: the random teleport keeps the roll's x and
+     * z and lowers it to the floor under it, so its height says nothing of
+     * where the mob lands.
+     *
+     * @param roll   the spot the warp tries
+     * @param player where the player stands
+     * @param radius the curse's radius
+     * @return true for a roll the warp may take
+     */
+    static boolean landsPastRadius(Vec3 roll, Vec3 player, double radius) {
+        return roll.subtract(player).horizontalDistanceSqr() > radius * radius;
     }
 
     /**

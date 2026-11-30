@@ -1,5 +1,7 @@
 package com.mercuriusxeno.goo.ability.program;
 
+import com.mercuriusxeno.goo.data.GooFraction;
+import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.component.DataComponents;
@@ -23,13 +25,17 @@ import java.util.stream.Stream;
  * @param strength    the speed the push drives toward, in blocks per tick, evaluated when the step runs
  * @param steer       the share of the way the velocity turns toward the push each run, 0 to 1
  * @param elytraSteer the share it turns while the target wears an elytra, 0 to 1
+ * @param pushPaysCost whether each push laid on a target other than the thrower pays the ability's cost through
+ *                     the host's placement price, as Gust pays per push on a mob; false for a push the ticks held
+ *                     already pay for
  */
-public record PushStep(Expr strength, Expr steer, Expr elytraSteer) implements Step {
+public record PushStep(Expr strength, Expr steer, Expr elytraSteer, boolean pushPaysCost) implements Step {
 
     private static final String NAME = "push";
     private static final String FIELD_STRENGTH = "strength";
     private static final String FIELD_STEER = "steer";
     private static final String FIELD_ELYTRA_STEER = "elytra_steer";
+    private static final String FIELD_PUSH_PAYS_COST = "push_pays_cost";
     private static final Expr OUTRIGHT = Expr.literal(1);
 
     /**
@@ -38,7 +44,9 @@ public record PushStep(Expr strength, Expr steer, Expr elytraSteer) implements S
     public static final MapCodec<PushStep> CODEC = RecordCodecBuilder.mapCodec(inst -> inst.group(
             Expr.CODEC.fieldOf(FIELD_STRENGTH).forGetter(PushStep::strength),
             Expr.CODEC.optionalFieldOf(FIELD_STEER, OUTRIGHT).forGetter(PushStep::steer),
-            Expr.CODEC.optionalFieldOf(FIELD_ELYTRA_STEER, OUTRIGHT).forGetter(PushStep::elytraSteer)
+            Expr.CODEC.optionalFieldOf(FIELD_ELYTRA_STEER, OUTRIGHT).forGetter(PushStep::elytraSteer),
+            // gust-pays-per-push-on-a-mob
+            Codec.BOOL.optionalFieldOf(FIELD_PUSH_PAYS_COST, false).forGetter(PushStep::pushPaysCost)
     ).apply(inst, PushStep::new));
 
     /**
@@ -55,6 +63,17 @@ public record PushStep(Expr strength, Expr steer, Expr elytraSteer) implements S
         this(strength, OUTRIGHT, OUTRIGHT);
     }
 
+    /**
+     * A push whose pushes pay nothing of their own.
+     *
+     * @param strength    the speed the push drives toward, in blocks per tick
+     * @param steer       the share of the way the velocity turns toward the push each run
+     * @param elytraSteer the share it turns while the target wears an elytra
+     */
+    public PushStep(Expr strength, Expr steer, Expr elytraSteer) {
+        this(strength, steer, elytraSteer, false);
+    }
+
     @Override
     public StepType<PushStep> type() {
         return TYPE;
@@ -65,12 +84,30 @@ public record PushStep(Expr strength, Expr steer, Expr elytraSteer) implements S
         TargetHost host = context.hostAs(TargetHost.class);
         Entity thrower = host.thrower();
         if (thrower != null) {
-            LivingEntity target = host.target();
-            double share = (wearsElytra(target) ? elytraSteer : steer).evaluate(context);
-            host.push(steered(target.getDeltaMovement(), thrower.getLookAngle().scale(strength.evaluate(context)),
-                    share));
+            pushPaidFor(host, thrower, context);
         }
         return true;
+    }
+
+    /**
+     * Pushes the host's target along the thrower's look, where the push pays the cost once the player covers a
+     * share of it, and pays it once laid; a push the player cannot pay for is not laid.
+     * gust-pays-per-push-on-a-mob
+     *
+     * @param host    the target's host
+     * @param thrower the entity whose look the push follows
+     * @param context the step's context
+     */
+    private void pushPaidFor(TargetHost host, Entity thrower, StepContext context) {
+        LivingEntity target = host.target();
+        PlacementPrice price = pushPaysCost && target != thrower ? host.placementPrice() : PlacementPrice.FREE;
+        GooFraction perPush = price.placementShare(1);
+        if (!price.affords(perPush)) {
+            return;
+        }
+        double share = (wearsElytra(target) ? elytraSteer : steer).evaluate(context);
+        host.push(steered(target.getDeltaMovement(), thrower.getLookAngle().scale(strength.evaluate(context)), share));
+        price.pay(perPush);
     }
 
     /**

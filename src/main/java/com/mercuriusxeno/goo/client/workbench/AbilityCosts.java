@@ -3,6 +3,7 @@ package com.mercuriusxeno.goo.client.workbench;
 import com.google.gson.JsonObject;
 import com.mercuriusxeno.goo.ability.program.Expr;
 import com.mercuriusxeno.goo.ability.program.HostVariables;
+import com.mercuriusxeno.goo.type.GooTypes;
 import org.jspecify.annotations.Nullable;
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -18,17 +19,18 @@ import java.util.regex.Pattern;
 
 /**
  * An ability's cost between the ability's JSON and the builder: the JSON's expression, each item id and $prefab read
- * at its value in the ability's own goo type, shows as a by-type value of that one type, its items and per-type
- * prefabs naming the type as base_values spells it; the builder's text writes back as the expression, each product
- * spelled with its * and the type dropped (decision ability-cost-builds-as-a-one-type-by-type-value).
+ * at its value in the ability's own goo type or in the type a dot after it marks, shows as a by-type value of the
+ * ability's one type, its items and per-type prefabs naming the type they read as base_values spells it; the
+ * builder's text writes back as the expression, each product spelled with its * and the ability's own type dropped
+ * (decision ability-cost-builds-as-a-one-type-by-type-value).
  */
 final class AbilityCosts {
     // An item id, namespaced or bare as base_values spells a vanilla item, or a $prefab, as the cost expression spells
-    // it, or a decimal number, which the builder reads as the fraction it writes; a bare name a call follows is the
-    // call's function, no item.
+    // it, each with the dot and goo type it reads where it reads another, or a decimal number, which the builder reads
+    // as the fraction it writes; a bare name a call follows is the call's function, no item.
     private static final Pattern REFERENT = Pattern.compile(
-            "\\$[A-Za-z0-9_]+|[A-Za-z_][A-Za-z0-9_]*:[A-Za-z0-9_/]+|[a-z_][a-z0-9_/]*(?![a-z0-9_/:]|\\s*\\()"
-                    + "|\\d+\\.\\d+");
+            "\\$[A-Za-z0-9_]++(?:\\.[a-z0-9_]++)?+|[A-Za-z_][A-Za-z0-9_]*+:[A-Za-z0-9_/]++(?:\\.[a-z0-9_]++)?+"
+                    + "|[a-z_][a-z0-9_/]*+(?:\\.[a-z0-9_]++)?+(?![a-z0-9_/:.]|\\s*+\\()|\\d++\\.\\d++");
     private static final String FRACTION_BAR = "/";
     private static final char PREFAB_MARK = '$';
     private static final String TYPE_MARK = ".";
@@ -76,14 +78,34 @@ final class AbilityCosts {
                     : numerator.divide(common) + FRACTION_BAR + reducedDenominator;
         }
         boolean prefab = referent.charAt(0) == PREFAB_MARK;
-        return prefab && !perTypePrefabs.contains(referent.substring(1)) ? referent : referent + TYPE_MARK + type;
+        boolean marked = markedType(referent) != null;
+        return marked || prefab && !perTypePrefabs.contains(referent.substring(1)) ? referent
+                : referent + TYPE_MARK + type;
+    }
+
+    /**
+     * The goo type a cost's referent reads, marked after a dot as tnt.unstable marks unstable.
+     * decision ability-cost-builds-as-a-one-type-by-type-value
+     *
+     * @param referent a cost's item or prefab as the expression spells it
+     * @return the type its mark names, null where it names none and reads the ability's own
+     */
+    private static @Nullable String markedType(String referent) {
+        int mark = referent.lastIndexOf(TYPE_MARK);
+        return mark < 0 || GooTypes.known(referent.substring(mark + 1)) == null ? null
+                : referent.substring(mark + 1);
+    }
+
+    // The item or prefab a cost's referent reads, its type mark dropped.
+    private static String unmarked(String referent) {
+        return markedType(referent) == null ? referent : referent.substring(0, referent.lastIndexOf(TYPE_MARK));
     }
 
     /**
      * @param written what the builder wrote
      * @param type    the ability's goo type id
-     * @return the cost expression the ability's JSON reads, empty where the builder holds no row of the type alone
-     *     or a referent of another type
+     * @return the cost expression the ability's JSON reads, a referent reading another type marked with it, empty
+     *     where the builder holds no row of the type alone
      */
     static Optional<String> written(String written, String type) {
         Optional<ExpressionTerms.Value> value = ExpressionTerms.parseShown(written);
@@ -128,9 +150,9 @@ final class AbilityCosts {
         };
     }
 
-    // A referent reads the ability's type alone: where it names another, the cost writes nothing.
-    private static @Nullable String referentText(String spelled, @Nullable String read, String type) {
-        return read == null || read.equals(type) ? spelled : null;
+    // A referent reading the ability's type writes bare, and one reading another writes that type's mark.
+    private static String referentText(String spelled, @Nullable String read, String type) {
+        return read == null || read.equals(type) ? spelled : spelled + TYPE_MARK + read;
     }
 
     private static @Nullable String around(String before, @Nullable String inner, String after) {
@@ -147,13 +169,16 @@ final class AbilityCosts {
     static List<String> lacking(String source, String type, Function<ExpressionBuilder.Ref, Map<String, String>> worth) {
         List<String> lines = new ArrayList<>();
         Expr.parse(source).result().ifPresent(cost -> {
-            for (String name : new TreeSet<>(cost.variables())) {
+            for (String spelled : new TreeSet<>(cost.variables())) {
+                String name = unmarked(spelled);
+                String marked = markedType(spelled);
+                String read = marked == null ? type : marked;
                 ExpressionBuilder.Ref ref = HostVariables.isPrefab(name)
-                        ? new ExpressionBuilder.Ref(SearchDropdown.Kind.PREFAB, HostVariables.prefabName(name), type)
-                        : new ExpressionBuilder.Ref(SearchDropdown.Kind.ITEM, name, type);
+                        ? new ExpressionBuilder.Ref(SearchDropdown.Kind.PREFAB, HostVariables.prefabName(name), read)
+                        : new ExpressionBuilder.Ref(SearchDropdown.Kind.ITEM, name, read);
                 Map<String, String> held = worth.apply(ref);
-                if (!held.isEmpty() && !held.containsKey(type)) {
-                    lines.add(name + HOLDS_NO + type);
+                if (!held.isEmpty() && !held.containsKey(read)) {
+                    lines.add(name + HOLDS_NO + read);
                 }
             }
         });

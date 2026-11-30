@@ -195,7 +195,8 @@ public final class LevelChannelTests {
     private static final int OUTER_LAYER = 2;
     private static final int BENEATH_LAYER = 1;
     private static final int NOT_YET = 0;
-    private static final int HELD_GOO = 3;
+    /** Rock goo the player holds, thousands, enough to pay for every block of a three-deep swath. */
+    private static final int HELD_GOO = 9;
     private static final double FACE_CENTER = 0.5;
     private static final double ITEM_SEARCH_RADIUS = 4;
     private static final Identifier ROCK_LEVEL = Identifier.parse("goo:rock_level");

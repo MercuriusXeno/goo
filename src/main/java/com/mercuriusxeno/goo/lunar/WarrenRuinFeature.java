@@ -53,14 +53,28 @@ public final class WarrenRuinFeature implements Feature {
         if (!fitsInWarrens(shape, spot.getY())) {
             return false;
         }
-        RuinLook look = RuinLook.pick(random);
+        lay(level, spot, shape, RuinLook.pick(random), random);
+        return true;
+    }
+
+    /**
+     * Lays a shape in a look around a floor spot, each block where it keeps clear of monolith markers, as generation
+     * lays a warrens ruin once it has found the spot; the lab's lunar gallery lays its warren ruins through it.
+     * decision lab-builds-a-lunar-gallery-of-every-structure-varietal
+     *
+     * @param level  the level to lay in
+     * @param spot   the first open block over the floor
+     * @param shape  the shape
+     * @param look   the look it is cut in
+     * @param random turns the shape's monolith marker
+     */
+    public static void lay(WorldGenLevel level, BlockPos spot, Shape shape, RuinLook look, RandomSource random) {
         for (LaidBlock laid : look.lay(shape)) {
             BlockPos at = spot.offset(offsetOf(laid.placement(), look.rotation()));
             if (mayLay(level, at, laid.placement().part())) {
                 level.setBlock(at, stateOf(laid, look.rotation(), random), PLACE_FLAGS);
             }
         }
-        return true;
     }
 
     /**

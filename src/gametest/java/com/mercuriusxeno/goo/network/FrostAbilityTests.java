@@ -2,13 +2,18 @@ package com.mercuriusxeno.goo.network;
 
 import com.mercuriusxeno.goo.ability.AbilityDefinition;
 import com.mercuriusxeno.goo.ability.AbilityRegistry;
+import com.mercuriusxeno.goo.ability.program.DamageStep;
+import com.mercuriusxeno.goo.ability.program.ExtinguishStep;
 import com.mercuriusxeno.goo.ability.program.FreezeBlocksStep;
 import com.mercuriusxeno.goo.ability.program.NovaStep;
+import com.mercuriusxeno.goo.data.GooFraction;
 import com.mercuriusxeno.goo.data.GooValueTable;
+import com.mercuriusxeno.goo.data.GooValues;
 import com.mercuriusxeno.goo.entity.RollingGoo;
 import com.mercuriusxeno.goo.gametest.GooTestFunctions;
 import com.mercuriusxeno.goo.gametest.KnownRecipes;
 import com.mercuriusxeno.goo.gametest.RegistersGameTests;
+import com.mercuriusxeno.goo.item.GooSourceScanner;
 import com.mercuriusxeno.goo.item.GooStacks;
 import com.mercuriusxeno.goo.registry.GooAttachments;
 import com.mercuriusxeno.goo.registry.GooBlocks;
@@ -31,6 +36,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.registries.RegisterEvent;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
@@ -75,7 +82,40 @@ public final class FrostAbilityTests {
         GooTestFunctions.registerTest(registrar, ORB_ENDS_AT_ITS_RANGE, FrostAbilityTests::orbEndsAtItsRange);
         GooTestFunctions.registerTest(registrar, FROZEN_WITCH_DRINKS_NO_POTION, FrostAbilityTests::frozenWitchDrinksNoPotion);
         GooTestFunctions.registerTest(registrar, FROZEN_WITCH_FALLS_AND_THAWS, FrostAbilityTests::frozenWitchFallsAndThaws);
+        GooTestFunctions.registerTest(registrar, COLD_PAYS_PER_FOLIAGE, FrostAbilityTests::coldPaysAFoliagePricePerBlock);
+        GooTestFunctions.registerTest(registrar, COLD_PAYS_PER_FIRE, FrostAbilityTests::coldPaysAFirePricePerFire);
+        GooTestFunctions.registerTest(registrar, COLD_PAYS_PER_HIT, FrostAbilityTests::coldPaysAHitPricePerHit);
+        GooTestFunctions.registerTest(registrar, COLD_PAYS_NOTHING_DOING_NOTHING,
+                FrostAbilityTests::coldPaysNothingDoingNothing);
+        GooTestFunctions.registerTest(registrar, COLD_LANDS_NO_UNPAID_HIT, FrostAbilityTests::coldLandsNoHitItCannotPayFor);
     }
+
+    private static final String COLD_PAYS_PER_FOLIAGE = "cold_pays_a_foliage_price_per_block_broken";
+    private static final String COLD_PAYS_PER_FIRE = "cold_pays_a_fire_price_per_fire_put_out";
+    private static final String COLD_PAYS_PER_HIT = "cold_pays_a_hit_price_per_freezing_hit";
+    private static final String COLD_PAYS_NOTHING_DOING_NOTHING = "cold_pays_nothing_doing_nothing";
+    private static final String COLD_LANDS_NO_UNPAID_HIT = "cold_pays_for_and_lands_no_hit_it_cannot_afford";
+    /** Frost enough for every foliage block, fire and hit the pricing tests' holds reach. */
+    private static final int COLD_PRICED_GOO = 20;
+    /** The cells east of the streamer the pricing tests lay foliage or fire along. */
+    private static final int COLD_ROW_FIRST = 2;
+    private static final int COLD_ROW_LAST = 6;
+    /** A second of holding Cold on a mob. */
+    private static final int COLD_STRIKING_TICKS = 20;
+    /** Three seconds of a hold at the open sky. */
+    private static final int COLD_OPEN_AIR_TICKS = 60;
+    /** Pitch up into open air, the cone well clear of every block and mob. */
+    private static final float COLD_AT_THE_SKY = -80f;
+    /** Ticks after a hold ends before its reading, so a last tick's charge and hit both stand. */
+    private static final int COLD_SETTLE_TICKS = 3;
+    /** The golem Cold's pricing hits, three blocks east of the streamer. */
+    private static final BlockPos COLD_GOLEM_POS = new BlockPos(3, 1, 2);
+    private static final String SHOULD_BREAK_FOLIAGE = "Cold should break at least one grass in its cone";
+    private static final String SHOULD_PUT_OUT_FIRE = "Cold should put out at least one fire in its cone";
+    private static final String SHOULD_HIT_THE_GOLEM = "Cold should land at least one freezing hit on the golem";
+    private static final String SHOULD_HIT_ONCE = "Cold holding one hit price should land one hit, landed %d";
+    private static final String SHOULD_RUN_OUT = "The player should hold no frost goo, holds %d";
+    private static final String COLD_DRAINED_WRONG = "The hold should drain %s mb of frost goo, drained %d (%d units)";
 
 
     private static final BlockPos CASTER_POS = new BlockPos(1, 1, 1);
@@ -264,6 +304,234 @@ public final class FrostAbilityTests {
             helper.assertBlockNotPresent(Blocks.SHORT_GRASS, GRASS_POS);
             helper.succeed();
         });
+    }
+
+    /**
+     * A Cold hold along a row of grass breaks the grass its cone reaches: the
+     * player's frost goo falls by the foliage price, its cost, for each grass
+     * broken, and nothing for the ticks held.
+     * cold-pays-per-foliage-fire-and-freezing-hit
+     *
+     * @param helper the gametest helper
+     */
+    public static void coldPaysAFoliagePricePerBlock(GameTestHelper helper) {
+        List<BlockPos> grass = new ArrayList<>();
+        for (int east = COLD_ROW_FIRST; east <= COLD_ROW_LAST; east++) {
+            BlockPos pos = new BlockPos(east, 1, STREAMER_POS.getZ());
+            helper.setBlock(pos.below(), Blocks.GRASS_BLOCK);
+            helper.setBlock(pos, Blocks.SHORT_GRASS);
+            grass.add(pos);
+        }
+        ServerPlayer streamer = pricedStreamer(helper, ABOVE_THE_GRASS);
+        int before = frostHeld(streamer);
+        holdCold(helper, streamer, COLD_HOLD_TICKS);
+        helper.runAfterDelay(COLD_HOLD_TICKS + COLD_SETTLE_TICKS, () -> {
+            helper.getLevel().getServer().getPlayerList().remove(streamer);
+            int broken = (int) grass.stream().filter(pos -> helper.getBlockState(pos).isAir()).count();
+            helper.assertTrue(broken > 0, SHOULD_BREAK_FOLIAGE);
+            assertColdDrained(helper, cold(helper).cost().exactIn(GooValues.of(helper.getLevel())).times(broken),
+                    before - frostHeld(streamer), broken);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A Cold hold over a row of fires lit on netherrack puts out the fires its
+     * cone reaches: the player's frost goo falls by the fire price for each
+     * fire put out.
+     * cold-pays-per-foliage-fire-and-freezing-hit
+     *
+     * @param helper the gametest helper
+     */
+    public static void coldPaysAFirePricePerFire(GameTestHelper helper) {
+        List<BlockPos> fires = new ArrayList<>();
+        for (int east = COLD_ROW_FIRST; east <= COLD_ROW_LAST; east++) {
+            BlockPos pos = new BlockPos(east, 1, STREAMER_POS.getZ());
+            helper.setBlock(pos.below(), Blocks.NETHERRACK);
+            helper.setBlock(pos, Blocks.FIRE);
+            fires.add(pos);
+        }
+        ServerPlayer streamer = pricedStreamer(helper, AT_THE_FLOOR);
+        int before = frostHeld(streamer);
+        holdCold(helper, streamer, COLD_HOLD_TICKS);
+        helper.runAfterDelay(COLD_HOLD_TICKS + COLD_SETTLE_TICKS, () -> {
+            helper.getLevel().getServer().getPlayerList().remove(streamer);
+            int putOut = (int) fires.stream().filter(pos -> !helper.getBlockState(pos).is(Blocks.FIRE)).count();
+            helper.assertTrue(putOut > 0, SHOULD_PUT_OUT_FIRE);
+            assertColdDrained(helper, firePrice(helper).times(putOut), before - frostHeld(streamer), putOut);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A Cold hold on an iron golem lands freezing hits while the hold lasts:
+     * the player's frost goo falls by the hit price for each hit that lands, a
+     * landed hit being a tick the golem's health fell.
+     * cold-pays-per-foliage-fire-and-freezing-hit
+     *
+     * @param helper the gametest helper
+     */
+    public static void coldPaysAHitPricePerHit(GameTestHelper helper) {
+        Mob golem = helper.spawnWithNoFreeWill(EntityTypes.IRON_GOLEM, COLD_GOLEM_POS);
+        ServerPlayer streamer = pricedStreamer(helper, 0f);
+        int before = frostHeld(streamer);
+        int[] hits = holdColdCountingHits(helper, streamer, golem);
+        helper.runAfterDelay(COLD_STRIKING_TICKS + COLD_SETTLE_TICKS, () -> {
+            helper.getLevel().getServer().getPlayerList().remove(streamer);
+            helper.assertTrue(hits[0] > 0, SHOULD_HIT_THE_GOLEM);
+            assertColdDrained(helper, hitPrice(helper).times(hits[0]), before - frostHeld(streamer), hits[0]);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A Cold hold aimed at the open sky for several seconds breaks no
+     * foliage, puts out no fire and hits no mob, and leaves the player's frost
+     * goo as it started.
+     * cold-pays-per-foliage-fire-and-freezing-hit
+     *
+     * @param helper the gametest helper
+     */
+    public static void coldPaysNothingDoingNothing(GameTestHelper helper) {
+        ServerPlayer streamer = pricedStreamer(helper, COLD_AT_THE_SKY);
+        int before = frostHeld(streamer);
+        holdCold(helper, streamer, COLD_OPEN_AIR_TICKS);
+        helper.runAfterDelay(COLD_OPEN_AIR_TICKS + COLD_SETTLE_TICKS, () -> {
+            helper.getLevel().getServer().getPlayerList().remove(streamer);
+            assertColdDrained(helper, GooFraction.ZERO, before - frostHeld(streamer), 0);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A player holding exactly one hit price holds Cold on an iron golem for
+     * a second, every tick of it a window a hit could land in: one hit lands
+     * and the frost goo runs out.
+     * cold-pays-per-foliage-fire-and-freezing-hit
+     *
+     * @param helper the gametest helper
+     */
+    public static void coldLandsNoHitItCannotPayFor(GameTestHelper helper) {
+        Mob golem = helper.spawnWithNoFreeWill(EntityTypes.IRON_GOLEM, COLD_GOLEM_POS);
+        ServerPlayer streamer = pricedStreamer(helper, 0f);
+        GooSourceScanner.deplete(streamer, GooTypes.FROST, frostHeld(streamer) - hitPrice(helper).ceiling());
+        int[] hits = holdColdCountingHits(helper, streamer, golem);
+        helper.runAfterDelay(COLD_STRIKING_TICKS + COLD_SETTLE_TICKS, () -> {
+            helper.getLevel().getServer().getPlayerList().remove(streamer);
+            helper.assertTrue(hits[0] == 1, String.format(SHOULD_HIT_ONCE, hits[0]));
+            helper.assertTrue(frostHeld(streamer) == 0, String.format(SHOULD_RUN_OUT, frostHeld(streamer)));
+            helper.succeed();
+        });
+    }
+
+    /**
+     * Streams Cold on a mob for a second of held ticks, counting each tick whose stream tick took the mob's health,
+     * each a hit that landed. The count reads health on either side of the stream tick inside its own runnable,
+     * since a reading on each tick of its own runs in no fixed order beside the stream tick and can read two hits
+     * as one fall.
+     *
+     * @param helper   the gametest helper
+     * @param streamer the streaming player
+     * @param mob      the mob struck
+     * @return a one-cell counter the test reads once the hold ends
+     */
+    private static int[] holdColdCountingHits(GameTestHelper helper, ServerPlayer streamer, Mob mob) {
+        GooStreamPayload tick = GooStreamPayload.unplaned(GooTypes.id(GooTypes.FROST), FROST_COLD.toString(),
+                streamer.getEyePosition(), streamer.getEyePosition());
+        int[] hits = {0};
+        for (int held = 1; held <= COLD_STRIKING_TICKS; held++) {
+            helper.runAfterDelay(held, () -> {
+                float before = mob.getHealth();
+                GooStreamHandler.streamTick(streamer, tick);
+                if (mob.getHealth() < before) {
+                    hits[0]++;
+                }
+            });
+        }
+        return hits;
+    }
+
+    private static AbilityDefinition cold(GameTestHelper helper) {
+        AbilityDefinition cold = AbilityRegistry.of(helper.getLevel()).getAbility(FROST_COLD);
+        helper.assertTrue(cold != null, ABILITY_REQUIRED);
+        return cold;
+    }
+
+    /**
+     * Cold's price for each fire it puts out, its extinguish step's fire cost, read from the loaded definition.
+     *
+     * @param helper the gametest helper
+     * @return the exact price in mb
+     */
+    private static GooFraction firePrice(GameTestHelper helper) {
+        AbilityDefinition cold = cold(helper);
+        ExtinguishStep extinguish = cold.behaviors().stream().filter(ExtinguishStep.class::isInstance)
+                .map(ExtinguishStep.class::cast).findFirst().orElseThrow();
+        return cold.cost().unitPriceIn(extinguish.fireCost(), () -> GooValues.of(helper.getLevel()));
+    }
+
+    /**
+     * Cold's price for each freezing hit that lands, its damage step's hit cost, read from the loaded definition.
+     *
+     * @param helper the gametest helper
+     * @return the exact price in mb
+     */
+    private static GooFraction hitPrice(GameTestHelper helper) {
+        AbilityDefinition cold = cold(helper);
+        DamageStep hit = cold.behaviors().stream().filter(DamageStep.class::isInstance)
+                .map(DamageStep.class::cast).findFirst().orElseThrow();
+        return cold.cost().unitPriceIn(hit.hitCost(), () -> GooValues.of(helper.getLevel()));
+    }
+
+    private static int frostHeld(ServerPlayer player) {
+        return GooSourceScanner.aggregateAvailable(player).getOrDefault(GooTypes.FROST, 0);
+    }
+
+    /**
+     * Asserts a hold drained the whole mb an exact price comes to, the part
+     * of a mb overpaid banked in the player's remainder.
+     *
+     * @param helper  the gametest helper
+     * @param price   the exact price the hold should pay
+     * @param drained the mb the hold drained
+     * @param units   the units the price counts, for the message
+     */
+    private static void assertColdDrained(GameTestHelper helper, GooFraction price, int drained, int units) {
+        helper.assertTrue(drained == price.ceiling(), String.format(COLD_DRAINED_WRONG, price, drained, units));
+    }
+
+    /**
+     * A streamer facing east along the pricing row at a pitch, holding Cold's
+     * reagent knowledge and frost to spare.
+     *
+     * @param helper the gametest helper
+     * @param pitch  where the streamer looks
+     * @return the streamer
+     */
+    private static ServerPlayer pricedStreamer(GameTestHelper helper, float pitch) {
+        ServerPlayer streamer = SelfDeliveryTests.invoker(helper, GooTypes.FROST);
+        streamer.getInventory().add(GooStacks.createForOutput(GooTypes.FROST, COLD_PRICED_GOO * GooStacks.THOUSAND));
+        Vec3 stand = Vec3.atBottomCenterOf(helper.absolutePos(STREAMER_POS));
+        streamer.setPos(stand.x, stand.y, stand.z);
+        streamer.setYRot(FACING_EAST);
+        streamer.setXRot(pitch);
+        KnownRecipes.teachRequires(streamer, cold(helper));
+        return streamer;
+    }
+
+    /**
+     * Streams Cold every tick of a hold from the first tick on.
+     *
+     * @param helper   the gametest helper
+     * @param streamer the streaming player
+     * @param ticks    how many ticks it lasts
+     */
+    private static void holdCold(GameTestHelper helper, ServerPlayer streamer, int ticks) {
+        GooStreamPayload tick = GooStreamPayload.unplaned(GooTypes.id(GooTypes.FROST), FROST_COLD.toString(),
+                streamer.getEyePosition(), streamer.getEyePosition());
+        for (int held = 1; held <= ticks; held++) {
+            helper.runAfterDelay(held, () -> GooStreamHandler.streamTick(streamer, tick));
+        }
     }
 
     /**

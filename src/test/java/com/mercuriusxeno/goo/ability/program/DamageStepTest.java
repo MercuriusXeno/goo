@@ -56,11 +56,9 @@ class DamageStepTest {
     @Test
     void boresHitLeavesItsTargetTheImmunityItNames() {
         LivingEntity cow = struck(Vec3.ZERO);
-        TargetHost host = mock(TargetHost.class);
-        when(host.target()).thenReturn(cow);
 
         DamageStep strike = boresStrike();
-        strike.tick(new StepContext(host, 0, 0));
+        strike.tick(new StepContext(hostOn(cow), 0, 0));
 
         assertEquals(strike.invulnerableTicks().orElseThrow().evaluateInt(Variables.NONE), cow.damageCooldownTime);
     }
@@ -124,9 +122,11 @@ class DamageStepTest {
         return target;
     }
 
+    // A host whose hits pay nothing of their own, as a throw's or a stream paying by the tick does.
     private static TargetHost hostOn(LivingEntity target) {
         TargetHost host = mock(TargetHost.class);
         when(host.target()).thenReturn(target);
+        when(host.placementPrice()).thenReturn(PlacementPrice.FREE);
         return host;
     }
     private static DamageStep fieldFixturesStab() {

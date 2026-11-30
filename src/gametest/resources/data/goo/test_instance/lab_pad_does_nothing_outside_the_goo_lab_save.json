@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:function",
+  "function": "goo:lab_pad_does_nothing_outside_the_goo_lab_save",
+  "environment": "minecraft:default",
+  "structure": "goo:test_bay",
+  "max_ticks": 20,
+  "setup_ticks": 0,
+  "required": true,
+  "padding": 32
+}

@@ -6,6 +6,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
+import java.util.List;
 
 /**
  * Registers custom sound events for the goo mod. Sound assets live under
@@ -108,6 +109,19 @@ public final class GooSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> LUNAR_TONE =
         SOUND_EVENTS.register("effects.lunar_tone",
             () -> SoundEvent.createVariableRangeEvent(GooSoundIds.LUNAR_TONE));
+
+    /** Blade's growing shotel's creaks, in take order (decision blade-shotel-grows-to-a-creak-and-knock). */
+    public static final List<DeferredHolder<SoundEvent, SoundEvent>> SHOTEL_GROWS_SWAYS =
+        registerEach(GooSoundIds.SHOTEL_GROWS_SWAYS);
+
+    /** Blade's growing shotel's knocks, in take order (decision blade-shotel-grows-to-a-creak-and-knock). */
+    public static final List<DeferredHolder<SoundEvent, SoundEvent>> SHOTEL_GROWS_KNOCKS =
+        registerEach(GooSoundIds.SHOTEL_GROWS_KNOCKS);
+
+    private static List<DeferredHolder<SoundEvent, SoundEvent>> registerEach(List<Identifier> ids) {
+        return ids.stream().map(id -> SOUND_EVENTS.register(id.getPath(),
+            () -> SoundEvent.createVariableRangeEvent(id))).toList();
+    }
 
     private GooSounds() {}
 }

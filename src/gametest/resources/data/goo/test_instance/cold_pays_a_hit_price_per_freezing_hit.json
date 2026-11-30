@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:function",
+  "function": "goo:cold_pays_a_hit_price_per_freezing_hit",
+  "environment": "minecraft:default",
+  "structure": "goo:test_bay",
+  "max_ticks": 200,
+  "setup_ticks": 0,
+  "required": true
+}

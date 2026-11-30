@@ -97,6 +97,7 @@ public final class LabLayout {
         LabBox floor = floorAround(zoneBoxes(plots, supply, pens, range));
         put(byOffset, foundationPlacements(floor));
         put(byOffset, floorPlacements(floor, plots));
+        put(byOffset, LabPads.labPadPlacements());
         plots.forEach(plot -> put(byOffset, bayAndSign(plot)));
         put(byOffset, LabSupply.rowBlocks(supply));
         pens.forEach(pen -> put(byOffset, LabPens.penBlocks(pen, SIGN_BLOCK)));

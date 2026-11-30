@@ -1,5 +1,6 @@
 package com.mercuriusxeno.goo.ability;
 
+import com.mercuriusxeno.goo.ability.program.DamageStep;
 import com.mercuriusxeno.goo.ability.program.EntitiesStep;
 import com.mercuriusxeno.goo.ability.program.ExplodeStep;
 import com.mercuriusxeno.goo.ability.program.ExplosionMarch;
@@ -143,6 +144,22 @@ class AbilityDefinitionTest {
             assertEquals(4, priced.upkeep().in(values));
         }
 
+        /**
+         * A term naming another goo type reads that type of its item or prefab and counts it as the ability's own:
+         * a rock cost of glowstone_dust.leaf reads the dust's leaf, and $stone.leaf the prefab's leaf.
+         * decision ability-cost-builds-as-a-one-type-by-type-value
+         */
+        @Test
+        void aCostTermNamingAnotherTypeReadsThatTypeAsTheAbilitysOwn() {
+            AbilityDefinition priced = costing("\"glowstone_dust.leaf + $stone.leaf\"", "0");
+            IGooValueLookup values = mock(IGooValueLookup.class);
+            when(values.lookup(GLOWSTONE)).thenReturn(new GooValue(Map.of(GooTypes.ROCK, 200, GooTypes.LEAF, 30)));
+            when(values.prefabs()).thenReturn(new PrefabValues(Map.of(),
+                    Map.of("stone", new GooValue(Map.of(GooTypes.ROCK, 250, GooTypes.LEAF, 9)))));
+
+            assertEquals(39, priced.cost().in(values));
+        }
+
         @Test
         void aCostNamingPrefabsReadsAScalarWholeAndATreeAtTheAbilitysType() {
             AbilityDefinition priced = costing("\"2 * $base + $stone\"", "0");
@@ -151,6 +168,24 @@ class AbilityDefinitionTest {
                     Map.of("stone", new GooValue(Map.of(GooTypes.ROCK, 250, GooTypes.LEAF, 9)))));
 
             assertEquals(850, priced.cost().in(values));
+        }
+
+        /**
+         * A step's own price reads a $prefab as the cost does, priced in the ability's goo type (the operator's
+         * ruling: every price field scales the way the cost does).
+         * decision ability-cost-builds-as-a-one-type-by-type-value
+         */
+        @Test
+        void aStepPriceNamingAPrefabPricesAsTheCostDoes() {
+            AbilityDefinition biting = AbilityJson.decodeText("made_up", "{\"gooType\": \"rock\","
+                    + " \"displayName\": \"made_up\", \"cost\": 10, \"badge\": \"world\","
+                    + " \"delivery\": {\"kind\": \"stream\", \"range\": 3},"
+                    + " \"behaviors\": [{\"type\": \"damage\", \"amount\": 2, \"hit_cost\": \"2 * $base\"}]}");
+            IGooValueLookup values = mock(IGooValueLookup.class);
+            when(values.prefabs()).thenReturn(new PrefabValues(Map.of("base", GooFraction.of(300, 1)), Map.of()));
+            DamageStep bite = (DamageStep) biting.behaviors().getFirst();
+
+            assertEquals(GooFraction.of(600, 1), biting.cost().unitPriceIn(bite.hitCost(), () -> values));
         }
 
         @Test

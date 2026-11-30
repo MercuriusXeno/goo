@@ -42,9 +42,11 @@ public record BreakBlocksStep(TagKey<Block> tag) implements TakesNoEntity {
     @Override
     public boolean tick(StepContext context) {
         ChannelHost host = context.hostAs(ChannelHost.class);
+        PlacementPrice price = host.placementPrice();
         host.channelAim().ifPresent(aim -> {
             for (BlockPos pos : CalcifyStep.blocksInCone(host.eye(), aim.aimPoint(), aim.shape())) {
-                if (host.blockIn(pos, tag)) {
+                // cold-pays-per-foliage-fire-and-freezing-hit: a block the player cannot pay for stands
+                if (host.blockIn(pos, tag) && price.pay(1)) {
                     host.breakBlock(pos);
                 }
             }

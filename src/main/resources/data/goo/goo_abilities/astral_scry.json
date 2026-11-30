@@ -3,7 +3,7 @@
   "displayName": "goo.ability.astral.scry",
   "badge": "instant",
   "order": 20,
-  "cost": 200,
+  "cost": "amethyst_shard",
   "requires": ["minecraft:spyglass"],
   "delivery": { "kind": "self" },
   "behaviors": [
@@ -13,9 +13,15 @@
       "reach": 32,
       "where": ["living"],
       "steps": [
-        { "type": "ailment_overlay", "kind": "astral", "duration": 200 }
+        {
+          "type": "ailment_overlay",
+          "kind": "astral",
+          "duration": 200
+        }
       ]
     }
   ],
-  "tags": ["self"]
+  "tags": [
+    "self"
+  ]
 }

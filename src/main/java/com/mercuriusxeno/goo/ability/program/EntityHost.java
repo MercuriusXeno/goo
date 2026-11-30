@@ -34,12 +34,26 @@ import java.util.function.Consumer;
  * @param target  the struck entity
  * @param thrower the entity that threw the goo, or null when unknown
  * @param placer  the player who placed the standing field striking the target, or null for none
+ * @param placementPrice what each hit a held stream lands pays, free outside a stream draining on placement
  */
 public record EntityHost(ServerLevel level, LivingEntity target, @Nullable Entity thrower,
-                         @Nullable Entity placer)
+                         @Nullable Entity placer, PlacementPrice placementPrice)
         implements TargetHost, ExplodeHost, EntityScanHost {
 
     private static final double BODY_CENTER = 0.5;
+
+    /**
+     * The host of a strike paying nothing of its own, crediting its thrower or else its field's placer.
+     *
+     * @param level   the server level
+     * @param target  the struck entity
+     * @param thrower the entity that threw, or null
+     * @param placer  the player who placed the standing field, or null for none
+     */
+    public EntityHost(ServerLevel level, LivingEntity target, @Nullable Entity thrower, @Nullable Entity placer) {
+        this(level, target, thrower, placer, PlacementPrice.FREE);
+    }
+
     /**
      * The host of a thrown hit, which credits its thrower.
      *
@@ -66,6 +80,21 @@ public record EntityHost(ServerLevel level, LivingEntity target, @Nullable Entit
     @Override
     public @Nullable Entity creditedTo() {
         return thrower != null ? thrower : placer;
+    }
+
+    /**
+     * The host of a held stream's direct hit, paying what each hit it lands costs.
+     * decay-pays-per-block-degraded-and-bite
+     *
+     * @param level   the server level
+     * @param target  the struck entity
+     * @param thrower the streaming player
+     * @param price   what each hit pays
+     * @return the host
+     */
+    public static EntityHost paying(ServerLevel level, LivingEntity target, @Nullable Entity thrower,
+                                    PlacementPrice price) {
+        return new EntityHost(level, target, thrower, null, price);
     }
 
     @Override

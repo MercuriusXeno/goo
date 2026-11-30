@@ -1,11 +1,13 @@
 {
   "gooType": "hex",
   "displayName": "goo.ability.hex.drain",
+  "cost_mechanics": "goo.ability.hex.drain.cost_mechanics",
   "badge": "channeled",
   "order": 20,
   "cost": 1000,
+  "cost_formula": "%s/health",
   "requires": ["minecraft:soul_sand"],
-  "delivery": { "kind": "stream", "range": 4, "cone": 70, "ticks_per_charge": 20,
+  "delivery": { "kind": "stream", "drains_on_placement": true, "range": 4, "cone": 70, "ticks_per_charge": 20,
     "sound": { "id": "minecraft:ambient.soul_sand_valley.loop", "every": 750, "volume": 1.0, "pitch": 1.0, "pitch_spread": 0.0, "loop": true } },
   "area": { "shape": "cone", "size": 4.0, "angle": 70.0 },
   "behaviors": [
@@ -17,6 +19,7 @@
         {
           "type": "leech",
           "fraction": 0.5,
+          "health_pays_cost": true,
           "strike": [
             { "type": "damage", "amount": 2, "source": "attack", "knockback": false, "invulnerable_ticks": 10 }
           ],
