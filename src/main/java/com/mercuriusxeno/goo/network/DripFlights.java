@@ -158,7 +158,7 @@ public final class DripFlights {
         }
         DripLanding landing = thrower.landing().get();
         // sprayer-holds-a-canister-sideways-like-a-caulk-gun: a sprayer's drip pays from its canister as it lands
-        ChannelHost host = PlayerHost.landing(level, caster, GooStreamHandler.placementPrice(caster,
+        ChannelHost host = PlayerHost.paying(level, caster, GooStreamHandler.placementPrice(caster,
                 thrower.ability(), thrower.paysFrom()));
         landing.cellFed(host, strike).ifPresent(fed -> landing.feed(host, fed));
     }
@@ -176,7 +176,7 @@ public final class DripFlights {
     private static void strike(MinecraftServer server, ServerLevel level, Thrower thrower, DripArc.LivingBox struck) {
         ServerPlayer caster = server.getPlayerList().getPlayer(thrower.caster());
         if (caster != null && level.getEntity(struck.entityId()) instanceof LivingEntity living && living.isAlive()) {
-            GooStreamHandler.strikeLiving(level, caster, living, thrower.ability());
+            GooStreamHandler.strikeLiving(level, caster, living, thrower.ability(), thrower.paysFrom());
         }
     }
 

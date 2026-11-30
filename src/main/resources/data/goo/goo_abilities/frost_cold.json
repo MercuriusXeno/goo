@@ -1,12 +1,15 @@
 {
   "gooType": "frost",
   "displayName": "goo.ability.frost.cold",
+  "cost_mechanics": "goo.ability.frost.cold.cost_mechanics",
   "badge": "channeled",
   "order": 30,
   "cost": 1000,
+  "cost_formula": "%s/block + %s/fire + %s/hit",
   "requires": ["minecraft:snowball"],
   "delivery": {
     "kind": "stream",
+    "drains_on_placement": true,
     "range": 10,
     "cone": 16,
     "ticks_per_charge": 20
@@ -14,9 +17,12 @@
   "behaviors": [
     { "type": "wind", "snowflakes": true },
     { "type": "break_blocks", "tag": "goo:foliage" },
-    { "type": "extinguish" },
-    { "type": "freeze", "amount": 0.8, "hold": 300, "thaw": 0.005, "vulnerability": 0.5, "physical_bonus": 3 },
-    { "type": "damage", "amount": 1, "source": "freeze", "knockback": false, "invulnerable_ticks": 10 },
+    { "type": "extinguish", "fire_cost": "$base" },
+    { "type": "damage", "amount": 1, "source": "freeze", "knockback": false, "invulnerable_ticks": 10,
+      "hit_cost": "$base",
+      "on_hit": [
+        { "type": "freeze", "amount": 0.8, "hold": 300, "thaw": 0.005, "vulnerability": 0.5, "physical_bonus": 3 }
+      ] },
     { "type": "push", "strength": 0.15 }
   ],
   "tags": ["stream"]

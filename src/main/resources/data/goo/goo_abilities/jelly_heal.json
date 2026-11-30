@@ -1,13 +1,15 @@
 {
   "gooType": "jelly",
   "displayName": "goo.ability.jelly.heal",
+  "cost_mechanics": "goo.ability.jelly.heal.cost_mechanics",
   "badge": "channeled",
   "order": 10,
   "cost": 1000,
-  "delivery": { "kind": "stream", "range": 6, "cone": 50, "ticks_per_charge": 20 },
+  "cost_formula": "%s/health + %s/point",
+  "delivery": { "kind": "stream", "drains_on_placement": true, "range": 6, "cone": 50, "ticks_per_charge": 20 },
   "behaviors": [
-    { "type": "heal", "amount": 2, "every": 10 },
-    { "type": "drain_petrify", "amount": 2.5 },
+    { "type": "heal", "amount": 2, "every": 10, "health_pays_cost": true },
+    { "type": "drain_petrify", "amount": 2.5, "point_cost": "$base" },
     { "type": "wake_statue" }
   ],
   "tags": ["stream", "self"]

@@ -1,19 +1,22 @@
 {
   "gooType": "typhoon",
   "displayName": "goo.ability.typhoon.gust",
+  "cost_mechanics": "goo.ability.typhoon.gust.cost_mechanics",
   "badge": "channeled",
   "order": 20,
   "cost": 1000,
+  "cost_formula": "%s/push",
   "requires": ["minecraft:wind_charge"],
   "delivery": {
     "kind": "stream",
+    "drains_on_placement": true,
     "range": 6,
     "cone": 30,
     "ticks_per_charge": 20
   },
   "behaviors": [
     { "type": "wind" },
-    { "type": "push", "strength": 1.2 }
+    { "type": "push", "strength": 1.2, "push_pays_cost": true }
   ],
   "tags": ["stream"]
 }

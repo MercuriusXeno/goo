@@ -33,9 +33,9 @@ public final class LunarGooPocketTests {
     private static final ResourceKey<Feature> GOO_POCKET = ResourceKey.create(Registries.FEATURE,
             Identifier.fromNamespaceAndPath(Goo.MODID, "goo_pocket"));
 
-    /** Where the test lays its ground, apart from lunar's other sites, high over any terrain. */
-    private static final int SITE_X = 2248;
-    private static final int SITE_Z = 8;
+    /** Where the test lays its ground. */
+    private static final int SITE_X = LunarSites.GOO_POCKET_X;
+    private static final int SITE_Z = LunarSites.ROW_Z;
     private static final int SITE_UNDER_THE_TOP = 32;
     /** The ground the test lays reaches this far each way of the pocket, this deep under its top. */
     private static final int GROUND_REACH = 6;

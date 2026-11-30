@@ -90,19 +90,20 @@ final class BuilderGrammar {
      */
     Set<String> hiddenTypes(ExpressionBuilder builder) {
         Set<String> hidden = new HashSet<>(heldTypes(builder));
-        hidden.addAll(memberHidden());
+        if (oneType != null) {
+            GooTypes.order().stream().map(GooTypes::id).filter(type -> !type.equals(oneType)).forEach(hidden::add);
+        }
         return Set.copyOf(hidden);
     }
 
     /**
-     * @return the goo types a term's member picker hides: every type but the ability's own for a cost, none otherwise
+     * A term may read any goo type its item or prefab holds, a cost's term too, which counts what it reads as the
+     * ability's own type (decision ability-cost-builds-as-a-one-type-by-type-value).
+     *
+     * @return the goo types a term's member picker hides: none
      */
     Set<String> memberHidden() {
-        if (oneType == null) {
-            return Set.of();
-        }
-        return GooTypes.order().stream().map(GooTypes::id).filter(type -> !type.equals(oneType))
-                .collect(Collectors.toUnmodifiableSet());
+        return Set.of();
     }
 
     /**

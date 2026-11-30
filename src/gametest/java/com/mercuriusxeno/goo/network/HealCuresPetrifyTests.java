@@ -6,10 +6,15 @@ import com.mercuriusxeno.goo.ability.AbilityRegistry;
 import com.mercuriusxeno.goo.ability.petrify.Petrification;
 import com.mercuriusxeno.goo.ability.petrify.PetrifyEvents;
 import com.mercuriusxeno.goo.ability.petrify.Statues;
+import com.mercuriusxeno.goo.ability.program.DrainPetrifyStep;
+import com.mercuriusxeno.goo.ability.program.PlacementPrice;
+import com.mercuriusxeno.goo.data.GooFraction;
+import com.mercuriusxeno.goo.data.GooValues;
 import com.mercuriusxeno.goo.block.statue.StatueBlockEntity;
 import com.mercuriusxeno.goo.gametest.GooTestFunctions;
 import com.mercuriusxeno.goo.gametest.KnownRecipes;
 import com.mercuriusxeno.goo.gametest.RegistersGameTests;
+import com.mercuriusxeno.goo.item.GooSourceScanner;
 import com.mercuriusxeno.goo.item.GooStacks;
 import com.mercuriusxeno.goo.registry.GooAttachments;
 import com.mercuriusxeno.goo.registry.GooBlocks;
@@ -98,6 +103,179 @@ public final class HealCuresPetrifyTests {
         GooTestFunctions.registerTest(registrar, COPIED_STATUE_STAYS, HealCuresPetrifyTests::aCopiedStatueStaysWhenItsMobLives);
         GooTestFunctions.registerTest(registrar, HEAL_DRAINS_BETWEEN_PULSES,
                 HealCuresPetrifyTests::healDrainsTheGaugeBetweenPulses);
+        GooTestFunctions.registerTest(registrar, HEAL_PAYS_PER_HEALTH, HealCuresPetrifyTests::healPaysAPricePerHealthPoint);
+        GooTestFunctions.registerTest(registrar, HEAL_PAYS_PER_GAUGE_POINT,
+                HealCuresPetrifyTests::healPaysAPricePerGaugePointDrained);
+        GooTestFunctions.registerTest(registrar, HEAL_PAYS_NOTHING_ON_THE_WHOLE,
+                HealCuresPetrifyTests::healPaysNothingOnTargetsAtFullHealth);
+        GooTestFunctions.registerTest(registrar, HEAL_RESTORES_NO_UNPAID_HEALTH,
+                HealCuresPetrifyTests::healRestoresNoHealthItCannotPayFor);
+    }
+
+    private static final String HEAL_PAYS_PER_HEALTH = "heal_pays_a_price_per_health_point_restored";
+    private static final String HEAL_PAYS_PER_GAUGE_POINT = "heal_pays_a_price_per_gauge_point_drained";
+    private static final String HEAL_PAYS_NOTHING_ON_THE_WHOLE = "heal_pays_nothing_on_targets_at_full_health";
+    private static final String HEAL_RESTORES_NO_UNPAID_HEALTH = "heal_pays_for_and_restores_no_health_it_cannot_afford";
+    /** The health a wounded cow stands at, well short of its full health. */
+    private static final float WOUNDED_HEALTH = 2;
+    /** Three of Heal's pulses on the cow. */
+    private static final int HEALING_TICKS = 30;
+    /** Three seconds of a hold on targets at full health. */
+    private static final int WHOLE_HOLD_TICKS = 60;
+    /** Ticks after a hold ends before its reading, so a last tick's charge stands. */
+    private static final int PRICED_SETTLE_TICKS = 2;
+    private static final String SHOULD_RESTORE = "Heal should restore the wounded cow some health";
+    private static final String SHOULD_DRAIN_SOME = "Heal should drain some of the cow's stone gauge";
+    private static final String SHOULD_RESTORE_ONE = "Heal holding one point's price should restore one point, restored %s";
+    private static final String SHOULD_RUN_OUT = "The player should hold no jelly goo, holds %d";
+    private static final String DRAINED_WRONG = "The hold should drain %s mb of jelly goo, drained %d (%s points)";
+
+    /**
+     * A Heal hold on a badly wounded cow restores health with each pulse:
+     * the player's jelly goo falls by the health price for each point
+     * restored, and nothing for the ticks held.
+     * heal-pays-per-health-restored-and-gauge-drained
+     *
+     * @param helper the gametest helper
+     */
+    public static void healPaysAPricePerHealthPoint(GameTestHelper helper) {
+        Mob cow = pennedCow(helper, TARGET_POS);
+        cow.setHealth(WOUNDED_HEALTH);
+        ServerPlayer player = healer(helper);
+        int before = jellyHeld(player);
+        hold(helper, player, 1, HEALING_TICKS);
+        helper.runAfterDelay(HEALING_TICKS + PRICED_SETTLE_TICKS, () -> {
+            helper.getLevel().getServer().getPlayerList().remove(player);
+            float restored = cow.getHealth() - WOUNDED_HEALTH;
+            helper.assertTrue(restored > 0, SHOULD_RESTORE);
+            assertJellyDrained(helper, PlacementPrice.pointsPriced(healthPrice(helper), restored),
+                    before - jellyHeld(player), restored);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A Heal hold on a cow at full health with its stone gauge half full
+     * drains the gauge: the player's jelly goo falls by the gauge price for
+     * each point drained, and nothing for the health the cow already has.
+     * heal-pays-per-health-restored-and-gauge-drained
+     *
+     * @param helper the gametest helper
+     */
+    public static void healPaysAPricePerGaugePointDrained(GameTestHelper helper) {
+        Mob cow = pennedCow(helper, TARGET_POS);
+        petrifyPartway(helper, cow, HALF_GAUGE);
+        ServerPlayer player = healer(helper);
+        int before = jellyHeld(player);
+        hold(helper, player, 1, SHORT_HOLD_TICKS);
+        helper.runAfterDelay(SHORT_HOLD_TICKS + PRICED_SETTLE_TICKS, () -> {
+            helper.getLevel().getServer().getPlayerList().remove(player);
+            float drained = HALF_GAUGE - cow.getData(GooAttachments.PETRIFICATION).gauge();
+            helper.assertTrue(drained > 0, SHOULD_DRAIN_SOME);
+            assertJellyDrained(helper, PlacementPrice.pointsPriced(gaugePrice(helper), drained),
+                    before - jellyHeld(player), drained);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A Heal hold from a player at full health on a cow at full health with
+     * no stone gauge, the stream reaching both, for several seconds restores
+     * and drains nothing, and leaves the player's jelly goo as it started.
+     * heal-pays-per-health-restored-and-gauge-drained
+     *
+     * @param helper the gametest helper
+     */
+    public static void healPaysNothingOnTargetsAtFullHealth(GameTestHelper helper) {
+        pennedCow(helper, TARGET_POS);
+        ServerPlayer player = healer(helper);
+        int before = jellyHeld(player);
+        hold(helper, player, 1, WHOLE_HOLD_TICKS);
+        helper.runAfterDelay(WHOLE_HOLD_TICKS + PRICED_SETTLE_TICKS, () -> {
+            helper.getLevel().getServer().getPlayerList().remove(player);
+            assertJellyDrained(helper, GooFraction.ZERO, before - jellyHeld(player), 0);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A full-health player holding exactly one health point's price holds
+     * Heal on a badly wounded cow through three pulses: the cow stands one
+     * point healthier and the jelly goo runs out.
+     * heal-pays-per-health-restored-and-gauge-drained
+     *
+     * @param helper the gametest helper
+     */
+    public static void healRestoresNoHealthItCannotPayFor(GameTestHelper helper) {
+        Mob cow = pennedCow(helper, TARGET_POS);
+        cow.setHealth(WOUNDED_HEALTH);
+        ServerPlayer player = healer(helper);
+        GooSourceScanner.deplete(player, GooTypes.JELLY, jellyHeld(player) - healthPrice(helper).ceiling());
+        hold(helper, player, 1, HEALING_TICKS);
+        helper.runAfterDelay(HEALING_TICKS + PRICED_SETTLE_TICKS, () -> {
+            helper.getLevel().getServer().getPlayerList().remove(player);
+            float restored = cow.getHealth() - WOUNDED_HEALTH;
+            helper.assertTrue(restored == 1, String.format(SHOULD_RESTORE_ONE, restored));
+            helper.assertTrue(jellyHeld(player) == 0, String.format(SHOULD_RUN_OUT, jellyHeld(player)));
+            helper.succeed();
+        });
+    }
+
+    /**
+     * Rings a cell with glass two high, floors it with stone and stands a cow in it with no will of its own.
+     *
+     * @param helper the gametest helper
+     * @param pos    the cell
+     * @return the cow
+     */
+    private static Mob pennedCow(GameTestHelper helper, BlockPos pos) {
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            helper.setBlock(pos.relative(side), Blocks.GLASS);
+            helper.setBlock(pos.relative(side).above(), Blocks.GLASS);
+        }
+        helper.setBlock(pos.below(), Blocks.STONE);
+        return helper.spawnWithNoFreeWill(EntityTypes.COW, pos);
+    }
+
+    /**
+     * Heal's price for each point of health it restores, its cost, read from the loaded definition.
+     *
+     * @param helper the gametest helper
+     * @return the exact price in mb
+     */
+    private static GooFraction healthPrice(GameTestHelper helper) {
+        return StreamDeliveryTests.jellyHeal(helper).cost().exactIn(GooValues.of(helper.getLevel()));
+    }
+
+    /**
+     * Heal's price for each point of stone gauge it drains, its drain step's point cost, read from the loaded
+     * definition.
+     *
+     * @param helper the gametest helper
+     * @return the exact price in mb
+     */
+    private static GooFraction gaugePrice(GameTestHelper helper) {
+        AbilityDefinition heal = StreamDeliveryTests.jellyHeal(helper);
+        DrainPetrifyStep drain = heal.behaviors().stream().filter(DrainPetrifyStep.class::isInstance)
+                .map(DrainPetrifyStep.class::cast).findFirst().orElseThrow();
+        return heal.cost().unitPriceIn(drain.pointCost(), () -> GooValues.of(helper.getLevel()));
+    }
+
+    private static int jellyHeld(ServerPlayer player) {
+        return GooSourceScanner.aggregateAvailable(player).getOrDefault(GooTypes.JELLY, 0);
+    }
+
+    /**
+     * Asserts a hold drained the whole mb an exact price comes to, the part
+     * of a mb overpaid banked in the player's remainder.
+     *
+     * @param helper  the gametest helper
+     * @param price   the exact price the hold should pay
+     * @param drained the mb the hold drained
+     * @param points  the points the price counts, for the message
+     */
+    private static void assertJellyDrained(GameTestHelper helper, GooFraction price, int drained, float points) {
+        helper.assertTrue(drained == price.ceiling(), String.format(DRAINED_WRONG, price, drained, points));
     }
 
     /**

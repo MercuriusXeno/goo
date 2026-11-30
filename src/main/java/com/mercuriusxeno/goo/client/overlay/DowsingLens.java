@@ -13,6 +13,8 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -123,11 +125,10 @@ public final class DowsingLens {
      */
     public static Map<Integer, Set<BlockPos>> oreShownByLayers(Vec3 eye, List<Lens> lenses,
                                                                Function<BlockPos, BlockState> blocks) {
+        Map<Integer, List<AABB>> gooByLayers = new TreeMap<>();
+        lenses.forEach(lens -> gooByLayers.computeIfAbsent(lens.layers(), layers -> new ArrayList<>()).add(lens.goo()));
         Map<Integer, Set<BlockPos>> grouped = new TreeMap<>();
-        for (Lens lens : lenses) {
-            grouped.computeIfAbsent(lens.layers(), layers -> new HashSet<>())
-                    .addAll(oreShown(eye, lens.goo(), lens.layers(), blocks));
-        }
+        gooByLayers.forEach((layers, goo) -> grouped.put(layers, oreShownThrough(eye, goo, layers, blocks)));
         return grouped;
     }
 
@@ -141,21 +142,122 @@ public final class DowsingLens {
      * @return the ore blocks any part of which lies behind the goo within its reach
      */
     public static Set<BlockPos> oreShown(Vec3 eye, AABB goo, int layers, Function<BlockPos, BlockState> blocks) {
+        return oreShownThrough(eye, List.of(goo), layers, blocks);
+    }
+
+    /**
+     * The ore any of one depth's cells may show the eye: the ore in the cells' joined reach, each block of it read
+     * once, then each ore found kept where some cell's goo it does not touch lies within the depth of it and in front
+     * of it from the eye.
+     * operator UAT 2026-11-30: each cell scanning its own reach re-read a wide patch's blocks hundreds of times a tick
+     * and dropped the client to 1 fps
+     * dowsing-patch-shows-ore-as-deep-as-its-thickest-cell
+     *
+     * @param eye    where the eye looks from
+     * @param goo    the cells' goo, in world coordinates
+     * @param layers the depth the cells share, their reach in blocks past the goo
+     * @param blocks the block standing at each position
+     * @return the ore blocks any part of which lies behind some cell's goo within its reach
+     */
+    private static Set<BlockPos> oreShownThrough(Vec3 eye, List<AABB> goo, int layers,
+                                                 Function<BlockPos, BlockState> blocks) {
         Set<BlockPos> shown = new HashSet<>();
-        AABB reach = goo.inflate(layers);
-        View view = View.of(eye, goo);
-        for (BlockPos pos : BlockPos.betweenClosed(Mth.floor(reach.minX), Mth.floor(reach.minY),
-                Mth.floor(reach.minZ), Mth.ceil(reach.maxX) - 1, Mth.ceil(reach.maxY) - 1,
-                Mth.ceil(reach.maxZ) - 1)) {
-            AABB block = new AABB(pos);
-            // operator UAT 2026-11-18: the ore test runs before the projection, since ore is rare and projecting every
-            // block in a deep patch's reach each tick stalled the client
-            if (!block.intersects(goo) && distanceBetween(goo, block) < layers && isOre(blocks.apply(pos))
-                    && view.behind(block)) {
-                shown.add(pos.immutable());
+        View[] views = new View[goo.size()];
+        for (BlockPos ore : ReachColumns.of(goo, layers).oreIn(blocks)) {
+            if (showsThroughAnyCell(eye, goo, layers, views, new AABB(ore))) {
+                shown.add(ore);
             }
         }
         return shown;
+    }
+
+    // Whether some cell's goo the block does not touch lies within the depth of it and in front of it from the eye,
+    // each cell's view read the first time a block asks it.
+    private static boolean showsThroughAnyCell(Vec3 eye, List<AABB> goo, int layers, View[] views, AABB block) {
+        for (int cell = 0; cell < goo.size(); cell++) {
+            AABB cellGoo = goo.get(cell);
+            if (!block.intersects(cellGoo) && distanceBetween(cellGoo, block) < layers) {
+                if (views[cell] == null) {
+                    views[cell] = View.of(eye, cellGoo);
+                }
+                if (views[cell].behind(block)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The blocks one cell's reach touches: its goo grown by the depth, as whole block coordinates.
+     *
+     * @param west   the westmost block
+     * @param bottom the lowest block
+     * @param north  the northmost block
+     * @param east   the eastmost block
+     * @param top    the highest block
+     * @param south  the southmost block
+     */
+    private record Reach(int west, int bottom, int north, int east, int top, int south) {
+
+        static Reach of(AABB goo, int layers) {
+            AABB reach = goo.inflate(layers);
+            return new Reach(Mth.floor(reach.minX), Mth.floor(reach.minY), Mth.floor(reach.minZ),
+                    Mth.ceil(reach.maxX) - 1, Mth.ceil(reach.maxY) - 1, Mth.ceil(reach.maxZ) - 1);
+        }
+    }
+
+    /**
+     * The blocks a depth's cells reach, joined: over the bounds of every cell's reach, each column's lowest and
+     * highest block some cell's reach covers, so the reach is read column by column, each block once.
+     *
+     * @param minX   the bounds' west edge
+     * @param minZ   the bounds' north edge
+     * @param width  the bounds' columns along x
+     * @param lowY   each column's lowest reached block, above its highest where no cell reaches it
+     * @param highY  each column's highest reached block
+     */
+    private record ReachColumns(int minX, int minZ, int width, int[] lowY, int[] highY) {
+
+        static ReachColumns of(List<AABB> goo, int layers) {
+            List<Reach> reaches = goo.stream().map(box -> Reach.of(box, layers)).toList();
+            int minX = reaches.stream().mapToInt(Reach::west).min().orElse(0);
+            int minZ = reaches.stream().mapToInt(Reach::north).min().orElse(0);
+            int width = reaches.stream().mapToInt(Reach::east).max().orElse(minX - 1) - minX + 1;
+            int depth = reaches.stream().mapToInt(Reach::south).max().orElse(minZ - 1) - minZ + 1;
+            ReachColumns columns = new ReachColumns(minX, minZ, width, new int[Math.max(0, width * depth)],
+                    new int[Math.max(0, width * depth)]);
+            Arrays.fill(columns.lowY, Integer.MAX_VALUE);
+            Arrays.fill(columns.highY, Integer.MIN_VALUE);
+            reaches.forEach(columns::take);
+            return columns;
+        }
+
+        // Widens each column one cell's reach covers to take in its blocks.
+        private void take(Reach reach) {
+            for (int x = reach.west(); x <= reach.east(); x++) {
+                for (int z = reach.north(); z <= reach.south(); z++) {
+                    int column = (z - minZ) * width + x - minX;
+                    lowY[column] = Math.min(lowY[column], reach.bottom());
+                    highY[column] = Math.max(highY[column], reach.top());
+                }
+            }
+        }
+
+        List<BlockPos> oreIn(Function<BlockPos, BlockState> blocks) {
+            List<BlockPos> ore = new ArrayList<>();
+            BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+            for (int column = 0; column < lowY.length; column++) {
+                int x = minX + column % width;
+                int z = minZ + column / width;
+                for (int y = lowY[column]; y <= highY[column]; y++) {
+                    if (isOre(blocks.apply(at.set(x, y, z)))) {
+                        ore.add(at.immutable());
+                    }
+                }
+            }
+            return ore;
+        }
     }
 
     /**
