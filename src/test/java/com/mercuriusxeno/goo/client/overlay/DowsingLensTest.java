@@ -155,6 +155,40 @@ class DowsingLensTest {
         }
     }
 
+    /**
+     * A wide Dowsing field reads each block in its reach once a tick, however many of its cells reach that block, so a
+     * field the eye stands over costs the blocks it reaches and no more.
+     * dowsing-patch-shows-ore-as-deep-as-its-thickest-cell
+     */
+    @Nested
+    class Cost {
+
+        private static final int FIELD_SIDE = 32;
+
+        @Test
+        void aFifteenDeepFieldOfThinCellsReadsEachBlockInItsReachOnce() {
+            List<DowsingLens.Lens> field = new java.util.ArrayList<>();
+            for (int x = 0; x < FIELD_SIDE; x++) {
+                for (int z = 0; z < FIELD_SIDE; z++) {
+                    field.add(new DowsingLens.Lens(gooOf(ONE_LAYER).move(x, 0, z), WHOLE_BLOCK));
+                }
+            }
+            BlockState bareStone = mock(BlockState.class, org.mockito.Mockito.withSettings().stubOnly());
+            Map<BlockPos, Integer> reads = new java.util.HashMap<>();
+            Function<BlockPos, BlockState> blocks = pos -> {
+                reads.merge(pos.immutable(), 1, Integer::sum);
+                return bareStone;
+            };
+
+            DowsingLens.oreShownByLayers(new Vec3(FIELD_SIDE / 2.0, 3, FIELD_SIDE / 2.0), field, blocks);
+
+            int mostReadsOfOneBlock = reads.values().stream().mapToInt(Integer::intValue).max().orElse(0);
+            assertEquals(1, mostReadsOfOneBlock, "a block was read " + mostReadsOfOneBlock + " times, "
+                    + reads.values().stream().mapToInt(Integer::intValue).sum() + " reads over " + reads.size()
+                    + " blocks");
+        }
+    }
+
     @Nested
     class Ores {
 
