@@ -383,7 +383,7 @@ public final class GooStreamHandler {
         if (tartarus.filter(TartarusCast::refused).isPresent() || !paysReagents(player, ability, held)) {
             return 0;
         }
-        if (paysNoShareThisTick(player, ability)) {
+        if (ability.delivery().drainsOnPlacement()) {
             return held;
         }
         // decision end-gate-in-the-end-is-free-and-returns-you-where-you-portalled-in
@@ -391,29 +391,36 @@ public final class GooStreamHandler {
         int tickShare = StreamHolds.shareAt(cost.exactIn(GooValues.of(player.level())),
                 ability.delivery().ticksPerCharge(), held);
         int share = tartarus.map(cast -> cast.charged(tickShare)).orElse(tickShare);
-        if (!GooSourceScanner.hasEnough(player, gooType, share)) {
-            return 0;
-        }
-        GooSourceScanner.deplete(player, gooType, share);
-        return held;
+        return paidShare(player, gooType, ability, share) ? held : 0;
     }
 
     /**
-     * Whether a held tick drains no share of the cost: a hold paying as what it does happens, or a Grab holding
-     * nothing.
+     * Pays a held tick's share where the player holds it. A Grab holding nothing owes no share, yet runs only where
+     * the player holds the share it would owe once it takes a body, so a Grab that cannot pay takes nothing.
+     * grab-pays-per-second-something-is-held
+     * grab-takes-no-body-it-cannot-pay-for
      *
      * @param player  the holding player
+     * @param gooType the ability's goo type
      * @param ability the held ability
-     * @return true where the tick takes nothing for time
+     * @param share   the tick's share of the cost
+     * @return true where the tick may run
      */
-    private static boolean paysNoShareThisTick(ServerPlayer player, AbilityDefinition ability) {
-        return ability.delivery().drainsOnPlacement() || grabHoldsNothing(player, ability);
+    private static boolean paidShare(ServerPlayer player, ResourceKey<GooTypeDefinition> gooType,
+                                     AbilityDefinition ability, int share) {
+        if (!GooSourceScanner.hasEnough(player, gooType, share)) {
+            return false;
+        }
+        if (!grabHoldsNothing(player, ability)) {
+            GooSourceScanner.deplete(player, gooType, share);
+        }
+        return true;
     }
 
     /**
      * Whether a held Grab holds no body this tick, neither a mob in its hold nor an item its press locked: Grab
      * pays its per-second price only while it holds something, so reaching for nothing, or the ticks between a
-     * throw and the next pick, drain nothing, and a hold that cannot pay its next share lets its body go.
+     * throw and the next pick, drain nothing.
      * grab-pays-per-second-something-is-held
      *
      * @param player  the holding player

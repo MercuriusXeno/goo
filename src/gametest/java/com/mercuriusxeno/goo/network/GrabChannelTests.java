@@ -1309,6 +1309,91 @@ public final class GrabChannelTests {
         GooTestFunctions.registerTest(registrar, GRAB_PAYS_NOTHING_HOLDING_NOTHING,
                 GrabChannelTests::grabPaysNothingHoldingNothing);
         GooTestFunctions.registerTest(registrar, GRAB_LETS_GO_UNPAID, GrabChannelTests::grabLetsGoOfAMobItCannotPayFor);
+        GooTestFunctions.registerTest(registrar, GRAB_TAKES_NO_BODY_AFTER_RUN_OUT,
+                GrabChannelTests::grabTakesNoBodyAfterItsGooRunsOut);
+        GooTestFunctions.registerTest(registrar, GRAB_LOCKS_NO_UNPAID_ITEM, GrabChannelTests::grabLocksNoItemItCannotPayFor);
+    }
+
+    private static final String GRAB_TAKES_NO_BODY_AFTER_RUN_OUT = "grab_takes_no_body_after_its_goo_runs_out";
+    private static final String GRAB_LOCKS_NO_UNPAID_ITEM = "grab_locks_no_item_it_cannot_pay_for";
+    private static final String SHOULD_STAY_LET_GO =
+            "Grab should take no body it cannot pay for once its goo runs out; the pig read held again at tick %d";
+    private static final String SHOULD_LOCK_NO_ITEM = "Grab holding no goo should lock no item; locked at tick %d";
+    private static final String ITEM_SHOULD_LIE = "The item should lie where it lay, moved %f across the floor";
+
+    /**
+     * A player holding one second's price holds Grab on a pig for three
+     * seconds: once the pig is let go for want of goo, every tick after reads
+     * it unheld, since a Grab that cannot pay takes no body.
+     * grab-takes-no-body-it-cannot-pay-for
+     *
+     * @param helper the gametest helper
+     */
+    public static void grabTakesNoBodyAfterItsGooRunsOut(GameTestHelper helper) {
+        ServerPlayer player = pricedGrabber(helper);
+        Pig pig = helper.spawn(EntityTypes.PIG, ZOMBIE_POS);
+        GooSourceScanner.deplete(player, GooTypes.KINETIC, kineticHeld(player) - grabCost(helper).ceiling());
+        // [0] the first tick read held, [1] the first tick read let go after it, [2] the first tick held again
+        int[] marks = {0, 0, 0};
+        for (int held = 1; held <= LONG_HOLD_TICKS; held++) {
+            int tick = held;
+            helper.runAfterDelay(held, () -> {
+                GooStreamHandler.streamTick(player, holdTick(player, pig));
+                markHold(marks, tick, GrabEvents.isHeld(pig));
+            });
+        }
+        helper.runAfterDelay(LONG_HOLD_TICKS + 1, () -> {
+            helper.getLevel().getServer().getPlayerList().remove(player);
+            helper.assertTrue(marks[0] > 0, SHOULD_HOLD);
+            helper.assertTrue(marks[1] > 0, SHOULD_LET_GO);
+            helper.assertTrue(marks[2] == 0, String.format(SHOULD_STAY_LET_GO, marks[2]));
+            helper.succeed();
+        });
+    }
+
+    // Marks the first tick a hold held, the first it let go after, and the first it held again after that.
+    private static void markHold(int[] marks, int tick, boolean held) {
+        if (held && marks[0] == 0) {
+            marks[0] = tick;
+        } else if (!held && marks[0] > 0 && marks[1] == 0) {
+            marks[1] = tick;
+        } else if (held && marks[1] > 0 && marks[2] == 0) {
+            marks[2] = tick;
+        }
+    }
+
+    /**
+     * A player holding no kinetic goo holds Grab on an item for three
+     * seconds: the item is never locked and lies where it lay.
+     * grab-takes-no-body-it-cannot-pay-for
+     *
+     * @param helper the gametest helper
+     */
+    public static void grabLocksNoItemItCannotPayFor(GameTestHelper helper) {
+        ServerPlayer player = pricedGrabber(helper);
+        GooSourceScanner.deplete(player, GooTypes.KINETIC, kineticHeld(player));
+        ItemEntity item = restingItem(helper, ITEM_POS);
+        player.lookAt(EntityAnchorArgument.Anchor.EYES, item.position());
+        Vec3 lay = item.position();
+        int[] lockedAt = {0};
+        for (int held = 1; held <= LONG_HOLD_TICKS; held++) {
+            int tick = held;
+            helper.runAfterDelay(held, () -> {
+                sweepTick(player, holdTick(player, item));
+                if (lockedAt[0] == 0 && GrabEvents.locks(player, item)) {
+                    lockedAt[0] = tick;
+                }
+            });
+        }
+        helper.runAfterDelay(LONG_HOLD_TICKS + 1, () -> {
+            // Across the floor alone: the item falls to the floor it rests on, and a pull would draw it to the player.
+            double moved = item.position().subtract(lay).horizontalDistance();
+            helper.getLevel().getServer().getPlayerList().remove(player);
+            helper.assertTrue(lockedAt[0] == 0, String.format(SHOULD_LOCK_NO_ITEM, lockedAt[0]));
+            helper.assertTrue(item.isAlive() && moved < 1, String.format(ITEM_SHOULD_LIE, moved));
+            item.discard();
+            helper.succeed();
+        });
     }
 
     /**
