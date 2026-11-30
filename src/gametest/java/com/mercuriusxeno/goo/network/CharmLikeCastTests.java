@@ -110,6 +110,66 @@ public final class CharmLikeCastTests {
                 CharmLikeCastTests::revertPaysNothingAtAMobShrinkingIntoItsEgg);
         GooTestFunctions.registerTest(registrar, REVERT_PAYS_NOTHING_AT_AN_EGGLESS_MOB,
                 CharmLikeCastTests::revertPaysNothingAtAMobWithNoSpawnEgg);
+        GooTestFunctions.registerTest(registrar, REVERT_PAYS_ONE_STEP_FOR_TWO_IN_FLIGHT,
+                CharmLikeCastTests::revertPaysOneStepForTwoCastsInFlightAtACalf);
+        GooTestFunctions.registerTest(registrar, REVERT_LAYS_TWO_STEPS_FOR_TWO_IN_FLIGHT,
+                CharmLikeCastTests::revertLaysTwoStepsForTwoCastsInFlightAtACow);
+    }
+
+    private static final String REVERT_PAYS_ONE_STEP_FOR_TWO_IN_FLIGHT =
+            "revert_pays_one_step_for_two_casts_in_flight_at_a_calf";
+    private static final String REVERT_LAYS_TWO_STEPS_FOR_TWO_IN_FLIGHT =
+            "revert_lays_two_steps_for_two_casts_in_flight_at_a_cow";
+    /** Ticks between the two releases: the second leaves while the first dart still flies. */
+    private static final int IN_FLIGHT_GAP = 1;
+
+    /**
+     * Two Revert casts released at a calf one tick apart: the first takes it
+     * into its egg, the second, released while the first dart still flies,
+     * fizzles and pays nothing, so the goo falls by one step price.
+     * revert-counts-its-casts-already-in-flight
+     *
+     * @param helper the gametest helper
+     */
+    public static void revertPaysOneStepForTwoCastsInFlightAtACalf(GameTestHelper helper) {
+        Cow calf = helper.spawnWithNoFreeWill(EntityTypes.COW, MOB_POS);
+        calf.setAge(AgeableMob.BABY_START_AGE);
+        ServerPlayer caster = revertCaster(helper);
+        int before = xenoHeld(caster);
+        helper.runAfterDelay(SETTLE_TICKS, () -> castAt(caster, GooTypes.XENO, REVERT, calf));
+        helper.runAfterDelay(SETTLE_TICKS + IN_FLIGHT_GAP, () -> castAt(caster, GooTypes.XENO, REVERT, calf));
+        helper.runAfterDelay(SETTLE_TICKS + IN_FLIGHT_GAP + DART_LANDED_TICKS + SHRINKING_TICKS, () -> {
+            helper.getLevel().getServer().getPlayerList().remove(caster);
+            int drained = before - xenoHeld(caster);
+            helper.assertTrue(drained == stepPrice(helper), String.format(DRAINED_WRONG, stepPrice(helper), drained));
+            helper.succeed();
+        });
+    }
+
+    /**
+     * Two Revert casts released at an adult cow one tick apart each lay a
+     * step, the cow to a baby and the baby to its egg, and each pays one.
+     * revert-counts-its-casts-already-in-flight
+     *
+     * @param helper the gametest helper
+     */
+    public static void revertLaysTwoStepsForTwoCastsInFlightAtACow(GameTestHelper helper) {
+        Mob cow = helper.spawnWithNoFreeWill(EntityTypes.COW, MOB_POS);
+        ServerPlayer caster = revertCaster(helper);
+        int before = xenoHeld(caster);
+        Vec3 stood = cow.position();
+        helper.runAfterDelay(SETTLE_TICKS, () -> castAt(caster, GooTypes.XENO, REVERT, cow));
+        helper.runAfterDelay(SETTLE_TICKS + IN_FLIGHT_GAP, () -> castAt(caster, GooTypes.XENO, REVERT, cow));
+        helper.runAfterDelay(SETTLE_TICKS + IN_FLIGHT_GAP + STEP_TAKEN_TICKS, () -> {
+            List<ItemEntity> eggs = helper.getLevel().getEntitiesOfClass(ItemEntity.class,
+                    new AABB(stood, stood).inflate(EGG_SEARCH_BLOCKS), item -> item.getItem().is(Items.COW_SPAWN_EGG));
+            helper.getLevel().getServer().getPlayerList().remove(caster);
+            int drained = before - xenoHeld(caster);
+            helper.assertTrue(cow.isRemoved() && eggs.size() == 1, String.format(COW_SHOULD_BE_AN_EGG, eggs.size()));
+            helper.assertTrue(drained == 2 * stepPrice(helper),
+                    String.format(DRAINED_WRONG, 2 * stepPrice(helper), drained));
+            helper.succeed();
+        });
     }
 
     private static final String REVERT_PAYS_NOTHING_AT_A_SHRINKING_MOB =

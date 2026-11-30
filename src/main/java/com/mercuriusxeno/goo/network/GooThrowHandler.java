@@ -392,7 +392,7 @@ public final class GooThrowHandler {
     private static void castAtTakenMob(ServerPlayer player, GooThrowPayload payload,
                                        ResourceKey<GooTypeDefinition> gooType, AbilityDefinition ability) {
         Entity taken = payload.targetEntityId() < 0 ? null : player.level().getEntity(payload.targetEntityId());
-        if (!laysAStepOn(taken, ability)) {
+        if (!laysAStepOn(player, payload, taken, ability)) {
             return;
         }
         if (ability.delivery().spewsAShulkerBullet()) {
@@ -440,19 +440,28 @@ public final class GooThrowHandler {
 
     /**
      * Whether a charm-like cast can lay a step on the mob it took: a mob it may take, which a step of its program
-     * takes, as the glove's outline reads it, and on which no step fizzles, the fizzle playing where one does. A
-     * cast pays only for a step it lays, so Revert at a boss, a mob with no spawn egg or a mob already shrinking
+     * takes, as the glove's outline reads it, and on which no step fizzles once the casts of the ability already
+     * flying at it land, the fizzle playing where one does. A cast pays only for a step it lays, so Revert at a
+     * boss, a mob with no spawn egg, a mob already shrinking into its egg or a calf a Revert in flight will take
      * into its egg pays nothing.
      * revert-charges-no-cast-that-lays-no-step
+     * revert-counts-its-casts-already-in-flight
      * rewind-pays-per-step-of-rewind
      *
+     * @param player  the casting player
+     * @param payload the release
      * @param taken   the entity the release names, or null
      * @param ability the cast ability
      * @return true where the cast goes ahead
      */
-    private static boolean laysAStepOn(@Nullable Entity taken, AbilityDefinition ability) {
-        return takesMob(taken) && Step.takenByAny(ability.behaviors(), taken)
-                && !Step.fizzledOnAny(ability.behaviors(), taken);
+    private static boolean laysAStepOn(ServerPlayer player, GooThrowPayload payload, @Nullable Entity taken,
+                                       AbilityDefinition ability) {
+        if (!takesMob(taken) || !Step.takenByAny(ability.behaviors(), taken)) {
+            return false;
+        }
+        int inFlight = GooServerState.of(player.level().getServer()).gooEffects()
+                .inFlightAt(taken.getId(), payload.abilityId());
+        return !Step.fizzledOnAny(ability.behaviors(), taken, inFlight);
     }
 
     /**

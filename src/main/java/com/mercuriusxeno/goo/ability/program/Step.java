@@ -198,24 +198,27 @@ public interface Step {
      * at a mob already shrinking into its egg, so a cast can stop there before anything is paid. A container
      * fizzles where any of its children does; any other step fizzles on nothing.
      * revert-charges-no-cast-that-lays-no-step
+     * revert-counts-its-casts-already-in-flight
      *
-     * @param entity the entity the step would act on
+     * @param entity        the entity the step would act on
+     * @param castsInFlight the casts of the same ability already flying at the entity, each acting on it first
      * @return true where the step fizzled on it
      */
-    default boolean fizzleOn(Entity entity) {
-        return fizzledOnAny(children().toList(), entity);
+    default boolean fizzleOn(Entity entity, int castsInFlight) {
+        return fizzledOnAny(children().toList(), entity, castsInFlight);
     }
 
     /**
      * Plays the failure of the first step of a program that fizzles on an entity.
      * revert-charges-no-cast-that-lays-no-step
      *
-     * @param program the steps
-     * @param entity  the entity the program would act on
+     * @param program       the steps
+     * @param entity        the entity the program would act on
+     * @param castsInFlight the casts of the same ability already flying at the entity
      * @return true where a step fizzled on it
      */
-    static boolean fizzledOnAny(List<Step> program, Entity entity) {
-        return program.stream().anyMatch(step -> step.fizzleOn(entity));
+    static boolean fizzledOnAny(List<Step> program, Entity entity, int castsInFlight) {
+        return program.stream().anyMatch(step -> step.fizzleOn(entity, castsInFlight));
     }
 
     /**
