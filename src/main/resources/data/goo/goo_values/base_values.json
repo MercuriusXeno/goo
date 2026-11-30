@@ -789,6 +789,7 @@
     "goo:astral_crystal": "16 $lunar",
     "goo:monolith_marker": "$mundane_block + 2 $lunar + 4 $xeno",
     "goo:alien_stone": "$mundane_block + $lunar + 2 $xeno",
+    "goo:alien_facing": "$mundane_block + $lunar + 2 $xeno",
     "goo:alien_pillar": "$mundane_block + $lunar + 2 $xeno",
     "goo:alien_glyph": "$mundane_block + $lunar + 3 $xeno",
     "goo:alien_tile": "$mundane_block + $lunar + 2 $xeno",
