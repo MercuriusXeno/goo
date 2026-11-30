@@ -380,8 +380,8 @@ public final class GooThrowHandler {
     /**
      * Sends a charm-like cast's release at the mob its press took, near or
      * far, never touching it at reach: the blob darts to it, or spews a
-     * shulker bullet at it; a release naming no living mob the server holds
-     * is refused whole, unpaid.
+     * shulker bullet at it; a release naming no living mob the server holds,
+     * or one the cast can lay no step on, is refused whole, unpaid.
      * charm-like-abilities-lock-the-highlighted-mob-on-right-click
      *
      * @param player  the casting player
@@ -392,7 +392,7 @@ public final class GooThrowHandler {
     private static void castAtTakenMob(ServerPlayer player, GooThrowPayload payload,
                                        ResourceKey<GooTypeDefinition> gooType, AbilityDefinition ability) {
         Entity taken = payload.targetEntityId() < 0 ? null : player.level().getEntity(payload.targetEntityId());
-        if (!takesMob(taken)) {
+        if (!laysAStepOn(taken, ability)) {
             return;
         }
         if (ability.delivery().spewsAShulkerBullet()) {
@@ -436,6 +436,23 @@ public final class GooThrowHandler {
      */
     static boolean takesMob(@Nullable Entity named) {
         return named instanceof LivingEntity living && living.isAlive();
+    }
+
+    /**
+     * Whether a charm-like cast can lay a step on the mob it took: a mob it may take, which a step of its program
+     * takes, as the glove's outline reads it, and on which no step fizzles, the fizzle playing where one does. A
+     * cast pays only for a step it lays, so Revert at a boss, a mob with no spawn egg or a mob already shrinking
+     * into its egg pays nothing.
+     * revert-charges-no-cast-that-lays-no-step
+     * rewind-pays-per-step-of-rewind
+     *
+     * @param taken   the entity the release names, or null
+     * @param ability the cast ability
+     * @return true where the cast goes ahead
+     */
+    private static boolean laysAStepOn(@Nullable Entity taken, AbilityDefinition ability) {
+        return takesMob(taken) && Step.takenByAny(ability.behaviors(), taken)
+                && !Step.fizzledOnAny(ability.behaviors(), taken);
     }
 
     /**

@@ -46,21 +46,33 @@ public record RegressStep(int ticks) implements Step {
     @Override
     public boolean tick(StepContext context) {
         LivingEntity target = context.hostAs(TargetHost.class).target();
-        if (!takesEntity(target)) {
+        if (!(target instanceof Mob mob) || fizzleOn(mob)) {
             return true;
         }
-        if (RevertEvents.vanishing((Mob) target)) {
-            // charm-like-abilities-lock-the-highlighted-mob-on-right-click: a failed attempt fizzles, never silent
-            if (target.level() instanceof ServerLevel level) {
-                RevertEvents.fizzle(level, target.blockPosition());
-            }
-            return true;
-        }
-        Mob mob = (Mob) target;
         if (EntityScan.hasBabyForm(mob) && !mob.isBaby()) {
             RevertEvents.shrinkIntoBaby(mob, ticks);
         } else {
             RevertEvents.shrinkIntoEgg(mob, mob.level().getGameTime(), ticks);
+        }
+        return true;
+    }
+
+    /**
+     * Fizzles at a mob already shrinking into its egg, smoke and a hiss, so a failed attempt shows and a cast
+     * meeting one stops before it is paid.
+     * charm-like-abilities-lock-the-highlighted-mob-on-right-click
+     * revert-charges-no-cast-that-lays-no-step
+     *
+     * @param entity the entity the step would revert
+     * @return true where it fizzled
+     */
+    @Override
+    public boolean fizzleOn(Entity entity) {
+        if (!(entity instanceof Mob mob) || !RevertEvents.vanishing(mob)) {
+            return false;
+        }
+        if (mob.level() instanceof ServerLevel level) {
+            RevertEvents.fizzle(level, mob.blockPosition());
         }
         return true;
     }

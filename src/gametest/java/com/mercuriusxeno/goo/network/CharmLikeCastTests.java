@@ -28,6 +28,7 @@ import net.minecraft.world.entity.animal.cow.Cow;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.projectile.ShulkerBullet;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.SpawnEggItem;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -105,6 +106,68 @@ public final class CharmLikeCastTests {
         GooTestFunctions.registerTest(registrar, REVERT_PAYS_NOTHING_AT_NO_MOB, CharmLikeCastTests::revertPaysNothingAtNoMob);
         GooTestFunctions.registerTest(registrar, REVERT_LAYS_NO_UNPAID_STEP,
                 CharmLikeCastTests::revertLaysNoStepItCannotPayFor);
+        GooTestFunctions.registerTest(registrar, REVERT_PAYS_NOTHING_AT_A_SHRINKING_MOB,
+                CharmLikeCastTests::revertPaysNothingAtAMobShrinkingIntoItsEgg);
+        GooTestFunctions.registerTest(registrar, REVERT_PAYS_NOTHING_AT_AN_EGGLESS_MOB,
+                CharmLikeCastTests::revertPaysNothingAtAMobWithNoSpawnEgg);
+    }
+
+    private static final String REVERT_PAYS_NOTHING_AT_A_SHRINKING_MOB =
+            "revert_pays_nothing_cast_at_a_mob_shrinking_into_its_egg";
+    private static final String REVERT_PAYS_NOTHING_AT_AN_EGGLESS_MOB =
+            "revert_pays_nothing_cast_at_a_mob_with_no_spawn_egg";
+    private static final String SHOULD_HAVE_NO_EGG = "The test's mob should have no spawn egg";
+    private static final String EGGLESS_SHOULD_STAND = "A mob Revert cannot take should stand alive";
+
+    /**
+     * A Revert cast at a calf already shrinking into its egg fizzles, the
+     * hiss heard once, and drains no xeno goo for the step it cannot lay.
+     * revert-charges-no-cast-that-lays-no-step
+     *
+     * @param helper the gametest helper
+     */
+    public static void revertPaysNothingAtAMobShrinkingIntoItsEgg(GameTestHelper helper) {
+        Cow calf = helper.spawnWithNoFreeWill(EntityTypes.COW, MOB_POS);
+        calf.setAge(AgeableMob.BABY_START_AGE);
+        ServerPlayer caster = revertCaster(helper);
+        PacketRecorder heard = PacketRecorder.attachTo(caster);
+        int[] before = {0};
+        helper.runAfterDelay(SETTLE_TICKS, () -> castAt(caster, GooTypes.XENO, REVERT, calf));
+        helper.runAfterDelay(SETTLE_TICKS + SHRINKING_TICKS, () -> {
+            before[0] = xenoHeld(caster);
+            castAt(caster, GooTypes.XENO, REVERT, calf);
+        });
+        helper.runAfterDelay(SETTLE_TICKS + SHRINKING_TICKS + DART_LANDED_TICKS, () -> {
+            int hisses = HeardSounds.of(heard, FIZZLE_SOUND).size();
+            int drained = before[0] - xenoHeld(caster);
+            helper.getLevel().getServer().getPlayerList().remove(caster);
+            helper.assertTrue(hisses == 1, String.format(SHOULD_FIZZLE, hisses));
+            helper.assertTrue(drained == 0, String.format(DRAINED_WRONG, 0, drained));
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A Revert cast at a mob with no spawn egg, which its target filter
+     * refuses, drains no xeno goo and leaves the mob standing.
+     * revert-charges-no-cast-that-lays-no-step
+     *
+     * @param helper the gametest helper
+     */
+    public static void revertPaysNothingAtAMobWithNoSpawnEgg(GameTestHelper helper) {
+        Mob eggless = helper.spawnWithNoFreeWill(EntityTypes.ILLUSIONER, MOB_POS);
+        helper.assertTrue(SpawnEggItem.byId(eggless.getType()).isEmpty(), SHOULD_HAVE_NO_EGG);
+        ServerPlayer caster = revertCaster(helper);
+        int before = xenoHeld(caster);
+        helper.runAfterDelay(SETTLE_TICKS, () -> castAt(caster, GooTypes.XENO, REVERT, eggless));
+        helper.runAfterDelay(SETTLE_TICKS + STEP_TAKEN_TICKS, () -> {
+            helper.getLevel().getServer().getPlayerList().remove(caster);
+            int drained = before - xenoHeld(caster);
+            helper.assertTrue(eggless.isAlive(), EGGLESS_SHOULD_STAND);
+            helper.assertTrue(drained == 0, String.format(DRAINED_WRONG, 0, drained));
+            eggless.discard();
+            helper.succeed();
+        });
     }
 
     private static final String REVERT_PAYS_PER_STEP = "revert_pays_a_step_price_per_step_of_rewind";

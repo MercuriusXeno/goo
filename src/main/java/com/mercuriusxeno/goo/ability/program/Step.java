@@ -194,6 +194,31 @@ public interface Step {
     }
 
     /**
+     * Plays the visible failure of a step that takes an entity yet can act on it no further, as Regress fizzles
+     * at a mob already shrinking into its egg, so a cast can stop there before anything is paid. A container
+     * fizzles where any of its children does; any other step fizzles on nothing.
+     * revert-charges-no-cast-that-lays-no-step
+     *
+     * @param entity the entity the step would act on
+     * @return true where the step fizzled on it
+     */
+    default boolean fizzleOn(Entity entity) {
+        return fizzledOnAny(children().toList(), entity);
+    }
+
+    /**
+     * Plays the failure of the first step of a program that fizzles on an entity.
+     * revert-charges-no-cast-that-lays-no-step
+     *
+     * @param program the steps
+     * @param entity  the entity the program would act on
+     * @return true where a step fizzled on it
+     */
+    static boolean fizzledOnAny(List<Step> program, Entity entity) {
+        return program.stream().anyMatch(step -> step.fizzleOn(entity));
+    }
+
+    /**
      * The steps of a program that act on the entity the glove aims at. A
      * channel delivered to its caster, as Grab, Pneuma and Nova are, runs
      * its steps on the caster, so only a step reaching past the caster to
