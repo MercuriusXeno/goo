@@ -115,7 +115,11 @@ public final class LunarGallery {
             building(BuildingVarietal.YARD, 0L, 1),
             building(BuildingVarietal.NAVE, 0L, NAVE_SPAN),
             building(BuildingVarietal.DOMED, 0L, CATHEDRAL_SPAN),
-            building(BuildingVarietal.TWISTED, 0L, CATHEDRAL_SPAN));
+            building(BuildingVarietal.TWISTED, 0L, CATHEDRAL_SPAN),
+            building(BuildingVarietal.WATCH, 0L, 1),
+            building(BuildingVarietal.RUINED_TOWER, 0L, 1),
+            building(BuildingVarietal.BEACON_TOWER, 0L, 1),
+            building(BuildingVarietal.TWIN, 0L, 1));
 
     private LunarGallery() {
     }
@@ -212,6 +216,7 @@ public final class LunarGallery {
      * decision eldritch-spires-come-as-hollow-thorn-split-and-fallen
      * decision eldritch-warehouses-come-as-hall-collapsed-depot-and-yard
      * decision eldritch-cathedrals-come-as-nave-dome-and-twisted
+     * decision eldritch-towers-come-as-watch-ruined-beacon-and-twin
      *
      * @param varietal the building
      * @param seed     the building's seed, which sizes and dresses it

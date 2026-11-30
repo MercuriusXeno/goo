@@ -6,7 +6,7 @@ import java.util.Locale;
 /**
  * The buildings eldritch ground's city builds, each a varietal of its family, with the weight its lots draw it by and
  * the block it stands on: the huts, the most common buildings; the shrines; the obelisks; the bunkers; the spires; and
- * the warehouses; and the cathedrals. A wide building, a row of huts or a big warehouse, takes a lot and the lot east of
+ * the warehouses; the cathedrals; and the towers. A wide building, a row of huts or a big warehouse, takes a lot and the lot east of
  * it, and a grand building, a cathedral, two lots by two, so the plan draws each apart from the buildings one lot stands.
  * decision eldritch-huts-come-as-dome-stilt-ruined-and-row
  * decision eldritch-shrines-come-as-altar-sunken-monolith-and-roofed
@@ -15,6 +15,7 @@ import java.util.Locale;
  * decision eldritch-spires-come-as-hollow-thorn-split-and-fallen
  * decision eldritch-warehouses-come-as-hall-collapsed-depot-and-yard
  * decision eldritch-cathedrals-come-as-nave-dome-and-twisted
+ * decision eldritch-towers-come-as-watch-ruined-beacon-and-twin
  */
 public enum BuildingVarietal {
     /** A dome 5 to 7 across with a low door and one room holding a small alien cache. */
@@ -70,7 +71,15 @@ public enum BuildingVarietal {
     /** A round dome on a ring of alien pillars, chapels off its sides each holding a cache or a machine. */
     DOMED(Family.CATHEDRAL, Layout.GRAND, 1, Part.END_STONE),
     /** A twisted cathedral of leaning walls, uneven spires and curved ribs, with no sense of symmetry. */
-    TWISTED(Family.CATHEDRAL, Layout.GRAND, 1, Part.DIORITE);
+    TWISTED(Family.CATHEDRAL, Layout.GRAND, 1, Part.DIORITE),
+    /** A watchtower 12 to 18 high, a stair winding up inside to a lookout holding a small cache. */
+    WATCH(Family.TOWER, Layout.SINGLE, 1, Part.OBSIDIAN),
+    /** A tower its lower half standing open to the sky, its upper floors fallen round it. */
+    RUINED_TOWER(Family.TOWER, Layout.SINGLE, 1, Part.DIORITE),
+    /** A tower crowned with a switched-on light beacon lighting the ground round it. */
+    BEACON_TOWER(Family.TOWER, Layout.SINGLE, 1, Part.END_STONE),
+    /** Twin towers joined by a bridge between their upper floors. */
+    TWIN(Family.TOWER, Layout.SINGLE, 1, Part.ANORTHOSITE);
 
     /**
      * The family a building belongs to, whose designs it is drawn from.
@@ -89,7 +98,9 @@ public enum BuildingVarietal {
         /** The warehouses. */
         WAREHOUSE,
         /** The cathedrals. */
-        CATHEDRAL
+        CATHEDRAL,
+        /** The towers. */
+        TOWER
     }
 
     /**
@@ -197,6 +208,6 @@ public enum BuildingVarietal {
      * @return the name, lower case
      */
     public String spoken() {
-        return name().toLowerCase(Locale.ROOT);
+        return name().toLowerCase(Locale.ROOT).replace('_', ' ');
     }
 }
