@@ -13,14 +13,20 @@ import com.mercuriusxeno.goo.throwing.ConeShape;
  * decision spray-item-takes-different-nozzles-doing-different-things
  * decision mister-draws-mist-and-lays-one-layer-on-bare-spots
  *
- * @param paysFrom where what the spray lays pays from
- * @param flowRate the multiple of the residual's drips a tick the spray throws
- * @param nozzle   the nozzle, which shapes the cone, scales the drips and the reach, or mists
+ * decision flow-halves-a-sprayed-abilitys-interval-each-step
+ *
+ * @param paysFrom        where what the spray lays pays from
+ * @param flowRate        the multiple of the residual's drips a tick the spray throws
+ * @param nozzle          the nozzle, which shapes the cone, scales the drips and the reach, or mists
+ * @param intervalDivisor what a sprayed coned stream's coded intervals are divided by, the beats of each tick
  */
-public record HeldSpray(PaysFrom paysFrom, double flowRate, SprayerNozzle nozzle) {
+public record HeldSpray(PaysFrom paysFrom, double flowRate, SprayerNozzle nozzle, int intervalDivisor) {
 
-    /** The glove's spray: the inventory pays and the residual throws its own drips a tick in its own cone. */
-    public static final HeldSpray GLOVE = new HeldSpray(PaysFrom.INVENTORY, 1.0, SprayerNozzle.SPRAY);
+    /**
+     * The glove's spray: the inventory pays, the residual throws its own drips a tick in its own cone, and a coned
+     * stream keeps its coded intervals.
+     */
+    public static final HeldSpray GLOVE = new HeldSpray(PaysFrom.INVENTORY, 1.0, SprayerNozzle.SPRAY, 1);
 
     /**
      * @param delivery the residual's delivery

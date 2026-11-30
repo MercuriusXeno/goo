@@ -18,6 +18,8 @@ import com.mercuriusxeno.goo.ability.program.DripLanding;
 import com.mercuriusxeno.goo.ability.program.EntityHost;
 import com.mercuriusxeno.goo.ability.program.FloorReach;
 import com.mercuriusxeno.goo.ability.program.GrabStep;
+import com.mercuriusxeno.goo.ability.program.HoldBeat;
+import com.mercuriusxeno.goo.ability.program.HoldCadence;
 import com.mercuriusxeno.goo.ability.program.HostKind;
 import com.mercuriusxeno.goo.ability.program.LeafStep;
 import com.mercuriusxeno.goo.ability.program.LeafSteps;
@@ -188,7 +190,10 @@ public final class GooStreamHandler {
             return;
         }
         AbilityDefinition ability = sprayed.get();
-        int held = sprayerShare(player, ability);
+        // flow-halves-a-sprayed-abilitys-interval-each-step: a residual's flow scales its drips, a coned stream's
+        // its beats
+        int divisor = ability.delivery().throwsDrips() ? 1 : setting.flow().intervalDivisor();
+        int held = sprayerShare(player, ability, divisor);
         if (Goo.LOGGER.isDebugEnabled()) {
             Goo.LOGGER.debug(LOG_HELD_TICK, ability.id(), player.getName().getString(), held);
         }
@@ -197,22 +202,25 @@ public final class GooStreamHandler {
         }
         setDownLevelsCarryUnless(player, ability);
         strikeCone(player, origin, ability, held, new HeldSpray(PaysFrom.SPRAYER_CANISTER, setting.flow().rate(),
-                setting.nozzle()));
+                setting.nozzle(), divisor));
         // if-it-sprays-the-sprayer-sprays-it: the sprayed stream sounds from the nozzle end
         ability.delivery().sound().filter(sound -> sound.playsOn(held))
                 .ifPresent(sound -> playStreamSound(player, sound, origin));
     }
 
     /**
-     * Advances a sprayer's hold and pays this tick's share from its canister; an ability draining on placement
-     * takes nothing for the tick, paying as what it does happens.
+     * Advances a sprayer's hold and pays this tick's share from its canister, a share for each beat of the tick, so
+     * a faster flow pays for each beat it runs; an ability draining on placement takes nothing for the tick, paying
+     * as what it does happens.
+     * decision flow-halves-a-sprayed-abilitys-interval-each-step
      *
      * @param player  the spraying player
      * @param ability the sprayed ability
+     * @param divisor the beats each tick splits into
      * @return the hold's tick count, or 0 for a second tick in one server tick, a hold without its reagents or a
      *         share the canister cannot pay
      */
-    private static int sprayerShare(ServerPlayer player, AbilityDefinition ability) {
+    private static int sprayerShare(ServerPlayer player, AbilityDefinition ability, int divisor) {
         MinecraftServer server = player.level().getServer();
         int held = GooServerState.of(server).streamHolds().advance(player.getUUID(), server.getTickCount());
         if (held == 0 || !paysReagents(player, ability, held)) {
@@ -222,8 +230,9 @@ public final class GooStreamHandler {
             return held;
         }
         AbilityPrice cost = ability.cost().forCasterIn(player.level().dimension(), ability.behaviors());
-        int share = StreamHolds.shareAt(cost.exactIn(GooValues.of(player.level())),
-                ability.delivery().ticksPerCharge(), held);
+        GooFraction exact = cost.exactIn(GooValues.of(player.level()));
+        int share = HoldCadence.beatsOf(divisor).stream().mapToInt(beat -> StreamHolds.shareAt(exact,
+                ability.delivery().ticksPerCharge(), HoldCadence.beatHeld(held, beat))).sum();
         return AbilityCharges.charge(player, PaysFrom.SPRAYER_CANISTER, ability.gooType(), GooFraction.of(share))
                 ? held : 0;
     }
@@ -493,28 +502,85 @@ public final class GooStreamHandler {
         Delivery delivery = ability.delivery().reachingTo(player.blockInteractionRange());
         StrikeLine line = strikeLineOf(ability, origin, player.getEyePosition(), player.getLookAngle(),
                 player.getScale(), delivery, LookAim.blocksAndLivingSeenBy(player));
-        Vec3 apex = line.apex();
-        Vec3 axis = line.axis();
-        CastOn cast = new CastOn(level, player, ability.id(), spray);
-        List<Step> entitySteps = channelSteps(ability.behaviors(), false);
-        TickHeals heals = new TickHeals(new ArrayList<>(), new ArrayList<>());
-        PlacementPrice price = placementPrice(player, ability, spray.paysFrom());
+        ConeStrike strike = new ConeStrike(new CastOn(level, player, ability.id(), spray), ability, delivery, line,
+                placementPrice(player, ability, spray.paysFrom()), new TickHeals(new ArrayList<>(), new ArrayList<>()));
+        // flow-halves-a-sprayed-abilitys-interval-each-step: each beat of the tick runs the stream's effects once
+        for (HoldBeat beat : HoldCadence.beatsOf(spray.intervalDivisor())) {
+            strikeBeat(strike, held, beat);
+        }
+        tellWhoTheTickHealed(player, line.apex(), strike.heals());
+    }
+
+    /**
+     * One tick's strike through a stream's cone, which each beat of the tick runs again.
+     *
+     * @param cast     the tick's cast
+     * @param ability  the stream ability
+     * @param delivery the stream's delivery as it reaches for the caster this tick
+     * @param line     where the cone opens and the way it runs
+     * @param price    what each thing the stream does pays
+     * @param heals    who the tick's beats healed and touched
+     */
+    private record ConeStrike(CastOn cast, AbilityDefinition ability, Delivery delivery, StrikeLine line,
+                              PlacementPrice price, TickHeals heals) {
+    }
+
+    /**
+     * Runs one beat of a stream's strike: the block pass, the entity pass on every living thing the cone strikes
+     * and the floors its rays land on, then the caster of a stream tagged self; a stream reaching nothing runs on
+     * its caster alone. The tick's first beat shows the motes.
+     * reserve-hearts-sit-behind-the-bar
+     * decision flow-halves-a-sprayed-abilitys-interval-each-step
+     *
+     * @param strike the tick's strike
+     * @param held   the hold's tick count, 1 on its first tick
+     * @param beat   the beat of the tick
+     */
+    private static void strikeBeat(ConeStrike strike, int held, HoldBeat beat) {
+        CastOn cast = strike.cast();
+        ServerPlayer player = cast.player();
+        Delivery delivery = strike.delivery();
+        Vec3 apex = strike.line().apex();
+        List<Step> entitySteps = channelSteps(strike.ability().behaviors(), false);
         if (delivery.range() > 0 || delivery.throwsDrips()) {
-            // reserve-hearts-sit-behind-the-bar: a stream reaching nothing runs only on its caster
-            List<LivingEntity> struck = sprayAndStrike(cast, apex, axis, ability, delivery, held);
+            List<LivingEntity> struck = sprayAndStrike(cast, strike.line(), strike.ability(), delivery,
+                    new BeatOf(held, beat));
             boolean heal = heals(entitySteps);
             for (LivingEntity living : struck) {
                 // decay-pays-per-block-degraded-and-bite
-                HEALS.runNoting(living, heals.healed(), () -> runSteps(EntityHost.paying(level, living, player, price),
-                        HostKind.ENTITY, entitySteps, cast));
+                HEALS.runNoting(living, strike.heals().healed(), () -> runSteps(EntityHost.paying(cast.level(),
+                        living, player, strike.price(), beat), HostKind.ENTITY, entitySteps, cast));
                 if (heal) {
                     // touched-mobs-show-hearts-or-a-count-over-max: a mob already at full life shows its life too
-                    heals.touched().add(living.getId());
+                    strike.heals().touched().add(living.getId());
                 }
             }
-            sprayFloors(player, apex, axis, ability, delivery);
+            sprayFloors(player, apex, strike.line().axis(), strike.ability(), delivery);
         }
-        strikeCaster(cast, ability, apex, entitySteps, heals, price);
+        strikeCaster(cast, strike.ability(), entitySteps, strike, beat);
+    }
+
+    /**
+     * A beat of a hold tick: the tick's count and the beat within it.
+     *
+     * @param held the hold's tick count, 1 on its first tick
+     * @param beat the beat of the tick
+     */
+    private record BeatOf(int held, HoldBeat beat) {
+
+        /**
+         * @return the hold's count of this beat, which the stream's held steps count
+         */
+        int beatHeld() {
+            return HoldCadence.beatHeld(held, beat);
+        }
+
+        /**
+         * @return whether this is the tick's first beat, which alone shows the tick's motes
+         */
+        boolean showsTheTick() {
+            return beat.beat() == 1;
+        }
     }
 
     /**
@@ -543,41 +609,60 @@ public final class GooStreamHandler {
     }
 
     /**
-     * Runs the stream's block pass, shows its motes, and answers the living
-     * its entity pass strikes this tick: a mob-first stream's swarm converges
-     * on the mob it chases or the block under the crosshair, biting the mob
-     * once its gnats arrive; any other stream sprays its particle onto the
-     * point the crosshair lands on.
+     * Runs the stream's block pass on a beat, shows its motes on the tick's first beat, and answers the living its
+     * entity pass strikes: a mob-first stream's swarm converges on the mob it chases or the block under the
+     * crosshair, biting the mob once its gnats arrive; any other stream sprays its particle onto the point the
+     * crosshair lands on.
+     * decision flow-halves-a-sprayed-abilitys-interval-each-step: the beats run the effects, the tick shows them
      *
-     * @param cast    the tick's cast
-     * @param apex    the cone's apex, the glove hand
-     * @param axis    the look
+     * @param cast     the tick's cast
+     * @param line     the cone's apex and axis
      * @param ability  the stream ability
      * @param delivery the stream's delivery as it reaches for the caster this tick
-     * @param held     the hold's tick count
+     * @param beat     the beat of the hold's tick
      * @return the living the entity pass strikes
      */
-    private static List<LivingEntity> sprayAndStrike(CastOn cast, Vec3 apex, Vec3 axis, AbilityDefinition ability,
-                                                     Delivery delivery, int held) {
+    private static List<LivingEntity> sprayAndStrike(CastOn cast, StrikeLine line, AbilityDefinition ability,
+                                                     Delivery delivery, BeatOf beat) {
         ServerPlayer player = cast.player();
+        Vec3 apex = line.apex();
         if (delivery.throwsDrips()) {
             // goop-wobbles-a-mob-its-drip-strikes: a stream throwing drips strikes the living its drips strike, not
             // the living in its cone
-            sprayResidual(cast, apex, axis, ability, delivery, held);
+            sprayResidual(cast, apex, line.axis(), ability, delivery, beat.held());
             return List.of();
         }
         // decay-gnats-degrade-each-block-once: what the stream strikes follows the look; only its motes
         // fly from the hand, a mob-first swarm's converging on the mob it chases or the block it paints
         BlockHitResult crosshair = crosshairHit(player, delivery.range());
-        Vec3 aim = aimFrom(apex, crosshair.getLocation(), axis);
-        List<LivingEntity> struck = runPasses(cast, apex, axis, ability, delivery, held);
-        if (ability.hasTag(AbilityTags.MOB_FIRST)) {
-            SwarmStrike.send(player, apex, aim, delivery, struck, crosshair);
-            return SwarmStrike.reached(player, apex, struck, held);
+        Vec3 aim = aimFrom(apex, crosshair.getLocation(), line.axis());
+        List<LivingEntity> struck = runPasses(cast, apex, line.axis(), ability, delivery, beat.beatHeld());
+        boolean mobFirst = ability.hasTag(AbilityTags.MOB_FIRST);
+        if (beat.showsTheTick()) {
+            showTheTick(player, new StrikeLine(apex, aim), delivery, mobFirst ? struck : null, crosshair);
         }
-        sprayParticles(player, apex, aim, delivery, new SprayedCone(gloveShapeOf(delivery),
+        return mobFirst ? SwarmStrike.reached(player, apex, struck, beat.held()) : struck;
+    }
+
+    /**
+     * Shows a tick of a stream: a mob-first stream's swarm converging on the mob it chases or the block under the
+     * crosshair, or any other stream's particle sprayed onto the point the crosshair lands on.
+     *
+     * @param player    the streaming player
+     * @param aimed     the cone's apex and the heading from it onto the crosshair
+     * @param delivery  the stream's delivery
+     * @param chased    the mob a mob-first swarm chases, alone, or none; null for a stream that is no swarm
+     * @param crosshair where the crosshair lands
+     */
+    private static void showTheTick(ServerPlayer player, StrikeLine aimed, Delivery delivery,
+                                    @Nullable List<LivingEntity> chased, BlockHitResult crosshair) {
+        Vec3 apex = aimed.apex();
+        if (chased != null) {
+            SwarmStrike.send(player, apex, aimed.axis(), delivery, chased, crosshair);
+            return;
+        }
+        sprayParticles(player, apex, aimed.axis(), delivery, new SprayedCone(gloveShapeOf(delivery),
                 crosshairReach(delivery.range(), apex.distanceTo(crosshair.getLocation()))));
-        return struck;
     }
 
     /**
@@ -820,28 +905,37 @@ public final class GooStreamHandler {
 
 
     /**
-     * Runs the entity pass on the caster of a stream tagged self, then tells
-     * the watchers who the tick healed (decision vitality-waves-regenerate-and-court).
+     * Runs the entity pass on the caster of a stream tagged self, on one beat of the tick.
      *
      * @param cast        the tick's cast
      * @param ability     the stream ability
-     * @param apex        the cone's apex
      * @param entitySteps the entity pass's steps
-     * @param heals       who the tick healed and touched so far; the caster joins the healed
-     * @param price       what each hit the entity pass lands pays
+     * @param strike      the tick's strike, whose heals the caster joins and whose price each hit pays
+     * @param beat        the beat of the tick
      */
-    private static void strikeCaster(CastOn cast, AbilityDefinition ability, Vec3 apex, List<Step> entitySteps,
-                                     TickHeals heals, PlacementPrice price) {
+    private static void strikeCaster(CastOn cast, AbilityDefinition ability, List<Step> entitySteps,
+                                     ConeStrike strike, HoldBeat beat) {
         ServerPlayer player = cast.player();
         if (ability.hasTag(AbilityTags.SELF)) {
-            HEALS.runNoting(player, heals.healed(),
-                    () -> runSteps(PlayerHost.paying(cast.level(), player, price), HostKind.PLAYER, entitySteps,
-                            cast));
+            HEALS.runNoting(player, strike.heals().healed(),
+                    () -> runSteps(PlayerHost.paying(cast.level(), player, strike.price(), beat), HostKind.PLAYER,
+                            entitySteps, cast));
         }
+    }
+
+    /**
+     * Tells the watchers who a tick healed, each once however many of its beats healed them
+     * (decision vitality-waves-regenerate-and-court).
+     *
+     * @param player the streaming player
+     * @param apex   the cone's apex
+     * @param heals  who the tick healed and touched
+     */
+    private static void tellWhoTheTickHealed(ServerPlayer player, Vec3 apex, TickHeals heals) {
         if (!heals.healed().isEmpty() || !heals.touched().isEmpty()) {
             // the client homes goo to each healed thing and stars it, and shows each touched mob's life
-            EntityVisuals.sendToWatchers(player,
-                    new StreamHealedPayload(player.getId(), apex, heals.healed(), heals.touched()));
+            EntityVisuals.sendToWatchers(player, new StreamHealedPayload(player.getId(), apex,
+                    heals.healed().stream().distinct().toList(), heals.touched().stream().distinct().toList()));
         }
     }
 

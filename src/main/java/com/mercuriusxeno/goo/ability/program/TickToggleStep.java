@@ -50,15 +50,16 @@ public record TickToggleStep(Expr every) implements TakesNoEntity {
     }
 
     /**
-     * Whether the devices toggle on a tick of the hold: on the hold's first
-     * tick, then once each period after.
+     * Whether the devices toggle on a beat of the hold: on the hold's first
+     * beat, then once each period after.
+     * decision flow-halves-a-sprayed-abilitys-interval-each-step: a sprayer's flow splits each tick into beats
      *
-     * @param held  the hold's tick count, 1 on its first tick
-     * @param every the held ticks between toggles; below 1 counts as 1
-     * @return true on a toggling tick
+     * @param held  the hold's beat count, 1 on its first beat
+     * @param every the held beats between toggles; below 1 counts as 1
+     * @return true on a toggling beat
      */
     static boolean togglesOn(int held, int every) {
-        return held >= 1 && (held - 1) % Math.max(1, every) == 0;
+        return held >= 1 && HoldCadence.triggersOnBeat(held, every);
     }
 
     @Override

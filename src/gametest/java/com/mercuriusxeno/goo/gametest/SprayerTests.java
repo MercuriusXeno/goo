@@ -3,6 +3,9 @@ package com.mercuriusxeno.goo.gametest;
 import com.mercuriusxeno.goo.Goo;
 import com.mercuriusxeno.goo.ability.AbilityDefinition;
 import com.mercuriusxeno.goo.ability.AbilityRegistry;
+import com.mercuriusxeno.goo.ability.program.HealPulse;
+import com.mercuriusxeno.goo.ability.program.LeafStep;
+import com.mercuriusxeno.goo.ability.program.LeafSteps;
 import com.mercuriusxeno.goo.block.ability.VolumeCellBlock;
 import com.mercuriusxeno.goo.item.CanisterFluidContent;
 import com.mercuriusxeno.goo.item.CanisterItem;
@@ -103,6 +106,18 @@ public final class SprayerTests {
     private static final Identifier FROST_COLD = Identifier.fromNamespaceAndPath(Goo.MODID, "frost_cold");
     private static final String PICK_KEPT_WRONG = "The sprayer should keep the learned Flames at high flow after an"
             + " unlearned Cold pick, keeps %s";
+    private static final String MEDIUM_FLOW_HEALS_TWICE_AS_OFTEN = "medium_flow_heals_twice_as_often_as_low";
+    private static final Identifier JELLY_HEAL = Identifier.fromNamespaceAndPath(Goo.MODID, "jelly_heal");
+    private static final String HEAL_REQUIRED = "Ability registry must hold jelly_heal";
+    private static final String MEDIUM_HEALED_WRONG = "Medium flow should restore twice the health low flow does:"
+            + " low %.2f, medium %.2f";
+    private static final String MEDIUM_SPENT_WRONG = "Medium flow should spend twice the jelly goo low flow does:"
+            + " low %d, medium %d";
+    /** The jelly goo the canister holds, mB: past what both holds spend. */
+    private static final int CANISTER_JELLY = 20_000;
+    /** A golem's health before the spray, far under its most. */
+    private static final float HURT_GOLEM_HEALTH = 20f;
+    private static final float HEALTH_TOLERANCE = 0.01f;
     /** The blaze goo the canister and the inventory each hold, mB. */
     private static final int CANISTER_BLAZE = 2000;
     /** A hold long enough for Flames' pulses to land on the pig. */
@@ -133,6 +148,94 @@ public final class SprayerTests {
                 SprayerTests::sprayerHoldsFlamesBehindItsRecipe);
         GooTestFunctions.registerTest(registrar, SPRAYER_KEEPS_A_SPRAYABLE_KNOWN_PICK,
                 SprayerTests::sprayerKeepsASprayableKnownPick);
+        GooTestFunctions.registerTest(registrar, MEDIUM_FLOW_HEALS_TWICE_AS_OFTEN,
+                SprayerTests::mediumFlowHealsTwiceAsOftenAsLow);
+    }
+
+    /**
+     * Heal sprayed at a hurt golem for one pulse interval at low flow, then at a second hurt golem for as long at
+     * medium flow: medium restores twice the health low does, each pulse its coded amount, and spends twice the
+     * jelly goo from the canister, each pulse paying for itself.
+     * decision flow-halves-a-sprayed-abilitys-interval-each-step
+     *
+     * @param helper the gametest helper
+     */
+    public static void mediumFlowHealsTwiceAsOftenAsLow(GameTestHelper helper) {
+        ServerPlayer player = healSprayer(helper, SprayerFlow.LOW);
+        float[] restored = new float[2];
+        int[] spent = new int[2];
+        int interval = healIntervalOf(helper);
+        Mob first = hurtGolemInTheCone(helper, player);
+        int[] before = {fittedJelly(player)};
+        holdTheSprayerFor(helper, player, 1, interval);
+        int secondStart = interval + BETWEEN_PASSES;
+        Mob[] second = new Mob[1];
+        helper.runAfterDelay(secondStart - 1, () -> {
+            restored[0] = first.getHealth() - HURT_GOLEM_HEALTH;
+            spent[0] = before[0] - fittedJelly(player);
+            first.discard();
+            SprayerItem.keepSetting(player.getMainHandItem(), healSetting(SprayerFlow.MEDIUM));
+            second[0] = hurtGolemInTheCone(helper, player);
+            before[0] = fittedJelly(player);
+        });
+        holdTheSprayerFor(helper, player, secondStart, interval);
+        helper.runAfterDelay(secondStart + interval + 1, () -> {
+            restored[1] = second[0].getHealth() - HURT_GOLEM_HEALTH;
+            spent[1] = before[0] - fittedJelly(player);
+            helper.getLevel().getServer().getPlayerList().remove(player);
+            helper.assertTrue(restored[0] > 0 && Math.abs(restored[1] - 2 * restored[0]) < HEALTH_TOLERANCE,
+                    String.format(MEDIUM_HEALED_WRONG, restored[0], restored[1]));
+            helper.assertTrue(spent[0] > 0 && spent[1] == 2 * spent[0],
+                    String.format(MEDIUM_SPENT_WRONG, spent[0], spent[1]));
+            helper.succeed();
+        });
+    }
+
+    private static ServerPlayer healSprayer(GameTestHelper helper, SprayerFlow flow) {
+        ServerPlayer player = sprayerOverAFloor(helper);
+        ItemStack canister = new ItemStack(GooItems.CANISTER.get());
+        CanisterItem.addGoo(canister, GooTypes.JELLY, CANISTER_JELLY);
+        SprayerItem.fitCanister(player.getMainHandItem(), canister);
+        SprayerItem.keepSetting(player.getMainHandItem(), healSetting(flow));
+        return player;
+    }
+
+    private static SprayerSetting healSetting(SprayerFlow flow) {
+        return new SprayerSetting(Optional.of(GooTypes.JELLY), Optional.of(JELLY_HEAL), flow, SprayerNozzle.SPRAY);
+    }
+
+    /**
+     * The ticks between Heal's pulses, read from its loaded heal step.
+     *
+     * @param helper the gametest helper
+     * @return the pulse interval, in ticks
+     */
+    private static int healIntervalOf(GameTestHelper helper) {
+        AbilityDefinition heal = AbilityRegistry.of(helper.getLevel()).getAbility(JELLY_HEAL);
+        helper.assertTrue(heal != null, HEAL_REQUIRED);
+        return heal.behaviors().stream()
+                .filter(step -> step instanceof LeafStep<?> leaf && leaf.leaf() == LeafSteps.HEAL)
+                .map(step -> ((HealPulse) ((LeafStep<?>) step).params()).every())
+                .findFirst().orElseThrow();
+    }
+
+    /**
+     * An iron golem held still a few blocks ahead of the player at low health, the player looking at its middle.
+     *
+     * @param helper the gametest helper
+     * @param player the spraying player
+     * @return the golem
+     */
+    private static Mob hurtGolemInTheCone(GameTestHelper helper, ServerPlayer player) {
+        Mob golem = helper.spawnWithNoFreeWill(EntityTypes.IRON_GOLEM, STAND.east(PIG_AHEAD));
+        golem.setHealth(HURT_GOLEM_HEALTH);
+        player.lookAt(EntityAnchorArgument.Anchor.EYES, golem.getBoundingBox().getCenter());
+        return golem;
+    }
+
+    private static int fittedJelly(ServerPlayer player) {
+        return CanisterItem.getFluidContent(SprayerItem.fittedCanister(player.getMainHandItem()))
+                .volumeOf(GooTypes.JELLY);
     }
 
     /**

@@ -111,7 +111,7 @@ public final class LeafSteps {
             pulse -> Stream.of(pulse.amount()), TARGET, (pulse, context) -> {
                 TargetHost host = context.hostAs(TargetHost.class);
                 LivingEntity target = host.target();
-                if (!pulse.dueOn(target, target.level().getGameTime())) {
+                if (!pulse.dueOn(target, target.level().getGameTime(), host.holdBeat())) {
                     return true;
                 }
                 float amount = pulse.amount().evaluateFloat(context);

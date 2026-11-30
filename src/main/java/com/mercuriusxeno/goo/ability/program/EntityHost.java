@@ -35,12 +35,27 @@ import java.util.function.Consumer;
  * @param thrower the entity that threw the goo, or null when unknown
  * @param placer  the player who placed the standing field striking the target, or null for none
  * @param placementPrice what each hit a held stream lands pays, free outside a stream draining on placement
+ * @param holdBeat the beat of its tick a held stream's pass runs on, a whole tick outside a sprayer's flow
  */
 public record EntityHost(ServerLevel level, LivingEntity target, @Nullable Entity thrower,
-                         @Nullable Entity placer, PlacementPrice placementPrice)
+                         @Nullable Entity placer, PlacementPrice placementPrice, HoldBeat holdBeat)
         implements TargetHost, ExplodeHost, EntityScanHost {
 
     private static final double BODY_CENTER = 0.5;
+
+    /**
+     * The host of a strike run as a whole tick.
+     *
+     * @param level          the server level
+     * @param target         the struck entity
+     * @param thrower        the entity that threw, or null
+     * @param placer         the player who placed the standing field, or null for none
+     * @param placementPrice what each hit pays
+     */
+    public EntityHost(ServerLevel level, LivingEntity target, @Nullable Entity thrower, @Nullable Entity placer,
+                      PlacementPrice placementPrice) {
+        this(level, target, thrower, placer, placementPrice, HoldBeat.WHOLE_TICK);
+    }
 
     /**
      * The host of a strike paying nothing of its own, crediting its thrower or else its field's placer.
@@ -95,6 +110,22 @@ public record EntityHost(ServerLevel level, LivingEntity target, @Nullable Entit
     public static EntityHost paying(ServerLevel level, LivingEntity target, @Nullable Entity thrower,
                                     PlacementPrice price) {
         return new EntityHost(level, target, thrower, null, price);
+    }
+
+    /**
+     * The host of one beat of a held stream's direct hit, paying what each hit it lands costs.
+     * decision flow-halves-a-sprayed-abilitys-interval-each-step
+     *
+     * @param level   the server level
+     * @param target  the struck entity
+     * @param thrower the streaming player
+     * @param price   what each hit pays
+     * @param beat    the beat of its tick the hit runs on
+     * @return the host
+     */
+    public static EntityHost paying(ServerLevel level, LivingEntity target, @Nullable Entity thrower,
+                                    PlacementPrice price, HoldBeat beat) {
+        return new EntityHost(level, target, thrower, null, price, beat);
     }
 
     @Override
