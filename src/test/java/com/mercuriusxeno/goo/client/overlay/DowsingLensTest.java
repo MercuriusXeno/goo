@@ -153,6 +153,29 @@ class DowsingLensTest {
 
             assertEquals(List.of(Set.of(tenPastTheThickGoo), Set.of()), List.of(thickShows, thinShows));
         }
+
+        /**
+         * Two cells of one depth in one column join their reach into one span from under the low cell to over the high
+         * one; an ore keeps showing only where some cell shows it alone.
+         */
+        @Test
+        void twoSameDepthCellsStackedInAColumnShowTheOreEachReachesAndNotTheOreBetweenThem() {
+            int layers = 2;
+            int highCellFloor = 10;
+            AABB highGoo = gooOf(layers).move(0, highCellFloor, 0);
+            BlockPos underTheLowCell = CELL.below();
+            BlockPos underTheHighCell = CELL.above(highCellFloor - 1);
+            BlockPos betweenTheCells = CELL.above(highCellFloor / 2);
+            BlockPos overTheHighCell = CELL.above(highCellFloor + 1);
+            Function<BlockPos, BlockState> blocks = lookup(Map.of(underTheLowCell, gemOre(), underTheHighCell,
+                    gemOre(), betweenTheCells, gemOre(), overTheHighCell, gemOre()));
+            List<DowsingLens.Lens> column = List.of(new DowsingLens.Lens(gooOf(layers), layers),
+                    new DowsingLens.Lens(highGoo, layers));
+
+            Map<Integer, Set<BlockPos>> shown = DowsingLens.oreShownByLayers(new Vec3(0.5, 20, 0.5), column, blocks);
+
+            assertEquals(Map.of(layers, Set.of(underTheLowCell, underTheHighCell)), shown);
+        }
     }
 
     /**
