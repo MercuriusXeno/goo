@@ -11,8 +11,8 @@ import java.util.Optional;
  * 20 blocks wide, drawn from the world's seed, and every lot on eldritch ground stands one building at its centre, so
  * neighbouring buildings stand 15 to 20 blocks apart and no closer. Tiled roads run round every built lot, broken
  * stretches of alien wall line them, and each building's door is joined to them by a path, so every building reaches
- * its neighbours by road and the field reads as one city. A row of huts takes a lot and the lot east of it, its first
- * hut at the first lot's centre. A test reads the plan without the game's registries.
+ * its neighbours by road and the field reads as one city. A wide building, a row of huts or a big warehouse,
+ * takes a lot and the lot east of it, its origin at the first lot's centre. A test reads the plan without the game's registries.
  * decision eldritch-ground-is-a-massive-field-of-alien-buildings
  * decision eldritch-walls-and-roads-link-the-buildings-into-one-city
  */
@@ -32,7 +32,7 @@ public final class EldritchCityPlan {
     private static final long BUILDINGS = 0x3C6EF372FE94F82BL;
     private static final long ROW_ROLL = 0xA54FF53A5F1D36F1L;
     private static final long HUT_COUNT = 0x510E527FADE682D1L;
-    /** The share of the lots that may start one which start a row of huts, of a thousand. */
+    /** The share of the lots that may start one which start a wide building, of a thousand. */
     private static final int ROW_SHARE = 250;
     private static final int PER_MILLE = 1000;
     /** A row holds three to five huts. */
@@ -163,7 +163,7 @@ public final class EldritchCityPlan {
      * @param varietal the hut it builds
      * @param originX  its origin's x, its lot's centre, where a row's first hut stands
      * @param originZ  its origin's z
-     * @param area     the ground its road runs round: its lot, or a row's two lots
+     * @param area     the ground its road runs round: its lot, or a wide building's two lots
      * @param door     the way its door faces
      * @param seed     its seed, which sizes and dresses it
      * @param huts     how many huts it holds: one, or a row's three to five
@@ -278,7 +278,7 @@ public final class EldritchCityPlan {
         int column = runAt(seed, COLUMNS, x).index();
         int row = runAt(seed, ROWS, z).index();
         Optional<Building> standing = buildingAt(seed, column, row, ground).or(() -> buildingAt(seed, column - 1, row,
-                ground).filter(building -> building.varietal() == BuildingVarietal.ROW));
+                ground).filter(building -> building.varietal().wide()));
         return standing.map(building -> building.covers(x, z)).orElse(false);
     }
 
@@ -288,7 +288,7 @@ public final class EldritchCityPlan {
 
     /**
      * The building a lot stands, if any: none off eldritch ground or where a row from the lot west of it reaches in;
-     * a row where one starts; else one hut, its varietal and door drawn from the lot's roll.
+     * a wide building where one starts; else one building, its varietal and door drawn from the lot's roll.
      *
      * @param seed   the world's seed
      * @param column the lot's column
@@ -299,23 +299,24 @@ public final class EldritchCityPlan {
     static Optional<Building> buildingAt(long seed, int column, int row, EldritchGround ground) {
         Run across = run(seed, COLUMNS, column);
         Run down = run(seed, ROWS, row);
-        if (!ground.holds(across.centre(), down.centre()) || startsRow(seed, column - 1, row, ground)) {
+        if (!ground.holds(across.centre(), down.centre()) || startsWide(seed, column - 1, row, ground)) {
             return Optional.empty();
         }
         long roll = mix(seed ^ BUILDINGS, column, row);
-        if (startsRow(seed, column, row, ground)) {
+        if (startsWide(seed, column, row, ground)) {
             Run next = run(seed, COLUMNS, column + 1);
             Area area = new Area(across.min(), down.min(), next.max(), down.max());
-            return Optional.of(new Building(BuildingVarietal.ROW, across.centre(), down.centre(), area, Direction.SOUTH,
-                    roll, rowHuts(roll, across.centre(), area)));
+            BuildingVarietal wide = BuildingVarietal.drawWide(roll);
+            int huts = wide == BuildingVarietal.ROW ? rowHuts(roll, across.centre(), area) : 1;
+            return Optional.of(new Building(wide, across.centre(), down.centre(), area, Direction.SOUTH, roll, huts));
         }
         Area lot = new Area(across.min(), down.min(), across.max(), down.max());
         Direction door = DOORS[(int) Math.floorMod(roll >>> DOOR_BITS, (long) DOORS.length)];
-        return Optional.of(new Building(BuildingVarietal.single(roll), across.centre(), down.centre(), lot, door, roll, 1));
+        return Optional.of(new Building(BuildingVarietal.drawSingle(roll), across.centre(), down.centre(), lot, door, roll, 1));
     }
 
     /**
-     * Whether a lot starts a row of huts: rows start only on even columns, so the lot a row takes past its own never
+     * Whether a lot starts a wide building: wide buildings start only on even columns, so the lot one takes past its own never
      * starts one, and both its lots lie on eldritch ground.
      *
      * @param seed   the world's seed
@@ -324,7 +325,7 @@ public final class EldritchCityPlan {
      * @param ground answers which columns lie on eldritch ground
      * @return true where a row starts
      */
-    private static boolean startsRow(long seed, int column, int row, EldritchGround ground) {
+    private static boolean startsWide(long seed, int column, int row, EldritchGround ground) {
         boolean evenColumn = (column & 1) == 0;
         boolean rolled = Math.floorMod(mix(seed ^ ROW_ROLL, column, row), (long) PER_MILLE) < ROW_SHARE;
         if (!evenColumn || !rolled) {

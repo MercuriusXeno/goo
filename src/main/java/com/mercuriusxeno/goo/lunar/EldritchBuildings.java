@@ -97,6 +97,7 @@ public final class EldritchBuildings {
             case OBELISK -> EldritchObelisks.design(varietal, seed);
             case BUNKER -> EldritchBunkers.design(varietal, seed);
             case SPIRE -> EldritchSpires.design(varietal, seed);
+            case WAREHOUSE -> EldritchWarehouses.design(varietal);
             default -> EldritchHuts.design(varietal, seed, huts);
         };
     }
@@ -138,6 +139,7 @@ public final class EldritchBuildings {
             case OBELISK -> EldritchObelisks.front(varietal);
             case BUNKER -> EldritchBunkers.front(varietal);
             case SPIRE -> EldritchSpires.front();
+            case WAREHOUSE -> EldritchWarehouses.front(varietal);
             default -> EldritchHuts.doorFront(varietal, seed);
         };
     }
