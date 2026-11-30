@@ -1,5 +1,5 @@
 # goo quality gate. FleetView starts it through the gate field of .fleetview.json:
-#   pwsh -NoProfile -File tools/gate.ps1 -Scope <ChangedFixtures|ChangedWholeProject|Everything> [-Legs a,b]
+#   pwsh -NoProfile -File tools/gate.ps1 -Scope <ChangedFixtures|ChangedWholeProject|Everything> [-Legs a,b [-Filter p]]
 #   pwsh -NoProfile -File tools/gate.ps1 -ListLegs | -SlotCount | -ListSlotted
 # -ListLegs prints the leg names gate_run accepts, -SlotCount the project's slots FleetView's daemon holds, and
 # -ListSlotted the commands FleetView's shell gate sends to its dev-run verb, one per line; each runs no leg.
@@ -14,7 +14,9 @@
 # A changed scope runs the legs the changed paths feed: a tools/*.py, tools/build-slots.ps1 or tools/gate.ps1
 # edit feeds the python leg, a Java, resource, config or Gradle edit feeds the gradle leg, and a gradlew or
 # gradlew.bat edit feeds both. Everything,
-# the scope a merge fires, runs both. Neither leg narrows, so every leg runs whole.
+# the scope a merge fires, runs both. -Filter narrows each leg -Legs names to the tests its pattern matches: the
+# python leg runs unittest -k, and the gradle leg runs test --tests alone, with no check or sca.
+# Decision gate-hands-its-filter-to-gradle-tests
 #
 # The legs run one after another and none of them stops the run, so one run names
 # every red leg. A leg that found nothing to run is red: a leg grading nothing gates
@@ -27,6 +29,7 @@ param(
     [ValidateSet('ChangedFixtures', 'ChangedWholeProject', 'Everything')]
     [string] $Scope = 'Everything',
     [string] $Legs,
+    [string] $Filter,
     [switch] $ListLegs,
     [switch] $SlotCount,
     [switch] $ListSlotted
@@ -110,7 +113,9 @@ function Get-WantedLegs {
 
 # Zero discovered tests is a failure, not a pass: a suite that ran nothing graded nothing.
 function Invoke-PythonTests {
-    $said = @(& python -m unittest discover -s tools -p 'test_*.py' 2>&1 | ForEach-Object { [string]$_ })
+    $discover = @('-m', 'unittest', 'discover', '-s', 'tools', '-p', 'test_*.py')
+    if ($Filter) { $discover += @('-k', $Filter) }
+    $said = @(& python @discover 2>&1 | ForEach-Object { [string]$_ })
     $green = $LASTEXITCODE -eq 0 -and -not ($said -match '^Ran 0 tests')
     [pscustomobject]@{ Green = $green; Output = $said }
 }
@@ -183,7 +188,9 @@ function Invoke-GradleCheck {
         Wait-BuildSlot
         # The wrappers reserve under the holder BUILD_SLOT_HOLDER names, so the run takes the slot the gate holds.
         $env:BUILD_SLOT_HOLDER = [string]$PID
-        $command = '/d /c ""{0}" check sca --console=plain > "{1}" 2> "{2}""' -f $gradlew, $outFile, $errFile
+        # A filtered run runs the matching unit tests alone; Gradle fails a pattern that matches none.
+        $tasks = if ($Filter) { 'test --tests "{0}"' -f $Filter } else { 'check sca' }
+        $command = '/d /c ""{0}" {1} --console=plain > "{2}" 2> "{3}""' -f $gradlew, $tasks, $outFile, $errFile
         $gradle = Start-Process -FilePath 'cmd.exe' -ArgumentList $command -WorkingDirectory $repo `
             -WindowStyle Hidden -PassThru
         $null = $gradle.Handle
@@ -260,6 +267,9 @@ try {
     if ($unknownLegs.Count -gt 0) {
         Write-Host ('gate: FAILED, no leg is named {0}; the legs are {1}' -f ($unknownLegs -join ', '),
             ($legOrder -join ', '))
+    }
+    elseif ($Filter -and (Split-LegNames $Legs).Count -eq 0) {
+        Write-Host 'gate: FAILED, -Filter needs -Legs naming the leg it narrows'
     }
     else {
         $wantedLegs = Get-WantedLegs

@@ -6,7 +6,9 @@ and no run reaches the FleetView daemon. A gate without [CmdletBinding()] hands 
 every leg, this suite's own leg included, so each test reads the guard FleetView reads before it starts the gate."""
 
 import os
+import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -15,6 +17,16 @@ REPO = Path(__file__).resolve().parent.parent
 GATE = REPO / "tools" / "gate.ps1"
 GATE_SECONDS = 120
 
+ONE_DIGEST_TEST = "test_parse_tests_reports_a_failure_under_a_nested_suite"
+NO_TEST_PATTERN = "no_test_in_goo_carries_this_name"
+GRADLE_FILTER = "*SculkerEchoTimingTest"
+
+# Writes the arguments Gradle would have received beside itself, so a test reads the command the gate composed.
+RECORDING_GRADLEW = '@>"%~dp0gradle-args.txt" echo %*\r\n'
+
+# Answers the gate's slot reserve and release at once, so the copied gate reaches its Gradle call.
+HOLDING_BUILD_SLOTS = "'holding build slot 1'\n"
+
 
 def gate_declares(switch):
     """FleetView runs the gate for a switch only where its text holds [CmdletBinding( and names that switch."""
@@ -22,12 +34,12 @@ def gate_declares(switch):
     return "[cmdletbinding(" in text.lower() and ("$" + switch).lower() in text.lower()
 
 
-def run_gate(*arguments):
+def run_gate(*arguments, gate=GATE):
     with tempfile.TemporaryDirectory() as fleet:
         environment = dict(os.environ, FLEET=fleet)
         return subprocess.run(
-            ["pwsh", "-NoProfile", "-File", str(GATE), *arguments],
-            cwd=REPO, env=environment, capture_output=True, text=True, timeout=GATE_SECONDS)
+            ["pwsh", "-NoProfile", "-File", str(gate), *arguments],
+            cwd=gate.parent.parent, env=environment, capture_output=True, text=True, timeout=GATE_SECONDS)
 
 
 def stdout_lines(ran):
@@ -61,6 +73,56 @@ class GateListSwitchesShould(unittest.TestCase):
         self.assertNotEqual(0, ran.returncode)
         self.assertIn("NoSuchSwitch", ran.stdout + ran.stderr)
         self.assertNotIn("gate:", ran.stdout + ran.stderr)
+
+
+class GateFilterShould(unittest.TestCase):
+
+    # Decision gate-hands-its-filter-to-gradle-tests
+    def test_python_filter_naming_one_test_runs_it_green(self):
+        ran = run_gate("-Legs", "python tests", "-Filter", ONE_DIGEST_TEST)
+        self.assertEqual(0, ran.returncode, ran.stdout + ran.stderr)
+        self.assertRegex(ran.stdout, r"(?m)^gate: python tests PASS ")
+
+    # Decision gate-hands-its-filter-to-gradle-tests
+    def test_python_filter_matching_no_test_reads_red(self):
+        ran = run_gate("-Legs", "python tests", "-Filter", NO_TEST_PATTERN)
+        self.assertEqual(1, ran.returncode, ran.stdout + ran.stderr)
+        self.assertRegex(ran.stdout, r"(?m)^gate: python tests FAIL ")
+        self.assertIn("Ran 0 tests", ran.stdout)
+
+    # Decision gate-hands-its-filter-to-gradle-tests
+    def test_filter_without_legs_reads_red_naming_the_cause_and_runs_no_leg(self):
+        ran = run_gate("-Filter", NO_TEST_PATTERN)
+        self.assertEqual(1, ran.returncode, ran.stdout + ran.stderr)
+        self.assertIn("gate: FAILED, -Filter needs -Legs naming the leg it narrows", ran.stdout)
+        self.assertNotRegex(ran.stdout, r"(?m)^gate: .* (PASS|FAIL) ")
+
+
+@unittest.skipUnless(sys.platform == "win32", "the gate starts gradlew.bat through cmd.exe")
+class GateGradleFilterShould(unittest.TestCase):
+    """Copies the gate into a temp build whose gradlew.bat records its arguments, so no real Gradle starts."""
+
+    def setUp(self):
+        self.build = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.build, True)
+        (self.build / "tools").mkdir()
+        self.gate = self.build / "tools" / "gate.ps1"
+        shutil.copy(GATE, self.gate)
+        (self.build / "tools" / "build-slots.ps1").write_text(HOLDING_BUILD_SLOTS, encoding="utf-8")
+        (self.build / "gradlew.bat").write_text(RECORDING_GRADLEW, encoding="ascii", newline="")
+
+    def gradle_arguments(self, *arguments):
+        ran = run_gate("-Legs", "gradle check", *arguments, gate=self.gate)
+        self.assertEqual(0, ran.returncode, ran.stdout + ran.stderr)
+        return (self.build / "gradle-args.txt").read_text(encoding="ascii").strip()
+
+    # Decision gate-hands-its-filter-to-gradle-tests
+    def test_gradle_filter_runs_the_matching_tests_alone(self):
+        self.assertEqual(f'test --tests "{GRADLE_FILTER}" --console=plain',
+                         self.gradle_arguments("-Filter", GRADLE_FILTER))
+
+    def test_unfiltered_gradle_leg_runs_check_and_sca(self):
+        self.assertEqual("check sca --console=plain", self.gradle_arguments())
 
 
 if __name__ == "__main__":
