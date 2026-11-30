@@ -1,6 +1,7 @@
 package com.mercuriusxeno.goo.registry;
 
 import com.mercuriusxeno.goo.Goo;
+import com.mercuriusxeno.goo.block.alienstructure.AlienLookBlockItem;
 import com.mercuriusxeno.goo.fluid.GooBucketItem;
 import com.mercuriusxeno.goo.item.*;
 import com.mercuriusxeno.goo.item.GooGloveItem.GloveTier;
@@ -81,6 +82,9 @@ public class GooItems {
             GooBlocks.MONOLITH_MARKER);
     public static final DeferredItem<BlockItem> ALIEN_STONE = ITEMS.registerSimpleBlockItem("alien_stone",
             GooBlocks.ALIEN_STONE);
+    /** Each Facing stack named by its material (decision alien-looks-read-the-names-i-submitted). */
+    public static final DeferredItem<AlienLookBlockItem> ALIEN_FACING = ITEMS.registerItem("alien_facing",
+            props -> new AlienLookBlockItem(GooBlocks.ALIEN_FACING.get(), props.useBlockDescriptionPrefix()));
     public static final DeferredItem<BlockItem> ALIEN_PILLAR = ITEMS.registerSimpleBlockItem("alien_pillar",
             GooBlocks.ALIEN_PILLAR);
     public static final DeferredItem<BlockItem> ALIEN_GLYPH = ITEMS.registerSimpleBlockItem("alien_glyph",
