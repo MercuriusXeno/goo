@@ -1,0 +1,21 @@
+modLoader = "lowcodefml"
+loaderVersion = "${loader_version_range}"
+license = "${mod_license}"
+
+# Loaded by the gameTestServer run alone, so the shipped jar carries none of it
+# (decisions gametest-and-tools-source-sets, goo-site-selector-spaces-every-gametest).
+[[mods]]
+modId = "goo_gametest_sites"
+version = "${mod_version}"
+displayName = "Goo Gametest Sites"
+description = '''Stands each game test on a site of its own.'''
+
+[[mixins]]
+config = "goo_gametest_sites.mixins.json"
+
+[[dependencies.goo_gametest_sites]]
+modId = "minecraft"
+type = "required"
+versionRange = "${minecraft_version_range}"
+ordering = "NONE"
+side = "BOTH"
