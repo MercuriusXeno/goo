@@ -26,6 +26,8 @@ public final class ShotelGrip {
      * column 1 and row 14 of the bone_shotel sprite the operator drew, at the sprite's depth.
      */
     static final Vector3fc GRIP = new Vector3f(1.5f, 1.5f, 8f);
+    /** The shotel's tip in its sprite, in the item model's pixels: the top-right texel's middle, at the sprite's depth. */
+    static final Vector3fc TIP = new Vector3f(15.5f, 15.5f, 8f);
     /** The glove's size in the grip against the shotel's, so the hand stands as large as it does casting. */
     static final float GLOVE_SCALE = 0.8f;
     /**
@@ -73,20 +75,28 @@ public final class ShotelGrip {
             new Vector3f(1f, 1f, 0f).normalize());
 
     /**
-     * Grows the shotel from its grip as far as the hold has formed it, and turns it on its blade's axis so its hook
-     * faces forward: a pose at the shotel's item model onto the shotel's own model, scaled about the grip.
+     * Turns the shotel on its blade's axis so its hook faces forward: a pose at the shotel's item model onto the
+     * shotel's own model, at full size whatever the hold has formed, since the growth front alone grows it.
      * decision blade-forms-a-bone-shotel-in-hand
+     * decision blade-shotel-grows-diagonally-out-of-its-handle
      *
      * @param poseStack the pose stack, at the shotel's item model
-     * @param formed    how far the shotel has formed, 0 none to 1 whole
      */
-    public static void growTheShotelFromTheGrip(PoseStack poseStack, float formed) {
-        poseStack.translate(GRIP.x() / PIXELS, GRIP.y() / PIXELS, GRIP.z() / PIXELS);
-        poseStack.scale(formed, formed, formed);
-        poseStack.translate(-GRIP.x() / PIXELS, -GRIP.y() / PIXELS, -GRIP.z() / PIXELS);
+    public static void turnTheHookForward(PoseStack poseStack) {
         poseStack.translate(MIDDLE, MIDDLE, MIDDLE);
         poseStack.rotate(HOOK_FORWARD);
         poseStack.translate(-MIDDLE, -MIDDLE, -MIDDLE);
+    }
+
+    /**
+     * Where a point of the shotel's sprite stands under a pose at the shotel's own model.
+     *
+     * @param poseStack the pose stack, at the shotel's own model
+     * @param inSprite  the point in the item model, in pixels
+     * @return the point under the pose
+     */
+    public static Vector3f drawnAt(PoseStack poseStack, Vector3fc inSprite) {
+        return poseStack.last().pose().transformPosition(new Vector3f(inSprite).div(PIXELS));
     }
 
     /**
