@@ -34,6 +34,13 @@ public final class EldritchCityPlan {
     private static final long HUT_COUNT = 0x510E527FADE682D1L;
     /** The share of the lots that may start one which start a wide building, of a thousand. */
     private static final int ROW_SHARE = 250;
+    /** The share of the lots that may start one which start a grand building, of a thousand. */
+    private static final int GRAND_SHARE = 120;
+    private static final long GRAND_ROLL = 0x9B05688C2B3E6C1FL;
+    /** A big building starts only on a column whose index this masks to zero: every fourth. */
+    private static final int BIG_COLUMNS = 3;
+    /** A grand building's east walls keep this far in from its area's east edge: past the road, the wall and a gap. */
+    private static final int GRAND_EAST_MARGIN = 3;
     private static final int PER_MILLE = 1000;
     /** A row holds three to five huts. */
     private static final int FEWEST_ROW_HUTS = 3;
@@ -166,10 +173,10 @@ public final class EldritchCityPlan {
      * @param area     the ground its road runs round: its lot, or a wide building's two lots
      * @param door     the way its door faces
      * @param seed     its seed, which sizes and dresses it
-     * @param huts     how many huts it holds: one, or a row's three to five
+     * @param span     a row's hut count, or how far east of its origin a cathedral reaches; one for every other building
      */
     public record Building(BuildingVarietal varietal, int originX, int originZ, Area area, Direction door, long seed,
-            int huts) {
+            int span) {
 
         /**
          * The column in front of the building's door, where its path starts.
@@ -213,7 +220,7 @@ public final class EldritchCityPlan {
          * @return the footprint, as a path from its north-west corner to its south-east one
          */
         public Path footprint() {
-            List<EldritchBuildings.Block> blocks = EldritchBuildings.turned(varietal, door, seed, huts);
+            List<EldritchBuildings.Block> blocks = EldritchBuildings.turned(varietal, door, seed, span);
             return new Path(originX + blocks.stream().mapToInt(EldritchBuildings.Block::dx).min().orElse(0) - 1,
                     originZ + blocks.stream().mapToInt(EldritchBuildings.Block::dz).min().orElse(0) - 1,
                     originX + blocks.stream().mapToInt(EldritchBuildings.Block::dx).max().orElse(0) + 1,
@@ -222,7 +229,7 @@ public final class EldritchCityPlan {
 
         private List<Path> rowPaths(Path front) {
             int westEnd = originX - EldritchHuts.HUT_REACH;
-            int eastEnd = originX + (huts - 1) * EldritchHuts.ROW_PITCH + EldritchHuts.HUT_REACH;
+            int eastEnd = originX + (span - 1) * EldritchHuts.ROW_PITCH + EldritchHuts.HUT_REACH;
             return List.of(new Path(area.minX(), front.fromZ(), westEnd - 1, front.fromZ()),
                     new Path(eastEnd + 1, front.fromZ(), area.maxX(), front.fromZ()));
         }
@@ -277,9 +284,17 @@ public final class EldritchCityPlan {
     public static boolean builtUp(long seed, int x, int z, EldritchGround ground) {
         int column = runAt(seed, COLUMNS, x).index();
         int row = runAt(seed, ROWS, z).index();
-        Optional<Building> standing = buildingAt(seed, column, row, ground).or(() -> buildingAt(seed, column - 1, row,
-                ground).filter(building -> building.varietal().wide()));
+        Optional<Building> standing = buildingAt(seed, column, row, ground)
+                .or(() -> buildingAt(seed, column - 1, row, ground).filter(building -> building.varietal().layout()
+                        != BuildingVarietal.Layout.SINGLE))
+                .or(() -> grandAt(seed, column, row - 1, ground))
+                .or(() -> grandAt(seed, column - 1, row - 1, ground));
         return standing.map(building -> building.covers(x, z)).orElse(false);
+    }
+
+    private static Optional<Building> grandAt(long seed, int column, int row, EldritchGround ground) {
+        return buildingAt(seed, column, row, ground).filter(building -> building.varietal().layout()
+                == BuildingVarietal.Layout.GRAND);
     }
 
     private static boolean within(int coordinate, int min, int max) {
@@ -299,25 +314,28 @@ public final class EldritchCityPlan {
     static Optional<Building> buildingAt(long seed, int column, int row, EldritchGround ground) {
         Run across = run(seed, COLUMNS, column);
         Run down = run(seed, ROWS, row);
-        if (!ground.holds(across.centre(), down.centre()) || startsWide(seed, column - 1, row, ground)) {
+        if (!ground.holds(across.centre(), down.centre()) || takenByAnother(seed, column, row, ground)) {
             return Optional.empty();
         }
         long roll = mix(seed ^ BUILDINGS, column, row);
+        if (startsGrand(seed, column, row, ground)) {
+            return Optional.of(grand(seed, column, row, roll));
+        }
         if (startsWide(seed, column, row, ground)) {
             Run next = run(seed, COLUMNS, column + 1);
             Area area = new Area(across.min(), down.min(), next.max(), down.max());
-            BuildingVarietal wide = BuildingVarietal.drawWide(roll);
-            int huts = wide == BuildingVarietal.ROW ? rowHuts(roll, across.centre(), area) : 1;
-            return Optional.of(new Building(wide, across.centre(), down.centre(), area, Direction.SOUTH, roll, huts));
+            BuildingVarietal wide = BuildingVarietal.draw(roll, BuildingVarietal.Layout.WIDE);
+            int span = wide == BuildingVarietal.ROW ? rowHuts(roll, across.centre(), area) : 1;
+            return Optional.of(new Building(wide, across.centre(), down.centre(), area, Direction.SOUTH, roll, span));
         }
         Area lot = new Area(across.min(), down.min(), across.max(), down.max());
         Direction door = DOORS[(int) Math.floorMod(roll >>> DOOR_BITS, (long) DOORS.length)];
-        return Optional.of(new Building(BuildingVarietal.drawSingle(roll), across.centre(), down.centre(), lot, door, roll, 1));
+        return Optional.of(new Building(BuildingVarietal.draw(roll, BuildingVarietal.Layout.SINGLE), across.centre(), down.centre(), lot, door, roll, 1));
     }
 
     /**
-     * Whether a lot starts a wide building: wide buildings start only on even columns, so the lot one takes past its own never
-     * starts one, and both its lots lie on eldritch ground.
+     * Whether a lot starts a wide building: wide buildings start only where a big one may, and not where a grand one takes
+     * the lot, and both its lots lie on eldritch ground.
      *
      * @param seed   the world's seed
      * @param column the lot's column
@@ -326,14 +344,85 @@ public final class EldritchCityPlan {
      * @return true where a row starts
      */
     private static boolean startsWide(long seed, int column, int row, EldritchGround ground) {
-        boolean evenColumn = (column & 1) == 0;
         boolean rolled = Math.floorMod(mix(seed ^ ROW_ROLL, column, row), (long) PER_MILLE) < ROW_SHARE;
-        if (!evenColumn || !rolled) {
+        boolean grandHere = startsGrand(seed, column, row, ground) || startsGrand(seed, column, row - 1, ground);
+        if (!startsBig(column) || !rolled || grandHere) {
             return false;
         }
         int centreZ = run(seed, ROWS, row).centre();
         return ground.holds(run(seed, COLUMNS, column).centre(), centreZ)
                 && ground.holds(run(seed, COLUMNS, column + 1).centre(), centreZ);
+    }
+
+    /**
+     * Whether a column may start a building of more than one lot: every fourth does, so the lot west of one never lies
+     * in another, and every building keeps a neighbour 15 to 20 blocks off.
+     *
+     * @param column the lot's column
+     * @return true on every fourth column
+     */
+    private static boolean startsBig(int column) {
+        return (column & BIG_COLUMNS) == 0;
+    }
+
+    /**
+     * Whether a lot starts a grand building, two lots by two: grand buildings start only where a big one may, on even
+     * rows, its roll among the grand share, and all four of its lots on eldritch ground.
+     *
+     * @param seed   the world's seed
+     * @param column the lot's column
+     * @param row    the lot's row
+     * @param ground answers which columns lie on eldritch ground
+     * @return true where a grand building starts
+     */
+    private static boolean startsGrand(long seed, int column, int row, EldritchGround ground) {
+        boolean rolled = Math.floorMod(mix(seed ^ GRAND_ROLL, column, row), (long) PER_MILLE) < GRAND_SHARE;
+        if (!startsBig(column) || (row & 1) != 0 || !rolled) {
+            return false;
+        }
+        return holdsAllFour(seed, column, row, ground);
+    }
+
+    private static boolean holdsAllFour(long seed, int column, int row, EldritchGround ground) {
+        int westX = run(seed, COLUMNS, column).centre();
+        int eastX = run(seed, COLUMNS, column + 1).centre();
+        int northZ = run(seed, ROWS, row).centre();
+        int southZ = run(seed, ROWS, row + 1).centre();
+        boolean north = ground.holds(westX, northZ) && ground.holds(eastX, northZ);
+        return north && ground.holds(westX, southZ) && ground.holds(eastX, southZ);
+    }
+
+    /**
+     * Whether a lot lies in a building of more than one lot starting west, north or north-west of it.
+     *
+     * @param seed   the world's seed
+     * @param column the lot's column
+     * @param row    the lot's row
+     * @param ground answers which columns lie on eldritch ground
+     * @return true where another building takes the lot
+     */
+    private static boolean takenByAnother(long seed, int column, int row, EldritchGround ground) {
+        boolean west = startsWide(seed, column - 1, row, ground) || startsGrand(seed, column - 1, row, ground);
+        return west || startsGrand(seed, column, row - 1, ground) || startsGrand(seed, column - 1, row - 1, ground);
+    }
+
+    /**
+     * A grand building on its four lots, a cathedral drawn from its roll, its origin at its first lot's centre and its
+     * span as far east of the origin as its area lets its walls stand.
+     *
+     * @param seed   the world's seed
+     * @param column its first lot's column
+     * @param row    its first lot's row
+     * @param roll   its roll
+     * @return the building
+     */
+    private static Building grand(long seed, int column, int row, long roll) {
+        Run across = run(seed, COLUMNS, column);
+        Run down = run(seed, ROWS, row);
+        Area area = new Area(across.min(), down.min(), run(seed, COLUMNS, column + 1).max(),
+                run(seed, ROWS, row + 1).max());
+        return new Building(BuildingVarietal.draw(roll, BuildingVarietal.Layout.GRAND), across.centre(), down.centre(),
+                area, Direction.SOUTH, roll, area.maxX() - GRAND_EAST_MARGIN - across.centre());
     }
 
     /**

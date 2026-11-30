@@ -74,6 +74,9 @@ public final class LunarGallery {
     private static final long LARGE_DOME_SEED = 1L;
     /** The gallery's row of huts holds four. */
     private static final int GALLERY_ROW_HUTS = 4;
+    /** The gallery's nave reaches 24 blocks east of its origin, 30 long; its other cathedrals keep to the least span. */
+    private static final int NAVE_SPAN = 24;
+    private static final int CATHEDRAL_SPAN = 19;
     private static final String RUIN_FIELD = "Ruin field";
     private static final String RUIN_FIELDS_ROW = "eldritch ruin fields";
 
@@ -109,7 +112,10 @@ public final class LunarGallery {
             building(BuildingVarietal.HALL, 0L, 1),
             building(BuildingVarietal.COLLAPSED, 0L, 1),
             building(BuildingVarietal.DEPOT, 0L, 1),
-            building(BuildingVarietal.YARD, 0L, 1));
+            building(BuildingVarietal.YARD, 0L, 1),
+            building(BuildingVarietal.NAVE, 0L, NAVE_SPAN),
+            building(BuildingVarietal.DOMED, 0L, CATHEDRAL_SPAN),
+            building(BuildingVarietal.TWISTED, 0L, CATHEDRAL_SPAN));
 
     private LunarGallery() {
     }
@@ -205,14 +211,15 @@ public final class LunarGallery {
      * decision eldritch-bunkers-come-as-buried-shaft-breached-and-cluster
      * decision eldritch-spires-come-as-hollow-thorn-split-and-fallen
      * decision eldritch-warehouses-come-as-hall-collapsed-depot-and-yard
+     * decision eldritch-cathedrals-come-as-nave-dome-and-twisted
      *
      * @param varietal the building
      * @param seed     the building's seed, which sizes and dresses it
-     * @param huts     how many huts a row holds; one for every other varietal
+     * @param span     a row's hut count, or how far east of its origin a cathedral reaches; one for every other building
      * @return the entry
      */
-    private static GalleryEntry building(BuildingVarietal varietal, long seed, int huts) {
-        CityBuilding building = new CityBuilding(varietal, seed, huts);
+    private static GalleryEntry building(BuildingVarietal varietal, long seed, int span) {
+        CityBuilding building = new CityBuilding(varietal, seed, span);
         int reach = centredDesign(building).stream()
                 .mapToInt(block -> Math.max(Math.abs(block.dx()), Math.abs(block.dz()))).max().orElse(0);
         String family = varietal.family().name().toLowerCase(Locale.ROOT);
@@ -228,7 +235,7 @@ public final class LunarGallery {
      * @return the distance west
      */
     public static int originWestOfCentre(CityBuilding building) {
-        List<EldritchBuildings.Block> blocks = EldritchBuildings.design(building.varietal(), building.seed(), building.huts());
+        List<EldritchBuildings.Block> blocks = EldritchBuildings.design(building.varietal(), building.seed(), building.span());
         int west = blocks.stream().mapToInt(EldritchBuildings.Block::dx).min().orElse(0);
         int east = blocks.stream().mapToInt(EldritchBuildings.Block::dx).max().orElse(0);
         return (west + east) / SIDES;
@@ -236,7 +243,7 @@ public final class LunarGallery {
 
     private static List<EldritchBuildings.Block> centredDesign(CityBuilding building) {
         int shift = originWestOfCentre(building);
-        return EldritchBuildings.design(building.varietal(), building.seed(), building.huts()).stream()
+        return EldritchBuildings.design(building.varietal(), building.seed(), building.span()).stream()
                 .map(block -> new EldritchBuildings.Block(block.dx() - shift, block.dy(), block.dz(), block.part()))
                 .toList();
     }

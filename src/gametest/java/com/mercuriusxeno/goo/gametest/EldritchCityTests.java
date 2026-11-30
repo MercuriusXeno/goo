@@ -81,6 +81,8 @@ public final class EldritchCityTests {
     /** The city is generated and read this far round a spot deep in eldritch ground, and loaded a chunk past it. */
     private static final int CITY_REACH = 40;
     private static final int LOAD_MARGIN = 16;
+    /** A walk between doors may run this far past the area read, as a cathedral's door stands well south of it. */
+    private static final int WALK_MARGIN = 32;
     /** Neighbouring buildings stand at most this far apart. */
     private static final double NEIGHBOURS = 20.0;
 
@@ -182,7 +184,8 @@ public final class EldritchCityTests {
                 if (Math.hypot(first.originX() - second.originX(), first.originZ() - second.originZ()) <= NEIGHBOURS) {
                     pairs++;
                     List<String> stops = new ArrayList<>();
-                    boolean linked = linked(lunar, read, first.doorFront(), second.doorFront(), stops);
+                    boolean linked = linked(lunar, read.inflatedBy(WALK_MARGIN, 0, WALK_MARGIN), first.doorFront(),
+                            second.doorFront(), stops);
                     helper.assertTrue(linked, String.format(UNLINKED, first.varietal(), first.originX(),
                             first.originZ(), second.varietal(), second.originX(), second.originZ(),
                             topOf(lunar, new BlockPos(first.doorFront().fromX(), 0, first.doorFront().fromZ())),
@@ -256,11 +259,11 @@ public final class EldritchCityTests {
      * @param varietal the building
      * @param origin   its origin on the ground's top
      * @param seed     its seed
-     * @param huts     how many huts a row holds
+     * @param span     a row's hut count, or how far east of its origin a cathedral reaches; one for every other building
      * @return the piece's box
      */
-    static BoundingBox build(ServerLevel lunar, BuildingVarietal varietal, BlockPos origin, long seed, int huts) {
-        EldritchBuildingPiece piece = new EldritchBuildingPiece(varietal, origin, Direction.SOUTH, seed, huts);
+    static BoundingBox build(ServerLevel lunar, BuildingVarietal varietal, BlockPos origin, long seed, int span) {
+        EldritchBuildingPiece piece = new EldritchBuildingPiece(varietal, origin, Direction.SOUTH, seed, span);
         piece.postProcess(lunar, lunar.structureManager(), lunar.getChunkSource().getGenerator(),
                 RandomSource.create(seed), piece.getBoundingBox(), ChunkPos.containing(origin), origin);
         return piece.getBoundingBox();
@@ -354,7 +357,7 @@ public final class EldritchCityTests {
 
     /** Asserts a row holds its huts: the separate stretches of plain wall standing over its floor, one per hut. */
     private static void assertRow(GameTestHelper helper, ServerLevel lunar, BoundingBox box, BlockPos origin,
-            int huts) {
+            int span) {
         assertBuiltOfTheFamily(helper, lunar, box, origin, BuildingVarietal.ROW);
         Set<BlockPos> walls = new HashSet<>();
         for (BlockPos at : LunarRuinTests.blocksIn(box)) {
@@ -379,7 +382,7 @@ public final class EldritchCityTests {
                 }
             }
         }
-        helper.assertTrue(stretches == huts, String.format(ROW_HUTS, origin, huts, stretches));
+        helper.assertTrue(stretches == span, String.format(ROW_HUTS, origin, span, stretches));
     }
 
     /**

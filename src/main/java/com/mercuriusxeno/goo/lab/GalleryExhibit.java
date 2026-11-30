@@ -54,9 +54,9 @@ public sealed interface GalleryExhibit {
      *
      * @param varietal the hut it builds
      * @param seed     the building's seed, which sizes and dresses it
-     * @param huts     how many huts a row holds; one for every other varietal
+     * @param span     a row's hut count, or how far east of its origin a cathedral reaches; one for every other building
      */
-    record CityBuilding(BuildingVarietal varietal, long seed, int huts) implements GalleryExhibit {
+    record CityBuilding(BuildingVarietal varietal, long seed, int span) implements GalleryExhibit {
         /** The city's structure. */
         static final String STRUCTURE = "goo:eldritch_city";
 

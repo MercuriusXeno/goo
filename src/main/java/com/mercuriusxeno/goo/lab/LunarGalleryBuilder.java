@@ -281,7 +281,7 @@ public final class LunarGalleryBuilder {
      */
     private static StructurePiece cityPiece(CityBuilding building, BlockPos centre) {
         return new EldritchBuildingPiece(building.varietal(), centre.west(LunarGallery.originWestOfCentre(building)),
-                Direction.SOUTH, building.seed(), building.huts());
+                Direction.SOUTH, building.seed(), building.span());
     }
 
     /**

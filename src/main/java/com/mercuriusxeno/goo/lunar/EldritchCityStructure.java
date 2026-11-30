@@ -59,7 +59,7 @@ public final class EldritchCityStructure extends Structure {
     static void addPieces(StructurePiecesBuilder builder, Building building, int groundY, AlienMaterial road) {
         builder.addPiece(new EldritchLotPiece(building, groundY, road));
         builder.addPiece(new EldritchBuildingPiece(building.varietal(), new BlockPos(building.originX(), groundY,
-                building.originZ()), building.door(), building.seed(), building.huts()));
+                building.originZ()), building.door(), building.seed(), building.span()));
     }
 
     /**

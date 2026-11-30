@@ -94,7 +94,13 @@ public final class EldritchRuinFieldTests {
                 : marks(varietal.kind(), state);
     }
 
-    private static boolean isTech(BlockState state) {
+    /**
+     * Whether a block is one of the alien tech blocks.
+     *
+     * @param state the block
+     * @return true for the metronome, reflector, light beacon, relay and oculus
+     */
+    static boolean isTech(BlockState state) {
         return state.is(GooBlocks.METRONOME.get()) || state.is(GooBlocks.REFLECTOR.get())
                 || state.is(GooBlocks.LIGHT_BEACON.get()) || isRelayOrOculus(state);
     }

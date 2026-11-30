@@ -1,13 +1,16 @@
 package com.mercuriusxeno.goo.lunar;
 
+import com.mercuriusxeno.goo.lunar.BuildingVarietal.Family;
 import net.minecraft.core.Direction;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * The designs of eldritch ground's buildings, each laid out facing south with its floor on the ground's top, at offsets
- * from the building's origin, drawn from its family's designs: the huts', the shrines', the obelisks' and the bunkers'. Each design names the part
- * every block plays, so the building's look cuts each part from one material family by design and never rolls a block,
- * and each varietal's parts make a block mix of its own. A test reads the designs without the game's registries.
+ * from the building's origin, drawn from its family's designs. Each design names the part every block plays, so the
+ * building's look cuts each part from one material family by design and never rolls a block, and each varietal's parts
+ * make a block mix of its own. A test reads the designs without the game's registries.
  * decision buildings-place-material-families-by-design-never-by-roll
  * decision eldritch-buildings-are-built-from-alien-structure-blocks
  */
@@ -16,7 +19,53 @@ public final class EldritchBuildings {
     /** The least a building clears the ground to over its floor, past its own highest course. */
     static final int TOP = 6;
 
+    /** Each family's designs. */
+    private static final Map<Family, Designs> DESIGNS = new EnumMap<>(Map.of(
+            Family.HUT, EldritchHuts::design,
+            Family.SHRINE, (varietal, seed, span) -> EldritchShrines.design(varietal, seed),
+            Family.OBELISK, (varietal, seed, span) -> EldritchObelisks.design(varietal, seed),
+            Family.BUNKER, (varietal, seed, span) -> EldritchBunkers.design(varietal, seed),
+            Family.SPIRE, (varietal, seed, span) -> EldritchSpires.design(varietal, seed),
+            Family.WAREHOUSE, (varietal, seed, span) -> EldritchWarehouses.design(varietal),
+            Family.CATHEDRAL, (varietal, seed, span) -> EldritchCathedrals.design(varietal, span)));
+    /** Each family's fronts. */
+    private static final Map<Family, Fronts> FRONTS = new EnumMap<>(Map.of(
+            Family.HUT, EldritchHuts::doorFront,
+            Family.SHRINE, (varietal, seed) -> EldritchShrines.front(varietal),
+            Family.OBELISK, (varietal, seed) -> EldritchObelisks.front(varietal),
+            Family.BUNKER, (varietal, seed) -> EldritchBunkers.front(varietal),
+            Family.SPIRE, (varietal, seed) -> EldritchSpires.front(),
+            Family.WAREHOUSE, (varietal, seed) -> EldritchWarehouses.front(varietal),
+            Family.CATHEDRAL, (varietal, seed) -> EldritchCathedrals.front(varietal)));
+
     private EldritchBuildings() {
+    }
+
+    /**
+     * A family's designs.
+     */
+    @FunctionalInterface
+    private interface Designs {
+        /**
+         * @param varietal the varietal
+         * @param seed     the building's seed
+         * @param span     a row's hut count, or how far east of its origin a cathedral reaches
+         * @return every block it lays, facing south
+         */
+        List<Block> design(BuildingVarietal varietal, long seed, int span);
+    }
+
+    /**
+     * A family's fronts.
+     */
+    @FunctionalInterface
+    private interface Fronts {
+        /**
+         * @param varietal the varietal
+         * @param seed     the building's seed
+         * @return the distance south of its origin its path starts
+         */
+        int front(BuildingVarietal varietal, long seed);
     }
 
     /**
@@ -88,18 +137,11 @@ public final class EldritchBuildings {
      *
      * @param varietal the varietal
      * @param seed     the building's seed, which sizes and fills it
-     * @param huts     how many huts a row holds; one for every other varietal
+     * @param span     a row's hut count, or how far east of its origin a cathedral reaches; one for every other building
      * @return every block it lays, facing south
      */
-    public static List<Block> design(BuildingVarietal varietal, long seed, int huts) {
-        return switch (varietal.family()) {
-            case SHRINE -> EldritchShrines.design(varietal, seed);
-            case OBELISK -> EldritchObelisks.design(varietal, seed);
-            case BUNKER -> EldritchBunkers.design(varietal, seed);
-            case SPIRE -> EldritchSpires.design(varietal, seed);
-            case WAREHOUSE -> EldritchWarehouses.design(varietal);
-            default -> EldritchHuts.design(varietal, seed, huts);
-        };
+    public static List<Block> design(BuildingVarietal varietal, long seed, int span) {
+        return DESIGNS.get(varietal.family()).design(varietal, seed, span);
     }
 
     /**
@@ -108,11 +150,11 @@ public final class EldritchBuildings {
      * @param varietal the building's varietal
      * @param door     the way its front faces
      * @param seed     the building's seed
-     * @param huts     how many huts a row holds
+     * @param span     a row's hut count, or how far east of its origin a cathedral reaches; one for every other building
      * @return every block it lays, turned
      */
-    public static List<Block> turned(BuildingVarietal varietal, Direction door, long seed, int huts) {
-        return design(varietal, seed, huts).stream().map(block -> turn(block, door)).toList();
+    public static List<Block> turned(BuildingVarietal varietal, Direction door, long seed, int span) {
+        return design(varietal, seed, span).stream().map(block -> turn(block, door)).toList();
     }
 
     private static Block turn(Block block, Direction door) {
@@ -134,13 +176,6 @@ public final class EldritchBuildings {
      * @return the distance south, facing south
      */
     public static int doorFront(BuildingVarietal varietal, long seed) {
-        return switch (varietal.family()) {
-            case SHRINE -> EldritchShrines.front(varietal);
-            case OBELISK -> EldritchObelisks.front(varietal);
-            case BUNKER -> EldritchBunkers.front(varietal);
-            case SPIRE -> EldritchSpires.front();
-            case WAREHOUSE -> EldritchWarehouses.front(varietal);
-            default -> EldritchHuts.doorFront(varietal, seed);
-        };
+        return FRONTS.get(varietal.family()).front(varietal, seed);
     }
 }

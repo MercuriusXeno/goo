@@ -60,7 +60,7 @@ public final class EldritchBuildingPiece extends StructurePiece {
     private static final String ORIGIN_Z = "OZ";
     private static final String DOOR = "Door";
     private static final String SEED = "Seed";
-    private static final String HUTS = "Huts";
+    private static final String SPAN = "Span";
 
     private final BuildingVarietal varietal;
     private final int originX;
@@ -68,7 +68,7 @@ public final class EldritchBuildingPiece extends StructurePiece {
     private final int originZ;
     private final Direction door;
     private final long seed;
-    private final int huts;
+    private final int span;
 
     /**
      * A hut on the ground at its origin.
@@ -77,17 +77,17 @@ public final class EldritchBuildingPiece extends StructurePiece {
      * @param origin   its origin on the ground's top, where its floor lies
      * @param door     the way its door faces
      * @param seed     the building's seed, which sizes and dresses it
-     * @param huts     how many huts a row holds; one for every other varietal
+     * @param span     a row's hut count, or how far east of its origin a cathedral reaches; one for every other building
      */
-    public EldritchBuildingPiece(BuildingVarietal varietal, BlockPos origin, Direction door, long seed, int huts) {
-        super(GooStructures.ELDRITCH_BUILDING_PIECE.get(), 0, box(EldritchBuildings.turned(varietal, door, seed, huts), origin));
+    public EldritchBuildingPiece(BuildingVarietal varietal, BlockPos origin, Direction door, long seed, int span) {
+        super(GooStructures.ELDRITCH_BUILDING_PIECE.get(), 0, box(EldritchBuildings.turned(varietal, door, seed, span), origin));
         this.varietal = varietal;
         this.originX = origin.getX();
         this.groundY = origin.getY();
         this.originZ = origin.getZ();
         this.door = door;
         this.seed = seed;
-        this.huts = huts;
+        this.span = span;
     }
 
     /**
@@ -103,7 +103,7 @@ public final class EldritchBuildingPiece extends StructurePiece {
         this.originZ = tag.getIntOr(ORIGIN_Z, 0);
         this.door = Direction.from2DDataValue(tag.getIntOr(DOOR, 0));
         this.seed = tag.getLongOr(SEED, 0L);
-        this.huts = tag.getIntOr(HUTS, 1);
+        this.span = tag.getIntOr(SPAN, 1);
     }
 
     @Override
@@ -114,7 +114,7 @@ public final class EldritchBuildingPiece extends StructurePiece {
         tag.putInt(ORIGIN_Z, originZ);
         tag.putInt(DOOR, door.get2DDataValue());
         tag.putLong(SEED, seed);
-        tag.putInt(HUTS, huts);
+        tag.putInt(SPAN, span);
     }
 
     /**
@@ -140,7 +140,7 @@ public final class EldritchBuildingPiece extends StructurePiece {
     @Override
     public void postProcess(WorldGenLevel level, StructureManager structureManager, ChunkGenerator generator,
             RandomSource random, BoundingBox chunkBox, ChunkPos chunkPos, BlockPos referencePos) {
-        List<EldritchBuildings.Block> blocks = EldritchBuildings.turned(varietal, door, seed, huts);
+        List<EldritchBuildings.Block> blocks = EldritchBuildings.turned(varietal, door, seed, span);
         BuildingLook look = BuildingLook.of(seed);
         clearOver(level, chunkBox, blocks);
         fillUnder(level, chunkBox, blocks, stateOf(varietal.footing(), look));

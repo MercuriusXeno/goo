@@ -54,7 +54,7 @@ public final class EldritchLotPiece extends StructurePiece {
     private static final String MAX_Z = "AZ1";
     private static final String DOOR = "Door";
     private static final String SEED = "Seed";
-    private static final String HUTS = "Huts";
+    private static final String SPAN = "Span";
     private static final String ROAD = "Road";
 
     private final Building building;
@@ -86,7 +86,7 @@ public final class EldritchLotPiece extends StructurePiece {
                 tag.getIntOr(MAX_Z, 0));
         this.building = new Building(BuildingVarietal.values()[tag.getIntOr(VARIETAL, 0)], tag.getIntOr(ORIGIN_X, 0),
                 tag.getIntOr(ORIGIN_Z, 0), area, Direction.from2DDataValue(tag.getIntOr(DOOR, 0)),
-                tag.getLongOr(SEED, 0L), tag.getIntOr(HUTS, 1));
+                tag.getLongOr(SEED, 0L), tag.getIntOr(SPAN, 1));
         this.road = AlienMaterial.values()[tag.getIntOr(ROAD, 0)];
     }
 
@@ -101,7 +101,7 @@ public final class EldritchLotPiece extends StructurePiece {
         tag.putInt(MAX_Z, building.area().maxZ());
         tag.putInt(DOOR, building.door().get2DDataValue());
         tag.putLong(SEED, building.seed());
-        tag.putInt(HUTS, building.huts());
+        tag.putInt(SPAN, building.span());
         tag.putInt(ROAD, road.ordinal());
     }
 
