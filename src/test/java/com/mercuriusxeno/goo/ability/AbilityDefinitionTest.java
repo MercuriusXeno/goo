@@ -144,6 +144,22 @@ class AbilityDefinitionTest {
             assertEquals(4, priced.upkeep().in(values));
         }
 
+        /**
+         * A term naming another goo type reads that type of its item or prefab and counts it as the ability's own:
+         * a rock cost of glowstone_dust.leaf reads the dust's leaf, and $stone.leaf the prefab's leaf.
+         * decision ability-cost-builds-as-a-one-type-by-type-value
+         */
+        @Test
+        void aCostTermNamingAnotherTypeReadsThatTypeAsTheAbilitysOwn() {
+            AbilityDefinition priced = costing("\"glowstone_dust.leaf + $stone.leaf\"", "0");
+            IGooValueLookup values = mock(IGooValueLookup.class);
+            when(values.lookup(GLOWSTONE)).thenReturn(new GooValue(Map.of(GooTypes.ROCK, 200, GooTypes.LEAF, 30)));
+            when(values.prefabs()).thenReturn(new PrefabValues(Map.of(),
+                    Map.of("stone", new GooValue(Map.of(GooTypes.ROCK, 250, GooTypes.LEAF, 9)))));
+
+            assertEquals(39, priced.cost().in(values));
+        }
+
         @Test
         void aCostNamingPrefabsReadsAScalarWholeAndATreeAtTheAbilitysType() {
             AbilityDefinition priced = costing("\"2 * $base + $stone\"", "0");

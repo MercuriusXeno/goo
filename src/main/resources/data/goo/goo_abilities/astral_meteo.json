@@ -3,10 +3,17 @@
   "displayName": "goo.ability.astral.meteo",
   "badge": "world",
   "order": 40,
-  "cost": 3000,
+  "cost": "tnt.unstable",
   "delivery": { "kind": "spontaneous", "range": 32 },
   "behaviors": [
-    { "type": "meteor", "power": 4.0, "fall_ticks": 20 }
+    {
+      "type": "meteor",
+      "power": 4.0,
+      "fall_ticks": 20
+    }
   ],
-  "tags": ["explosive", "delayed"]
+  "tags": [
+    "explosive",
+    "delayed"
+  ]
 }
