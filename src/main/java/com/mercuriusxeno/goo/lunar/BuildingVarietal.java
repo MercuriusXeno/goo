@@ -6,7 +6,7 @@ import java.util.Locale;
 /**
  * The buildings eldritch ground's city builds, each a varietal of its family, with the weight its lots draw it by and
  * the block it stands on: the huts, the most common buildings; the shrines; the obelisks; the bunkers; the spires; and
- * the warehouses; the cathedrals; the towers; and the plazas. A wide building, a row of huts or a big warehouse, takes a lot and the lot east of
+ * the warehouses; the cathedrals; the towers; the plazas; and the monoliths. A wide building, a row of huts or a big warehouse, takes a lot and the lot east of
  * it, and a grand building, a cathedral, two lots by two, so the plan draws each apart from the buildings one lot stands.
  * decision eldritch-huts-come-as-dome-stilt-ruined-and-row
  * decision eldritch-shrines-come-as-altar-sunken-monolith-and-roofed
@@ -17,6 +17,7 @@ import java.util.Locale;
  * decision eldritch-cathedrals-come-as-nave-dome-and-twisted
  * decision eldritch-towers-come-as-watch-ruined-beacon-and-twin
  * decision eldritch-plazas-center-an-obelisk-ring-a-machine-or-a-goo-fountain
+ * decision lunar-monoliths-come-as-slab-pair-floating-and-toppled
  */
 public enum BuildingVarietal {
     /** A dome 5 to 7 across with a low door and one room holding a small alien cache. */
@@ -86,7 +87,15 @@ public enum BuildingVarietal {
     /** An open tiled square round a switched-on alien machine. */
     MACHINE_PLAZA(Family.PLAZA, Layout.SINGLE, 1, Part.OBSIDIAN),
     /** An open tiled square round a basin where xeno goo wells up. */
-    FOUNTAIN_PLAZA(Family.PLAZA, Layout.SINGLE, 1, Part.ANORTHOSITE);
+    FOUNTAIN_PLAZA(Family.PLAZA, Layout.SINGLE, 1, Part.ANORTHOSITE),
+    /** A black slab three wide, one deep and nine tall, standing alone with astral crystal at its base. */
+    SLAB(Family.MONOLITH, Layout.SINGLE, 1, Part.OBSIDIAN),
+    /** Two slabs facing across a tiled gap. */
+    PAIR(Family.MONOLITH, Layout.SINGLE, 1, Part.OBSIDIAN),
+    /** A slab hovering two blocks over a scorched footing. */
+    FLOATING(Family.MONOLITH, Layout.SINGLE, 1, Part.END_STONE),
+    /** A slab fallen flat and cracked in two, its crystals scattered. */
+    TOPPLED(Family.MONOLITH, Layout.SINGLE, 1, Part.DIORITE);
 
     /**
      * The family a building belongs to, whose designs it is drawn from.
@@ -109,7 +118,9 @@ public enum BuildingVarietal {
         /** The towers. */
         TOWER,
         /** The plazas. */
-        PLAZA
+        PLAZA,
+        /** The monoliths. */
+        MONOLITH
     }
 
     /**

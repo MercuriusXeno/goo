@@ -289,6 +289,15 @@ public final class EldritchBuildingPiece extends StructurePiece {
 
     private static BlockState groundState(Part part) {
         return switch (part) {
+            case ASTRAL_CRYSTAL -> GooBlocks.ASTRAL_CRYSTAL.get().defaultBlockState();
+            case BLACKSTONE -> Blocks.BLACKSTONE.defaultBlockState();
+            case AIR -> Blocks.AIR.defaultBlockState();
+            default -> rockState(part);
+        };
+    }
+
+    private static BlockState rockState(Part part) {
+        return switch (part) {
             case END_STONE -> Blocks.END_STONE.defaultBlockState();
             case OBSIDIAN -> Blocks.OBSIDIAN.defaultBlockState();
             case ANORTHOSITE -> GooBlocks.ANORTHOSITE.get().defaultBlockState();

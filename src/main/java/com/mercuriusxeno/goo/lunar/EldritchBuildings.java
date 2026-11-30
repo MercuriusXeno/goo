@@ -20,27 +20,29 @@ public final class EldritchBuildings {
     static final int TOP = 6;
 
     /** Each family's designs. */
-    private static final Map<Family, Designs> DESIGNS = new EnumMap<>(Map.of(
-            Family.HUT, EldritchHuts::design,
-            Family.SHRINE, (varietal, seed, span) -> EldritchShrines.design(varietal, seed),
-            Family.OBELISK, (varietal, seed, span) -> EldritchObelisks.design(varietal, seed),
-            Family.BUNKER, (varietal, seed, span) -> EldritchBunkers.design(varietal, seed),
-            Family.SPIRE, (varietal, seed, span) -> EldritchSpires.design(varietal, seed),
-            Family.WAREHOUSE, (varietal, seed, span) -> EldritchWarehouses.design(varietal),
-            Family.CATHEDRAL, (varietal, seed, span) -> EldritchCathedrals.design(varietal, span),
-            Family.TOWER, (varietal, seed, span) -> EldritchTowers.design(varietal, seed),
-            Family.PLAZA, (varietal, seed, span) -> EldritchPlazas.design(varietal, seed)));
+    private static final Map<Family, Designs> DESIGNS = new EnumMap<>(Map.ofEntries(
+            Map.entry(Family.HUT, EldritchHuts::design),
+            Map.entry(Family.SHRINE, (varietal, seed, span) -> EldritchShrines.design(varietal, seed)),
+            Map.entry(Family.OBELISK, (varietal, seed, span) -> EldritchObelisks.design(varietal, seed)),
+            Map.entry(Family.BUNKER, (varietal, seed, span) -> EldritchBunkers.design(varietal, seed)),
+            Map.entry(Family.SPIRE, (varietal, seed, span) -> EldritchSpires.design(varietal, seed)),
+            Map.entry(Family.WAREHOUSE, (varietal, seed, span) -> EldritchWarehouses.design(varietal)),
+            Map.entry(Family.CATHEDRAL, (varietal, seed, span) -> EldritchCathedrals.design(varietal, span)),
+            Map.entry(Family.TOWER, (varietal, seed, span) -> EldritchTowers.design(varietal, seed)),
+            Map.entry(Family.PLAZA, (varietal, seed, span) -> EldritchPlazas.design(varietal, seed)),
+            Map.entry(Family.MONOLITH, (varietal, seed, span) -> EldritchMonoliths.design(varietal))));
     /** Each family's fronts. */
-    private static final Map<Family, Fronts> FRONTS = new EnumMap<>(Map.of(
-            Family.HUT, EldritchHuts::doorFront,
-            Family.SHRINE, (varietal, seed) -> EldritchShrines.front(varietal),
-            Family.OBELISK, (varietal, seed) -> EldritchObelisks.front(varietal),
-            Family.BUNKER, (varietal, seed) -> EldritchBunkers.front(varietal),
-            Family.SPIRE, (varietal, seed) -> EldritchSpires.front(),
-            Family.WAREHOUSE, (varietal, seed) -> EldritchWarehouses.front(varietal),
-            Family.CATHEDRAL, (varietal, seed) -> EldritchCathedrals.front(varietal),
-            Family.TOWER, (varietal, seed) -> EldritchTowers.front(varietal),
-            Family.PLAZA, (varietal, seed) -> EldritchPlazas.front()));
+    private static final Map<Family, Fronts> FRONTS = new EnumMap<>(Map.ofEntries(
+            Map.entry(Family.HUT, EldritchHuts::doorFront),
+            Map.entry(Family.SHRINE, (varietal, seed) -> EldritchShrines.front(varietal)),
+            Map.entry(Family.OBELISK, (varietal, seed) -> EldritchObelisks.front(varietal)),
+            Map.entry(Family.BUNKER, (varietal, seed) -> EldritchBunkers.front(varietal)),
+            Map.entry(Family.SPIRE, (varietal, seed) -> EldritchSpires.front()),
+            Map.entry(Family.WAREHOUSE, (varietal, seed) -> EldritchWarehouses.front(varietal)),
+            Map.entry(Family.CATHEDRAL, (varietal, seed) -> EldritchCathedrals.front(varietal)),
+            Map.entry(Family.TOWER, (varietal, seed) -> EldritchTowers.front(varietal)),
+            Map.entry(Family.PLAZA, (varietal, seed) -> EldritchPlazas.front()),
+            Map.entry(Family.MONOLITH, (varietal, seed) -> EldritchMonoliths.front(varietal))));
 
     private EldritchBuildings() {
     }
@@ -111,7 +113,11 @@ public final class EldritchBuildings {
         /** A light beacon hung switched on under the block over it, shining down. */
         HUNG_BEACON(false),
         /** A cell of xeno world goo, full. */
-        XENO_GOO(false);
+        XENO_GOO(false),
+        /** Astral crystal, grown on the ground. */
+        ASTRAL_CRYSTAL(false),
+        /** Scorched blackstone. */
+        BLACKSTONE(false);
 
         private final boolean alien;
 

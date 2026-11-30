@@ -86,6 +86,13 @@ class EldritchCityPlanTest {
     }
 
     @Test
+    void monolithsStandAmongTheBuildings() {
+        long monoliths = buildingsFrom(WHOLLY_ELDRITCH_X, WHOLLY_ELDRITCH_Z).stream()
+                .filter(building -> building.varietal().family() == BuildingVarietal.Family.MONOLITH).count();
+        assertTrue(monoliths > 0, "the area's buildings should hold monoliths, hold " + monoliths);
+    }
+
+    @Test
     void noBuildingStandsOffEldritchGround() {
         int share = eldritchShare(ACROSS_THE_EDGE_X, ACROSS_THE_EDGE_Z);
         assertTrue(share > 0 && share < 100, "the area should lie across eldritch ground's edge, lies "
