@@ -6,7 +6,7 @@ import com.mercuriusxeno.goo.lab.GalleryExhibit.CityBuilding;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.Landmark;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.RuinField;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.WarrenRuin;
-import com.mercuriusxeno.goo.lunar.EldritchHutPiece;
+import com.mercuriusxeno.goo.lunar.EldritchBuildingPiece;
 import com.mercuriusxeno.goo.lunar.EldritchRuinFieldFeature;
 import com.mercuriusxeno.goo.lunar.LandmarkStructure;
 import com.mercuriusxeno.goo.lunar.RuinFields;
@@ -280,7 +280,7 @@ public final class LunarGalleryBuilder {
      * @return the piece
      */
     private static StructurePiece cityPiece(CityBuilding building, BlockPos centre) {
-        return new EldritchHutPiece(building.varietal(), centre.west(LunarGallery.originWestOfCentre(building)),
+        return new EldritchBuildingPiece(building.varietal(), centre.west(LunarGallery.originWestOfCentre(building)),
                 Direction.SOUTH, building.seed(), building.huts());
     }
 

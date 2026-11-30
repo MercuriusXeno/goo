@@ -3,12 +3,12 @@ package com.mercuriusxeno.goo.gametest;
 import com.mercuriusxeno.goo.Goo;
 import com.mercuriusxeno.goo.block.alienstructure.AlienMaterialBlock;
 import com.mercuriusxeno.goo.block.alienstructure.AlienPillarBlock;
-import com.mercuriusxeno.goo.lab.GalleryExhibit;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.BasinRuin;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.CityBuilding;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.Landmark;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.RuinField;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.WarrenRuin;
+import com.mercuriusxeno.goo.lab.GalleryExhibit;
 import com.mercuriusxeno.goo.lab.GalleryPlot;
 import com.mercuriusxeno.goo.lab.LabBox;
 import com.mercuriusxeno.goo.lab.LabBuilder;
@@ -17,7 +17,7 @@ import com.mercuriusxeno.goo.lab.LabOffset;
 import com.mercuriusxeno.goo.lab.LabPlan;
 import com.mercuriusxeno.goo.lab.LunarGallery;
 import com.mercuriusxeno.goo.lab.LunarGalleryBuilder;
-import com.mercuriusxeno.goo.lunar.HutVarietal;
+import com.mercuriusxeno.goo.lunar.BuildingVarietal;
 import com.mercuriusxeno.goo.lunar.RuinLook.LaidBlock;
 import com.mercuriusxeno.goo.lunar.WarrenRuinShapes.Part;
 import com.mercuriusxeno.goo.registry.GooBlocks;
@@ -365,7 +365,7 @@ public final class LunarGalleryTests {
             cache |= lunar.getBlockEntity(at) instanceof RandomizableContainerBlockEntity;
         }
         helper.assertTrue(alien, String.format(HUT_BUILT, building.varietal().spoken(), box));
-        if (building.varietal() == HutVarietal.DOME) {
+        if (building.varietal() == BuildingVarietal.DOME) {
             helper.assertTrue(cache, String.format(HUT_CACHE, box));
         }
     }

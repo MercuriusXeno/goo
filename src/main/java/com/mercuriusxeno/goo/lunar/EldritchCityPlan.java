@@ -168,7 +168,7 @@ public final class EldritchCityPlan {
      * @param seed     its seed, which sizes and dresses it
      * @param huts     how many huts it holds: one, or a row's three to five
      */
-    public record Building(HutVarietal varietal, int originX, int originZ, Area area, Direction door, long seed,
+    public record Building(BuildingVarietal varietal, int originX, int originZ, Area area, Direction door, long seed,
             int huts) {
 
         /**
@@ -177,7 +177,7 @@ public final class EldritchCityPlan {
          * @return the column, at y 0
          */
         public Path doorFront() {
-            int reach = EldritchHuts.doorFront(varietal, seed);
+            int reach = EldritchBuildings.doorFront(varietal, seed);
             int x = originX + door.getStepX() * reach;
             int z = originZ + door.getStepZ() * reach;
             return new Path(x, z, x, z);
@@ -191,7 +191,7 @@ public final class EldritchCityPlan {
          * @return the paths
          */
         public List<Path> paths() {
-            return varietal == HutVarietal.ROW ? rowPaths(doorFront()) : List.of(doorPath(doorFront()));
+            return varietal == BuildingVarietal.ROW ? rowPaths(doorFront()) : List.of(doorPath(doorFront()));
         }
 
         /**
@@ -213,11 +213,11 @@ public final class EldritchCityPlan {
          * @return the footprint, as a path from its north-west corner to its south-east one
          */
         public Path footprint() {
-            List<EldritchHuts.Block> blocks = EldritchHuts.turned(varietal, door, seed, huts);
-            return new Path(originX + blocks.stream().mapToInt(EldritchHuts.Block::dx).min().orElse(0) - 1,
-                    originZ + blocks.stream().mapToInt(EldritchHuts.Block::dz).min().orElse(0) - 1,
-                    originX + blocks.stream().mapToInt(EldritchHuts.Block::dx).max().orElse(0) + 1,
-                    originZ + blocks.stream().mapToInt(EldritchHuts.Block::dz).max().orElse(0) + 1);
+            List<EldritchBuildings.Block> blocks = EldritchBuildings.turned(varietal, door, seed, huts);
+            return new Path(originX + blocks.stream().mapToInt(EldritchBuildings.Block::dx).min().orElse(0) - 1,
+                    originZ + blocks.stream().mapToInt(EldritchBuildings.Block::dz).min().orElse(0) - 1,
+                    originX + blocks.stream().mapToInt(EldritchBuildings.Block::dx).max().orElse(0) + 1,
+                    originZ + blocks.stream().mapToInt(EldritchBuildings.Block::dz).max().orElse(0) + 1);
         }
 
         private List<Path> rowPaths(Path front) {
@@ -278,7 +278,7 @@ public final class EldritchCityPlan {
         int column = runAt(seed, COLUMNS, x).index();
         int row = runAt(seed, ROWS, z).index();
         Optional<Building> standing = buildingAt(seed, column, row, ground).or(() -> buildingAt(seed, column - 1, row,
-                ground).filter(building -> building.varietal() == HutVarietal.ROW));
+                ground).filter(building -> building.varietal() == BuildingVarietal.ROW));
         return standing.map(building -> building.covers(x, z)).orElse(false);
     }
 
@@ -306,12 +306,12 @@ public final class EldritchCityPlan {
         if (startsRow(seed, column, row, ground)) {
             Run next = run(seed, COLUMNS, column + 1);
             Area area = new Area(across.min(), down.min(), next.max(), down.max());
-            return Optional.of(new Building(HutVarietal.ROW, across.centre(), down.centre(), area, Direction.SOUTH,
+            return Optional.of(new Building(BuildingVarietal.ROW, across.centre(), down.centre(), area, Direction.SOUTH,
                     roll, rowHuts(roll, across.centre(), area)));
         }
         Area lot = new Area(across.min(), down.min(), across.max(), down.max());
         Direction door = DOORS[(int) Math.floorMod(roll >>> DOOR_BITS, (long) DOORS.length)];
-        return Optional.of(new Building(HutVarietal.single(roll), across.centre(), down.centre(), lot, door, roll, 1));
+        return Optional.of(new Building(BuildingVarietal.single(roll), across.centre(), down.centre(), lot, door, roll, 1));
     }
 
     /**

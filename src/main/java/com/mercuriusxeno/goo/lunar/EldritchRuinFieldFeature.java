@@ -26,7 +26,6 @@ import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import java.util.List;
-import java.util.function.Supplier;
 
 /**
  * One ruin field on eldritch ground, between the city's buildings: a shape of its kind drawn at random, turned along x
@@ -46,9 +45,6 @@ public final class EldritchRuinFieldFeature implements Feature {
     /** The biomes eldritch ground's city stands in, which its ruin fields read its plan over. */
     public static final TagKey<Biome> CITY_BIOMES = TagKey.create(Registries.BIOME,
             Identifier.fromNamespaceAndPath(Goo.MODID, "has_structure/eldritch_city"));
-    /** The alien tech a broken tech block is drawn from. */
-    private static final List<Supplier<? extends Block>> TECH = List.of(
-            GooBlocks.METRONOME, GooBlocks.REFLECTOR, GooBlocks.LIGHT_BEACON, GooBlocks.RELAY, GooBlocks.OCULUS);
     /** A xeno goo puddle stands one to three layers deep. */
     private static final int MOST_PUDDLE_LAYERS = 3;
     /** A field tries this many spots round its origin, each up to this far off, for ground the city leaves open. */
@@ -133,7 +129,7 @@ public final class EldritchRuinFieldFeature implements Feature {
         return switch (block.part()) {
             case XENO_GOO -> GooBlocks.XENO_OOZE.get().defaultBlockState().setValue(VolumeCellBlock.LAYERS,
                     1 + random.nextInt(MOST_PUDDLE_LAYERS));
-            case TECH -> TECH.get(random.nextInt(TECH.size())).get().defaultBlockState();
+            case TECH -> RuinLook.pickOf(AlienTech.values(), random).block().defaultBlockState();
             case BLACKSTONE -> Blocks.BLACKSTONE.defaultBlockState();
             default -> Blocks.AIR.defaultBlockState();
         };

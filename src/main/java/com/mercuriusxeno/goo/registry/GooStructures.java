@@ -3,8 +3,8 @@ package com.mercuriusxeno.goo.registry;
 import com.mercuriusxeno.goo.Goo;
 import com.mercuriusxeno.goo.lunar.AnorthositeUnderRegolithProcessor;
 import com.mercuriusxeno.goo.lunar.DarkSideSpread;
+import com.mercuriusxeno.goo.lunar.EldritchBuildingPiece;
 import com.mercuriusxeno.goo.lunar.EldritchCityStructure;
-import com.mercuriusxeno.goo.lunar.EldritchHutPiece;
 import com.mercuriusxeno.goo.lunar.EldritchLotPiece;
 import com.mercuriusxeno.goo.lunar.LandmarkStructure;
 import com.mercuriusxeno.goo.lunar.MeteoritePiece;
@@ -72,9 +72,9 @@ public final class GooStructures {
      */
     public static final DeferredHolder<StructureType<?>, StructureType<EldritchCityStructure>> ELDRITCH_CITY =
             STRUCTURE_TYPES.register("eldritch_city", GooStructures::eldritchCityType);
-    /** One hut of the city. */
-    public static final DeferredHolder<StructurePieceType, StructurePieceType> ELDRITCH_HUT_PIECE =
-            PIECE_TYPES.register("eldritch_hut", () -> (StructurePieceType.ContextlessType) EldritchHutPiece::new);
+    /** One building of the city. */
+    public static final DeferredHolder<StructurePieceType, StructurePieceType> ELDRITCH_BUILDING_PIECE =
+            PIECE_TYPES.register("eldritch_building", () -> (StructurePieceType.ContextlessType) EldritchBuildingPiece::new);
     /** The street round one building of the city. */
     public static final DeferredHolder<StructurePieceType, StructurePieceType> ELDRITCH_LOT_PIECE =
             PIECE_TYPES.register("eldritch_lot", () -> (StructurePieceType.ContextlessType) EldritchLotPiece::new);

@@ -1,11 +1,11 @@
 package com.mercuriusxeno.goo.gametest;
 
 import com.mercuriusxeno.goo.Goo;
-import com.mercuriusxeno.goo.lunar.EldritchCityPlan;
+import com.mercuriusxeno.goo.lunar.BuildingVarietal;
+import com.mercuriusxeno.goo.lunar.EldritchBuildingPiece;
 import com.mercuriusxeno.goo.lunar.EldritchCityPlan.Building;
 import com.mercuriusxeno.goo.lunar.EldritchCityPlan.Path;
-import com.mercuriusxeno.goo.lunar.EldritchHutPiece;
-import com.mercuriusxeno.goo.lunar.HutVarietal;
+import com.mercuriusxeno.goo.lunar.EldritchCityPlan;
 import com.mercuriusxeno.goo.registry.GooBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -143,14 +143,14 @@ public final class EldritchCityTests {
      */
     public static void eldritchHutsBuildTheirVarietals(GameTestHelper helper) {
         ServerLevel lunar = LunarRuinTests.lunar(helper);
-        layFloor(lunar);
-        assertDome(helper, lunar, build(lunar, HutVarietal.DOME, SMALL_DOME, 0L, 1), SMALL_DOME);
-        assertDome(helper, lunar, build(lunar, HutVarietal.DOME, LARGE_DOME, 1L, 1), LARGE_DOME);
-        assertStilt(helper, lunar, build(lunar, HutVarietal.STILT, STILT, 0L, 1));
-        assertRuined(helper, lunar, build(lunar, HutVarietal.RUINED, RUINED, 0L, 1));
-        assertRow(helper, lunar, build(lunar, HutVarietal.ROW, SHORT_ROW, 0L, FEWEST_ROW_HUTS), SHORT_ROW,
+        layFloor(lunar, FLOOR_CORNER, FLOOR_LENGTH, FLOOR_DEPTH, FLOOR_THICKNESS);
+        assertDome(helper, lunar, build(lunar, BuildingVarietal.DOME, SMALL_DOME, 0L, 1), SMALL_DOME);
+        assertDome(helper, lunar, build(lunar, BuildingVarietal.DOME, LARGE_DOME, 1L, 1), LARGE_DOME);
+        assertStilt(helper, lunar, build(lunar, BuildingVarietal.STILT, STILT, 0L, 1));
+        assertRuined(helper, lunar, build(lunar, BuildingVarietal.RUINED, RUINED, 0L, 1));
+        assertRow(helper, lunar, build(lunar, BuildingVarietal.ROW, SHORT_ROW, 0L, FEWEST_ROW_HUTS), SHORT_ROW,
                 FEWEST_ROW_HUTS);
-        assertRow(helper, lunar, build(lunar, HutVarietal.ROW, LONG_ROW, 0L, MOST_ROW_HUTS), LONG_ROW,
+        assertRow(helper, lunar, build(lunar, BuildingVarietal.ROW, LONG_ROW, 0L, MOST_ROW_HUTS), LONG_ROW,
                 MOST_ROW_HUTS);
         helper.succeed();
     }
@@ -227,24 +227,40 @@ public final class EldritchCityTests {
         }
     }
 
-    /** Lays a flat floor of end stone with clear air over it. */
-    private static void layFloor(ServerLevel lunar) {
-        ChunkPos.rangeClosed(ChunkPos.containing(FLOOR_CORNER),
-                ChunkPos.containing(FLOOR_CORNER.offset(FLOOR_LENGTH, 0, FLOOR_DEPTH)))
+    /**
+     * Lays a flat floor of end stone in goo:lunar with clear air over it.
+     *
+     * @param lunar     goo:lunar
+     * @param corner    the floor's north-west corner on its top
+     * @param length    how far it runs east
+     * @param depth     how far it runs south
+     * @param thickness how many courses deep it lies
+     */
+    static void layFloor(ServerLevel lunar, BlockPos corner, int length, int depth, int thickness) {
+        ChunkPos.rangeClosed(ChunkPos.containing(corner), ChunkPos.containing(corner.offset(length, 0, depth)))
                 .forEach(chunk -> lunar.getChunk(chunk.x(), chunk.z()));
-        for (int dx = 0; dx <= FLOOR_LENGTH; dx++) {
-            for (int dz = 0; dz <= FLOOR_DEPTH; dz++) {
-                for (int dy = 1 - FLOOR_THICKNESS; dy <= AIR_HEIGHT; dy++) {
-                    lunar.setBlock(FLOOR_CORNER.offset(dx, dy, dz), dy <= 0 ? Blocks.END_STONE.defaultBlockState()
+        for (int dx = 0; dx <= length; dx++) {
+            for (int dz = 0; dz <= depth; dz++) {
+                for (int dy = 1 - thickness; dy <= AIR_HEIGHT; dy++) {
+                    lunar.setBlock(corner.offset(dx, dy, dz), dy <= 0 ? Blocks.END_STONE.defaultBlockState()
                             : Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
                 }
             }
         }
     }
 
-    /** Builds a hut's piece on the floor at its origin, door facing south, and answers its box. */
-    private static BoundingBox build(ServerLevel lunar, HutVarietal varietal, BlockPos origin, long seed, int huts) {
-        EldritchHutPiece piece = new EldritchHutPiece(varietal, origin, Direction.SOUTH, seed, huts);
+    /**
+     * Builds a building's piece at its origin, facing south, and answers its box.
+     *
+     * @param lunar    goo:lunar
+     * @param varietal the building
+     * @param origin   its origin on the ground's top
+     * @param seed     its seed
+     * @param huts     how many huts a row holds
+     * @return the piece's box
+     */
+    static BoundingBox build(ServerLevel lunar, BuildingVarietal varietal, BlockPos origin, long seed, int huts) {
+        EldritchBuildingPiece piece = new EldritchBuildingPiece(varietal, origin, Direction.SOUTH, seed, huts);
         piece.postProcess(lunar, lunar.structureManager(), lunar.getChunkSource().getGenerator(),
                 RandomSource.create(seed), piece.getBoundingBox(), ChunkPos.containing(origin), origin);
         return piece.getBoundingBox();
@@ -263,7 +279,7 @@ public final class EldritchCityTests {
 
     /** Asserts a hut lays alien structure blocks and its footings alone, and some alien structure blocks. */
     private static void assertBuiltOfTheFamily(GameTestHelper helper, ServerLevel lunar, BoundingBox box,
-            BlockPos origin, HutVarietal varietal) {
+            BlockPos origin, BuildingVarietal varietal) {
         boolean alien = false;
         for (BlockPos at : laid(lunar, box, origin)) {
             BlockState state = lunar.getBlockState(at);
@@ -277,20 +293,20 @@ public final class EldritchCityTests {
     }
 
     private static void assertDome(GameTestHelper helper, ServerLevel lunar, BoundingBox box, BlockPos origin) {
-        assertBuiltOfTheFamily(helper, lunar, box, origin, HutVarietal.DOME);
+        assertBuiltOfTheFamily(helper, lunar, box, origin, BuildingVarietal.DOME);
         List<BlockPos> laid = laid(lunar, box, origin);
         int acrossX = laid.stream().mapToInt(BlockPos::getX).max().orElse(0)
                 - laid.stream().mapToInt(BlockPos::getX).min().orElse(0) + 1;
         int acrossZ = laid.stream().mapToInt(BlockPos::getZ).max().orElse(0)
                 - laid.stream().mapToInt(BlockPos::getZ).min().orElse(0) + 1;
         helper.assertTrue(acrossX >= NARROWEST_DOME && acrossX <= WIDEST_DOME && acrossX == acrossZ,
-                String.format(ACROSS, HutVarietal.DOME.spoken(), origin, NARROWEST_DOME, WIDEST_DOME, acrossX, acrossZ));
+                String.format(ACROSS, BuildingVarietal.DOME.spoken(), origin, NARROWEST_DOME, WIDEST_DOME, acrossX, acrossZ));
         int radius = acrossX / 2;
         BlockPos door = origin.offset(0, 1, radius);
         BlockPos inside = origin.above();
         boolean open = lunar.getBlockState(door).isAir() && lunar.getBlockState(door.above()).isAir()
                 && lunar.getBlockState(inside).isAir() && lunar.getBlockState(inside.above()).isAir();
-        helper.assertTrue(open, String.format(ROOM, HutVarietal.DOME.spoken(), origin, door,
+        helper.assertTrue(open, String.format(ROOM, BuildingVarietal.DOME.spoken(), origin, door,
                 lunar.getBlockState(door)));
         Object rolled = null;
         for (BlockPos at : laid) {
@@ -299,12 +315,12 @@ public final class EldritchCityTests {
                 rolled = cache.getLootTable();
             }
         }
-        helper.assertTrue(EldritchHutPiece.CACHE_LOOT.equals(rolled), String.format(CACHE,
-                HutVarietal.DOME.spoken(), origin, EldritchHutPiece.CACHE_LOOT.identifier(), rolled));
+        helper.assertTrue(EldritchBuildingPiece.CACHE_LOOT.equals(rolled), String.format(CACHE,
+                BuildingVarietal.DOME.spoken(), origin, EldritchBuildingPiece.CACHE_LOOT.identifier(), rolled));
     }
 
     private static void assertStilt(GameTestHelper helper, ServerLevel lunar, BoundingBox box) {
-        assertBuiltOfTheFamily(helper, lunar, box, STILT, HutVarietal.STILT);
+        assertBuiltOfTheFamily(helper, lunar, box, STILT, BuildingVarietal.STILT);
         for (int dx = -STILT_CORNER; dx <= STILT_CORNER; dx += STILT_CORNER * 2) {
             for (int dz = -STILT_CORNER; dz <= STILT_CORNER; dz += STILT_CORNER * 2) {
                 for (int dy = 0; dy < PLATFORM; dy++) {
@@ -324,7 +340,7 @@ public final class EldritchCityTests {
     }
 
     private static void assertRuined(GameTestHelper helper, ServerLevel lunar, BoundingBox box) {
-        assertBuiltOfTheFamily(helper, lunar, box, RUINED, HutVarietal.RUINED);
+        assertBuiltOfTheFamily(helper, lunar, box, RUINED, BuildingVarietal.RUINED);
         for (int dx = -STILT_CORNER; dx <= STILT_CORNER; dx++) {
             for (int dz = -STILT_CORNER; dz <= STILT_CORNER; dz++) {
                 for (int dy = RUIN_WALL_TOP + 1; dy <= HUT_TOP; dy++) {
@@ -339,7 +355,7 @@ public final class EldritchCityTests {
     /** Asserts a row holds its huts: the separate stretches of plain wall standing over its floor, one per hut. */
     private static void assertRow(GameTestHelper helper, ServerLevel lunar, BoundingBox box, BlockPos origin,
             int huts) {
-        assertBuiltOfTheFamily(helper, lunar, box, origin, HutVarietal.ROW);
+        assertBuiltOfTheFamily(helper, lunar, box, origin, BuildingVarietal.ROW);
         Set<BlockPos> walls = new HashSet<>();
         for (BlockPos at : LunarRuinTests.blocksIn(box)) {
             if (at.getY() == origin.getY() + 1 && lunar.getBlockState(at).is(GooBlocks.ALIEN_STONE.get())) {

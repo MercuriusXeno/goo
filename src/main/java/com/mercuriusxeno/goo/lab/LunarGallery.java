@@ -7,8 +7,8 @@ import com.mercuriusxeno.goo.lab.GalleryExhibit.CityBuilding;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.Landmark;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.RuinField;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.WarrenRuin;
-import com.mercuriusxeno.goo.lunar.EldritchHuts;
-import com.mercuriusxeno.goo.lunar.HutVarietal;
+import com.mercuriusxeno.goo.lunar.BuildingVarietal;
+import com.mercuriusxeno.goo.lunar.EldritchBuildings;
 import com.mercuriusxeno.goo.lunar.RuinFields;
 import com.mercuriusxeno.goo.lunar.WarrenRuinShapes;
 import com.mercuriusxeno.goo.lunar.WarrenRuinShapes.Shape;
@@ -65,8 +65,11 @@ public final class LunarGallery {
     /** The basin ruin pool's template folder. */
     private static final String RUIN_TEMPLATES = "goo:lunar_ruin/";
     private static final String WORD_GAP = " ";
-    private static final String ELDRITCH_HUT = "Eldritch hut";
-    private static final String ELDRITCH_HUTS_ROW = "eldritch huts";
+    private static final String ELDRITCH = "Eldritch ";
+    private static final String ELDRITCH_ROW = "eldritch ";
+    private static final String ROW_PLURAL = "s";
+    /** A seed whose second bit sets an altar holding alien tech. */
+    private static final long ALTAR_TECH_SEED = 2L;
     /** An odd seed builds a dome 7 across, the larger of its two sizes. */
     private static final long LARGE_DOME_SEED = 1L;
     /** The gallery's row of huts holds four. */
@@ -83,10 +86,14 @@ public final class LunarGallery {
             landmark("Meteorite", "goo:meteorite", GalleryGround.MARIA, METEORITE_REACH),
             landmark("Eldritch nest", "goo:eldritch_nest", GalleryGround.ELDRITCH_GROUND, NEST_REACH),
             landmark("Monolith", "goo:monolith", GalleryGround.ELDRITCH_GROUND, MONOLITH_REACH),
-            hut(HutVarietal.DOME, LARGE_DOME_SEED, 1),
-            hut(HutVarietal.STILT, 0L, 1),
-            hut(HutVarietal.RUINED, 0L, 1),
-            hut(HutVarietal.ROW, 0L, GALLERY_ROW_HUTS));
+            building(BuildingVarietal.DOME, LARGE_DOME_SEED, 1),
+            building(BuildingVarietal.STILT, 0L, 1),
+            building(BuildingVarietal.RUINED, 0L, 1),
+            building(BuildingVarietal.ROW, 0L, GALLERY_ROW_HUTS),
+            building(BuildingVarietal.ALTAR, ALTAR_TECH_SEED, 1),
+            building(BuildingVarietal.SUNKEN, 0L, 1),
+            building(BuildingVarietal.MONOLITH, 0L, 1),
+            building(BuildingVarietal.ROOFED, 0L, 1));
 
     private LunarGallery() {
     }
@@ -174,20 +181,23 @@ public final class LunarGallery {
     }
 
     /**
-     * An eldritch hut's entry, reaching as far as its design does from the plot's centre once the gallery centres it.
+     * An eldritch building's entry, signed with its family and varietal and set in its family's row, reaching as far as
+     * its design does from the plot's centre once the gallery centres it.
      * decision eldritch-huts-come-as-dome-stilt-ruined-and-row
+     * decision eldritch-shrines-come-as-altar-sunken-monolith-and-roofed
      *
-     * @param varietal the hut
+     * @param varietal the building
      * @param seed     the building's seed, which sizes and dresses it
      * @param huts     how many huts a row holds; one for every other varietal
      * @return the entry
      */
-    private static GalleryEntry hut(HutVarietal varietal, long seed, int huts) {
+    private static GalleryEntry building(BuildingVarietal varietal, long seed, int huts) {
         CityBuilding building = new CityBuilding(varietal, seed, huts);
         int reach = centredDesign(building).stream()
                 .mapToInt(block -> Math.max(Math.abs(block.dx()), Math.abs(block.dz()))).max().orElse(0);
-        return new GalleryEntry(List.of(ELDRITCH_HUT, varietal.spoken()), GalleryGround.ELDRITCH_GROUND, building,
-                reach, ELDRITCH_HUTS_ROW);
+        String family = varietal.family().name().toLowerCase(Locale.ROOT);
+        return new GalleryEntry(List.of(ELDRITCH + family, varietal.spoken()), GalleryGround.ELDRITCH_GROUND, building,
+                reach, ELDRITCH_ROW + family + ROW_PLURAL);
     }
 
     /**
@@ -198,16 +208,16 @@ public final class LunarGallery {
      * @return the distance west
      */
     public static int originWestOfCentre(CityBuilding building) {
-        List<EldritchHuts.Block> blocks = EldritchHuts.design(building.varietal(), building.seed(), building.huts());
-        int west = blocks.stream().mapToInt(EldritchHuts.Block::dx).min().orElse(0);
-        int east = blocks.stream().mapToInt(EldritchHuts.Block::dx).max().orElse(0);
+        List<EldritchBuildings.Block> blocks = EldritchBuildings.design(building.varietal(), building.seed(), building.huts());
+        int west = blocks.stream().mapToInt(EldritchBuildings.Block::dx).min().orElse(0);
+        int east = blocks.stream().mapToInt(EldritchBuildings.Block::dx).max().orElse(0);
         return (west + east) / SIDES;
     }
 
-    private static List<EldritchHuts.Block> centredDesign(CityBuilding building) {
+    private static List<EldritchBuildings.Block> centredDesign(CityBuilding building) {
         int shift = originWestOfCentre(building);
-        return EldritchHuts.design(building.varietal(), building.seed(), building.huts()).stream()
-                .map(block -> new EldritchHuts.Block(block.dx() - shift, block.dy(), block.dz(), block.part()))
+        return EldritchBuildings.design(building.varietal(), building.seed(), building.huts()).stream()
+                .map(block -> new EldritchBuildings.Block(block.dx() - shift, block.dy(), block.dz(), block.part()))
                 .toList();
     }
 

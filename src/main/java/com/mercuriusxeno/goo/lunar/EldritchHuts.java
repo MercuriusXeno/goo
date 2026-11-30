@@ -1,19 +1,18 @@
 package com.mercuriusxeno.goo.lunar;
 
-import net.minecraft.core.Direction;
+import com.mercuriusxeno.goo.lunar.EldritchBuildings.Block;
+import com.mercuriusxeno.goo.lunar.EldritchBuildings.Part;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
  * The designs of eldritch ground's four huts, each laid out with its door facing south and its floor on the ground's
- * top, at offsets from the hut's origin: a dome hut, a stilt hut, a ruined hut and a row of huts. Each design names
- * the part every block plays, so the hut's look cuts each part from one material family by design and never rolls a
- * block; each varietal's parts make a block mix of its own. A test reads the designs without the game's registries.
+ * top, at offsets from the hut's origin: a dome hut, a stilt hut, a ruined hut and a row of huts.
  * decision eldritch-huts-come-as-dome-stilt-ruined-and-row
  * decision buildings-place-material-families-by-design-never-by-roll
  * decision eldritch-buildings-are-built-from-alien-structure-blocks
  */
-public final class EldritchHuts {
+final class EldritchHuts {
 
     /** A dome hut's radius past its centre: 2 for a hut 5 across, 3 for one 7 across. */
     static final int SMALL_DOME_RADIUS = 2;
@@ -38,8 +37,6 @@ public final class EldritchHuts {
     public static final int ROW_PITCH = 6;
     /** The path in front of a row lies this far south of its huts' centres. */
     public static final int ROW_PATH = 3;
-    /** Every hut's highest course over its floor, which the hut clears the ground to. */
-    static final int TOP = 6;
     /** The rows of the ruined hut's three courses, north to south, each read west to east. */
     private static final String[] RUIN_FLOOR = {"TTDTT", "TATTT", "TTTDT", "DTTTT", "TTTAT"};
     private static final String[] RUIN_LOW_WALL = {"WWW.W", "W..rW", "Wg...", "W...W", "WW.WW"};
@@ -50,129 +47,39 @@ public final class EldritchHuts {
     }
 
     /**
-     * The part a block of a hut plays: an alien part takes the material family its hut's look gives that part, a
-     * ground part is its own block, the foundations and rubble eldritch ground is built on.
-     */
-    public enum Part {
-        /** A plain alien stone wall. */
-        WALL(true),
-        /** An alien glyph, the trim a design marks with its walls' rune. */
-        TRIM(true),
-        /** An alien tile floor, ramp or path. */
-        FLOOR(true),
-        /** An upright alien pillar. */
-        PILLAR(true),
-        /** The hut's small alien cache. */
-        CACHE(true),
-        /** Open air inside the hut. */
-        AIR(false),
-        /** End stone rubble or footing. */
-        END_STONE(false),
-        /** Obsidian rubble or footing. */
-        OBSIDIAN(false),
-        /** Anorthosite rubble or footing. */
-        ANORTHOSITE(false),
-        /** Diorite rubble or footing. */
-        DIORITE(false);
-
-        private final boolean alien;
-
-        Part(boolean alien) {
-            this.alien = alien;
-        }
-
-        /**
-         * Whether the part is an alien structure block, cut from a material family of its hut's look.
-         *
-         * @return true for walls, trim, floors, pillars and the cache
-         */
-        public boolean alien() {
-            return alien;
-        }
-    }
-
-    /**
-     * One block of a hut's design, at an offset from its origin with its door facing south.
-     *
-     * @param dx   the offset east
-     * @param dy   the offset up from the floor, the ground's top
-     * @param dz   the offset south
-     * @param part the part it plays
-     */
-    public record Block(int dx, int dy, int dz, Part part) {
-    }
-
-    /**
      * The design of one hut.
      *
-     * @param varietal the varietal
+     * @param varietal the hut's varietal
      * @param seed     the building's seed, which sizes a dome
-     * @param huts     how many huts a row holds; one for every other varietal
+     * @param huts     how many huts a row holds
      * @return every block it lays, door facing south
      */
-    public static List<Block> design(HutVarietal varietal, long seed, int huts) {
+    static List<Block> design(BuildingVarietal varietal, long seed, int huts) {
         return switch (varietal) {
             case DOME -> dome(domeRadius(seed));
             case STILT -> stilt();
             case RUINED -> ruined();
-            case ROW -> row(huts);
+            default -> row(huts);
         };
     }
 
     /**
-     * A hut's design turned about its origin so its door, designed facing south, faces its own way.
+     * How far south of a hut's origin the cell in front of its door lies, where its path starts: a row's lies on the
+     * path its huts face.
      *
      * @param varietal the hut's varietal
-     * @param door     the way its door faces
-     * @param seed     the building's seed
-     * @param huts     how many huts a row holds
-     * @return every block it lays, turned
-     */
-    public static List<Block> turned(HutVarietal varietal, Direction door, long seed, int huts) {
-        return design(varietal, seed, huts).stream().map(block -> turn(block, door)).toList();
-    }
-
-    private static Block turn(Block block, Direction door) {
-        int dx = block.dx();
-        int dz = block.dz();
-        return switch (door) {
-            case WEST -> new Block(-dz, block.dy(), dx, block.part());
-            case NORTH -> new Block(-dx, block.dy(), -dz, block.part());
-            case EAST -> new Block(dz, block.dy(), -dx, block.part());
-            default -> block;
-        };
-    }
-
-    /**
-     * The block each varietal stands on, filling under its floor down to the ground.
-     *
-     * @param varietal the varietal
-     * @return its footing
-     */
-    public static Part footing(HutVarietal varietal) {
-        return switch (varietal) {
-            case DOME -> Part.END_STONE;
-            case STILT -> Part.OBSIDIAN;
-            case RUINED -> Part.DIORITE;
-            case ROW -> Part.ANORTHOSITE;
-        };
-    }
-
-    /**
-     * How far south of the origin the cell in front of a hut's door lies, where its path starts.
-     *
-     * @param varietal the varietal
      * @param seed     the building's seed, which sizes a dome
      * @return the distance south, door facing south
      */
-    public static int doorFront(HutVarietal varietal, long seed) {
+    static int doorFront(BuildingVarietal varietal, long seed) {
         return switch (varietal) {
             case DOME -> domeRadius(seed) + 1;
             case STILT -> RAMP_FOOT + 1;
             case RUINED -> HUT_REACH + 1;
-            case ROW -> ROW_PATH;
+            default -> ROW_PATH;
         };
     }
+
 
     /**
      * A dome hut's radius: half of the domes are 5 across, half 7.
@@ -314,7 +221,7 @@ public final class EldritchHuts {
         for (int course = 0; course < RUIN_COURSES.length; course++) {
             addRuinCourse(blocks, course, RUIN_COURSES[course]);
         }
-        for (int dy = RUIN_COURSES.length; dy <= TOP; dy++) {
+        for (int dy = RUIN_COURSES.length; dy <= EldritchBuildings.TOP; dy++) {
             for (int dx = -HUT_REACH; dx <= HUT_REACH; dx++) {
                 for (int dz = -HUT_REACH; dz <= HUT_REACH; dz++) {
                     blocks.add(new Block(dx, dy, dz, Part.AIR));

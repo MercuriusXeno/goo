@@ -84,7 +84,7 @@ public final class EldritchLotPiece extends StructurePiece {
         super(GooStructures.ELDRITCH_LOT_PIECE.get(), tag);
         Area area = new Area(tag.getIntOr(MIN_X, 0), tag.getIntOr(MIN_Z, 0), tag.getIntOr(MAX_X, 0),
                 tag.getIntOr(MAX_Z, 0));
-        this.building = new Building(HutVarietal.values()[tag.getIntOr(VARIETAL, 0)], tag.getIntOr(ORIGIN_X, 0),
+        this.building = new Building(BuildingVarietal.values()[tag.getIntOr(VARIETAL, 0)], tag.getIntOr(ORIGIN_X, 0),
                 tag.getIntOr(ORIGIN_Z, 0), area, Direction.from2DDataValue(tag.getIntOr(DOOR, 0)),
                 tag.getLongOr(SEED, 0L), tag.getIntOr(HUTS, 1));
         this.road = AlienMaterial.values()[tag.getIntOr(ROAD, 0)];

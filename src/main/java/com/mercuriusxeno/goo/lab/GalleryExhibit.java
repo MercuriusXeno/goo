@@ -2,7 +2,7 @@ package com.mercuriusxeno.goo.lab;
 
 import com.mercuriusxeno.goo.block.alienstructure.AlienMaterial;
 import com.mercuriusxeno.goo.block.alienstructure.PillarStyle;
-import com.mercuriusxeno.goo.lunar.HutVarietal;
+import com.mercuriusxeno.goo.lunar.BuildingVarietal;
 import com.mercuriusxeno.goo.lunar.RuinFields;
 import com.mercuriusxeno.goo.lunar.WarrenRuinShapes.Shape;
 
@@ -56,7 +56,7 @@ public sealed interface GalleryExhibit {
      * @param seed     the building's seed, which sizes and dresses it
      * @param huts     how many huts a row holds; one for every other varietal
      */
-    record CityBuilding(HutVarietal varietal, long seed, int huts) implements GalleryExhibit {
+    record CityBuilding(BuildingVarietal varietal, long seed, int huts) implements GalleryExhibit {
         /** The city's structure. */
         static final String STRUCTURE = "goo:eldritch_city";
 
