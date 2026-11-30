@@ -29,6 +29,22 @@ public final class HeldRoute {
     }
 
     /**
+     * Whether the sprayer sprays an ability: a residual, or a channeled stream whose cone reaches out from the
+     * nozzle. A channeled stream reaching nothing, such as Reserve, runs on its caster alone and stays the glove's.
+     * The sprayer's cast and its wheel read this one rule.
+     * decision if-it-sprays-the-sprayer-sprays-it
+     *
+     * @param delivery the ability's delivery
+     * @param badge    the ability's badge
+     * @return true where the sprayer sprays it
+     */
+    public static boolean sprays(Delivery delivery, AbilityBadge badge) {
+        boolean conedStream = badge == AbilityBadge.CHANNELED && delivery.kind() == DeliveryKind.STREAM
+                && delivery.range() > 0;
+        return badge == AbilityBadge.RESIDUAL || conedStream;
+    }
+
+    /**
      * Whether an ability forms a javelin while the glove's use is held and
      * throws it on the attack key, sending nothing as the use comes up: an
      * arc wearing the held badge.

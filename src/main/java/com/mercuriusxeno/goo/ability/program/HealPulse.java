@@ -28,8 +28,10 @@ public record HealPulse(Expr amount, int every, boolean healthPaysCost) {
     private static final String FIELD_AMOUNT = "amount";
     private static final String FIELD_EVERY = "every";
     private static final String FIELD_HEALTH_PAYS_COST = "health_pays_cost";
-    /** The game tick each target's next pulse comes due, kept while the target stands, never saved. */
-    private static final Map<Entity, Long> NEXT_PULSE = new WeakHashMap<>();
+    /** The game time each target's next pulse comes due, kept while the target stands, never saved. */
+    private static final Map<Entity, Double> NEXT_PULSE = new WeakHashMap<>();
+    /** How near a beat's time may fall to a pulse's due time and land it. */
+    private static final double DUE_SLACK = 1e-6;
 
     /**
      * Codec for the step's params.
@@ -60,10 +62,25 @@ public record HealPulse(Expr amount, int every, boolean healthPaysCost) {
      * @return true when the pulse lands this tick
      */
     boolean dueOn(Entity target, long now) {
-        if (now < NEXT_PULSE.getOrDefault(target, now)) {
+        return dueOn(target, now, HoldBeat.WHOLE_TICK);
+    }
+
+    /**
+     * Whether a target's pulse comes due on a beat of a game tick, starting its next wait when it does: the beats
+     * divide the wait, so a sprayer's flow pulses a target more often by the same amount.
+     * decision flow-halves-a-sprayed-abilitys-interval-each-step
+     *
+     * @param target the entity the heal reaches
+     * @param now    the game tick
+     * @param beat   the beat of that tick the heal runs on
+     * @return true when the pulse lands this beat
+     */
+    boolean dueOn(Entity target, long now, HoldBeat beat) {
+        double at = now + beat.tickOffset();
+        if (at + DUE_SLACK < NEXT_PULSE.getOrDefault(target, at)) {
             return false;
         }
-        NEXT_PULSE.put(target, now + every);
+        NEXT_PULSE.put(target, at + beat.divided(every));
         return true;
     }
 

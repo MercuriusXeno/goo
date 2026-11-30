@@ -1,7 +1,6 @@
 package com.mercuriusxeno.goo.client.radial;
 
 import com.mercuriusxeno.goo.Goo;
-import com.mercuriusxeno.goo.ability.AbilityBadge;
 import com.mercuriusxeno.goo.ability.held.HeldEffects;
 import com.mercuriusxeno.goo.client.ClientKnownItems;
 import com.mercuriusxeno.goo.client.network.ClientAbilities;
@@ -27,7 +26,6 @@ import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.OptionalDouble;
 
 /**
@@ -76,19 +74,20 @@ public final class SprayerRadialScreen extends EasedWheelScreen {
     private SprayerSetting kept;
     private SprayerWheel.@Nullable RingPetal hoveredButton;
 
-    private SprayerRadialScreen(SprayerWheel model, List<List<OfferedAbility>> abilities,
-                                Map<ResourceKey<GooTypeDefinition>, Integer> available, SprayerSetting kept) {
+    private SprayerRadialScreen(SprayerWheel model, Map<ResourceKey<GooTypeDefinition>, Integer> available,
+                                SprayerSetting kept) {
         this.model = model;
-        this.abilities = abilities;
+        this.abilities = model.abilities();
         this.available = available;
         this.kept = kept;
         this.wheel = new RadialWheel(model.types().size(), type -> abilities.get(type).size());
     }
 
     /**
-     * Opens the wheel over the held sprayer: its canister's goo types that have a residual, each opening onto its
-     * residual, beside the nozzle and flow buttons, which an empty sprayer sets too.
+     * Opens the wheel over the held sprayer: its canister's goo types that hold something the sprayer sprays, each
+     * opening onto those abilities, beside the nozzle and flow buttons, which an empty sprayer sets too.
      * operator report 2026-11-18: an empty sprayer opened no wheel
+     * decision sprayer-wheel-keeps-ability-petals-around-an-inner-wheel
      */
     public static void open() {
         Minecraft mc = Minecraft.getInstance();
@@ -100,12 +99,8 @@ public final class SprayerRadialScreen extends EasedWheelScreen {
         ClientAbilities synced = ClientAbilities.current();
         CanisterFluidContent content = CanisterItem.getFluidContent(SprayerItem.fittedCanister(sprayer));
         SprayerWheel model = SprayerWheel.of(content,
-                type -> synced.forType(type).stream().anyMatch(ability -> ability.badge() == AbilityBadge.RESIDUAL));
-        List<List<OfferedAbility>> abilities = model.types().stream()
-                .map(type -> synced.offeredForType(type, ClientKnownItems.current()).stream()
-                        .filter(offered -> offered.ability().badge() == AbilityBadge.RESIDUAL).toList())
-                .toList();
-        mc.gui.setScreen(new SprayerRadialScreen(model, abilities, content.gooVolumes(), SprayerItem.settingOf(sprayer)));
+                type -> synced.offeredForType(type, ClientKnownItems.current()));
+        mc.gui.setScreen(new SprayerRadialScreen(model, content.gooVolumes(), SprayerItem.settingOf(sprayer)));
     }
 
     @Override
@@ -233,8 +228,8 @@ public final class SprayerRadialScreen extends EasedWheelScreen {
             return super.keyReleased(event);
         }
         RadialWheel.Outcome pick = GloveRadialKeyGate.settledPick(wheel.isAnimating(), wheel.click());
-        if (pick.selects() && !abilities.get(pick.type()).get(pick.ability()).refused()) {
-            keep(new SprayerSetting(Optional.of(model.types().get(pick.type())), kept.flow(), kept.nozzle()));
+        if (pick.selects()) {
+            keep(model.pickedAbility(kept, pick.type(), pick.ability()));
         }
         onClose();
         return true;
@@ -255,7 +250,9 @@ public final class SprayerRadialScreen extends EasedWheelScreen {
         SprayerItem.keepSetting(sprayer, picked);
         if (mc.getConnection() != null) {
             mc.getConnection().send(new ServerboundCustomPayloadPacket(new SprayerSelectPayload(
-                    picked.pickedType().map(GooTypes::id).orElse(NO_TYPE_PICKED), picked.flow(), picked.nozzle())));
+                    picked.pickedType().map(GooTypes::id).orElse(NO_TYPE_PICKED),
+                    picked.pickedAbility().map(Identifier::toString).orElse(SprayerSelectPayload.NO_ABILITY_PICKED),
+                    picked.flow(), picked.nozzle())));
         }
     }
 }

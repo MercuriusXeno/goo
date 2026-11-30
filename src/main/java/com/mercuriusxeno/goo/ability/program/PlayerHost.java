@@ -47,9 +47,10 @@ import java.util.function.Consumer;
  * @param charge        the share of a full charge a charged ability's hold reached, 0 outside a charge
  * @param placementPrice what each thing a held stream lays pays as it lands, free outside a stream draining on
  *                       placement
+ * @param holdBeat      the beat of its tick a held stream's pass runs on, a whole tick outside a sprayer's flow
  */
 public record PlayerHost(ServerLevel level, ServerPlayer player, Optional<ChannelAim> channelAim, float charge,
-                         PlacementPrice placementPrice)
+                         PlacementPrice placementPrice, HoldBeat holdBeat)
         implements TargetHost, ExplodeHost, EntityScanHost, ChannelHost, FrostHost, ZoneHost, AstralLunarHost,
         EndHost, TartarusHost {
 
@@ -63,6 +64,20 @@ public record PlayerHost(ServerLevel level, ServerPlayer player, Optional<Channe
     public static final double REACH_SLACK = 1.0;
     /** Log: how many devices a Tick pulse found to toggle among its cone's cells. */
     private static final String LOG_TOGGLES = "Tick toggles {} devices and pulses {} receivers among {} cells";
+
+    /**
+     * The host of a cast run as a whole tick.
+     *
+     * @param level          the server level
+     * @param player         the invoking player
+     * @param channelAim     the held channel's aim this tick, empty outside a channel
+     * @param charge         the share of a full charge a charged ability's hold reached
+     * @param placementPrice what each thing a held stream lays pays as it lands
+     */
+    public PlayerHost(ServerLevel level, ServerPlayer player, Optional<ChannelAim> channelAim, float charge,
+                      PlacementPrice placementPrice) {
+        this(level, player, channelAim, charge, placementPrice, HoldBeat.WHOLE_TICK);
+    }
 
     /**
      * The host of a glove invocation.
@@ -114,6 +129,20 @@ public record PlayerHost(ServerLevel level, ServerPlayer player, Optional<Channe
      */
     public static PlayerHost paying(ServerLevel level, ServerPlayer caster, PlacementPrice price) {
         return new PlayerHost(level, caster, Optional.empty(), NO_CHARGE, price);
+    }
+
+    /**
+     * The host of a stream's caster on one beat of its tick, carrying the price each hit on the caster pays.
+     * decision flow-halves-a-sprayed-abilitys-interval-each-step
+     *
+     * @param level  the level the stream acts in
+     * @param caster the stream's caster
+     * @param price  what each placement or hit pays
+     * @param beat   the beat of its tick the pass runs on
+     * @return the host carrying the price, the beat and no aim
+     */
+    public static PlayerHost paying(ServerLevel level, ServerPlayer caster, PlacementPrice price, HoldBeat beat) {
+        return new PlayerHost(level, caster, Optional.empty(), NO_CHARGE, price, beat);
     }
 
     /**

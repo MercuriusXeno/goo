@@ -200,15 +200,16 @@ public record FlamesStep(Expr damage, int every, int burnSeconds, int cookTicks,
     }
 
     /**
-     * Whether a held tick pulses: the hold's first tick and every
-     * {@code every} ticks after it, as a stream's sound beats.
+     * Whether a held beat pulses: the hold's first beat and every
+     * {@code every} beats after it, as a stream's sound beats.
+     * decision flow-halves-a-sprayed-abilitys-interval-each-step: a sprayer's flow splits each tick into beats
      *
-     * @param held  the hold's tick count, 1 on its first tick
-     * @param every the held ticks between pulses
+     * @param held  the hold's beat count, 1 on its first beat
+     * @param every the held beats between pulses
      * @return true on a pulse
      */
     static boolean pulsesOn(int held, int every) {
-        return every <= 1 || (held - 1) % every == 0;
+        return HoldCadence.triggersOnBeat(held, every);
     }
 
     /**
