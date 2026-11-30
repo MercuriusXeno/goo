@@ -166,11 +166,14 @@ public final class GooStreamHandler {
     }
 
     /**
-     * Runs one tick of a sprayer's hold: the residual of its fitted canister's goo sprays through the path the
-     * glove's residuals run, paying from that canister alone. The sprayer checks for no glove and no recipe
-     * knowledge, since a residual is its goo type's resting behavior.
+     * Runs one tick of a sprayer's hold: the ability picked on its wheel, a residual or a channeled coned stream of
+     * a goo its fitted canister holds, sprays through the path the glove's streams run, paying from that canister
+     * alone. A channeled stream keeps the checks the glove's hold makes: its recipe lock, End's availability and its
+     * reagents; a residual requires no item, so the sprayer sprays it with no glove and nothing learned.
      * decision spray-item-sprays-residuals-beside-the-glove
      * decision sprayer-holds-a-canister-sideways-like-a-caulk-gun
+     * decision if-it-sprays-the-sprayer-sprays-it
+     * decision sprayed-ability-pays-from-the-canister-alone
      *
      * @param player the spraying player
      * @param origin the sprayer's nozzle end, where the drips leave
@@ -178,14 +181,13 @@ public final class GooStreamHandler {
     public static void sprayerTick(ServerPlayer player, Vec3 origin) {
         ItemStack sprayer = SprayerItem.heldSprayer(player);
         SprayerSetting setting = SprayerItem.settingOf(sprayer);
-        // sprayer-wheel-picks-nozzle-flow-and-goo-type: the type picked on the wheel sprays where the canister holds it
-        Optional<AbilityDefinition> residual = SprayerItem.sprayedResidual(
-                CanisterItem.getFluidContent(SprayerItem.fittedCanister(sprayer)), setting.pickedType(),
-                AbilityRegistry.of(player.level())::residualAbilityFor);
-        if (residual.isEmpty()) {
+        Optional<AbilityDefinition> sprayed = SprayerItem.sprayedAbility(
+                CanisterItem.getFluidContent(SprayerItem.fittedCanister(sprayer)), setting,
+                AbilityRegistry.of(player.level())).filter(ability -> castableBy(player, ability));
+        if (sprayed.isEmpty()) {
             return;
         }
-        AbilityDefinition ability = residual.get();
+        AbilityDefinition ability = sprayed.get();
         int held = sprayerShare(player, ability);
         if (Goo.LOGGER.isDebugEnabled()) {
             Goo.LOGGER.debug(LOG_HELD_TICK, ability.id(), player.getName().getString(), held);
@@ -201,17 +203,21 @@ public final class GooStreamHandler {
     }
 
     /**
-     * Advances a sprayer's hold and pays this tick's share from its canister; a residual draining on placement
-     * takes nothing for the tick, paying as what it lays lands.
+     * Advances a sprayer's hold and pays this tick's share from its canister; an ability draining on placement
+     * takes nothing for the tick, paying as what it does happens.
      *
      * @param player  the spraying player
-     * @param ability the sprayed residual
-     * @return the hold's tick count, or 0 for a second tick in one server tick or a share the canister cannot pay
+     * @param ability the sprayed ability
+     * @return the hold's tick count, or 0 for a second tick in one server tick, a hold without its reagents or a
+     *         share the canister cannot pay
      */
     private static int sprayerShare(ServerPlayer player, AbilityDefinition ability) {
         MinecraftServer server = player.level().getServer();
         int held = GooServerState.of(server).streamHolds().advance(player.getUUID(), server.getTickCount());
-        if (held == 0 || ability.delivery().drainsOnPlacement()) {
+        if (held == 0 || !paysReagents(player, ability, held)) {
+            return 0;
+        }
+        if (ability.delivery().drainsOnPlacement()) {
             return held;
         }
         AbilityPrice cost = ability.cost().forCasterIn(player.level().dimension(), ability.behaviors());
@@ -336,11 +342,23 @@ public final class GooStreamHandler {
     private static @Nullable AbilityDefinition heldAbility(ServerPlayer player, GooStreamPayload payload,
                                                             ResourceKey<GooTypeDefinition> gooType) {
         AbilityDefinition ability = GooThrowHandler.usableAbility(player, payload.abilityId(), gooType);
-        // decision end-is-grayed-out-in-the-end-unless-you-came-by-the-ability
-        boolean grayedOut = ability != null && EndAvailability.graysOut(ability.behaviors(),
+        return ability != null && castableBy(player, ability)
+                && HeldRoute.runsWhileHeld(ability.delivery(), ability.badge()) ? ability : null;
+    }
+
+    /**
+     * Whether a player may cast an ability here: they know every item it requires and it stands available to them,
+     * End grayed out in the End casting nothing.
+     * decision ability-hidden-until-recipes-known
+     * decision end-is-grayed-out-in-the-end-unless-you-came-by-the-ability
+     *
+     * @param player  the casting player
+     * @param ability the ability
+     * @return true where the player may cast it
+     */
+    private static boolean castableBy(ServerPlayer player, AbilityDefinition ability) {
+        return ability.isKnownTo(PlayerKnowledge.of(player)) && !EndAvailability.graysOut(ability.behaviors(),
                 player.level().dimension(), EndWayBack.heldBy(player).stands());
-        return ability != null && !grayedOut && HeldRoute.runsWhileHeld(ability.delivery(), ability.badge())
-                ? ability : null;
     }
 
     /**

@@ -1,22 +1,32 @@
 package com.mercuriusxeno.goo.gametest;
 
+import com.mercuriusxeno.goo.Goo;
+import com.mercuriusxeno.goo.ability.AbilityDefinition;
+import com.mercuriusxeno.goo.ability.AbilityRegistry;
 import com.mercuriusxeno.goo.block.ability.VolumeCellBlock;
 import com.mercuriusxeno.goo.item.CanisterFluidContent;
 import com.mercuriusxeno.goo.item.CanisterItem;
+import com.mercuriusxeno.goo.item.GooSourceScanner;
+import com.mercuriusxeno.goo.item.GooStacks;
 import com.mercuriusxeno.goo.item.SprayerFlow;
 import com.mercuriusxeno.goo.item.SprayerItem;
 import com.mercuriusxeno.goo.item.SprayerNozzle;
+import com.mercuriusxeno.goo.item.SprayerSetting;
 import com.mercuriusxeno.goo.network.GooStreamHandler;
 import com.mercuriusxeno.goo.network.SprayerSelectPayload;
 import com.mercuriusxeno.goo.registry.GooBlocks;
 import com.mercuriusxeno.goo.registry.GooItems;
 import com.mercuriusxeno.goo.throwing.CoatRay;
 import com.mercuriusxeno.goo.type.GooTypes;
+import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingInput;
@@ -28,6 +38,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Consumer;
 
 /**
@@ -78,6 +89,22 @@ public final class SprayerTests {
     /** Pitched down so the look meets the floor a couple of blocks ahead. */
     private static final float DOWN_AT_THE_FLOOR = 45f;
     private static final double REACH = 8;
+    private static final String SPRAYER_CASTS_FLAMES = "sprayer_casts_the_picked_flames";
+    private static final String SPRAYED_FLAMES_PAY_FROM_THE_CANISTER = "sprayed_flames_pay_from_the_canister_alone";
+    private static final String SPRAYER_HOLDS_FLAMES_BEHIND_ITS_RECIPE = "sprayer_holds_flames_behind_its_recipe";
+    private static final Identifier BLAZE_FLAMES = Identifier.fromNamespaceAndPath(Goo.MODID, "blaze_flames");
+    private static final String FLAMES_REQUIRED = "Ability registry must hold blaze_flames";
+    private static final String PIG_UNLIT = "The pig in the sprayed Flames' cone should burn, burns no tick";
+    private static final String FLAMES_PAID_WRONG = "The canister should hold less than its %d mb of blaze goo and"
+            + " the inventory all its %d mb: canister %d, inventory %d";
+    private static final String LOCKED_FLAMES_RAN = "Unlearned Flames should spend none of the canister's %d mb of"
+            + " blaze goo and light no pig: canister %d, pig's fire ticks %d";
+    /** The blaze goo the canister and the inventory each hold, mB. */
+    private static final int CANISTER_BLAZE = 2000;
+    /** A hold long enough for Flames' pulses to land on the pig. */
+    private static final int FLAMES_TICKS = 20;
+    /** How many blocks east of the player the pig stands. */
+    private static final int PIG_AHEAD = 3;
 
     private SprayerTests() {
     }
@@ -95,6 +122,117 @@ public final class SprayerTests {
                 SprayerTests::sprayerSpraysTheTypePickedOnItsWheel);
         GooTestFunctions.registerTest(registrar, MISTER_LAYS_ONE_LAYER, SprayerTests::misterLaysOneLayerAndNoMore);
         GooTestFunctions.registerTest(registrar, MISTER_SPENDS_NOTHING, SprayerTests::misterSpendsNothingOnCoveredSpots);
+        GooTestFunctions.registerTest(registrar, SPRAYER_CASTS_FLAMES, SprayerTests::sprayerCastsThePickedFlames);
+        GooTestFunctions.registerTest(registrar, SPRAYED_FLAMES_PAY_FROM_THE_CANISTER,
+                SprayerTests::sprayedFlamesPayFromTheCanisterAlone);
+        GooTestFunctions.registerTest(registrar, SPRAYER_HOLDS_FLAMES_BEHIND_ITS_RECIPE,
+                SprayerTests::sprayerHoldsFlamesBehindItsRecipe);
+    }
+
+    /**
+     * A player who knows Flames holds a sprayer whose canister holds blaze goo and whose wheel picked Flames: the
+     * pig standing in the cone burns.
+     * decision if-it-sprays-the-sprayer-sprays-it
+     *
+     * @param helper the gametest helper
+     */
+    public static void sprayerCastsThePickedFlames(GameTestHelper helper) {
+        ServerPlayer player = flamesSprayer(helper, true);
+        Mob pig = pigInTheCone(helper, player);
+        holdTheSprayerFor(helper, player, 1, FLAMES_TICKS);
+        helper.runAfterDelay(FLAMES_TICKS + 1, () -> {
+            helper.getLevel().getServer().getPlayerList().remove(player);
+            helper.assertTrue(pig.getRemainingFireTicks() > 0, PIG_UNLIT);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * Flames sprayed from the sprayer pays from its canister alone: the canister's blaze goo falls and the blaze
+     * goo the inventory carries stays as it stood.
+     * decision sprayed-ability-pays-from-the-canister-alone
+     *
+     * @param helper the gametest helper
+     */
+    public static void sprayedFlamesPayFromTheCanisterAlone(GameTestHelper helper) {
+        ServerPlayer player = flamesSprayer(helper, true);
+        player.getInventory().add(GooStacks.createForOutput(GooTypes.BLAZE, CANISTER_BLAZE));
+        int carried = inventoryBlaze(player);
+        Mob pig = pigInTheCone(helper, player);
+        holdTheSprayerFor(helper, player, 1, FLAMES_TICKS);
+        helper.runAfterDelay(FLAMES_TICKS + 1, () -> {
+            int canister = fittedBlaze(player);
+            int inventory = inventoryBlaze(player);
+            helper.getLevel().getServer().getPlayerList().remove(player);
+            helper.assertTrue(pig.getRemainingFireTicks() > 0, PIG_UNLIT);
+            helper.assertTrue(canister < CANISTER_BLAZE && inventory == carried,
+                    String.format(FLAMES_PAID_WRONG, CANISTER_BLAZE, carried, canister, inventory));
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A player who has not learned Flames' recipe picks Flames on the sprayer: the hold spends no blaze goo and the
+     * pig in the cone stays unlit.
+     * decision if-it-sprays-the-sprayer-sprays-it: each keeps its recipe lock on the sprayer as on the glove
+     *
+     * @param helper the gametest helper
+     */
+    public static void sprayerHoldsFlamesBehindItsRecipe(GameTestHelper helper) {
+        ServerPlayer player = flamesSprayer(helper, false);
+        Mob pig = pigInTheCone(helper, player);
+        holdTheSprayerFor(helper, player, 1, FLAMES_TICKS);
+        helper.runAfterDelay(FLAMES_TICKS + 1, () -> {
+            int canister = fittedBlaze(player);
+            helper.getLevel().getServer().getPlayerList().remove(player);
+            helper.assertTrue(canister == CANISTER_BLAZE && pig.getRemainingFireTicks() == 0,
+                    String.format(LOCKED_FLAMES_RAN, CANISTER_BLAZE, canister, pig.getRemainingFireTicks()));
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A mock player on a stone floor holding a sprayer whose canister holds blaze goo and whose wheel picked Flames.
+     *
+     * @param helper  the gametest helper
+     * @param learned whether the player has learned Flames' recipe
+     * @return the player
+     */
+    private static ServerPlayer flamesSprayer(GameTestHelper helper, boolean learned) {
+        ServerPlayer player = sprayerOverAFloor(helper);
+        ItemStack canister = new ItemStack(GooItems.CANISTER.get());
+        CanisterItem.addGoo(canister, GooTypes.BLAZE, CANISTER_BLAZE);
+        SprayerItem.fitCanister(player.getMainHandItem(), canister);
+        SprayerItem.keepSetting(player.getMainHandItem(), new SprayerSetting(Optional.of(GooTypes.BLAZE),
+                Optional.of(BLAZE_FLAMES), SprayerFlow.MEDIUM, SprayerNozzle.SPRAY));
+        if (learned) {
+            AbilityDefinition flames = AbilityRegistry.of(helper.getLevel()).getAbility(BLAZE_FLAMES);
+            helper.assertTrue(flames != null, FLAMES_REQUIRED);
+            KnownRecipes.teachRequires(player, flames);
+        }
+        return player;
+    }
+
+    /**
+     * A pig held still a few blocks ahead of the player, the player looking at its middle.
+     *
+     * @param helper the gametest helper
+     * @param player the spraying player
+     * @return the pig
+     */
+    private static Mob pigInTheCone(GameTestHelper helper, ServerPlayer player) {
+        Mob pig = helper.spawnWithNoFreeWill(EntityTypes.PIG, STAND.east(PIG_AHEAD));
+        player.lookAt(EntityAnchorArgument.Anchor.EYES, pig.getBoundingBox().getCenter());
+        return pig;
+    }
+
+    private static int fittedBlaze(ServerPlayer player) {
+        return CanisterItem.getFluidContent(SprayerItem.fittedCanister(player.getMainHandItem()))
+                .volumeOf(GooTypes.BLAZE);
+    }
+
+    private static int inventoryBlaze(ServerPlayer player) {
+        return GooSourceScanner.aggregateAvailable(player).getOrDefault(GooTypes.BLAZE, 0);
     }
 
     /**

@@ -1,5 +1,8 @@
 package com.mercuriusxeno.goo.item;
 
+import com.mercuriusxeno.goo.ability.AbilityDefinition;
+import com.mercuriusxeno.goo.ability.AbilityRegistry;
+import com.mercuriusxeno.goo.ability.HeldRoute;
 import com.mercuriusxeno.goo.registry.GooDataComponents;
 import com.mercuriusxeno.goo.type.GooTypeDefinition;
 import net.minecraft.resources.ResourceKey;
@@ -218,6 +221,26 @@ public class SprayerItem extends Item {
             Function<ResourceKey<GooTypeDefinition>, Optional<A>> residualOf) {
         return picked.filter(type -> content.volumeOf(type) > 0).flatMap(residualOf)
                 .or(() -> sprayedResidual(content, residualOf));
+    }
+
+    /**
+     * The ability the sprayer sprays: the one picked on its wheel where the sprayer sprays it and the canister holds
+     * its goo, else the residual the picked type, or the canister's most held type, has. Whether the caster may cast
+     * it is the cast's to check.
+     * decision if-it-sprays-the-sprayer-sprays-it
+     * decision sprayed-ability-pays-from-the-canister-alone
+     *
+     * @param content   the fitted canister's content, empty where the sprayer holds none
+     * @param setting   what the sprayer's wheel set on it
+     * @param abilities the loaded abilities
+     * @return the ability sprayed, or empty
+     */
+    public static Optional<AbilityDefinition> sprayedAbility(CanisterFluidContent content, SprayerSetting setting,
+            AbilityRegistry abilities) {
+        return setting.pickedAbility().map(abilities::getAbility)
+                .filter(ability -> HeldRoute.sprays(ability.delivery(), ability.badge()))
+                .filter(ability -> content.volumeOf(ability.gooType()) > 0)
+                .or(() -> sprayedResidual(content, setting.pickedType(), abilities::residualAbilityFor));
     }
 
     /**
