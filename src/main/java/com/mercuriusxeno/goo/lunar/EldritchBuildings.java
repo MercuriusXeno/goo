@@ -5,7 +5,7 @@ import java.util.List;
 
 /**
  * The designs of eldritch ground's buildings, each laid out facing south with its floor on the ground's top, at offsets
- * from the building's origin, drawn from its family's designs: the huts', the shrines' and the obelisks'. Each design names the part
+ * from the building's origin, drawn from its family's designs: the huts', the shrines', the obelisks' and the bunkers'. Each design names the part
  * every block plays, so the building's look cuts each part from one material family by design and never rolls a block,
  * and each varietal's parts make a block mix of its own. A test reads the designs without the game's registries.
  * decision buildings-place-material-families-by-design-never-by-roll
@@ -50,7 +50,9 @@ public final class EldritchBuildings {
         /** One alien tech block, the one its building's look draws, standing switched on. */
         TECH(false),
         /** A light beacon, standing switched on. */
-        BEACON(false);
+        BEACON(false),
+        /** A ladder up a wall, facing the building's front. */
+        LADDER(false);
 
         private final boolean alien;
 
@@ -91,6 +93,7 @@ public final class EldritchBuildings {
         return switch (varietal.family()) {
             case SHRINE -> EldritchShrines.design(varietal, seed);
             case OBELISK -> EldritchObelisks.design(varietal, seed);
+            case BUNKER -> EldritchBunkers.design(varietal, seed);
             default -> EldritchHuts.design(varietal, seed, huts);
         };
     }
@@ -130,6 +133,7 @@ public final class EldritchBuildings {
         return switch (varietal.family()) {
             case SHRINE -> EldritchShrines.front(varietal);
             case OBELISK -> EldritchObelisks.front(varietal);
+            case BUNKER -> EldritchBunkers.front(varietal);
             default -> EldritchHuts.doorFront(varietal, seed);
         };
     }

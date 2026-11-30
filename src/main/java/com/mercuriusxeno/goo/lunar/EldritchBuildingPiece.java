@@ -20,6 +20,7 @@ import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LadderBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -126,7 +127,7 @@ public final class EldritchBuildingPiece extends StructurePiece {
 
     private static BoundingBox box(List<EldritchBuildings.Block> blocks, BlockPos origin) {
         return new BoundingBox(origin.getX() + blocks.stream().mapToInt(EldritchBuildings.Block::dx).min().orElse(0),
-                origin.getY() - FOOTING_DEPTH,
+                origin.getY() + Math.min(-FOOTING_DEPTH, blocks.stream().mapToInt(EldritchBuildings.Block::dy).min().orElse(0)),
                 origin.getZ() + blocks.stream().mapToInt(EldritchBuildings.Block::dz).min().orElse(0),
                 origin.getX() + blocks.stream().mapToInt(EldritchBuildings.Block::dx).max().orElse(0),
                 origin.getY() + top(blocks),
@@ -151,7 +152,7 @@ public final class EldritchBuildingPiece extends StructurePiece {
 
     /**
      * Places one block of the building: alien tech stood switched on, a cache set to roll the small eldritch cache
-     * table, and every other block as its look cuts it.
+     * table, a ladder facing the building's front, and every other block as its look cuts it.
      *
      * @param level  the level being built in
      * @param at     where the block goes
@@ -159,8 +160,9 @@ public final class EldritchBuildingPiece extends StructurePiece {
      * @param look   the building's look
      * @param random the cache's loot seed
      */
-    private static void place(WorldGenLevel level, BlockPos at, Part part, BuildingLook look, RandomSource random) {
-        BlockState state = stateOf(part, look);
+    private void place(WorldGenLevel level, BlockPos at, Part part, BuildingLook look, RandomSource random) {
+        BlockState state = part == Part.LADDER ? Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, door)
+                : stateOf(part, look);
         if (part == Part.TECH || part == Part.BEACON) {
             AlienTech.stand(level, at, state, PLACE_FLAGS);
             return;
