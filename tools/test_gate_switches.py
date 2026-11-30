@@ -24,8 +24,15 @@ GRADLE_FILTER = "*SculkerEchoTimingTest"
 # Writes the arguments Gradle would have received beside itself, so a test reads the command the gate composed.
 RECORDING_GRADLEW = '@>"%~dp0gradle-args.txt" echo %*\r\n'
 
-# Answers the gate's slot reserve and release at once, so the copied gate reaches its Gradle call.
-HOLDING_BUILD_SLOTS = "'holding build slot 1'\n"
+# Gives the probe build's python leg one test to run, since a leg that ran nothing reads red.
+PASSING_PROBE_TEST = """import unittest
+
+
+class ProbeShould(unittest.TestCase):
+
+    def test_probe_passes(self):
+        pass
+"""
 
 
 def gate_declares(switch):
@@ -99,7 +106,7 @@ class GateFilterShould(unittest.TestCase):
 
 
 @unittest.skipUnless(sys.platform == "win32", "the gate starts gradlew.bat through cmd.exe")
-class GateGradleFilterShould(unittest.TestCase):
+class ProbeBuildTestCase(unittest.TestCase):
     """Copies the gate into a temp build whose gradlew.bat records its arguments, so no real Gradle starts."""
 
     def setUp(self):
@@ -108,8 +115,10 @@ class GateGradleFilterShould(unittest.TestCase):
         (self.build / "tools").mkdir()
         self.gate = self.build / "tools" / "gate.ps1"
         shutil.copy(GATE, self.gate)
-        (self.build / "tools" / "build-slots.ps1").write_text(HOLDING_BUILD_SLOTS, encoding="utf-8")
         (self.build / "gradlew.bat").write_text(RECORDING_GRADLEW, encoding="ascii", newline="")
+
+
+class GateGradleFilterShould(ProbeBuildTestCase):
 
     def gradle_arguments(self, *arguments):
         ran = run_gate("-Legs", "gradle check", *arguments, gate=self.gate)
@@ -123,6 +132,37 @@ class GateGradleFilterShould(unittest.TestCase):
 
     def test_unfiltered_gradle_leg_runs_check_and_sca(self):
         self.assertEqual("check sca --console=plain", self.gradle_arguments())
+
+
+class GateChangedScopeShould(ProbeBuildTestCase):
+    """Commits the probe build, so the one file each test edits is the change the gate's changed scope reads."""
+
+    def setUp(self):
+        super().setUp()
+        (self.build / "tools" / "test_probe.py").write_text(PASSING_PROBE_TEST, encoding="utf-8")
+        self.git("init", "-q")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "probe build")
+
+    def git(self, *arguments):
+        subprocess.run(["git", "-c", "user.name=probe", "-c", "user.email=probe@localhost", "-c", "core.autocrlf=false",
+                        *arguments], cwd=self.build, check=True, capture_output=True)
+
+    def leg_lines_after_editing(self, path):
+        with (self.build / path).open("a", encoding="ascii", newline="") as edited:
+            edited.write("\r\n@rem probe edit\r\n" if path.endswith(".bat") else "\n# probe edit\n")
+        ran = run_gate("-Scope", "ChangedFixtures", gate=self.gate)
+        self.assertEqual(0, ran.returncode, ran.stdout + ran.stderr)
+        return [line for line in ran.stdout.splitlines() if " PASS " in line or " FAIL " in line]
+
+    # Decision gradle-wrappers-reserve-no-build-slot
+    def test_wrapper_edit_feeds_the_gradle_leg_alone(self):
+        legs = self.leg_lines_after_editing("gradlew.bat")
+        self.assertEqual(["gradle check"], [line.split(" PASS ")[0].removeprefix("gate: ") for line in legs])
+
+    def test_gate_edit_feeds_the_python_leg(self):
+        legs = self.leg_lines_after_editing("tools/gate.ps1")
+        self.assertEqual(["python tests"], [line.split(" PASS ")[0].removeprefix("gate: ") for line in legs])
 
 
 if __name__ == "__main__":
