@@ -58,7 +58,7 @@ public final class SprayerUseTracker {
      * @param player the local player
      * @return true while the hold sprays
      */
-    private static boolean spraysALoadedSprayer(LocalPlayer player) {
+    public static boolean spraysALoadedSprayer(Player player) {
         return player.isUsingItem() && player.getUseItem().getItem() instanceof SprayerItem
                 && !SprayerItem.fittedCanister(player.getUseItem()).isEmpty();
     }

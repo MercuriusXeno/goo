@@ -4,6 +4,7 @@ import com.mercuriusxeno.goo.ability.GloveSelection;
 import com.mercuriusxeno.goo.item.GooGloveItem;
 import com.mercuriusxeno.goo.item.GooItem;
 import com.mercuriusxeno.goo.item.GooStacks;
+import com.mercuriusxeno.goo.item.SprayerItem;
 import com.mercuriusxeno.goo.type.GooTypeDefinition;
 import com.mercuriusxeno.goo.type.GooTypes;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -19,6 +20,7 @@ import net.minecraft.client.player.RemotePlayer;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.state.GameRenderState;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -65,12 +67,14 @@ public final class SprayingClient implements AutoCloseable {
     public static final float YAW = 20f;
     /** Where the server said the glove stood with the stream's tick. */
     public static final Vec3 SENT_GLOVE = new Vec3(3.3, 65.2, -1.4);
+    /** The look a sprayer's caster pours along: the unit vector of the pitch and yaw. */
+    public static final Vec3 LOOK = Vec3.directionFromRotation(PITCH, YAW);
     /** The ability a bare hand's raw goo selects. */
     public static final String BARE_HAND_ABILITY = "goo:bare_hand_cast";
 
     /** What the caster's right hand holds. */
     private enum Holding {
-        GLOVE, RAW_GOO, NOTHING
+        GLOVE, RAW_GOO, NOTHING, SPRAYER
     }
 
     private final Minecraft minecraft;
@@ -99,6 +103,12 @@ public final class SprayingClient implements AutoCloseable {
         glove = mock(ItemStack.class);
         when(glove.getItem()).thenReturn(itemFor(holding));
         when(caster.getMainHandItem()).thenReturn(glove);
+        if (holding == Holding.SPRAYER) {
+            when(caster.isUsingItem()).thenReturn(true);
+            when(caster.getUseItem()).thenReturn(glove);
+            when(caster.getUsedItemHand()).thenReturn(InteractionHand.MAIN_HAND);
+            when(caster.getViewVector(anyFloat())).thenReturn(LOOK);
+        }
         when(caster.getOffhandItem()).thenReturn(mock(ItemStack.class));
         camera = mock(Camera.class);
         when(camera.position()).thenReturn(EYE);
@@ -139,6 +149,7 @@ public final class SprayingClient implements AutoCloseable {
             case GLOVE -> mock(GooGloveItem.class);
             case RAW_GOO -> mock(GooItem.class);
             case NOTHING -> mock(Item.class);
+            case SPRAYER -> mock(SprayerItem.class);
         };
     }
 
@@ -182,6 +193,16 @@ public final class SprayingClient implements AutoCloseable {
      */
     public static SprayingClient emptyHanded() {
         return new SprayingClient(true, Holding.NOTHING, null);
+    }
+
+    /**
+     * A client drawing the local player in first person holding a sprayer's use down in the right hand, its look
+     * {@link #LOOK}.
+     *
+     * @return the client
+     */
+    public static SprayingClient sprayingFromASprayer() {
+        return new SprayingClient(true, Holding.SPRAYER, null);
     }
 
     /**

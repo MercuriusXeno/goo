@@ -162,7 +162,7 @@ public final class GooStreamHandler {
         PalmBlobChargePayload.sendLift(player);
         // mycosis-spore-stream-buds-and-poisons
         ability.delivery().sound().filter(sound -> sound.playsOn(held))
-                .ifPresent(sound -> playStreamSound(player, sound));
+                .ifPresent(sound -> playStreamSound(player, sound, player.getEyePosition()));
     }
 
     /**
@@ -198,8 +198,9 @@ public final class GooStreamHandler {
         setDownLevelsCarryUnless(player, ability);
         strikeCone(player, origin, ability, held, new HeldSpray(PaysFrom.SPRAYER_CANISTER, setting.flow().rate(),
                 setting.nozzle()));
+        // if-it-sprays-the-sprayer-sprays-it: the sprayed stream sounds from the nozzle end
         ability.delivery().sound().filter(sound -> sound.playsOn(held))
-                .ifPresent(sound -> playStreamSound(player, sound));
+                .ifPresent(sound -> playStreamSound(player, sound, origin));
     }
 
     /**
@@ -310,23 +311,24 @@ public final class GooStreamHandler {
     }
 
     /**
-     * Plays one beat of the held ability's sound at the player, its pitch
-     * strayed a little: everyone near hears it at the holder's eye, and the
-     * holder hears it at the listener, or, for a looped sound, hears their
-     * own fading loop instead.
+     * Plays one beat of the held ability's sound where the stream leaves, its
+     * pitch strayed a little: everyone near hears it there, the glove holder's
+     * eye or the sprayer's nozzle end, and the holder hears it at the
+     * listener, or, for a looped sound, hears their own fading loop instead.
      *
      * @param player the streaming player
      * @param sound  the stream's sound
+     * @param at     where the stream leaves
      */
-    private static void playStreamSound(ServerPlayer player, StreamSound sound) {
+    private static void playStreamSound(ServerPlayer player, StreamSound sound, Vec3 at) {
         SoundCue cue = new SoundCue(sound.sound(), SoundKind.PLAYERS, sound.volume(),
                 sound.pitchFor(player.getRandom().nextFloat()));
         if (sound.loop()) {
             // decay-gnats-degrade-each-block-once
-            SoundPlays.playExcept(player.level(), player, player.getEyePosition(), cue);
+            SoundPlays.playExcept(player.level(), player, at, cue);
         } else {
             // diagnose-and-correct-the-spray-squelch-playing-in-one-ear
-            SoundPlays.playAtListener(player.level(), player, player.getEyePosition(), cue);
+            SoundPlays.playAtListener(player.level(), player, at, cue);
         }
     }
 
