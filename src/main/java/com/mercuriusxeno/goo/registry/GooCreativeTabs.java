@@ -99,6 +99,7 @@ public class GooCreativeTabs {
      */
     private static void acceptAlienStructureLooks(CreativeModeTab.Output output) {
         AlienLooks.materialLooks().forEach(look -> output.accept(withState(GooItems.ALIEN_STONE.get(), look)));
+        AlienLooks.facingLooks().forEach(look -> output.accept(withState(GooItems.ALIEN_FACING.get(), look)));
         AlienLooks.pillarLooks().forEach(look -> output.accept(withState(GooItems.ALIEN_PILLAR.get(), look)));
         AlienLooks.glyphLooks().forEach(look -> output.accept(withState(GooItems.ALIEN_GLYPH.get(), look)));
         AlienLooks.materialLooks().forEach(look -> output.accept(withState(GooItems.ALIEN_TILE.get(), look)));
