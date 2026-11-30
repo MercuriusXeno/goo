@@ -62,6 +62,7 @@ public final class MobEffectTests {
             "charmed_skeletons_arrow_lands_nothing_on_a_charmed_zombie";
     private static final String CHARM_DARTS_TO_THE_TAKEN_MOB = "charm_darts_to_the_taken_mob_and_charms_it";
     private static final String SEAL_WARPS_THEN_EXILES = "seal_warps_then_exiles";
+    private static final String SEAL_WARP_LANDS_PAST_THE_RADIUS = "seal_warp_lands_past_the_radius_on_every_draw";
     private static final String MOB_UNSTABLE = "mob_unstable_blast";
 
     /**
@@ -84,6 +85,8 @@ public final class MobEffectTests {
         GooTestFunctions.registerTest(registrar, CHARM_DARTS_TO_THE_TAKEN_MOB,
                 MobEffectTests::charmDartsToTheTakenMobAndCharmsIt);
         GooTestFunctions.registerTest(registrar, SEAL_WARPS_THEN_EXILES, MobEffectTests::sealWarpsThenExiles);
+        GooTestFunctions.registerTest(registrar, SEAL_WARP_LANDS_PAST_THE_RADIUS,
+                MobEffectTests::sealWarpLandsPastTheRadiusOnEveryDraw);
         GooTestFunctions.registerTest(registrar, MOB_UNSTABLE, MobEffectTests::unstableExplode);
     }
 
@@ -156,6 +159,15 @@ public final class MobEffectTests {
     private static final long SEAL_WARP_SEED = 0L;
     private static final String SHOULD_BE_CURSED = "The zombie should carry the curse after the first Seal";
     private static final String SHOULD_WARP = "The cursed zombie should warp away from the player standing on it";
+    /**
+     * How many shifts of the seeded stream the sweep warps on, one per tick:
+     * the zombie's own tick spends a number of draws before the warp that
+     * hangs on the level's time and light, and one shift in forty landed a
+     * warp inside the radius (defect row 82).
+     */
+    private static final int SEAL_WARP_SHIFTS = 64;
+    private static final String SHOULD_LAND_PAST_THE_RADIUS =
+            "Each warp should land the cursed zombie past the curse's radius from the player standing on it";
     private static final String SHOULD_BE_EXILED = "A second Seal should exile the cursed zombie";
     /** Beside the cow, inside test_blast.json's blast of power 3. */
     private static final BlockPos BLAST_DIRT_POS = SPAWN_POS.south();
@@ -474,6 +486,57 @@ public final class MobEffectTests {
                 helper.assertTrue(zombie.isRemoved(), SHOULD_BE_EXILED);
                 helper.succeed();
             });
+        });
+    }
+
+    /**
+     * A cursed zombie's warp lands it past the curse's radius from the player
+     * standing on it on every stream its random draws: the seeded stream is
+     * shifted one draw further each tick, and each warp is read on the next.
+     *
+     * @param helper the gametest helper
+     */
+    @SuppressWarnings("removal") // vanilla marks the mock server player helper for removal and names no replacement
+    public static void sealWarpLandsPastTheRadiusOnEveryDraw(GameTestHelper helper) {
+        Mob zombie = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, SPAWN_POS);
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(zombie.getX(), zombie.getY() + PLAYER_OUT_OF_REACH_ABOVE, zombie.getZ());
+        helper.runAfterDelay(SETTLE_TICKS, () -> {
+            strikeWithAWarpInTheBay(helper, zombie);
+            helper.assertTrue(SealEvents.curseOf(zombie) != null, SHOULD_BE_CURSED);
+            warpOnShiftedDraws(helper, zombie, player, zombie.position(), 0);
+        });
+    }
+
+    /**
+     * Brings the cursed zombie home under the player with its random seeded
+     * and then shifted, and reads on the next tick that its warp landed past
+     * the radius, then sweeps the next shift.
+     *
+     * @param helper the gametest helper
+     * @param zombie the cursed zombie
+     * @param player the player standing on it
+     * @param home   where the zombie warps from
+     * @param shift  the draws spent after the seed
+     */
+    private static void warpOnShiftedDraws(GameTestHelper helper, Mob zombie, ServerPlayer player, Vec3 home,
+            int shift) {
+        zombie.teleportTo(home.x, home.y, home.z);
+        zombie.setDeltaMovement(Vec3.ZERO);
+        zombie.getRandom().setSeed(SEAL_WARP_SEED);
+        for (int spent = 0; spent < shift; spent++) {
+            zombie.getRandom().nextFloat();
+        }
+        player.setPos(home);
+        helper.runAfterDelay(1, () -> {
+            Vec3 landed = zombie.position();
+            helper.assertTrue(landed.distanceTo(player.position()) > IN_BAY_RADIUS,
+                    SHOULD_LAND_PAST_THE_RADIUS + ": shift " + shift + " landed " + landed.subtract(home));
+            if (shift + 1 < SEAL_WARP_SHIFTS) {
+                warpOnShiftedDraws(helper, zombie, player, home, shift + 1);
+            } else {
+                helper.succeed();
+            }
         });
     }
 
