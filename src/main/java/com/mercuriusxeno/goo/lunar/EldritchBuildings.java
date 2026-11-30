@@ -35,6 +35,8 @@ public final class EldritchBuildings {
         PILLAR(true),
         /** The building's small alien cache. */
         CACHE(true),
+        /** An alien cache rolling the large eldritch cache table, for the big buildings. */
+        LARGE_CACHE(true),
         /** Open air inside the building. */
         AIR(false),
         /** End stone rubble or footing. */
@@ -94,6 +96,7 @@ public final class EldritchBuildings {
             case SHRINE -> EldritchShrines.design(varietal, seed);
             case OBELISK -> EldritchObelisks.design(varietal, seed);
             case BUNKER -> EldritchBunkers.design(varietal, seed);
+            case SPIRE -> EldritchSpires.design(varietal, seed);
             default -> EldritchHuts.design(varietal, seed, huts);
         };
     }
@@ -134,6 +137,7 @@ public final class EldritchBuildings {
             case SHRINE -> EldritchShrines.front(varietal);
             case OBELISK -> EldritchObelisks.front(varietal);
             case BUNKER -> EldritchBunkers.front(varietal);
+            case SPIRE -> EldritchSpires.front();
             default -> EldritchHuts.doorFront(varietal, seed);
         };
     }

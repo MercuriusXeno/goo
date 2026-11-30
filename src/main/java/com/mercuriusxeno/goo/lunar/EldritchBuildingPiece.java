@@ -47,6 +47,9 @@ public final class EldritchBuildingPiece extends StructurePiece {
     /** The small eldritch cache table a building's cache rolls. */
     public static final ResourceKey<LootTable> CACHE_LOOT = ResourceKey.create(Registries.LOOT_TABLE,
             Identifier.fromNamespaceAndPath(Goo.MODID, "chests/eldritch_cache"));
+    /** The large eldritch cache table a big building's cache rolls. */
+    public static final ResourceKey<LootTable> LARGE_CACHE_LOOT = ResourceKey.create(Registries.LOOT_TABLE,
+            Identifier.fromNamespaceAndPath(Goo.MODID, "chests/eldritch_cache_large"));
     /** The footing fills at most this far under a building's floor to meet lower ground. */
     static final int FOOTING_DEPTH = 8;
     /** Block flags for a building's placement: tell clients, and skip neighbour updates. */
@@ -168,8 +171,14 @@ public final class EldritchBuildingPiece extends StructurePiece {
             return;
         }
         level.setBlock(at, state, PLACE_FLAGS);
-        if (part == Part.CACHE && level.getBlockEntity(at) instanceof RandomizableContainerBlockEntity cache) {
-            cache.setLootTable(CACHE_LOOT, random.nextLong());
+        if (level.getBlockEntity(at) instanceof RandomizableContainerBlockEntity cache) {
+            rollLoot(cache, part, random);
+        }
+    }
+
+    private static void rollLoot(RandomizableContainerBlockEntity cache, Part part, RandomSource random) {
+        if (part == Part.CACHE || part == Part.LARGE_CACHE) {
+            cache.setLootTable(part == Part.LARGE_CACHE ? LARGE_CACHE_LOOT : CACHE_LOOT, random.nextLong());
         }
     }
 

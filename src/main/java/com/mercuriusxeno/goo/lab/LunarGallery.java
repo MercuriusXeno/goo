@@ -101,7 +101,11 @@ public final class LunarGallery {
             building(BuildingVarietal.BURIED, 0L, 1),
             building(BuildingVarietal.SHAFT, 0L, 1),
             building(BuildingVarietal.BREACHED, 0L, 1),
-            building(BuildingVarietal.CLUSTER, 0L, 1));
+            building(BuildingVarietal.CLUSTER, 0L, 1),
+            building(BuildingVarietal.HOLLOW, 0L, 1),
+            building(BuildingVarietal.THORN, 0L, 1),
+            building(BuildingVarietal.SPLIT, 0L, 1),
+            building(BuildingVarietal.FALLEN, 0L, 1));
 
     private LunarGallery() {
     }
@@ -195,6 +199,7 @@ public final class LunarGallery {
      * decision eldritch-shrines-come-as-altar-sunken-monolith-and-roofed
      * decision eldritch-obelisks-come-as-needle-broken-ring-and-humming
      * decision eldritch-bunkers-come-as-buried-shaft-breached-and-cluster
+     * decision eldritch-spires-come-as-hollow-thorn-split-and-fallen
      *
      * @param varietal the building
      * @param seed     the building's seed, which sizes and dresses it

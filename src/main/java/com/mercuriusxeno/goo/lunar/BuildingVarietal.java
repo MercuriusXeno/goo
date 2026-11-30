@@ -14,6 +14,7 @@ import java.util.Locale;
  * decision eldritch-shrines-come-as-altar-sunken-monolith-and-roofed
  * decision eldritch-obelisks-come-as-needle-broken-ring-and-humming
  * decision eldritch-bunkers-come-as-buried-shaft-breached-and-cluster
+ * decision eldritch-spires-come-as-hollow-thorn-split-and-fallen
  */
 public enum BuildingVarietal {
     /** A dome 5 to 7 across with a low door and one room holding a small alien cache. */
@@ -47,7 +48,15 @@ public enum BuildingVarietal {
     /** A box bunker its front wall blown open, its rooms exposed and rubble spilling out. */
     BREACHED(Family.BUNKER, 1, Part.DIORITE),
     /** Three or four small bunkers linked by trenches cut into the ground. */
-    CLUSTER(Family.BUNKER, 1, Part.OBSIDIAN);
+    CLUSTER(Family.BUNKER, 1, Part.OBSIDIAN),
+    /** A hollow climbable spire 30 to 50 high, a top chamber holding a large cache. */
+    HOLLOW(Family.SPIRE, 1, Part.END_STONE),
+    /** A solid curved thorn of alien stone and obsidian narrowing to a point. */
+    THORN(Family.SPIRE, 1, Part.OBSIDIAN),
+    /** A spire forked into two or three prongs leaning apart. */
+    SPLIT(Family.SPIRE, 1, Part.ANORTHOSITE),
+    /** A spire snapped near its base, lying along the ground with rooms broken open. */
+    FALLEN(Family.SPIRE, 1, Part.DIORITE);
 
     /**
      * The family a building belongs to, whose designs it is drawn from.
@@ -60,7 +69,9 @@ public enum BuildingVarietal {
         /** The obelisks. */
         OBELISK,
         /** The bunkers. */
-        BUNKER
+        BUNKER,
+        /** The spires. */
+        SPIRE
     }
 
     private final Family family;
