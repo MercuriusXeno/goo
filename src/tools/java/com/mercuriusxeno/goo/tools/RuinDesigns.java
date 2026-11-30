@@ -504,22 +504,24 @@ final class RuinDesigns {
     }
 
     /**
-     * The toppled tower: an octagonal alien tower fallen along the basin floor and half sunk in it, its iridescent
-     * shaft ringed by glazed ribs and lined with fluted pillars down its edges, its old floors standing across it
-     * between three rooms, each cut by a hatch, a window into each room; a flared collar and crown close its top end,
-     * glyphs set round the crown and on its cap, its spire snapped off beside it. Its upper side is broken open over
-     * the middle room and the crown room, a flank hole opens the base room, and the base lies broken off with rubble
-     * spilt round it.
+     * The toppled tower: an octagonal alien tower fallen along the basin floor and half sunk in it, its Lustrous shaft
+     * framed into bays by Gloam tile ribs run through its wall and lined with fluted pillars down its edges, so no
+     * Lustrous wall ends bare; its old Inlaid floors stand across it between three rooms, each cut by a hatch, a
+     * tile-jambed window under a glyph keystone into each room; a flared collar and a Gloam tile crown close its top
+     * end, glyphs set round the crown and on its cap, its spire snapped off beside it. Two bays of its upper side lie
+     * broken open down to its edge pillars over the middle room and the crown room, a flank bay opens the base room, and
+     * the base lies broken off at a chipped tile ring with rubble spilt round it.
+     * decision alien-walls-are-capped-filler-stone
      *
      * @return the design
      */
     static RuinDesign toppledTower() {
         Map<Character, Cell> legend = legend(Map.of(
                 'S', stone("iridescent"),
-                'V', stone("glazed"),
+                'V', tile("glazed"),
                 'G', glyph("iridescent"),
                 'H', pillar("x", "iridescent", "fluted"),
-                'T', tile("framed_panels"),
+                'T', tile("inlaid"),
                 'C', Cell.chest("west", RUIN_LOOT)));
         RuinCanvas tower = new RuinCanvas(TOWER_LENGTH, TOWER_HEIGHT, TOWER_ACROSS, KEEP);
         for (int x = TOWER_BASE; x <= TOWER_CROWN; x++) {
@@ -540,24 +542,31 @@ final class RuinDesigns {
             if (!inOctagon(4, dy, dz)) {
                 return KEEP;
             }
-            int reach = Math.abs(dy) + Math.abs(dz);
-            return reach == 0 ? 'G' : reach == 1 ? 'V' : 'S';
+            return Math.abs(dy) + Math.abs(dz) == 0 ? 'G' : 'V';
         }
         if (inOctagon(3, dy, dz)) {
             boolean floor = isOneOf(x, TOWER_FLOORS) && !(Math.abs(dy) <= 1 && Math.abs(dz) <= 1);
             return floor ? 'T' : OPEN;
         }
+        boolean rib = x == TOWER_BASE || x == TOWER_COLLAR || isOneOf(x, TOWER_RIBS);
         if (inOctagon(4, dy, dz)) {
-            boolean edge = (Math.abs(dy) == 4 && Math.abs(dz) == 2) || (Math.abs(dy) == 2 && Math.abs(dz) == 4);
-            return edge && !crown ? 'H' : 'S';
+            if (isTowerEdge(dy, dz) && !crown) {
+                return 'H';
+            }
+            return rib ? 'V' : 'S';
         }
         if (inOctagon(5, dy, dz)) {
-            if (x == TOWER_COLLAR || isOneOf(x, TOWER_RIBS)) {
+            if (rib || x == TOWER_CROWN - 1) {
                 return 'V';
             }
             return crown ? 'S' : KEEP;
         }
         return KEEP;
+    }
+
+    /** Whether an offset from the shaft's axis is one of the eight edges a fluted pillar runs down. */
+    private static boolean isTowerEdge(int dy, int dz) {
+        return Math.abs(dy) == 4 && Math.abs(dz) == 2 || Math.abs(dy) == 2 && Math.abs(dz) == 4;
     }
 
     private static boolean isOneOf(int value, int[] values) {
@@ -578,35 +587,34 @@ final class RuinDesigns {
         for (int window : TOWER_WINDOWS) {
             for (int side : new int[] {-4, 4}) {
                 int z = TOWER_AXIS_Z + side;
-                tower.fill(window, TOWER_AXIS_Y + 1, z, window, TOWER_AXIS_Y + 2, z, OPEN);
-                tower.set(window + 1, TOWER_AXIS_Y + 2, z, 'G');
+                tower.fill(window, TOWER_AXIS_Y, z, window, TOWER_AXIS_Y + 1, z, OPEN);
+                tower.fill(window - 1, TOWER_AXIS_Y, z, window - 1, TOWER_AXIS_Y + 1, z, 'V');
+                tower.fill(window + 1, TOWER_AXIS_Y, z, window + 1, TOWER_AXIS_Y + 1, z, 'V');
+                tower.set(window, TOWER_AXIS_Y + 2, z, 'G');
             }
         }
         tower.set(24, 1, TOWER_AXIS_Z, 'C');
     }
 
-    /** The tower broke at its base and lies split along its upper side, its rubble round the broken base. */
+    /**
+     * The tower broke at its base and lies split along its upper side, its rubble round the broken base; every break
+     * spans whole bays, so it ends on a tile rib along the shaft and on the edge pillars across it.
+     */
     private static void breakTower(RuinCanvas tower) {
-        breakTowerTop(tower, 11, 15, 2, 9);
-        breakTowerTop(tower, 21, 23, 3, 10);
-        for (int x = 5; x <= 8; x++) {
-            for (int dy = 0; dy <= 2; dy++) {
+        breakTowerTop(tower, TOWER_RIBS[1] + 1, TOWER_RIBS[2] - 1);
+        breakTowerTop(tower, TOWER_RIBS[2] + 1, TOWER_COLLAR - 1);
+        for (int x = TOWER_RIBS[0] + 1; x < TOWER_RIBS[1]; x++) {
+            for (int dy = 0; dy <= 1; dy++) {
                 for (int z = TOWER_AXIS_Z + 3; z < TOWER_ACROSS; z++) {
-                    if (x == 5 && dy == 2 || x == 8 && dy == 0) {
-                        continue;
-                    }
                     tower.set(x, TOWER_AXIS_Y + dy, z, KEEP);
                 }
             }
         }
-        for (int y = 0; y < TOWER_HEIGHT; y++) {
+        for (int y = GROUND; y < TOWER_HEIGHT; y++) {
             for (int z = 0; z < TOWER_ACROSS; z++) {
-                if (RuinCanvas.scatter(y, z, 11, 3) == 0 && solid(tower.at(TOWER_BASE, y, z)) && y >= GROUND) {
+                boolean ring = !inOctagon(4, y - TOWER_AXIS_Y, z - TOWER_AXIS_Z);
+                if (ring && RuinCanvas.scatter(y, z, 11, 2) == 0 && solid(tower.at(TOWER_BASE, y, z))) {
                     tower.set(TOWER_BASE, y, z, KEEP);
-                }
-                if (RuinCanvas.scatter(y, z, 12, 2) == 0 && solid(tower.at(TOWER_BASE + 1, y, z))
-                        && y >= GROUND + 2) {
-                    tower.set(TOWER_BASE + 1, y, z, KEEP);
                 }
             }
         }
@@ -624,16 +632,17 @@ final class RuinDesigns {
         scatterRubble(tower, 1, new Object[][] {{4, 5, 'D'}, {5, 4, 'A'}, {4, 6, 'S'}, {13, 5, 'S'}, {14, 4, 'E'}});
     }
 
-    /** Breaks the tower's upper side open from x to x, from an offset over the axis up, its ends ragged. */
-    private static void breakTowerTop(RuinCanvas tower, int fromX, int toX, int fromDy, int salt) {
-        for (int x = fromX - 1; x <= toX + 1; x++) {
-            for (int y = TOWER_AXIS_Y + fromDy; y < TOWER_HEIGHT; y++) {
+    /**
+     * Breaks the tower's upper side open from x to x, two courses over the axis up, sparing that course's edge pillar
+     * line and the window keystones set in it.
+     */
+    private static void breakTowerTop(RuinCanvas tower, int fromX, int toX) {
+        int pillarCourse = TOWER_AXIS_Y + 2;
+        for (int x = fromX; x <= toX; x++) {
+            for (int y = pillarCourse; y < TOWER_HEIGHT; y++) {
                 for (int z = 0; z < TOWER_ACROSS; z++) {
-                    boolean ragged = x < fromX || x > toX;
-                    if (ragged && RuinCanvas.scatter(y, z, salt, 2) == 0) {
-                        continue;
-                    }
-                    if (solid(tower.at(x, y, z))) {
+                    boolean edgeLine = y == pillarCourse && isTowerEdge(2, z - TOWER_AXIS_Z);
+                    if (!edgeLine && solid(tower.at(x, y, z))) {
                         tower.set(x, y, z, KEEP);
                     }
                 }

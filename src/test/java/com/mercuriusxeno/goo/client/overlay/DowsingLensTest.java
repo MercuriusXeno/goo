@@ -153,6 +153,63 @@ class DowsingLensTest {
 
             assertEquals(List.of(Set.of(tenPastTheThickGoo), Set.of()), List.of(thickShows, thinShows));
         }
+
+        /**
+         * Two cells of one depth in one column join their reach into one span from under the low cell to over the high
+         * one; an ore keeps showing only where some cell shows it alone.
+         */
+        @Test
+        void twoSameDepthCellsStackedInAColumnShowTheOreEachReachesAndNotTheOreBetweenThem() {
+            int layers = 2;
+            int highCellFloor = 10;
+            AABB highGoo = gooOf(layers).move(0, highCellFloor, 0);
+            BlockPos underTheLowCell = CELL.below();
+            BlockPos underTheHighCell = CELL.above(highCellFloor - 1);
+            BlockPos betweenTheCells = CELL.above(highCellFloor / 2);
+            BlockPos overTheHighCell = CELL.above(highCellFloor + 1);
+            Function<BlockPos, BlockState> blocks = lookup(Map.of(underTheLowCell, gemOre(), underTheHighCell,
+                    gemOre(), betweenTheCells, gemOre(), overTheHighCell, gemOre()));
+            List<DowsingLens.Lens> column = List.of(new DowsingLens.Lens(gooOf(layers), layers),
+                    new DowsingLens.Lens(highGoo, layers));
+
+            Map<Integer, Set<BlockPos>> shown = DowsingLens.oreShownByLayers(new Vec3(0.5, 20, 0.5), column, blocks);
+
+            assertEquals(Map.of(layers, Set.of(underTheLowCell, underTheHighCell)), shown);
+        }
+    }
+
+    /**
+     * A wide Dowsing field reads each block in its reach once a tick, however many of its cells reach that block, so a
+     * field the eye stands over costs the blocks it reaches and no more.
+     * dowsing-patch-shows-ore-as-deep-as-its-thickest-cell
+     */
+    @Nested
+    class Cost {
+
+        private static final int FIELD_SIDE = 32;
+
+        @Test
+        void aFifteenDeepFieldOfThinCellsReadsEachBlockInItsReachOnce() {
+            List<DowsingLens.Lens> field = new java.util.ArrayList<>();
+            for (int x = 0; x < FIELD_SIDE; x++) {
+                for (int z = 0; z < FIELD_SIDE; z++) {
+                    field.add(new DowsingLens.Lens(gooOf(ONE_LAYER).move(x, 0, z), WHOLE_BLOCK));
+                }
+            }
+            BlockState bareStone = mock(BlockState.class, org.mockito.Mockito.withSettings().stubOnly());
+            Map<BlockPos, Integer> reads = new java.util.HashMap<>();
+            Function<BlockPos, BlockState> blocks = pos -> {
+                reads.merge(pos.immutable(), 1, Integer::sum);
+                return bareStone;
+            };
+
+            DowsingLens.oreShownByLayers(new Vec3(FIELD_SIDE / 2.0, 3, FIELD_SIDE / 2.0), field, blocks);
+
+            int mostReadsOfOneBlock = reads.values().stream().mapToInt(Integer::intValue).max().orElse(0);
+            assertEquals(1, mostReadsOfOneBlock, "a block was read " + mostReadsOfOneBlock + " times, "
+                    + reads.values().stream().mapToInt(Integer::intValue).sum() + " reads over " + reads.size()
+                    + " blocks");
+        }
     }
 
     @Nested
