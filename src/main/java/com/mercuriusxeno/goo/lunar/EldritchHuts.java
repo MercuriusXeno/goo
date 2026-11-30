@@ -216,7 +216,7 @@ final class EldritchHuts {
      *
      * @return every block it lays
      */
-    private static List<Block> ruined() {
+    static List<Block> ruined() {
         List<Block> blocks = new ArrayList<>();
         for (int course = 0; course < RUIN_COURSES.length; course++) {
             addRuinCourse(blocks, course, RUIN_COURSES[course]);

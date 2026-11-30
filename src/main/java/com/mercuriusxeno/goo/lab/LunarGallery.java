@@ -133,6 +133,10 @@ public final class LunarGallery {
             building(BuildingVarietal.PAIR, 0L, 1),
             building(BuildingVarietal.FLOATING, 0L, 1),
             building(BuildingVarietal.TOPPLED, 0L, 1),
+            building(BuildingVarietal.BURROW, 0L, 1),
+            building(BuildingVarietal.BUILDING_NEST, 0L, 1),
+            building(BuildingVarietal.HIVE, 0L, 1),
+            building(BuildingVarietal.PIT, 0L, 1),
             gateway(EldritchGateways.Kind.PLAIN),
             gateway(EldritchGateways.Kind.TECH),
             gateway(EldritchGateways.Kind.BROKEN));
@@ -235,6 +239,7 @@ public final class LunarGallery {
      * decision eldritch-towers-come-as-watch-ruined-beacon-and-twin
      * decision eldritch-plazas-center-an-obelisk-ring-a-machine-or-a-goo-fountain
      * decision lunar-monoliths-come-as-slab-pair-floating-and-toppled
+     * decision eldritch-nests-come-as-burrow-building-hive-and-pit
      *
      * @param varietal the building
      * @param seed     the building's seed, which sizes and dresses it

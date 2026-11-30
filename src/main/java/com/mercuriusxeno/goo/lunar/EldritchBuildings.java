@@ -30,7 +30,8 @@ public final class EldritchBuildings {
             Map.entry(Family.CATHEDRAL, (varietal, seed, span) -> EldritchCathedrals.design(varietal, span)),
             Map.entry(Family.TOWER, (varietal, seed, span) -> EldritchTowers.design(varietal, seed)),
             Map.entry(Family.PLAZA, (varietal, seed, span) -> EldritchPlazas.design(varietal, seed)),
-            Map.entry(Family.MONOLITH, (varietal, seed, span) -> EldritchMonoliths.design(varietal))));
+            Map.entry(Family.MONOLITH, (varietal, seed, span) -> EldritchMonoliths.design(varietal)),
+            Map.entry(Family.NEST, (varietal, seed, span) -> EldritchNests.design(varietal))));
     /** Each family's fronts. */
     private static final Map<Family, Fronts> FRONTS = new EnumMap<>(Map.ofEntries(
             Map.entry(Family.HUT, EldritchHuts::doorFront),
@@ -42,7 +43,8 @@ public final class EldritchBuildings {
             Map.entry(Family.CATHEDRAL, (varietal, seed) -> EldritchCathedrals.front(varietal)),
             Map.entry(Family.TOWER, (varietal, seed) -> EldritchTowers.front(varietal)),
             Map.entry(Family.PLAZA, (varietal, seed) -> EldritchPlazas.front()),
-            Map.entry(Family.MONOLITH, (varietal, seed) -> EldritchMonoliths.front(varietal))));
+            Map.entry(Family.MONOLITH, (varietal, seed) -> EldritchMonoliths.front(varietal)),
+            Map.entry(Family.NEST, (varietal, seed) -> EldritchNests.front(varietal))));
 
     private EldritchBuildings() {
     }

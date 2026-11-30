@@ -93,6 +93,13 @@ class EldritchCityPlanTest {
     }
 
     @Test
+    void nestsStandAmongTheBuildings() {
+        long nests = buildingsFrom(WHOLLY_ELDRITCH_X, WHOLLY_ELDRITCH_Z).stream()
+                .filter(building -> building.varietal().family() == BuildingVarietal.Family.NEST).count();
+        assertTrue(nests > 0, "the area's buildings should hold nests, hold " + nests);
+    }
+
+    @Test
     void noBuildingStandsOffEldritchGround() {
         int share = eldritchShare(ACROSS_THE_EDGE_X, ACROSS_THE_EDGE_Z);
         assertTrue(share > 0 && share < 100, "the area should lie across eldritch ground's edge, lies "

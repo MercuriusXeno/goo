@@ -6,7 +6,7 @@ import java.util.Locale;
 /**
  * The buildings eldritch ground's city builds, each a varietal of its family, with the weight its lots draw it by and
  * the block it stands on: the huts, the most common buildings; the shrines; the obelisks; the bunkers; the spires; and
- * the warehouses; the cathedrals; the towers; the plazas; and the monoliths. A wide building, a row of huts or a big warehouse, takes a lot and the lot east of
+ * the warehouses; the cathedrals; the towers; the plazas; the monoliths; and the nests. A wide building, a row of huts or a big warehouse, takes a lot and the lot east of
  * it, and a grand building, a cathedral, two lots by two, so the plan draws each apart from the buildings one lot stands.
  * decision eldritch-huts-come-as-dome-stilt-ruined-and-row
  * decision eldritch-shrines-come-as-altar-sunken-monolith-and-roofed
@@ -18,6 +18,7 @@ import java.util.Locale;
  * decision eldritch-towers-come-as-watch-ruined-beacon-and-twin
  * decision eldritch-plazas-center-an-obelisk-ring-a-machine-or-a-goo-fountain
  * decision lunar-monoliths-come-as-slab-pair-floating-and-toppled
+ * decision eldritch-nests-come-as-burrow-building-hive-and-pit
  */
 public enum BuildingVarietal {
     /** A dome 5 to 7 across with a low door and one room holding a small alien cache. */
@@ -95,7 +96,15 @@ public enum BuildingVarietal {
     /** A slab hovering two blocks over a scorched footing. */
     FLOATING(Family.MONOLITH, Layout.SINGLE, 1, Part.END_STONE),
     /** A slab fallen flat and cracked in two, its crystals scattered. */
-    TOPPLED(Family.MONOLITH, Layout.SINGLE, 1, Part.DIORITE);
+    TOPPLED(Family.MONOLITH, Layout.SINGLE, 1, Part.DIORITE),
+    /** A hollow dug into the ground, lined in obsidian and end stone, a cache at its centre. */
+    BURROW(Family.NEST, Layout.SINGLE, 1, Part.OBSIDIAN),
+    /** A ruined building like any ruin, marked only by the cache at its centre. */
+    BUILDING_NEST(Family.NEST, Layout.SINGLE, 1, Part.DIORITE),
+    /** A raised mound with a tunnel into chambers, the cache deepest in. */
+    HIVE(Family.NEST, Layout.SINGLE, 1, Part.END_STONE),
+    /** A deep shaft with ledges down its walls and the cache at its floor. */
+    PIT(Family.NEST, Layout.SINGLE, 1, Part.OBSIDIAN);
 
     /**
      * The family a building belongs to, whose designs it is drawn from.
@@ -120,7 +129,9 @@ public enum BuildingVarietal {
         /** The plazas. */
         PLAZA,
         /** The monoliths. */
-        MONOLITH
+        MONOLITH,
+        /** The nests. */
+        NEST
     }
 
     /**
