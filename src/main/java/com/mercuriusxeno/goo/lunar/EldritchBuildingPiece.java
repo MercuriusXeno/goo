@@ -113,12 +113,23 @@ public final class EldritchBuildingPiece extends StructurePiece {
         tag.putInt(HUTS, huts);
     }
 
+    /**
+     * The highest course a building clears the ground to over its floor: its design's highest, or the least every
+     * building clears to, whichever is higher.
+     *
+     * @param blocks the building's blocks
+     * @return the course, up from the floor
+     */
+    private static int top(List<EldritchBuildings.Block> blocks) {
+        return Math.max(EldritchBuildings.TOP, blocks.stream().mapToInt(EldritchBuildings.Block::dy).max().orElse(0));
+    }
+
     private static BoundingBox box(List<EldritchBuildings.Block> blocks, BlockPos origin) {
         return new BoundingBox(origin.getX() + blocks.stream().mapToInt(EldritchBuildings.Block::dx).min().orElse(0),
                 origin.getY() - FOOTING_DEPTH,
                 origin.getZ() + blocks.stream().mapToInt(EldritchBuildings.Block::dz).min().orElse(0),
                 origin.getX() + blocks.stream().mapToInt(EldritchBuildings.Block::dx).max().orElse(0),
-                origin.getY() + EldritchBuildings.TOP,
+                origin.getY() + top(blocks),
                 origin.getZ() + blocks.stream().mapToInt(EldritchBuildings.Block::dz).max().orElse(0));
     }
 
@@ -150,7 +161,7 @@ public final class EldritchBuildingPiece extends StructurePiece {
      */
     private static void place(WorldGenLevel level, BlockPos at, Part part, BuildingLook look, RandomSource random) {
         BlockState state = stateOf(part, look);
-        if (part == Part.TECH) {
+        if (part == Part.TECH || part == Part.BEACON) {
             AlienTech.stand(level, at, state, PLACE_FLAGS);
             return;
         }
@@ -172,9 +183,10 @@ public final class EldritchBuildingPiece extends StructurePiece {
         blocks.forEach(block -> designed.add(new BlockPos(block.dx(), block.dy(), block.dz())));
         Set<BlockPos> columns = new HashSet<>();
         blocks.forEach(block -> columns.add(new BlockPos(block.dx(), 0, block.dz())));
+        int top = top(blocks);
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         for (BlockPos column : columns) {
-            for (int dy = 1; dy <= EldritchBuildings.TOP; dy++) {
+            for (int dy = 1; dy <= top; dy++) {
                 at.set(originX + column.getX(), groundY + dy, originZ + column.getZ());
                 if (chunkBox.isInside(at) && !designed.contains(column.atY(dy))) {
                     level.setBlock(at, Blocks.AIR.defaultBlockState(), PLACE_FLAGS);
@@ -226,6 +238,7 @@ public final class EldritchBuildingPiece extends StructurePiece {
         return switch (part) {
             case MARKER -> GooBlocks.MONOLITH_MARKER.get().defaultBlockState();
             case TECH -> look.tech().block().defaultBlockState();
+            case BEACON -> AlienTech.LIGHT_BEACON.block().defaultBlockState();
             default -> groundState(part);
         };
     }

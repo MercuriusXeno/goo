@@ -5,7 +5,7 @@ import java.util.List;
 
 /**
  * The designs of eldritch ground's buildings, each laid out facing south with its floor on the ground's top, at offsets
- * from the building's origin, drawn from its family's designs: the huts' and the shrines'. Each design names the part
+ * from the building's origin, drawn from its family's designs: the huts', the shrines' and the obelisks'. Each design names the part
  * every block plays, so the building's look cuts each part from one material family by design and never rolls a block,
  * and each varietal's parts make a block mix of its own. A test reads the designs without the game's registries.
  * decision buildings-place-material-families-by-design-never-by-roll
@@ -13,7 +13,7 @@ import java.util.List;
  */
 public final class EldritchBuildings {
 
-    /** Every building's highest course over its floor, which the building clears the ground to. */
+    /** The least a building clears the ground to over its floor, past its own highest course. */
     static final int TOP = 6;
 
     private EldritchBuildings() {
@@ -47,8 +47,10 @@ public final class EldritchBuildings {
         DIORITE(false),
         /** A monolith marker standing upright. */
         MARKER(false),
-        /** One alien tech block, standing switched on. */
-        TECH(false);
+        /** One alien tech block, the one its building's look draws, standing switched on. */
+        TECH(false),
+        /** A light beacon, standing switched on. */
+        BEACON(false);
 
         private final boolean alien;
 
@@ -86,8 +88,11 @@ public final class EldritchBuildings {
      * @return every block it lays, facing south
      */
     public static List<Block> design(BuildingVarietal varietal, long seed, int huts) {
-        return varietal.family() == BuildingVarietal.Family.SHRINE ? EldritchShrines.design(varietal, seed)
-                : EldritchHuts.design(varietal, seed, huts);
+        return switch (varietal.family()) {
+            case SHRINE -> EldritchShrines.design(varietal, seed);
+            case OBELISK -> EldritchObelisks.design(varietal, seed);
+            default -> EldritchHuts.design(varietal, seed, huts);
+        };
     }
 
     /**
@@ -122,7 +127,10 @@ public final class EldritchBuildings {
      * @return the distance south, facing south
      */
     public static int doorFront(BuildingVarietal varietal, long seed) {
-        return varietal.family() == BuildingVarietal.Family.SHRINE ? EldritchShrines.front(varietal)
-                : EldritchHuts.doorFront(varietal, seed);
+        return switch (varietal.family()) {
+            case SHRINE -> EldritchShrines.front(varietal);
+            case OBELISK -> EldritchObelisks.front(varietal);
+            default -> EldritchHuts.doorFront(varietal, seed);
+        };
     }
 }

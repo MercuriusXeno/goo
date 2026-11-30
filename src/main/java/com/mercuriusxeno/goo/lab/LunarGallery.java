@@ -93,7 +93,11 @@ public final class LunarGallery {
             building(BuildingVarietal.ALTAR, ALTAR_TECH_SEED, 1),
             building(BuildingVarietal.SUNKEN, 0L, 1),
             building(BuildingVarietal.MONOLITH, 0L, 1),
-            building(BuildingVarietal.ROOFED, 0L, 1));
+            building(BuildingVarietal.ROOFED, 0L, 1),
+            building(BuildingVarietal.NEEDLE, 0L, 1),
+            building(BuildingVarietal.BROKEN, 0L, 1),
+            building(BuildingVarietal.RING, 0L, 1),
+            building(BuildingVarietal.HUMMING, 0L, 1));
 
     private LunarGallery() {
     }
@@ -185,6 +189,7 @@ public final class LunarGallery {
      * its design does from the plot's centre once the gallery centres it.
      * decision eldritch-huts-come-as-dome-stilt-ruined-and-row
      * decision eldritch-shrines-come-as-altar-sunken-monolith-and-roofed
+     * decision eldritch-obelisks-come-as-needle-broken-ring-and-humming
      *
      * @param varietal the building
      * @param seed     the building's seed, which sizes and dresses it
