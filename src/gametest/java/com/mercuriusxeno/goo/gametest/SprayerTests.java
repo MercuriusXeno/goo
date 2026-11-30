@@ -99,6 +99,10 @@ public final class SprayerTests {
             + " the inventory all its %d mb: canister %d, inventory %d";
     private static final String LOCKED_FLAMES_RAN = "Unlearned Flames should spend none of the canister's %d mb of"
             + " blaze goo and light no pig: canister %d, pig's fire ticks %d";
+    private static final String SPRAYER_KEEPS_A_SPRAYABLE_KNOWN_PICK = "sprayer_keeps_a_sprayable_known_pick";
+    private static final Identifier FROST_COLD = Identifier.fromNamespaceAndPath(Goo.MODID, "frost_cold");
+    private static final String PICK_KEPT_WRONG = "The sprayer should keep the learned Flames at high flow after an"
+            + " unlearned Cold pick, keeps %s";
     /** The blaze goo the canister and the inventory each hold, mB. */
     private static final int CANISTER_BLAZE = 2000;
     /** A hold long enough for Flames' pulses to land on the pig. */
@@ -127,6 +131,29 @@ public final class SprayerTests {
                 SprayerTests::sprayedFlamesPayFromTheCanisterAlone);
         GooTestFunctions.registerTest(registrar, SPRAYER_HOLDS_FLAMES_BEHIND_ITS_RECIPE,
                 SprayerTests::sprayerHoldsFlamesBehindItsRecipe);
+        GooTestFunctions.registerTest(registrar, SPRAYER_KEEPS_A_SPRAYABLE_KNOWN_PICK,
+                SprayerTests::sprayerKeepsASprayableKnownPick);
+    }
+
+    /**
+     * A player who knows Flames and not Cold picks Flames on the sprayer's wheel, then Cold: the sprayer keeps
+     * Flames, since the server writes only a pick the sprayer sprays and the player knows.
+     * decision sprayer-wheel-keeps-ability-petals-around-an-inner-wheel
+     * decision if-it-sprays-the-sprayer-sprays-it
+     *
+     * @param helper the gametest helper
+     */
+    public static void sprayerKeepsASprayableKnownPick(GameTestHelper helper) {
+        ServerPlayer player = flamesSprayer(helper, true);
+        SprayerSelectPayload.keepOnTheHeldSprayer(player, new SprayerSelectPayload(GooTypes.id(GooTypes.BLAZE),
+                BLAZE_FLAMES.toString(), SprayerFlow.HIGH, SprayerNozzle.SPRAY));
+        SprayerSelectPayload.keepOnTheHeldSprayer(player, new SprayerSelectPayload(GooTypes.id(GooTypes.FROST),
+                FROST_COLD.toString(), SprayerFlow.LOW, SprayerNozzle.JET));
+        SprayerSetting kept = SprayerItem.settingOf(player.getMainHandItem());
+        helper.getLevel().getServer().getPlayerList().remove(player);
+        helper.assertTrue(kept.pickedAbility().equals(Optional.of(BLAZE_FLAMES)) && kept.flow() == SprayerFlow.HIGH,
+                String.format(PICK_KEPT_WRONG, kept));
+        helper.succeed();
     }
 
     /**

@@ -1,5 +1,8 @@
 package com.mercuriusxeno.goo.client.radial;
 
+import com.mercuriusxeno.goo.ability.AbilityBadge;
+import com.mercuriusxeno.goo.ability.HeldRoute;
+import com.mercuriusxeno.goo.client.network.OfferedAbility;
 import com.mercuriusxeno.goo.item.CanisterFluidContent;
 import com.mercuriusxeno.goo.item.SprayerFlow;
 import com.mercuriusxeno.goo.item.SprayerNozzle;
@@ -11,24 +14,26 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
-import java.util.function.Predicate;
+import java.util.function.Function;
 
 /**
- * The sprayer wheel's model: the canister's goo types that have a residual, most held first, which the glove's wheel
- * shows as type petals, and inside the hub a three by three grid of the nozzles over a divider and the flow steps
- * under it.
- * Picking a petal or an icon sets that one setting and keeps the other two.
+ * The sprayer wheel's model: the canister's goo types holding something the sprayer sprays, most held first, which
+ * the glove's wheel shows as type petals each opening onto its ability petals, and inside the hub a three by three
+ * grid of the nozzles over a divider and the flow steps under it.
+ * Picking an ability petal sets its type and ability; picking an icon sets that one setting and keeps the rest.
+ * decision sprayer-wheel-keeps-ability-petals-around-an-inner-wheel
  * decision sprayer-wheel-picks-nozzle-flow-and-goo-type
  * decision spray-item-sprays-more-or-less-per-tick
  * decision spray-item-takes-different-nozzles-doing-different-things
  * operator ruling 2026-11-19: a three by three grid in the hub; the type petals open onto their abilities
  *
- * @param types   the sprayable goo types, most held first
- * @param flows   the flow steps, low to high
- * @param nozzles the nozzles
+ * @param types     the sprayable goo types, most held first
+ * @param abilities each type's ability petals, in the order of the types
+ * @param flows     the flow steps, low to high
+ * @param nozzles   the nozzles
  */
-public record SprayerWheel(List<ResourceKey<GooTypeDefinition>> types, List<SprayerFlow> flows,
-                           List<SprayerNozzle> nozzles) {
+public record SprayerWheel(List<ResourceKey<GooTypeDefinition>> types, List<List<OfferedAbility>> abilities,
+                           List<SprayerFlow> flows, List<SprayerNozzle> nozzles) {
 
     /**
      * The hub's grid in steps from its center: three columns, two nozzle rows, the divider tight under them and the
@@ -55,14 +60,33 @@ public record SprayerWheel(List<ResourceKey<GooTypeDefinition>> types, List<Spra
     /**
      * The wheel over a canister's content.
      *
-     * @param content     the fitted canister's content
-     * @param hasResidual whether a goo type has a residual
+     * @param content   the fitted canister's content
+     * @param offeredOf the abilities a goo type offers
      * @return the wheel's model
      */
-    public static SprayerWheel of(CanisterFluidContent content, Predicate<ResourceKey<GooTypeDefinition>> hasResidual) {
-        return new SprayerWheel(content.gooVolumesDominantFirst().keySet().stream().filter(hasResidual).toList(),
+    public static SprayerWheel of(CanisterFluidContent content,
+                                  Function<ResourceKey<GooTypeDefinition>, List<OfferedAbility>> offeredOf) {
+        List<ResourceKey<GooTypeDefinition>> types = content.gooVolumesDominantFirst().keySet().stream()
+                .filter(type -> !petalsOf(offeredOf.apply(type)).isEmpty()).toList();
+        return new SprayerWheel(types, types.stream().map(type -> petalsOf(offeredOf.apply(type))).toList(),
                 Arrays.stream(SprayerFlow.values()).sorted(Comparator.comparingDouble(SprayerFlow::rate)).toList(),
                 List.of(SprayerNozzle.values()));
+    }
+
+    /**
+     * A type's ability petals: what the sprayer sprays of what the type offers, a locked ability among them, in fan
+     * order, so the residual leads.
+     * decision sprayer-wheel-keeps-ability-petals-around-an-inner-wheel
+     * decision if-it-sprays-the-sprayer-sprays-it
+     *
+     * @param offered what the type offers
+     * @return the type's petals
+     */
+    private static List<OfferedAbility> petalsOf(List<OfferedAbility> offered) {
+        return offered.stream()
+                .filter(petal -> HeldRoute.sprays(petal.ability().delivery(), petal.ability().badge()))
+                .sorted(AbilityBadge.fanOrder(petal -> petal.ability().badge(), petal -> petal.ability().order()))
+                .toList();
     }
 
     /**
@@ -123,8 +147,26 @@ public record SprayerWheel(List<ResourceKey<GooTypeDefinition>> types, List<Spra
     public SprayerSetting picked(SprayerSetting kept, RingPetal petal) {
         return switch (petal.group()) {
             case GOO -> new SprayerSetting(Optional.of(types.get(petal.index())), kept.flow(), kept.nozzle());
-            case FLOW -> new SprayerSetting(kept.pickedType(), flows.get(petal.index()), kept.nozzle());
-            case NOZZLE -> new SprayerSetting(kept.pickedType(), kept.flow(), nozzles.get(petal.index()));
+            case FLOW -> new SprayerSetting(kept.pickedType(), kept.pickedAbility(), flows.get(petal.index()),
+                    kept.nozzle());
+            case NOZZLE -> new SprayerSetting(kept.pickedType(), kept.pickedAbility(), kept.flow(),
+                    nozzles.get(petal.index()));
         };
+    }
+
+    /**
+     * What letting go over an ability petal sets: its type and its ability, the flow and the nozzle as they were; a
+     * petal the wheel refuses, locked or grayed out, leaves the setting as it stood.
+     * decision sprayer-wheel-keeps-ability-petals-around-an-inner-wheel
+     *
+     * @param kept    what the sprayer is set to
+     * @param type    the petal's type, its place in the types
+     * @param ability the petal's place under its type
+     * @return the new setting
+     */
+    public SprayerSetting pickedAbility(SprayerSetting kept, int type, int ability) {
+        OfferedAbility petal = abilities.get(type).get(ability);
+        return petal.refused() ? kept : new SprayerSetting(Optional.of(types.get(type)),
+                Optional.of(petal.ability().id()), kept.flow(), kept.nozzle());
     }
 }
