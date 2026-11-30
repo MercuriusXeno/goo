@@ -6,7 +6,7 @@ import java.util.Locale;
 /**
  * The buildings eldritch ground's city builds, each a varietal of its family, with the weight its lots draw it by and
  * the block it stands on: the huts, the most common buildings; the shrines; the obelisks; the bunkers; the spires; and
- * the warehouses; the cathedrals; and the towers. A wide building, a row of huts or a big warehouse, takes a lot and the lot east of
+ * the warehouses; the cathedrals; the towers; and the plazas. A wide building, a row of huts or a big warehouse, takes a lot and the lot east of
  * it, and a grand building, a cathedral, two lots by two, so the plan draws each apart from the buildings one lot stands.
  * decision eldritch-huts-come-as-dome-stilt-ruined-and-row
  * decision eldritch-shrines-come-as-altar-sunken-monolith-and-roofed
@@ -16,6 +16,7 @@ import java.util.Locale;
  * decision eldritch-warehouses-come-as-hall-collapsed-depot-and-yard
  * decision eldritch-cathedrals-come-as-nave-dome-and-twisted
  * decision eldritch-towers-come-as-watch-ruined-beacon-and-twin
+ * decision eldritch-plazas-center-an-obelisk-ring-a-machine-or-a-goo-fountain
  */
 public enum BuildingVarietal {
     /** A dome 5 to 7 across with a low door and one room holding a small alien cache. */
@@ -79,7 +80,13 @@ public enum BuildingVarietal {
     /** A tower crowned with a switched-on light beacon lighting the ground round it. */
     BEACON_TOWER(Family.TOWER, Layout.SINGLE, 1, Part.END_STONE),
     /** Twin towers joined by a bridge between their upper floors. */
-    TWIN(Family.TOWER, Layout.SINGLE, 1, Part.ANORTHOSITE);
+    TWIN(Family.TOWER, Layout.SINGLE, 1, Part.ANORTHOSITE),
+    /** An open tiled square round an obelisk ring. */
+    RING_PLAZA(Family.PLAZA, Layout.SINGLE, 1, Part.END_STONE),
+    /** An open tiled square round a switched-on alien machine. */
+    MACHINE_PLAZA(Family.PLAZA, Layout.SINGLE, 1, Part.OBSIDIAN),
+    /** An open tiled square round a basin where xeno goo wells up. */
+    FOUNTAIN_PLAZA(Family.PLAZA, Layout.SINGLE, 1, Part.ANORTHOSITE);
 
     /**
      * The family a building belongs to, whose designs it is drawn from.
@@ -100,7 +107,9 @@ public enum BuildingVarietal {
         /** The cathedrals. */
         CATHEDRAL,
         /** The towers. */
-        TOWER
+        TOWER,
+        /** The plazas. */
+        PLAZA
     }
 
     /**

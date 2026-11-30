@@ -1,10 +1,12 @@
 package com.mercuriusxeno.goo.lunar;
 
 import com.mercuriusxeno.goo.Goo;
+import com.mercuriusxeno.goo.block.ability.VolumeCellBlock;
 import com.mercuriusxeno.goo.block.alienstructure.AlienCacheBlock;
 import com.mercuriusxeno.goo.block.alienstructure.AlienMaterial;
 import com.mercuriusxeno.goo.block.alienstructure.AlienMaterialBlock;
 import com.mercuriusxeno.goo.block.alienstructure.AlienPillarBlock;
+import com.mercuriusxeno.goo.block.alientech.FaceMountedBlock;
 import com.mercuriusxeno.goo.lunar.EldritchBuildings.Part;
 import com.mercuriusxeno.goo.registry.GooBlocks;
 import com.mercuriusxeno.goo.registry.GooStructures;
@@ -166,7 +168,7 @@ public final class EldritchBuildingPiece extends StructurePiece {
     private void place(WorldGenLevel level, BlockPos at, Part part, BuildingLook look, RandomSource random) {
         BlockState state = part == Part.LADDER ? Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, door)
                 : stateOf(part, look);
-        if (part == Part.TECH || part == Part.BEACON) {
+        if (isTech(part)) {
             AlienTech.stand(level, at, state, PLACE_FLAGS);
             return;
         }
@@ -174,6 +176,16 @@ public final class EldritchBuildingPiece extends StructurePiece {
         if (level.getBlockEntity(at) instanceof RandomizableContainerBlockEntity cache) {
             rollLoot(cache, part, random);
         }
+    }
+
+    /**
+     * Whether a part is alien tech, stood switched on through the buildings' tech placement.
+     *
+     * @param part the part
+     * @return true for tech and light beacons
+     */
+    static boolean isTech(Part part) {
+        return part == Part.TECH || part == Part.BEACON || part == Part.HUNG_BEACON;
     }
 
     private static void rollLoot(RandomizableContainerBlockEntity cache, Part part, RandomSource random) {
@@ -242,15 +254,25 @@ public final class EldritchBuildingPiece extends StructurePiece {
      * @param look the building's look
      * @return the block
      */
-    static BlockState stateOf(Part part, BuildingLook look) {
+    public static BlockState stateOf(Part part, BuildingLook look) {
         if (part.alien()) {
             return alienState(part, look);
         }
         return switch (part) {
             case MARKER -> GooBlocks.MONOLITH_MARKER.get().defaultBlockState();
-            case TECH -> look.tech().block().defaultBlockState();
-            case BEACON -> AlienTech.LIGHT_BEACON.block().defaultBlockState();
+            case TECH, BEACON, HUNG_BEACON -> techState(part, look);
+            case XENO_GOO -> GooBlocks.XENO_OOZE.get().defaultBlockState().setValue(VolumeCellBlock.LAYERS,
+                    VolumeCellBlock.MAX_LAYERS);
             default -> groundState(part);
+        };
+    }
+
+    private static BlockState techState(Part part, BuildingLook look) {
+        return switch (part) {
+            case BEACON -> AlienTech.LIGHT_BEACON.block().defaultBlockState();
+            case HUNG_BEACON -> AlienTech.LIGHT_BEACON.block().defaultBlockState().setValue(FaceMountedBlock.FACING,
+                    Direction.DOWN);
+            default -> look.tech().block().defaultBlockState();
         };
     }
 

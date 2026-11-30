@@ -3,6 +3,7 @@ package com.mercuriusxeno.goo.lab;
 import com.mercuriusxeno.goo.block.alienstructure.AlienMaterial;
 import com.mercuriusxeno.goo.block.alienstructure.PillarStyle;
 import com.mercuriusxeno.goo.lunar.BuildingVarietal;
+import com.mercuriusxeno.goo.lunar.EldritchGateways;
 import com.mercuriusxeno.goo.lunar.RuinFields;
 import com.mercuriusxeno.goo.lunar.WarrenRuinShapes.Shape;
 
@@ -63,6 +64,19 @@ public sealed interface GalleryExhibit {
         @Override
         public String shows() {
             return STRUCTURE;
+        }
+    }
+
+    /**
+     * One gateway of eldritch ground's city, its arch running along x over a short tile road running north and south.
+     * decision eldritch-gateways-come-as-plain-tech-and-broken
+     *
+     * @param kind the gateway
+     */
+    record Gateway(EldritchGateways.Kind kind) implements GalleryExhibit {
+        @Override
+        public String shows() {
+            return CityBuilding.STRUCTURE;
         }
     }
 

@@ -101,6 +101,8 @@ public final class EldritchCityTests {
     private static final String UNLINKED = "The %s at %d, %d and the %s at %d, %d should be joined door to door by a "
             + "run of alien tile or stone; the first's door front tops at %s, its door faces %s in %s, and the walk "
             + "stops at %s";
+    /** A road lies at most this far under the top of its column, under a gateway's arch. */
+    private static final int ROAD_UNDER_ARCH = 8;
     /** A failure names at most this many of the tops a walk stopped at. */
     private static final int MOST_STOPS_SHOWN = 12;
 
@@ -201,7 +203,7 @@ public final class EldritchCityTests {
      * Generates the city's start in every chunk of an area through the structure's own generation, its biomes the
      * structure's, and places each start in every chunk its box reaches.
      */
-    private static void generateCity(ServerLevel lunar, BoundingBox area) {
+    static void generateCity(ServerLevel lunar, BoundingBox area) {
         Holder.Reference<Structure> city = lunar.registryAccess().lookupOrThrow(Registries.STRUCTURE).getOrThrow(CITY);
         ChunkGenerator generator = lunar.getChunkSource().getGenerator();
         RandomState randomState = lunar.getChunkSource().randomState();
@@ -421,9 +423,18 @@ public final class EldritchCityTests {
         return top.toShortString() + " " + lunar.getBlockState(top);
     }
 
+    /**
+     * Whether a column carries the road: alien tile or stone among its top blocks, so an arch over the road or a fallen
+     * piece of one lying on it is read with the road it stands over.
+     */
     private static boolean isRoadTop(ServerLevel lunar, BlockPos column) {
         int top = lunar.getHeight(Heightmap.Types.WORLD_SURFACE, column.getX(), column.getZ()) - 1;
-        BlockState state = lunar.getBlockState(column.atY(top));
-        return state.is(GooBlocks.ALIEN_TILE.get()) || state.is(GooBlocks.ALIEN_STONE.get());
+        for (int y = top; y > top - ROAD_UNDER_ARCH; y--) {
+            BlockState state = lunar.getBlockState(column.atY(y));
+            if (state.is(GooBlocks.ALIEN_TILE.get()) || state.is(GooBlocks.ALIEN_STONE.get())) {
+                return true;
+            }
+        }
+        return false;
     }
 }

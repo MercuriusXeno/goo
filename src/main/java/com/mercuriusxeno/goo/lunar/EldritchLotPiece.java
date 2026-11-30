@@ -126,6 +126,54 @@ public final class EldritchLotPiece extends StructurePiece {
                 }
             }
         }
+        EldritchGateways.kindFor(building).ifPresent(kind -> {
+            EldritchGateways.Span span = EldritchGateways.spanFor(building);
+            layGateway(level, chunkBox, new BlockPos(span.x(), getBoundingBox().minY() + REACH_UP_DOWN, span.z()), kind,
+                    span.alongX(), BuildingLook.of(building.seed()));
+        });
+    }
+
+    /**
+     * Lays a gateway over a road at its span's cell, its legs filled down to the ground under them; the lab's lunar
+     * gallery lays its gateways through it.
+     * decision eldritch-gateways-come-as-plain-tech-and-broken
+     *
+     * @param level    the level being built in
+     * @param chunkBox the chunk being built
+     * @param at       the span's cell on its building's ground
+     * @param kind     the gateway
+     * @param alongX   whether the arch runs along x
+     * @param look     the look its alien blocks are cut in
+     */
+    public static void layGateway(WorldGenLevel level, BoundingBox chunkBox, BlockPos at,
+            EldritchGateways.Kind kind, boolean alongX, BuildingLook look) {
+        BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
+        for (EldritchBuildings.Block block : EldritchGateways.laid(kind, alongX)) {
+            cell.set(at.getX() + block.dx(), at.getY() + block.dy(), at.getZ() + block.dz());
+            if (!chunkBox.isInside(cell)) {
+                continue;
+            }
+            BlockState state = EldritchBuildingPiece.stateOf(block.part(), look);
+            if (EldritchBuildingPiece.isTech(block.part())) {
+                AlienTech.stand(level, cell, state, PLACE_FLAGS);
+            } else {
+                level.setBlock(cell, state, PLACE_FLAGS);
+            }
+            if (block.dy() == 1) {
+                fillDown(level, chunkBox, cell.mutable(), state);
+            }
+        }
+    }
+
+    private static void fillDown(WorldGenLevel level, BoundingBox chunkBox, BlockPos.MutableBlockPos below,
+            BlockState state) {
+        for (int depth = 0; depth < EldritchGateways.LEG_TOP; depth++) {
+            below.move(Direction.DOWN);
+            if (!chunkBox.isInside(below) || !level.getBlockState(below).canBeReplaced()) {
+                return;
+            }
+            level.setBlock(below, state, PLACE_FLAGS);
+        }
     }
 
     /**

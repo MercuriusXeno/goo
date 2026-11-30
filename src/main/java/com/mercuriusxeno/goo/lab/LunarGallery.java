@@ -4,11 +4,13 @@ import com.mercuriusxeno.goo.block.alienstructure.AlienMaterial;
 import com.mercuriusxeno.goo.block.alienstructure.PillarStyle;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.BasinRuin;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.CityBuilding;
+import com.mercuriusxeno.goo.lab.GalleryExhibit.Gateway;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.Landmark;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.RuinField;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.WarrenRuin;
 import com.mercuriusxeno.goo.lunar.BuildingVarietal;
 import com.mercuriusxeno.goo.lunar.EldritchBuildings;
+import com.mercuriusxeno.goo.lunar.EldritchGateways;
 import com.mercuriusxeno.goo.lunar.RuinFields;
 import com.mercuriusxeno.goo.lunar.WarrenRuinShapes;
 import com.mercuriusxeno.goo.lunar.WarrenRuinShapes.Shape;
@@ -78,6 +80,10 @@ public final class LunarGallery {
     private static final int NAVE_SPAN = 24;
     private static final int CATHEDRAL_SPAN = 19;
     private static final String RUIN_FIELD = "Ruin field";
+    private static final String ELDRITCH_GATEWAY = "Eldritch gateway";
+    private static final String ELDRITCH_GATEWAYS_ROW = "eldritch gateways";
+    /** A gateway's road runs this far north and south of the plot's centre, past its arch's legs. */
+    public static final int GATEWAY_ROAD_REACH = 3;
     private static final String RUIN_FIELDS_ROW = "eldritch ruin fields";
 
     /** Every structure the gallery shows one by one, a line each; the warrens ruins' grid follows them. */
@@ -119,7 +125,13 @@ public final class LunarGallery {
             building(BuildingVarietal.WATCH, 0L, 1),
             building(BuildingVarietal.RUINED_TOWER, 0L, 1),
             building(BuildingVarietal.BEACON_TOWER, 0L, 1),
-            building(BuildingVarietal.TWIN, 0L, 1));
+            building(BuildingVarietal.TWIN, 0L, 1),
+            building(BuildingVarietal.RING_PLAZA, 0L, 1),
+            building(BuildingVarietal.MACHINE_PLAZA, 0L, 1),
+            building(BuildingVarietal.FOUNTAIN_PLAZA, 0L, 1),
+            gateway(EldritchGateways.Kind.PLAIN),
+            gateway(EldritchGateways.Kind.TECH),
+            gateway(EldritchGateways.Kind.BROKEN));
 
     private LunarGallery() {
     }
@@ -217,6 +229,7 @@ public final class LunarGallery {
      * decision eldritch-warehouses-come-as-hall-collapsed-depot-and-yard
      * decision eldritch-cathedrals-come-as-nave-dome-and-twisted
      * decision eldritch-towers-come-as-watch-ruined-beacon-and-twin
+     * decision eldritch-plazas-center-an-obelisk-ring-a-machine-or-a-goo-fountain
      *
      * @param varietal the building
      * @param seed     the building's seed, which sizes and dresses it
@@ -265,6 +278,18 @@ public final class LunarGallery {
                 .mapToInt(block -> Math.max(Math.abs(block.dx()), Math.abs(block.dz()))).max().orElse(0);
         return new GalleryEntry(List.of(RUIN_FIELD, varietal.spoken()), GalleryGround.ELDRITCH_GROUND,
                 new RuinField(varietal), reach, RUIN_FIELDS_ROW);
+    }
+
+    /**
+     * A gateway's entry on eldritch ground, its arch over a short road through the plot's centre.
+     * decision eldritch-gateways-come-as-plain-tech-and-broken
+     *
+     * @param kind the gateway
+     * @return the entry
+     */
+    private static GalleryEntry gateway(EldritchGateways.Kind kind) {
+        return new GalleryEntry(List.of(ELDRITCH_GATEWAY, kind.spoken()), GalleryGround.ELDRITCH_GROUND, new Gateway(kind),
+                GATEWAY_ROAD_REACH, ELDRITCH_GATEWAYS_ROW);
     }
 
     private static GalleryEntry warrenRuin(Shape shape, AlienMaterial material, PillarStyle style) {

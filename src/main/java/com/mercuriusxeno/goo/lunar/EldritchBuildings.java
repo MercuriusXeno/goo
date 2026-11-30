@@ -28,7 +28,8 @@ public final class EldritchBuildings {
             Family.SPIRE, (varietal, seed, span) -> EldritchSpires.design(varietal, seed),
             Family.WAREHOUSE, (varietal, seed, span) -> EldritchWarehouses.design(varietal),
             Family.CATHEDRAL, (varietal, seed, span) -> EldritchCathedrals.design(varietal, span),
-            Family.TOWER, (varietal, seed, span) -> EldritchTowers.design(varietal, seed)));
+            Family.TOWER, (varietal, seed, span) -> EldritchTowers.design(varietal, seed),
+            Family.PLAZA, (varietal, seed, span) -> EldritchPlazas.design(varietal, seed)));
     /** Each family's fronts. */
     private static final Map<Family, Fronts> FRONTS = new EnumMap<>(Map.of(
             Family.HUT, EldritchHuts::doorFront,
@@ -38,7 +39,8 @@ public final class EldritchBuildings {
             Family.SPIRE, (varietal, seed) -> EldritchSpires.front(),
             Family.WAREHOUSE, (varietal, seed) -> EldritchWarehouses.front(varietal),
             Family.CATHEDRAL, (varietal, seed) -> EldritchCathedrals.front(varietal),
-            Family.TOWER, (varietal, seed) -> EldritchTowers.front(varietal)));
+            Family.TOWER, (varietal, seed) -> EldritchTowers.front(varietal),
+            Family.PLAZA, (varietal, seed) -> EldritchPlazas.front()));
 
     private EldritchBuildings() {
     }
@@ -105,7 +107,11 @@ public final class EldritchBuildings {
         /** A light beacon, standing switched on. */
         BEACON(false),
         /** A ladder up a wall, facing the building's front. */
-        LADDER(false);
+        LADDER(false),
+        /** A light beacon hung switched on under the block over it, shining down. */
+        HUNG_BEACON(false),
+        /** A cell of xeno world goo, full. */
+        XENO_GOO(false);
 
         private final boolean alien;
 

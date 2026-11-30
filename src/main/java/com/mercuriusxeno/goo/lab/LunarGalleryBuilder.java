@@ -3,10 +3,15 @@ package com.mercuriusxeno.goo.lab;
 import com.mercuriusxeno.goo.block.alienstructure.AlienMaterial;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.BasinRuin;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.CityBuilding;
+import com.mercuriusxeno.goo.lab.GalleryExhibit.Gateway;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.Landmark;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.RuinField;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.WarrenRuin;
+import com.mercuriusxeno.goo.lunar.BuildingLook;
 import com.mercuriusxeno.goo.lunar.EldritchBuildingPiece;
+import com.mercuriusxeno.goo.lunar.EldritchBuildings;
+import com.mercuriusxeno.goo.lunar.EldritchGateways;
+import com.mercuriusxeno.goo.lunar.EldritchLotPiece;
 import com.mercuriusxeno.goo.lunar.EldritchRuinFieldFeature;
 import com.mercuriusxeno.goo.lunar.LandmarkStructure;
 import com.mercuriusxeno.goo.lunar.RuinFields;
@@ -70,6 +75,7 @@ public final class LunarGalleryBuilder {
     private static final ResourceKey<StructureTemplatePool> RUIN_POOL = ResourceKey.create(Registries.TEMPLATE_POOL,
             Identifier.parse(BasinRuin.STRUCTURE));
     private static final String NO_RUIN_TEMPLATE = "Pool goo:lunar_ruin holds no element for ";
+    private static final String NOT_ELDRITCH = "The lunar gallery places no eldritch exhibit as ";
     private static final String NOT_A_LANDMARK = "The lunar gallery places landmark structures alone, not ";
 
     private LunarGalleryBuilder() {
@@ -200,9 +206,26 @@ public final class LunarGalleryBuilder {
                 yield element.getBoundingBox(templates(lunar), ruinCorner(lunar, element, centre), Rotation.NONE);
             }
             case Landmark landmark -> landmarkPiece(lunar, landmark, centre).getBoundingBox();
+            case WarrenRuin warren -> warrenBox(warren, centre.above());
+            default -> eldritchBox(plot.entry().exhibit(), centre);
+        };
+    }
+
+    /**
+     * Answers the box one of eldritch ground's exhibits is placed in: a city building's piece, a ruin field's blocks, or
+     * a gateway over its road.
+     *
+     * @param exhibit the exhibit
+     * @param centre  the pad-top block it centres over
+     * @return the exhibit's box
+     */
+    private static BoundingBox eldritchBox(GalleryExhibit exhibit, BlockPos centre) {
+        return switch (exhibit) {
             case CityBuilding building -> cityPiece(building, centre).getBoundingBox();
             case RuinField field -> ruinFieldBox(field, centre);
-            case WarrenRuin warren -> warrenBox(warren, centre.above());
+            default -> new BoundingBox(centre.getX() - EldritchGateways.LEG_OUT, centre.getY(),
+                    centre.getZ() - LunarGallery.GATEWAY_ROAD_REACH, centre.getX() + EldritchGateways.LEG_OUT,
+                    centre.getY() + EldritchGateways.SPAN_COURSE + 1, centre.getZ() + LunarGallery.GATEWAY_ROAD_REACH);
         };
     }
 
@@ -220,12 +243,29 @@ public final class LunarGalleryBuilder {
             case BasinRuin ruin -> placeRuin(lunar, ruin, centre, random);
             case Landmark landmark -> placePiece(lunar, landmark.structure(), landmarkPiece(lunar, landmark, centre),
                     random);
+            case WarrenRuin warren -> WarrenRuinFeature.lay(lunar, centre.above(), warren.shape(), lookOf(warren),
+                    random);
+            default -> placeEldritch(lunar, plot.entry().exhibit(), centre, random);
+        }
+    }
+
+    /**
+     * Places one of eldritch ground's exhibits centred over the pad: a city building's piece, a ruin field, or a gateway
+     * over its road.
+     *
+     * @param lunar   goo:lunar
+     * @param exhibit the exhibit
+     * @param centre  the pad-top block it centres over
+     * @param random  the exhibit's random
+     */
+    private static void placeEldritch(ServerLevel lunar, GalleryExhibit exhibit, BlockPos centre, RandomSource random) {
+        switch (exhibit) {
             case CityBuilding building -> placePiece(lunar, CityBuilding.STRUCTURE, cityPiece(building, centre),
                     random);
             case RuinField field -> EldritchRuinFieldFeature.lay(lunar, centre, RuinFields.laid(field.varietal(), false),
                     random, Heightmap.Types.WORLD_SURFACE);
-            case WarrenRuin warren -> WarrenRuinFeature.lay(lunar, centre.above(), warren.shape(), lookOf(warren),
-                    random);
+            case Gateway gateway -> placeGateway(lunar, gateway, centre);
+            default -> throw new IllegalStateException(NOT_ELDRITCH + exhibit);
         }
     }
 
@@ -300,6 +340,24 @@ public final class LunarGalleryBuilder {
                 centre.getX() + blocks.stream().mapToInt(RuinFields.Laid::dx).max().orElse(0),
                 centre.getY() + blocks.stream().mapToInt(RuinFields.Laid::dy).max().orElse(0),
                 centre.getZ() + blocks.stream().mapToInt(RuinFields.Laid::dz).max().orElse(0));
+    }
+
+    /**
+     * Lays a gateway's road of alien tile in the pad north and south through its centre, and the gateway over it.
+     * decision eldritch-gateways-come-as-plain-tech-and-broken
+     *
+     * @param lunar   goo:lunar
+     * @param gateway the gateway
+     * @param centre  the pad-top block it centres over
+     */
+    private static void placeGateway(ServerLevel lunar, Gateway gateway, BlockPos centre) {
+        BuildingLook look = BuildingLook.of(0L);
+        BlockState road = EldritchBuildingPiece.stateOf(EldritchBuildings.Part.FLOOR, look);
+        for (int dz = -LunarGallery.GATEWAY_ROAD_REACH; dz <= LunarGallery.GATEWAY_ROAD_REACH; dz++) {
+            lunar.setBlock(centre.offset(0, 0, dz), road, PLACE_FLAGS);
+        }
+        BoundingBox everywhere = BoundingBox.infinite();
+        EldritchLotPiece.layGateway(lunar, everywhere, centre, gateway.kind(), true, look);
     }
 
     private static StructurePiece landmarkPiece(ServerLevel lunar, Landmark landmark, BlockPos centre) {

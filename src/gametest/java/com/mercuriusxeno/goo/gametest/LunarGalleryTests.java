@@ -5,6 +5,7 @@ import com.mercuriusxeno.goo.block.alienstructure.AlienMaterialBlock;
 import com.mercuriusxeno.goo.block.alienstructure.AlienPillarBlock;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.BasinRuin;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.CityBuilding;
+import com.mercuriusxeno.goo.lab.GalleryExhibit.Gateway;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.Landmark;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.RuinField;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.WarrenRuin;
@@ -102,6 +103,7 @@ public final class LunarGalleryTests {
     private static final String LANDMARK_MARK = "The %s at %s should hold %s in its box %s";
     private static final String HUT_BUILT = "The eldritch %s hut should build alien structure blocks in its box %s";
     private static final String HUT_CACHE = "The eldritch dome hut should hold its cache in its box %s";
+    private static final String GATEWAY_LEG = "The %s gateway should stand its west leg in its box %s";
     private static final String RUIN_FIELD_MARK = "The %s ruin field should lay its mark in its box %s";
     private static final String NEST_CACHE = "The eldritch nest at %s should hold its cache in its box %s";
     private static final String WARREN_BLOCK = "The warren ruin %s at %s should lay %s, lays %s";
@@ -341,6 +343,9 @@ public final class LunarGalleryTests {
             case Landmark landmark -> assertHoldsTheMark(helper, lunar, landmark, box);
             case CityBuilding building -> assertBuildsTheHut(helper, lunar, building, box);
             case RuinField field -> assertLaysTheRuinField(helper, lunar, field, box);
+            case Gateway gateway -> helper.assertTrue(lunar.getBlockState(new BlockPos(box.minX(), box.minY() + 1,
+                    box.getCenter().getZ())).is(GooBlocks.ALIEN_STONE.get()), String.format(GATEWAY_LEG,
+                    gateway.kind().spoken(), box));
             case WarrenRuin warren -> assertLaysTheRuin(helper, lunar, origin, plot, warren, box);
         }
     }
