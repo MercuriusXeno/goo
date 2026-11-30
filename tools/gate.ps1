@@ -1,6 +1,11 @@
 # goo quality gate. FleetView starts it through the gate field of .fleetview.json:
 #   pwsh -NoProfile -File tools/gate.ps1 -Scope <ChangedFixtures|ChangedWholeProject|Everything> [-Legs a,b]
-# and reads one line per leg, "gate: {name} {PASS|FAIL} {seconds}s whole", plus the
+#   pwsh -NoProfile -File tools/gate.ps1 -ListLegs | -SlotCount | -ListSlotted
+# -ListLegs prints the leg names gate_run accepts, -SlotCount the project's slots FleetView's daemon holds, and
+# -ListSlotted the commands FleetView's shell gate sends to its dev-run verb, one per line; each runs no leg.
+# Decision gate-binds-its-params-and-lists-its-legs
+# Decision gate-lists-gradlew-slotted-in-four-slots
+# For a run, FleetView reads one line per leg, "gate: {name} {PASS|FAIL} {seconds}s whole", plus the
 # exit code: 0 green, 1 red. The gradle leg also says "gate: gradle check WAITING 0.0s whole"
 # while it waits for a build slot and "gate: gradle check RUNNING 0.0s whole" once it holds one.
 #
@@ -14,16 +19,37 @@
 # The legs run one after another and none of them stops the run, so one run names
 # every red leg. A leg that found nothing to run is red: a leg grading nothing gates
 # nothing.
+#
+# CmdletBinding refuses a parameter the script does not take, where a bare param block hands it to $args and runs
+# the whole gate, so FleetView runs the script for a listing switch only where the text holds it.
+[CmdletBinding()]
 param(
     [ValidateSet('ChangedFixtures', 'ChangedWholeProject', 'Everything')]
     [string] $Scope = 'Everything',
-    [string] $Legs
+    [string] $Legs,
+    [switch] $ListLegs,
+    [switch] $SlotCount,
+    [switch] $ListSlotted
 )
 
 $ErrorActionPreference = 'Stop'
 
 $repo = Split-Path -Parent $PSScriptRoot
 $legOrder = @('python tests', 'gradle check')
+
+if ($ListLegs) {
+    Write-Output $legOrder
+    exit 0
+}
+if ($SlotCount) {
+    Write-Output 4
+    exit 0
+}
+# FleetView's shell gate strips a command's path and its .bat extension, so gradlew covers both wrappers.
+if ($ListSlotted) {
+    Write-Output 'gradlew'
+    exit 0
+}
 
 # The working tree first, because that is what a session in the middle of a change
 # asks about, untracked files included; a clean tree falls back to what this branch
