@@ -58,6 +58,8 @@ class LevelStepTest {
         when(host.channelAim()).thenReturn(aim);
         when(host.eye()).thenReturn(EYE);
         when(host.gradualBreak()).thenReturn(gradual);
+        // a hold paying nothing of its own per block, as a host paying by the tick does
+        when(host.placementPrice()).thenReturn(PlacementPrice.FREE);
         when(host.blockIn(any(), any())).thenAnswer(call -> inTag.test(call.getArgument(0))
                 && !broken.contains(call.<BlockPos>getArgument(0)));
         when(host.reaches(any())).thenReturn(true);
@@ -103,7 +105,7 @@ class LevelStepTest {
         run(host, PACE);
 
         ArgumentCaptor<Map<BlockPos, Double>> rates = ArgumentCaptor.forClass(Map.class);
-        verify(gradual, times(2)).progress(rates.capture(), any());
+        verify(gradual, times(2)).progress(rates.capture(), any(), any());
         Set<BlockPos> swath = Set.copyOf(new ChannelAim(AIM, PLANE).swathOutermostFirst(PLANE.block().above()));
         for (Map<BlockPos, Double> tick : rates.getAllValues()) {
             assertEquals(swath, tick.keySet());

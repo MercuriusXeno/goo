@@ -11,6 +11,7 @@ import com.mercuriusxeno.goo.data.GooValue;
 import com.mercuriusxeno.goo.data.GooValueTable;
 import com.mercuriusxeno.goo.data.IGooValueLookup;
 import com.mercuriusxeno.goo.type.GooTypeDefinition;
+import com.mercuriusxeno.goo.type.GooTypes;
 import com.mojang.serialization.DataResult;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -25,7 +26,8 @@ import java.util.function.Supplier;
 
 /**
  * A cost or an upkeep as an ability's JSON writes it: a number of mB, or an expression in which each item id and each
- * $prefab, spelled as base_values spells them, reads its value in the ability's own goo type alone. The price is read
+ * $prefab, spelled as base_values spells them, reads its value in the ability's own goo type, or in the type a dot
+ * after it marks, as tnt.unstable reads TNT's unstable value, counted as that many mB of the ability's own type. The price is read
  * when it is charged or shown, since goo values attach after the abilities load.
  * ability-cost-builds-as-a-one-type-by-type-value
  *
@@ -42,6 +44,7 @@ public record AbilityPrice(Expr amount, @Nullable ResourceKey<GooTypeDefinition>
     private static final int DECIMAL_PLACES = 9;
     private static final String NAMES_NO_ITEM = "Ability cost reads '%s', which names no item or $prefab";
     private static final String UNTYPED_ITEMS = "A price naming items needs the goo type they price in";
+    private static final char TYPE_MARK = '.';
 
     /**
      * Refuses an amount naming no type where it reads an item.
@@ -63,10 +66,10 @@ public record AbilityPrice(Expr amount, @Nullable ResourceKey<GooTypeDefinition>
     /**
      * @param amount the number or the expression the JSON wrote
      * @param type   the ability's goo type
-     * @return the price, typed only where the amount names an item
+     * @return the price, typed whatever its amount reads, so a step's own price beside it reads the same type
      */
     public static AbilityPrice of(Expr amount, ResourceKey<GooTypeDefinition> type) {
-        return new AbilityPrice(amount, amount.variables().isEmpty() ? null : type);
+        return new AbilityPrice(amount, type);
     }
 
     /**
@@ -82,10 +85,48 @@ public record AbilityPrice(Expr amount, @Nullable ResourceKey<GooTypeDefinition>
             return mb >= 0 && mb <= Integer.MAX_VALUE ? DataResult.success(amount)
                     : DataResult.error(() -> NOT_A_COST.formatted(mb));
         }
-        return amount.variables().stream().filter(name -> itemNamed(name) == null
-                        && !HostVariables.isPrefab(name)).findFirst()
+        return amount.variables().stream().filter(name -> itemNamed(unmarked(name)) == null
+                        && !HostVariables.isPrefab(unmarked(name))).findFirst()
                 .<DataResult<Expr>>map(name -> DataResult.error(() -> NAMES_NO_ITEM.formatted(name)))
                 .orElseGet(() -> DataResult.success(amount));
+    }
+
+    /**
+     * Accepts a step's own price for one unit as the cost is accepted: a number of non-negative mB, whole or not,
+     * or an expression whose every name is an item id or a $prefab, priced in the ability's goo type beside the
+     * cost (the operator's ruling: every price field scales the way the cost does).
+     * decay-pays-per-block-degraded-and-bite
+     * decision ability-cost-builds-as-a-one-type-by-type-value
+     *
+     * @param amount the amount as the JSON wrote it
+     * @return the amount, or an error naming what it reads
+     */
+    public static DataResult<Expr> checkedUnitPrice(Expr amount) {
+        return checked(amount);
+    }
+
+    /**
+     * @param unitPrice a step's own price for one unit, naming no item
+     * @return the exact mB it comes to, never below zero
+     */
+    public static GooFraction exactUnitPrice(Expr unitPrice) {
+        return new AbilityPrice(unitPrice, null).exactIn(GooValueTable.EMPTY);
+    }
+
+    /**
+     * A step's own price for one unit, priced beside this cost: its numbers as they stand, and each item and
+     * $prefab at its value in the ability's goo type, as the cost reads them.
+     * decision ability-cost-builds-as-a-one-type-by-type-value
+     *
+     * @param unitPrice the step's price field
+     * @param values    the goo values its items and prefabs read, asked for only where it names one
+     * @return the exact mB it comes to, never below zero
+     */
+    public GooFraction unitPriceIn(Expr unitPrice, Supplier<? extends IGooValueLookup> values) {
+        if (unitPrice.variables().isEmpty()) {
+            return exactUnitPrice(unitPrice);
+        }
+        return type == null ? GooFraction.ZERO : new AbilityPrice(unitPrice, type).exactIn(values);
     }
 
     /**
@@ -114,7 +155,7 @@ public record AbilityPrice(Expr amount, @Nullable ResourceKey<GooTypeDefinition>
      * @return the exact mB the price comes to, never below zero
      */
     public GooFraction exactIn(Supplier<? extends IGooValueLookup> values) {
-        return exactIn(type == null ? GooValueTable.EMPTY : values.get());
+        return exactIn(amount.variables().isEmpty() ? GooValueTable.EMPTY : values.get());
     }
 
     /**
@@ -122,7 +163,7 @@ public record AbilityPrice(Expr amount, @Nullable ResourceKey<GooTypeDefinition>
      * @return the most whole mB a use may take, the exact price rounded up
      */
     public int in(Supplier<? extends IGooValueLookup> values) {
-        return in(type == null ? GooValueTable.EMPTY : values.get());
+        return in(amount.variables().isEmpty() ? GooValueTable.EMPTY : values.get());
     }
 
     private static GooFraction exact(ExprNode node, Function<String, GooFraction> names) {
@@ -159,15 +200,36 @@ public record AbilityPrice(Expr amount, @Nullable ResourceKey<GooTypeDefinition>
         return GooFraction.of(decimal.movePointRight(places).longValueExact(), BigDecimal.TEN.pow(places).longValueExact());
     }
 
-    // An item's or a prefab's exact value in the one type, zero for a name neither holds.
+    // An item's or a prefab's exact value in the type its name marks, else the ability's own, counted as the
+    // ability's own; zero for a name neither holds.
     private static GooFraction valueOf(String name, IGooValueLookup values, ResourceKey<GooTypeDefinition> type) {
-        if (HostVariables.isPrefab(name)) {
-            GooFraction prefab = values.prefabs().in(HostVariables.prefabName(name), type);
+        ResourceKey<GooTypeDefinition> marked = typeMarked(name);
+        ResourceKey<GooTypeDefinition> read = marked == null ? type : marked;
+        String referent = unmarked(name);
+        if (HostVariables.isPrefab(referent)) {
+            GooFraction prefab = values.prefabs().in(HostVariables.prefabName(referent), read);
             return prefab == null ? GooFraction.ZERO : prefab;
         }
-        Identifier item = itemNamed(name);
+        Identifier item = itemNamed(referent);
         GooValue value = item == null ? null : values.lookup(item);
-        return value == null ? GooFraction.ZERO : value.exact(type);
+        return value == null ? GooFraction.ZERO : value.exact(read);
+    }
+
+    /**
+     * The goo type a cost's name reads of its item or prefab, marked after a dot as tnt.unstable marks unstable.
+     * decision ability-cost-builds-as-a-one-type-by-type-value
+     *
+     * @param name a cost's name
+     * @return the type its mark names, null where it names none and reads the ability's own
+     */
+    private static @Nullable ResourceKey<GooTypeDefinition> typeMarked(String name) {
+        int mark = name.lastIndexOf(TYPE_MARK);
+        return mark < 0 ? null : GooTypes.known(name.substring(mark + 1));
+    }
+
+    // The item or prefab a cost's name reads, its type mark dropped.
+    private static String unmarked(String name) {
+        return typeMarked(name) == null ? name : name.substring(0, name.lastIndexOf(TYPE_MARK));
     }
 
     /**
@@ -205,7 +267,7 @@ public record AbilityPrice(Expr amount, @Nullable ResourceKey<GooTypeDefinition>
      * @param amount a number or an expression
      * @return whether it is a number of zero
      */
-    static boolean isNothing(Expr amount) {
+    public static boolean isNothing(Expr amount) {
         return amount.variables().isEmpty() && amount.evaluate(Variables.NONE) == 0;
     }
 

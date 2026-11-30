@@ -87,8 +87,8 @@ public final class HexSelfTests {
 
     /** A player's health low enough that food would regenerate it. */
     private static final float HURT_HEALTH = 10f;
-    /** Hex goo the caster carries, enough for every cast it makes. */
-    private static final int HELD_HEX = 2000;
+    /** Hex goo the caster carries, enough for every cast it makes and every point a held Drain leeches. */
+    private static final int HELD_HEX = 40_000;
 
     private static final Identifier HEX_DRAIN = Identifier.parse("goo:hex_drain");
     private static final String DRAIN_REQUIRED = "The hex drain ability should be loaded";

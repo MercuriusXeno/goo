@@ -1,18 +1,20 @@
 {
   "gooType": "rock",
   "displayName": "goo.ability.rock.bore",
+  "cost_mechanics": "goo.ability.rock.bore.cost_mechanics",
   "badge": "channeled",
   "order": 30,
-  "cost": 1000,
+  "cost": 200,
+  "cost_formula": "%s/block + %s/hit",
   "requires": ["minecraft:stone", "minecraft:cobblestone"],
-  "delivery": { "kind": "stream", "range": 3, "cone": 15, "ticks_per_charge": 20,
+  "delivery": { "kind": "stream", "drains_on_placement": true, "range": 3, "cone": 15, "ticks_per_charge": 20,
     "sound": { "id": "goo:effects.earth_rumble", "every": 40, "volume": 0.35, "pitch": 1.0, "pitch_spread": 0.0, "loop": true } },
   "behaviors": [
     {
       "type": "bore", "breaks": "goo:bore_breakable", "break_ticks": 2, "slowdown": 2, "drill_width": 1, "drill_length": 2, "drill_angle": 22.5, "past_length": 1,
       "where": ["vulnerable"],
       "strike": [
-        { "type": "damage", "amount": 2, "source": "attack", "knockback": false, "invulnerable_ticks": 10 }
+        { "type": "damage", "amount": 2, "source": "attack", "knockback": false, "invulnerable_ticks": 10, "hit_cost": 500 }
       ]
     }
   ],

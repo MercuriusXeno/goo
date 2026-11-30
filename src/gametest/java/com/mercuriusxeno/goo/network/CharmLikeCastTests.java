@@ -3,11 +3,13 @@ package com.mercuriusxeno.goo.network;
 import com.mercuriusxeno.goo.ability.AbilityDefinition;
 import com.mercuriusxeno.goo.ability.AbilityRegistry;
 import com.mercuriusxeno.goo.ability.OwnMinions;
+import com.mercuriusxeno.goo.data.GooValues;
 import com.mercuriusxeno.goo.gametest.GooTestFunctions;
 import com.mercuriusxeno.goo.gametest.HeardSounds;
 import com.mercuriusxeno.goo.gametest.KnownRecipes;
 import com.mercuriusxeno.goo.gametest.PacketRecorder;
 import com.mercuriusxeno.goo.gametest.RegistersGameTests;
+import com.mercuriusxeno.goo.item.GooSourceScanner;
 import com.mercuriusxeno.goo.item.GooStacks;
 import com.mercuriusxeno.goo.type.GooTypeDefinition;
 import com.mercuriusxeno.goo.type.GooTypes;
@@ -26,6 +28,7 @@ import net.minecraft.world.entity.animal.cow.Cow;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.projectile.ShulkerBullet;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.SpawnEggItem;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -99,6 +102,233 @@ public final class CharmLikeCastTests {
         GooTestFunctions.registerTest(registrar, SHULK_SPEWS, CharmLikeCastTests::shulkSpewsAShulkerBulletAtTheTakenMob);
         GooTestFunctions.registerTest(registrar, REVERT_STEPS, CharmLikeCastTests::revertStepsACowBackOncePerCast);
         GooTestFunctions.registerTest(registrar, REVERT_FIZZLES, CharmLikeCastTests::revertAtAMobShrinkingIntoItsEggFizzles);
+        GooTestFunctions.registerTest(registrar, REVERT_PAYS_PER_STEP, CharmLikeCastTests::revertPaysAStepPricePerStep);
+        GooTestFunctions.registerTest(registrar, REVERT_PAYS_NOTHING_AT_NO_MOB, CharmLikeCastTests::revertPaysNothingAtNoMob);
+        GooTestFunctions.registerTest(registrar, REVERT_LAYS_NO_UNPAID_STEP,
+                CharmLikeCastTests::revertLaysNoStepItCannotPayFor);
+        GooTestFunctions.registerTest(registrar, REVERT_PAYS_NOTHING_AT_A_SHRINKING_MOB,
+                CharmLikeCastTests::revertPaysNothingAtAMobShrinkingIntoItsEgg);
+        GooTestFunctions.registerTest(registrar, REVERT_PAYS_NOTHING_AT_AN_EGGLESS_MOB,
+                CharmLikeCastTests::revertPaysNothingAtAMobWithNoSpawnEgg);
+        GooTestFunctions.registerTest(registrar, REVERT_PAYS_ONE_STEP_FOR_TWO_IN_FLIGHT,
+                CharmLikeCastTests::revertPaysOneStepForTwoCastsInFlightAtACalf);
+        GooTestFunctions.registerTest(registrar, REVERT_LAYS_TWO_STEPS_FOR_TWO_IN_FLIGHT,
+                CharmLikeCastTests::revertLaysTwoStepsForTwoCastsInFlightAtACow);
+    }
+
+    private static final String REVERT_PAYS_ONE_STEP_FOR_TWO_IN_FLIGHT =
+            "revert_pays_one_step_for_two_casts_in_flight_at_a_calf";
+    private static final String REVERT_LAYS_TWO_STEPS_FOR_TWO_IN_FLIGHT =
+            "revert_lays_two_steps_for_two_casts_in_flight_at_a_cow";
+    /** Ticks between the two releases: the second leaves while the first dart still flies. */
+    private static final int IN_FLIGHT_GAP = 1;
+
+    /**
+     * Two Revert casts released at a calf one tick apart: the first takes it
+     * into its egg, the second, released while the first dart still flies,
+     * fizzles and pays nothing, so the goo falls by one step price.
+     * revert-counts-its-casts-already-in-flight
+     *
+     * @param helper the gametest helper
+     */
+    public static void revertPaysOneStepForTwoCastsInFlightAtACalf(GameTestHelper helper) {
+        Cow calf = helper.spawnWithNoFreeWill(EntityTypes.COW, MOB_POS);
+        calf.setAge(AgeableMob.BABY_START_AGE);
+        ServerPlayer caster = revertCaster(helper);
+        int before = xenoHeld(caster);
+        helper.runAfterDelay(SETTLE_TICKS, () -> castAt(caster, GooTypes.XENO, REVERT, calf));
+        helper.runAfterDelay(SETTLE_TICKS + IN_FLIGHT_GAP, () -> castAt(caster, GooTypes.XENO, REVERT, calf));
+        helper.runAfterDelay(SETTLE_TICKS + IN_FLIGHT_GAP + DART_LANDED_TICKS + SHRINKING_TICKS, () -> {
+            helper.getLevel().getServer().getPlayerList().remove(caster);
+            int drained = before - xenoHeld(caster);
+            helper.assertTrue(drained == stepPrice(helper), String.format(DRAINED_WRONG, stepPrice(helper), drained));
+            helper.succeed();
+        });
+    }
+
+    /**
+     * Two Revert casts released at an adult cow one tick apart each lay a
+     * step, the cow to a baby and the baby to its egg, and each pays one.
+     * revert-counts-its-casts-already-in-flight
+     *
+     * @param helper the gametest helper
+     */
+    public static void revertLaysTwoStepsForTwoCastsInFlightAtACow(GameTestHelper helper) {
+        Mob cow = helper.spawnWithNoFreeWill(EntityTypes.COW, MOB_POS);
+        ServerPlayer caster = revertCaster(helper);
+        int before = xenoHeld(caster);
+        Vec3 stood = cow.position();
+        helper.runAfterDelay(SETTLE_TICKS, () -> castAt(caster, GooTypes.XENO, REVERT, cow));
+        helper.runAfterDelay(SETTLE_TICKS + IN_FLIGHT_GAP, () -> castAt(caster, GooTypes.XENO, REVERT, cow));
+        helper.runAfterDelay(SETTLE_TICKS + IN_FLIGHT_GAP + STEP_TAKEN_TICKS, () -> {
+            List<ItemEntity> eggs = helper.getLevel().getEntitiesOfClass(ItemEntity.class,
+                    new AABB(stood, stood).inflate(EGG_SEARCH_BLOCKS), item -> item.getItem().is(Items.COW_SPAWN_EGG));
+            helper.getLevel().getServer().getPlayerList().remove(caster);
+            int drained = before - xenoHeld(caster);
+            helper.assertTrue(cow.isRemoved() && eggs.size() == 1, String.format(COW_SHOULD_BE_AN_EGG, eggs.size()));
+            helper.assertTrue(drained == 2 * stepPrice(helper),
+                    String.format(DRAINED_WRONG, 2 * stepPrice(helper), drained));
+            helper.succeed();
+        });
+    }
+
+    private static final String REVERT_PAYS_NOTHING_AT_A_SHRINKING_MOB =
+            "revert_pays_nothing_cast_at_a_mob_shrinking_into_its_egg";
+    private static final String REVERT_PAYS_NOTHING_AT_AN_EGGLESS_MOB =
+            "revert_pays_nothing_cast_at_a_mob_with_no_spawn_egg";
+    private static final String SHOULD_HAVE_NO_EGG = "The test's mob should have no spawn egg";
+    private static final String EGGLESS_SHOULD_STAND = "A mob Revert cannot take should stand alive";
+
+    /**
+     * A Revert cast at a calf already shrinking into its egg fizzles, the
+     * hiss heard once, and drains no xeno goo for the step it cannot lay.
+     * revert-charges-no-cast-that-lays-no-step
+     *
+     * @param helper the gametest helper
+     */
+    public static void revertPaysNothingAtAMobShrinkingIntoItsEgg(GameTestHelper helper) {
+        Cow calf = helper.spawnWithNoFreeWill(EntityTypes.COW, MOB_POS);
+        calf.setAge(AgeableMob.BABY_START_AGE);
+        ServerPlayer caster = revertCaster(helper);
+        PacketRecorder heard = PacketRecorder.attachTo(caster);
+        int[] before = {0};
+        helper.runAfterDelay(SETTLE_TICKS, () -> castAt(caster, GooTypes.XENO, REVERT, calf));
+        helper.runAfterDelay(SETTLE_TICKS + SHRINKING_TICKS, () -> {
+            before[0] = xenoHeld(caster);
+            castAt(caster, GooTypes.XENO, REVERT, calf);
+        });
+        helper.runAfterDelay(SETTLE_TICKS + SHRINKING_TICKS + DART_LANDED_TICKS, () -> {
+            int hisses = HeardSounds.of(heard, FIZZLE_SOUND).size();
+            int drained = before[0] - xenoHeld(caster);
+            helper.getLevel().getServer().getPlayerList().remove(caster);
+            helper.assertTrue(hisses == 1, String.format(SHOULD_FIZZLE, hisses));
+            helper.assertTrue(drained == 0, String.format(DRAINED_WRONG, 0, drained));
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A Revert cast at a mob with no spawn egg, which its target filter
+     * refuses, drains no xeno goo and leaves the mob standing.
+     * revert-charges-no-cast-that-lays-no-step
+     *
+     * @param helper the gametest helper
+     */
+    public static void revertPaysNothingAtAMobWithNoSpawnEgg(GameTestHelper helper) {
+        Mob eggless = helper.spawnWithNoFreeWill(EntityTypes.ILLUSIONER, MOB_POS);
+        helper.assertTrue(SpawnEggItem.byId(eggless.getType()).isEmpty(), SHOULD_HAVE_NO_EGG);
+        ServerPlayer caster = revertCaster(helper);
+        int before = xenoHeld(caster);
+        helper.runAfterDelay(SETTLE_TICKS, () -> castAt(caster, GooTypes.XENO, REVERT, eggless));
+        helper.runAfterDelay(SETTLE_TICKS + STEP_TAKEN_TICKS, () -> {
+            helper.getLevel().getServer().getPlayerList().remove(caster);
+            int drained = before - xenoHeld(caster);
+            helper.assertTrue(eggless.isAlive(), EGGLESS_SHOULD_STAND);
+            helper.assertTrue(drained == 0, String.format(DRAINED_WRONG, 0, drained));
+            eggless.discard();
+            helper.succeed();
+        });
+    }
+
+    private static final String REVERT_PAYS_PER_STEP = "revert_pays_a_step_price_per_step_of_rewind";
+    private static final String REVERT_PAYS_NOTHING_AT_NO_MOB = "revert_pays_nothing_cast_at_no_mob";
+    private static final String REVERT_LAYS_NO_UNPAID_STEP = "revert_pays_for_and_lays_no_step_it_cannot_afford";
+    /** How far ahead along the look a cast at open air aims. */
+    private static final double OPEN_AIR_REACH = 4;
+    private static final String COW_SHOULD_STAY_A_BABY =
+            "Revert holding one step price should leave the cow a baby, one step back; baby %s, removed %s";
+    private static final String SHOULD_RUN_OUT = "The player should hold no xeno goo, holds %d";
+    private static final String DRAINED_WRONG = "Revert should drain %s mb of xeno goo, drained %d";
+
+    /**
+     * A Revert cast at an adult cow takes it back one step, a baby: the
+     * player's xeno goo falls by the step price, Revert's cost.
+     * rewind-pays-per-step-of-rewind: 26.3 moved Rewind to xeno as Revert, a cast taking one step a cast
+     *
+     * @param helper the gametest helper
+     */
+    public static void revertPaysAStepPricePerStep(GameTestHelper helper) {
+        Mob cow = helper.spawnWithNoFreeWill(EntityTypes.COW, MOB_POS);
+        ServerPlayer caster = revertCaster(helper);
+        int before = xenoHeld(caster);
+        helper.runAfterDelay(SETTLE_TICKS, () -> castAt(caster, GooTypes.XENO, REVERT, cow));
+        helper.runAfterDelay(SETTLE_TICKS + STEP_TAKEN_TICKS, () -> {
+            helper.getLevel().getServer().getPlayerList().remove(caster);
+            helper.assertTrue(cow.isAlive() && cow.isBaby(), COW_SHOULD_BE_A_BABY);
+            int drained = before - xenoHeld(caster);
+            helper.assertTrue(drained == stepPrice(helper), String.format(DRAINED_WRONG, stepPrice(helper), drained));
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A Revert cast at open air takes no mob, and leaves the player's xeno
+     * goo as it started.
+     * rewind-pays-per-step-of-rewind
+     *
+     * @param helper the gametest helper
+     */
+    public static void revertPaysNothingAtNoMob(GameTestHelper helper) {
+        ServerPlayer caster = revertCaster(helper);
+        int before = xenoHeld(caster);
+        helper.runAfterDelay(SETTLE_TICKS, () -> {
+            Vec3 ahead = caster.getEyePosition().add(caster.getLookAngle().scale(OPEN_AIR_REACH));
+            GooThrowHandler.execute(caster, new GooThrowPayload(GooTypes.id(GooTypes.XENO), -1,
+                    BlockPos.containing(ahead), NO_FACE, false, REVERT.toString(), caster.getEyePosition(), ahead));
+        });
+        helper.runAfterDelay(SETTLE_TICKS + STEP_TAKEN_TICKS, () -> {
+            helper.getLevel().getServer().getPlayerList().remove(caster);
+            int drained = before - xenoHeld(caster);
+            helper.assertTrue(drained == 0, String.format(DRAINED_WRONG, 0, drained));
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A player holding exactly one step price casts Revert twice at an adult
+     * cow: the first cast takes it back to a baby, the second is not paid
+     * for and leaves it a baby, and the xeno goo runs out.
+     * rewind-pays-per-step-of-rewind
+     *
+     * @param helper the gametest helper
+     */
+    public static void revertLaysNoStepItCannotPayFor(GameTestHelper helper) {
+        Mob cow = helper.spawnWithNoFreeWill(EntityTypes.COW, MOB_POS);
+        ServerPlayer caster = revertCaster(helper);
+        GooSourceScanner.deplete(caster, GooTypes.XENO, xenoHeld(caster) - stepPrice(helper));
+        helper.runAfterDelay(SETTLE_TICKS, () -> castAt(caster, GooTypes.XENO, REVERT, cow));
+        helper.runAfterDelay(SETTLE_TICKS + STEP_TAKEN_TICKS, () -> castAt(caster, GooTypes.XENO, REVERT, cow));
+        helper.runAfterDelay(SETTLE_TICKS + 2 * STEP_TAKEN_TICKS, () -> {
+            helper.getLevel().getServer().getPlayerList().remove(caster);
+            helper.assertTrue(cow.isAlive() && cow.isBaby(),
+                    String.format(COW_SHOULD_STAY_A_BABY, cow.isBaby(), cow.isRemoved()));
+            helper.assertTrue(xenoHeld(caster) == 0, String.format(SHOULD_RUN_OUT, xenoHeld(caster)));
+            helper.succeed();
+        });
+    }
+
+    private static ServerPlayer revertCaster(GameTestHelper helper) {
+        ServerPlayer caster = SelfDeliveryTests.invoker(helper, GooTypes.XENO, REVERT);
+        caster.getInventory().add(GooStacks.createForOutput(GooTypes.XENO, REVERT_GOO * GooStacks.THOUSAND));
+        AbilityDefinition revert = AbilityRegistry.of(helper.getLevel()).getAbility(REVERT);
+        helper.assertTrue(revert != null, ABILITY_REQUIRED);
+        KnownRecipes.teachRequires(caster, revert);
+        return caster;
+    }
+
+    /**
+     * Revert's price for each step of rewind, its cost, read from the loaded definition.
+     *
+     * @param helper the gametest helper
+     * @return the price in mb
+     */
+    private static int stepPrice(GameTestHelper helper) {
+        return AbilityRegistry.of(helper.getLevel()).getAbility(REVERT).cost().exactIn(GooValues.of(helper.getLevel()))
+                .ceiling();
+    }
+
+    private static int xenoHeld(ServerPlayer player) {
+        return GooSourceScanner.aggregateAvailable(player).getOrDefault(GooTypes.XENO, 0);
     }
 
     /**

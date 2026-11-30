@@ -76,6 +76,8 @@ class BoreStepTest {
         when(host.channelAim()).thenReturn(Optional.of(new ChannelAim(REACH_END, null, coneDegrees)));
         when(host.eye()).thenReturn(EYE);
         when(host.gradualBreak()).thenReturn(gradualBreak);
+        // a hold paying nothing of its own per block, as a host paying by the tick does
+        when(host.placementPrice()).thenReturn(PlacementPrice.FREE);
         when(host.blockIn(any(), any())).thenAnswer(call -> standing.test(call.getArgument(0)));
         when(host.stateAt(any())).thenAnswer(call -> standing.test(call.getArgument(0)) ? STONE : AIR);
         when(host.airAt(any())).thenAnswer(call -> {

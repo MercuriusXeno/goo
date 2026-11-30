@@ -42,6 +42,7 @@ class ExtinguishStepTest {
             when(host.read(anyString())).thenReturn(OptionalDouble.empty());
             when(host.level()).thenReturn(world.level());
             when(host.eye()).thenReturn(EYE);
+            when(host.placementPrice()).thenReturn(PlacementPrice.FREE);
             when(host.channelAim()).thenReturn(Optional.of(new ChannelAim(REACH, null, CONE, ChannelAim.FIRST_TICK)));
             doAnswer(inv -> {
                 List<BlockPos> cells = inv.getArgument(0);
