@@ -82,18 +82,40 @@ class HeldBladesTest {
         assertFalse(HeldBlades.bladedIn(null, glove));
     }
 
-    @Test
-    void theShotelFormsAsTheHoldFillsBladesCharge() {
+    private static Delivery chargingFor(int chargeTicks) {
         Delivery delivery = mock(Delivery.class);
-        when(delivery.chargeShare(BLADE_CHARGE_TICKS / 2)).thenReturn(0.5f);
-        when(delivery.chargeShare(BLADE_CHARGE_TICKS)).thenReturn(1f);
-        when(delivery.chargeShare(1)).thenReturn(0f);
+        when(delivery.charges()).thenReturn(true);
+        when(delivery.chargeTicks()).thenReturn(chargeTicks);
+        return delivery;
+    }
 
-        assertEquals(0.5f, HeldBlades.formingShare(true, delivery, BLADE_CHARGE_TICKS / 2), "half the hold");
-        assertEquals(1f, HeldBlades.formingShare(true, delivery, BLADE_CHARGE_TICKS), "the whole hold");
-        assertTrue(HeldBlades.formingShare(true, delivery, 1) > 0f, "the first held tick should show the hilt");
-        assertEquals(0f, HeldBlades.formingShare(true, delivery, 0), "no hold");
-        assertEquals(0f, HeldBlades.formingShare(false, delivery, BLADE_CHARGE_TICKS), "another selection");
+    // blade-shotel-grows-diagonally-out-of-its-handle: the share advances every rendered frame, not once a tick
+    @Test
+    void theShotelFormsEveryFrameAsTheHoldFillsBladesCharge() {
+        Delivery blade = chargingFor(BLADE_CHARGE_TICKS);
+        for (int heldTicks : new int[] {1, 10, 19}) {
+            for (float partialTick : new float[] {0f, 0.5f, 0.99f}) {
+                assertEquals((heldTicks + partialTick) / BLADE_CHARGE_TICKS,
+                        HeldBlades.formingShare(true, blade, heldTicks, partialTick), 1e-6f,
+                        "held " + heldTicks + " ticks and " + partialTick + " of the next");
+            }
+        }
+        assertEquals(1f, HeldBlades.formingShare(true, blade, BLADE_CHARGE_TICKS, 0.5f), "the whole hold");
+        assertEquals(0f, HeldBlades.formingShare(true, blade, 0, 0.5f), "no hold");
+        assertEquals(0f, HeldBlades.formingShare(false, blade, BLADE_CHARGE_TICKS, 0f), "another selection");
+    }
+
+    @Test
+    void theFirstHeldFrameShowsTheHilt() {
+        assertEquals(HeldBlades.FIRST_SLIVER, HeldBlades.formingShare(true, chargingFor(1_000), 1, 0f),
+                "a hold's first frame should show at least the sliver of the hilt");
+    }
+
+    @Test
+    void aWholeHoldAwaitingTheLatchReadsWholeMidFrame() {
+        HeldBlades.releasedWhole(RELEASED_AT);
+        assertEquals(1f, HeldBlades.shownFormedAt(HeldBlades.formingShare(true, chargingFor(BLADE_CHARGE_TICKS), 0,
+                0.5f), RELEASED_AT + 1), "a whole hold let go should show the shotel whole until the latch");
     }
 
     // defect 59: the hold let go read no shotel until the server's latch came back, and the glove showed its blob

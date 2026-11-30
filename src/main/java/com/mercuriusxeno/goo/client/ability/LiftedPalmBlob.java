@@ -591,7 +591,7 @@ public final class LiftedPalmBlob {
             return Optional.empty();
         }
         PalmBlobHop.Pose pose = lift.poseAt(now);
-        Vec3 palm = palmOf(mc, caster, partialTick);
+        Vec3 palm = palmPlaceOf(caster, partialTick);
         return Optional.of(new Standing(caster, placeAt(pose, palm, upOf(mc, caster, partialTick),
                 sourceOf(casterId, lift, partialTick, now)),
                 drawnShapeAt(pose, now).scaled(stackShareOf(casterId, now)),
@@ -785,17 +785,17 @@ public final class LiftedPalmBlob {
     }
 
     /**
-     * Where a caster's glove palm is: where the first-person glove last drew
-     * its palm, carried out of the hand's pass, for the local player in first
-     * person, and where the model draws it otherwise.
+     * Where a caster's glove palm is this frame: where the first-person glove last drew its palm, carried out of the
+     * hand's pass, for the local player in first person, and where the model draws it otherwise.
      * decision third-person-blob-stands-above-the-drawn-palm
+     * decision blade-shotel-scatters-into-bone-and-pulls-into-the-palm: the scattered bone pulls in to it
      *
-     * @param mc          the client
      * @param caster      the caster
      * @param partialTick the frame's partial tick
      * @return the palm's place in the world
      */
-    private static Vec3 palmOf(Minecraft mc, Player caster, float partialTick) {
+    public static Vec3 palmPlaceOf(Player caster, float partialTick) {
+        Minecraft mc = Minecraft.getInstance();
         Vec3 drawn = GloveSpecialRenderer.getLastGooCenterCamRel();
         if (caster == mc.player && mc.options.getCameraType().isFirstPerson() && drawn != null) {
             Camera camera = mc.gameRenderer.mainCamera();

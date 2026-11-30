@@ -2,6 +2,8 @@ package com.mercuriusxeno.goo.registry;
 
 import com.mercuriusxeno.goo.Goo;
 import net.minecraft.resources.Identifier;
+import java.util.List;
+import java.util.stream.IntStream;
 
 /**
  * The ids of goo's own sound events, held apart from {@link GooSounds} so
@@ -130,6 +132,26 @@ public final class GooSoundIds {
      * (decision gate-fixates-your-view-on-the-moon-until-it-takes-you).
      */
     public static final Identifier LUNAR_TONE = Identifier.fromNamespaceAndPath(Goo.MODID, "effects.lunar_tone");
+
+    /** The takes each of Blade's growing shotel's layers plays, one a stretch. */
+    private static final int SHOTEL_GROWTH_TAKES = 4;
+
+    /**
+     * Blade's growing shotel's creaks: vanilla's four creaking sways, one per take, in take order
+     * (decision blade-shotel-grows-to-a-creak-and-knock).
+     */
+    public static final List<Identifier> SHOTEL_GROWS_SWAYS = takesOf("effects.shotel_grows_sway");
+
+    /**
+     * Blade's growing shotel's knocks: vanilla's first four bone block steps, one per take, in take order
+     * (decision blade-shotel-grows-to-a-creak-and-knock).
+     */
+    public static final List<Identifier> SHOTEL_GROWS_KNOCKS = takesOf("effects.shotel_grows_knock");
+
+    private static List<Identifier> takesOf(String prefix) {
+        return IntStream.rangeClosed(1, SHOTEL_GROWTH_TAKES)
+                .mapToObj(take -> Identifier.fromNamespaceAndPath(Goo.MODID, prefix + take)).toList();
+    }
 
     private GooSoundIds() {
     }
