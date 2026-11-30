@@ -1,8 +1,10 @@
 package com.mercuriusxeno.goo.ability.program;
 
+import com.mercuriusxeno.goo.ability.AbilityPrice;
 import com.mercuriusxeno.goo.ability.petrify.Petrification;
 import com.mercuriusxeno.goo.ability.petrify.PetrifyEvents;
 import com.mercuriusxeno.goo.ability.petrify.Statues;
+import com.mercuriusxeno.goo.data.GooFraction;
 import com.mercuriusxeno.goo.registry.GooAttachments;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -22,24 +24,41 @@ import java.util.stream.Stream;
  * decision petrify-stone-encasement-and-calcify-map
  * decision heal-wakes-a-statue-at-a-nearly-full-gauge
  *
- * @param fill how much the gauge fills each tick, evaluated on the mob
+ * @param fill      how much the gauge fills each tick, evaluated on the mob
+ * @param pointCost the mB each point of the gauge the step fills pays, through the host's placement price; zero
+ *                  for a fill the ticks held already pay for
  */
-public record PetrifyStep(Expr fill) implements Step {
+public record PetrifyStep(Expr fill, Expr pointCost) implements Step {
 
     private static final String NAME = "petrify";
     private static final String FIELD_FILL = "fill";
+    private static final String FIELD_POINT_COST = "point_cost";
+    /** The point cost of a fill paying nothing of its own. */
+    private static final Expr NO_POINT_COST = Expr.literal(0);
 
     /**
      * Codec for the step's params.
      */
     public static final MapCodec<PetrifyStep> CODEC = RecordCodecBuilder.mapCodec(inst -> inst.group(
-            Expr.CODEC.fieldOf(FIELD_FILL).forGetter(PetrifyStep::fill)
+            Expr.CODEC.fieldOf(FIELD_FILL).forGetter(PetrifyStep::fill),
+            // petrify-pays-per-block-calcified-and-gauge-point
+            Expr.CODEC.validate(AbilityPrice::checkedUnitPrice).optionalFieldOf(FIELD_POINT_COST, NO_POINT_COST)
+                    .forGetter(PetrifyStep::pointCost)
     ).apply(inst, PetrifyStep::new));
 
     /**
      * The registered type.
      */
     public static final StepType<PetrifyStep> TYPE = new StepType<>(NAME, CODEC);
+
+    /**
+     * A petrify step whose fill pays nothing of its own.
+     *
+     * @param fill how much the gauge fills each tick, evaluated on the mob
+     */
+    public PetrifyStep(Expr fill) {
+        this(fill, NO_POINT_COST);
+    }
 
     @Override
     public StepType<PetrifyStep> type() {
@@ -51,9 +70,33 @@ public record PetrifyStep(Expr fill) implements Step {
         TargetHost host = context.hostAs(TargetHost.class);
         LivingEntity target = host.target();
         if (takesEntity(target) && target.level() instanceof ServerLevel level) {
-            petrifyOneStep(level, (Mob) target, (float) fill.evaluate(context), host.thrower());
+            Mob mob = (Mob) target;
+            Petrification before = mob.getData(GooAttachments.PETRIFICATION);
+            Petrification after = before.fill((float) fill.evaluate(context), level.getGameTime());
+            // petrify-pays-per-block-calcified-and-gauge-point: a fill the player cannot pay for does not happen
+            PlacementPrice price = host.placementPrice();
+            if (price.pay(priceOf(price, after.gauge() - before.gauge()))) {
+                petrifyTo(level, mob, after, host.thrower());
+            }
         }
         return true;
+    }
+
+    /**
+     * The price of the points a tick fills, the point cost times the points.
+     * petrify-pays-per-block-calcified-and-gauge-point
+     *
+     * @param price  the host's placement price, which prices the point cost
+     * @param points the points of the gauge the tick fills
+     * @return the exact mB they cost
+     */
+    private GooFraction priceOf(PlacementPrice price, float points) {
+        return PlacementPrice.pointsPriced(price.priced(pointCost), points);
+    }
+
+    @Override
+    public Stream<Expr> unitPrices() {
+        return AbilityPrice.isNothing(pointCost) ? Stream.empty() : Stream.of(pointCost);
     }
 
     /**
@@ -69,7 +112,19 @@ public record PetrifyStep(Expr fill) implements Step {
      * @param petrifier the one credited for the statue, null for none
      */
     public static void petrifyOneStep(ServerLevel level, Mob mob, float amount, @Nullable Entity petrifier) {
-        Petrification after = mob.getData(GooAttachments.PETRIFICATION).fill(amount, level.getGameTime());
+        petrifyTo(level, mob, mob.getData(GooAttachments.PETRIFICATION).fill(amount, level.getGameTime()), petrifier);
+    }
+
+    /**
+     * Sets a mob's petrify gauge, slowing it and crackling the stone over it, and encases it as a statue where
+     * the gauge is full.
+     *
+     * @param level     the server level
+     * @param mob       the mob
+     * @param after     the gauge the mob now holds
+     * @param petrifier the one credited for the statue, null for none
+     */
+    private static void petrifyTo(ServerLevel level, Mob mob, Petrification after, @Nullable Entity petrifier) {
         mob.setData(GooAttachments.PETRIFICATION, after);
         PetrifyEvents.slowBy(mob, after);
         PetrifyEvents.crackle(level, mob, after);

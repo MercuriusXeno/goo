@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:function",
+  "function": "goo:mycosis_pays_an_infection_price_per_mob_infected",
+  "environment": "minecraft:default",
+  "structure": "goo:test_bay",
+  "max_ticks": 200,
+  "setup_ticks": 0,
+  "required": true
+}

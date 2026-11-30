@@ -68,6 +68,18 @@ class AbilityCostsTest {
         void aRowOfAnotherTypeWritesNothing() {
             assertEquals(Optional.empty(), AbilityCosts.written("{\"leaf\": \"3\"}", "rock"));
         }
+
+        /** A term reading another type of its item writes that type's mark; one reading the ability's type drops it. */
+        @Test
+        void aTermReadingAnotherTypeWritesItsTypeAndReadsBackSo() {
+            String written = "{\"astral\": \"tnt.unstable + $stick.leaf + glowstone_dust.astral\"}";
+
+            Optional<String> cost = AbilityCosts.written(written, "astral");
+
+            assertEquals(Optional.of("tnt.unstable + $stick.leaf + glowstone_dust"), cost);
+            assertEquals("{\"astral\":\"tnt.unstable + $stick.leaf + glowstone_dust.astral\"}",
+                    AbilityCosts.shown(cost.orElseThrow(), "astral", Set.of("stick")));
+        }
     }
 
     @Nested
@@ -78,6 +90,15 @@ class AbilityCostsTest {
         void anItemHoldingNoneOfTheTypeNamesBoth() {
             assertEquals(List.of("minecraft:cobblestone holds no unstable"), AbilityCosts.lacking(
                     "3 * minecraft:cobblestone", "unstable", ref -> worths.getOrDefault(ref.id(), Map.of())));
+        }
+
+        /** A term reading another type is checked against that type, the one it reads. */
+        @Test
+        void aTermReadingAnotherTypeIsCheckedForThatType() {
+            assertEquals(List.of(), AbilityCosts.lacking("3 * minecraft:cobblestone.rock", "unstable",
+                    ref -> worths.getOrDefault(ref.id(), Map.of())));
+            assertEquals(List.of("minecraft:cobblestone holds no leaf"), AbilityCosts.lacking(
+                    "minecraft:cobblestone.leaf", "rock", ref -> worths.getOrDefault(ref.id(), Map.of())));
         }
 
         @Test

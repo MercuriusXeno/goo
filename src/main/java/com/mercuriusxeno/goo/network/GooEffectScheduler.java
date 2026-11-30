@@ -267,6 +267,19 @@ public final class GooEffectScheduler {
     }
 
     /**
+     * Counts the effects of an ability still flying at an entity, each landing on it before a cast released now.
+     * revert-counts-its-casts-already-in-flight
+     *
+     * @param targetEntityId the entity's id
+     * @param abilityId      the ability id string the throws name
+     * @return the number in flight
+     */
+    public int inFlightAt(int targetEntityId, String abilityId) {
+        return (int) pendingEffects.stream()
+                .filter(pe -> pe.targetEntityId() == targetEntityId && pe.abilityId().equals(abilityId)).count();
+    }
+
+    /**
      * Drops every pending effect, as a server stop does.
      */
     public void clear() {

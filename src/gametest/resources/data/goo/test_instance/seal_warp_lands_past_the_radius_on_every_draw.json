@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:function",
+  "function": "goo:seal_warp_lands_past_the_radius_on_every_draw",
+  "environment": "minecraft:default",
+  "structure": "goo:test_bay",
+  "max_ticks": 80,
+  "setup_ticks": 0,
+  "required": true
+}

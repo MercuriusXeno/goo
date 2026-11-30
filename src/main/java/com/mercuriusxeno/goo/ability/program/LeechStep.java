@@ -1,5 +1,6 @@
 package com.mercuriusxeno.goo.ability.program;
 
+import com.mercuriusxeno.goo.data.GooFraction;
 import com.mercuriusxeno.goo.network.EntityVisuals;
 import com.mercuriusxeno.goo.network.LeechPayload;
 import com.mojang.serialization.Codec;
@@ -24,13 +25,18 @@ import java.util.stream.Stream;
  * @param fraction the share of the health taken that heals the caster, evaluated when the step runs
  * @param strike   the steps that hurt the target, instant ones
  * @param onLeech  the steps run on the target each time the strike took health, instant ones
+ * @param healthPaysCost whether each point of health the strike takes pays the ability's cost through the host's
+ *                       placement price, as Drain pays per point leeched; false for a leech the ticks held already
+ *                       pay for
  */
-public record LeechStep(Expr fraction, List<Step> strike, List<Step> onLeech) implements Step {
+public record LeechStep(Expr fraction, List<Step> strike, List<Step> onLeech, boolean healthPaysCost)
+        implements Step {
 
     private static final String NAME = "leech";
     private static final String FIELD_FRACTION = "fraction";
     private static final String FIELD_STRIKE = "strike";
     private static final String FIELD_ON_LEECH = "on_leech";
+    private static final String FIELD_HEALTH_PAYS_COST = "health_pays_cost";
 
     /**
      * Codec for the step's params. The list codec is read lazily because
@@ -40,7 +46,9 @@ public record LeechStep(Expr fraction, List<Step> strike, List<Step> onLeech) im
             Expr.CODEC.fieldOf(FIELD_FRACTION).forGetter(LeechStep::fraction),
             Codec.lazyInitialized(() -> StepTypes.LIST_CODEC).fieldOf(FIELD_STRIKE).forGetter(LeechStep::strike),
             Codec.lazyInitialized(() -> StepTypes.LIST_CODEC).optionalFieldOf(FIELD_ON_LEECH, List.of())
-                    .forGetter(LeechStep::onLeech)
+                    .forGetter(LeechStep::onLeech),
+            // drain-pays-per-health-leeched
+            Codec.BOOL.optionalFieldOf(FIELD_HEALTH_PAYS_COST, false).forGetter(LeechStep::healthPaysCost)
     ).apply(inst, LeechStep::new));
 
     /**
@@ -56,6 +64,17 @@ public record LeechStep(Expr fraction, List<Step> strike, List<Step> onLeech) im
      */
     public LeechStep(Expr fraction, List<Step> strike) {
         this(fraction, strike, List.of());
+    }
+
+    /**
+     * A leech whose health pays nothing of its own.
+     *
+     * @param fraction the share of the health taken that heals the caster
+     * @param strike   the steps that hurt the target
+     * @param onLeech  the steps run on the target each time the strike took health
+     */
+    public LeechStep(Expr fraction, List<Step> strike, List<Step> onLeech) {
+        this(fraction, strike, onLeech, false);
     }
 
     @Override
@@ -80,7 +99,9 @@ public record LeechStep(Expr fraction, List<Step> strike, List<Step> onLeech) im
         TargetHost host = context.hostAs(TargetHost.class);
         LivingEntity target = host.target();
         float before = target.getHealth();
-        new ProgramBehavior(strike).tick(context.host());
+        if (!strikePaidFor(context, host)) {
+            return true;
+        }
         float heal = healOf(before, Math.max(0f, target.getHealth()), fraction.evaluateFloat(context));
         if (heal > 0f) {
             new ProgramBehavior(onLeech).tick(context.host());
@@ -90,6 +111,41 @@ public record LeechStep(Expr fraction, List<Step> strike, List<Step> onLeech) im
             EntityVisuals.sendToWatchers(target, new LeechPayload(target.getId(), caster.getId(), heal, false));
         }
         return true;
+    }
+
+    /**
+     * Runs the strike on the host's target once the player covers its damage, where the health it takes pays
+     * the ability's cost, and pays for the health it took; a strike the player cannot pay for does not land.
+     * drain-pays-per-health-leeched
+     *
+     * @param context the step's context
+     * @param host    the target's host
+     * @return true where the strike ran
+     */
+    private boolean strikePaidFor(StepContext context, TargetHost host) {
+        PlacementPrice price = healthPaysCost ? host.placementPrice() : PlacementPrice.FREE;
+        GooFraction perPoint = price.placementShare(1);
+        if (!price.affords(PlacementPrice.pointsPriced(perPoint, strikeDamage(context)))) {
+            return false;
+        }
+        LivingEntity target = host.target();
+        float before = target.getHealth();
+        new ProgramBehavior(strike).tick(context.host());
+        price.pay(PlacementPrice.pointsPriced(perPoint, Math.max(0f, before - Math.max(0f, target.getHealth()))));
+        return true;
+    }
+
+    /**
+     * The damage the strike names, the amounts of its damage steps summed, which a strike paying per point
+     * leeched must be covered for before it lands.
+     * drain-pays-per-health-leeched
+     *
+     * @param context the step's context
+     * @return the strike's damage
+     */
+    private float strikeDamage(StepContext context) {
+        return (float) strike.stream().filter(DamageStep.class::isInstance).map(DamageStep.class::cast)
+                .mapToDouble(hit -> hit.amount().evaluate(context)).sum();
     }
 
     @Override

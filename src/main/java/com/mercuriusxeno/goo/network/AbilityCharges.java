@@ -137,11 +137,28 @@ final class AbilityCharges {
      * @return whether the price was charged
      */
     static boolean charge(Player player, PaysFrom paysFrom, ResourceKey<GooTypeDefinition> type, GooFraction price) {
-        return charge(paysFrom == PaysFrom.SPRAYER_CANISTER ? new SprayerPurse(player) : purseOf(player), type, price);
+        return charge(purseOf(player, paysFrom), type, price);
+    }
+
+    /**
+     * @param player   the paying player
+     * @param paysFrom where the spray pays from
+     * @param type     the goo type the price is paid in
+     * @param price    the exact price
+     * @return whether the payer the spray names covers it, changing nothing
+     */
+    static boolean affords(Player player, PaysFrom paysFrom, ResourceKey<GooTypeDefinition> type, GooFraction price) {
+        Purse purse = purseOf(player, paysFrom);
+        return new RemainderLedger(purse.ledger().remainders()).debitExact(type, price, purse.holdings(type))
+                .isPresent();
     }
 
     private static Purse purseOf(Player player) {
         return new PlayerPurse(player);
+    }
+
+    private static Purse purseOf(Player player, PaysFrom paysFrom) {
+        return paysFrom == PaysFrom.SPRAYER_CANISTER ? new SprayerPurse(player) : purseOf(player);
     }
 
     /**

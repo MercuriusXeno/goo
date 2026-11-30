@@ -159,10 +159,15 @@ class BuilderGrammarTest {
         }
 
         @Test
-        void pickersHideEveryOtherType() {
-            assertEquals(everyOther, cost.memberHidden());
+        void rowPickersHideEveryOtherType() {
             Set<String> hidden = cost.hiddenTypes(ExpressionBuilder.of("{\"rock\": \"3 minecraft:cobblestone.rock\"}"));
             assertTrue(hidden.containsAll(everyOther), hidden.toString());
+        }
+
+        /** A term may read any type its item holds, counted as the ability's own. */
+        @Test
+        void aTermsTypePickerHidesNoType() {
+            assertEquals(Set.of(), cost.memberHidden());
         }
 
         @Test

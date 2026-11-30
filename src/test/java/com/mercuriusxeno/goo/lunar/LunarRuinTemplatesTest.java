@@ -39,7 +39,8 @@ class LunarRuinTemplatesTest {
     private static final String GLYPH = "goo:alien_glyph";
     private static final String PILLAR = "goo:alien_pillar";
     private static final String TILE = "goo:alien_tile";
-    private static final Set<String> ALIEN_BLOCKS = Set.of("goo:alien_stone", PILLAR, GLYPH, TILE);
+    private static final String STONE = "goo:alien_stone";
+    private static final Set<String> ALIEN_BLOCKS = Set.of(STONE, PILLAR, GLYPH, TILE);
     /** The cells a template leaves open: air, or the world it is placed in. */
     private static final Set<String> OPEN = Set.of("minecraft:air", "minecraft:structure_void");
     /** Every block a ruin may stand besides the alien blocks: the empty cells, its loot, its foundation and rubble. */
@@ -78,6 +79,19 @@ class LunarRuinTemplatesTest {
             blocks.add(state.getStringOr("id", state.getStringOr("Name", "")));
         }
         return blocks;
+    }
+
+    /** The materials a template's palette holds for one alien block. */
+    static Set<String> paletteMaterials(String template, String block) throws IOException {
+        ListTag palette = templateRoot(template).getListOrEmpty("palette");
+        Set<String> materials = new HashSet<>();
+        for (int entry = 0; entry < palette.size(); entry++) {
+            CompoundTag state = palette.getCompoundOrEmpty(entry);
+            if (block.equals(state.getStringOr("id", state.getStringOr("Name", "")))) {
+                materials.add(state.getCompoundOrEmpty("properties").getStringOr("material", ""));
+            }
+        }
+        return materials;
     }
 
     /** The block names a template's palette holds. */
@@ -258,6 +272,19 @@ class LunarRuinTemplatesTest {
         void weighsAsEveryRuinAndRollsNoAlienBlock() throws IOException {
             assertWeighsAsEveryElement(TOWER);
             assertRollsNoAlienBlock(TOWER);
+        }
+
+        /**
+         * Its walls are Lustrous filler stone alone, capped by Gloam tile ribs, collar and crown, over Inlaid floors.
+         * decision alien-walls-are-capped-filler-stone
+         */
+        @Test
+        void capsItsLustrousWithGloamTileOverInlaidFloors() throws IOException {
+            Set<String> stones = paletteMaterials(TOWER, STONE);
+            Set<String> tiles = paletteMaterials(TOWER, TILE);
+            assertTrue(stones.equals(Set.of("iridescent")), TOWER + "'s stone should be Lustrous alone, is " + stones);
+            assertTrue(tiles.equals(Set.of("glazed", "inlaid")),
+                    TOWER + "'s tile should be Gloam caps and Inlaid floors, is " + tiles);
         }
     }
 

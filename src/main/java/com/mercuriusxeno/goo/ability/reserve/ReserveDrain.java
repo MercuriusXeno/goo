@@ -38,10 +38,25 @@ public record ReserveDrain(float drainHearts, float ratio, float capHearts, floa
      * @return the bars and reserve after the tick
      */
     public Drawn draw(Reserve standing, float health, int food) {
+        Drawn healthDrawn = drawHealth(standing, health, food);
+        return drawFood(healthDrawn.reserve(), healthDrawn.health(), food);
+    }
+
+    /**
+     * Runs the health half of one held tick, leaving hunger as it stands: what a tick draws when the player pays
+     * for the heart it banks and not the shank beside it.
+     * reserve-pays-per-point-banked
+     *
+     * @param standing the reserve standing
+     * @param health   the player's real health
+     * @param food     the player's hunger, left as it is
+     * @return the bars and reserve after the health half of the tick
+     */
+    public Drawn drawHealth(Reserve standing, float health, int food) {
         float taken = Math.min(perTick(), health - floorPoints());
         boolean healthDrains = taken > 0f && standing.heartHalves() < capHalves();
         Reserve reserve = healthDrains ? standing.bankHealth(taken, ratio, capHalves()) : standing;
-        return drawFood(reserve, healthDrains ? health - taken : health, food);
+        return new Drawn(healthDrains ? health - taken : health, food, reserve);
     }
 
     private Drawn drawFood(Reserve reserve, float health, int food) {

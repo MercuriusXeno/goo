@@ -1,6 +1,7 @@
 package com.mercuriusxeno.goo.ability.program;
 
 import com.mercuriusxeno.goo.ability.growth.VineGrowth;
+import com.mercuriusxeno.goo.data.GooFraction;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -59,10 +60,16 @@ public record TickPlantsStep() implements TakesNoEntity {
     @Override
     public boolean tick(StepContext context) {
         ChannelHost host = context.hostAs(ChannelHost.class);
+        PlacementPrice price = host.placementPrice();
+        GooFraction perStage = price.placementShare(1);
         host.channelAim().ifPresent(aim -> {
             ServerLevel level = host.level();
             for (BlockPos pos : CalcifyStep.blocksInCone(host.eye(), aim.aimPoint(), aim.shape())) {
-                tickPlant(level, pos, TendingRandom.of(level));
+                // growth-pays-per-plant-stage-grown: a stage the player cannot pay for does not grow, and a tick
+                // that grows nothing pays nothing
+                if (price.affords(perStage) && tickPlant(level, pos, TendingRandom.of(level))) {
+                    price.pay(perStage);
+                }
             }
         });
         return true;
@@ -75,20 +82,25 @@ public record TickPlantsStep() implements TakesNoEntity {
      * @param level  the server level
      * @param pos    the cell
      * @param random the random source
+     * @return true where the plant grew: the vine grew a block, or the plant's cell or the cell above it changed
      */
-    static void tickPlant(ServerLevel level, BlockPos pos, RandomSource random) {
+    static boolean tickPlant(ServerLevel level, BlockPos pos, RandomSource random) {
         BlockState state = level.getBlockState(pos);
         if (!grows(state)) {
-            return;
+            return false;
         }
+        boolean grew;
         if (state.getBlock() instanceof VineBlock) {
-            VineGrowth.grow(level, pos, state, random);
+            grew = VineGrowth.grow(level, pos, state, random);
         } else {
+            BlockState above = level.getBlockState(pos.above());
             state.randomTick(level, pos, random);
+            grew = level.getBlockState(pos) != state || level.getBlockState(pos.above()) != above;
         }
         // every-ticked-plant-throws-the-sparkle
         level.sendParticles(ParticleTypes.HAPPY_VILLAGER, pos.getX() + PLANT_MIDDLE, pos.getY() + PLANT_MIDDLE,
                 pos.getZ() + PLANT_MIDDLE, SPARKLE_COUNT, SPARKLE_SPREAD, SPARKLE_SPREAD, SPARKLE_SPREAD, 0);
+        return grew;
     }
 
     /**
