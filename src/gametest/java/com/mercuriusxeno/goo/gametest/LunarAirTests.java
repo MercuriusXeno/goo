@@ -55,12 +55,9 @@ public final class LunarAirTests {
     private static final String HELD = "Water breathing should hold a player's air in lunar, %d to %d";
     private static final String REFILLS = "A player outside lunar should refill %d air a tick, %d to %d";
 
-    /**
-     * Where the test lays its own stone and Updraft cell in lunar, far from the drain test's ground and high over
-     * any terrain, so the site stands as the test builds it.
-     */
-    private static final int UPDRAFT_SITE_X = 2056;
-    private static final int UPDRAFT_SITE_Z = 8;
+    /** Where the test lays its own stone and Updraft cell in lunar, so the site stands as the test builds it. */
+    private static final int UPDRAFT_SITE_X = LunarSites.UPDRAFT_X;
+    private static final int UPDRAFT_SITE_Z = LunarSites.ROW_Z;
     private static final int UPDRAFT_SITE_UNDER_THE_TOP = 32;
     private static final int UPDRAFT_LAYERS = 6;
     /** The chunks each way of the site that stand loaded before its own chunk's entities tick. */
