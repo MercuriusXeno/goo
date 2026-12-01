@@ -28,7 +28,7 @@ import java.util.function.Predicate;
 /**
  * Gametests for lunar's four surface biomes: a wide grid of surface samples finds maria, highlands, shadowed basins and
  * eldritch ground, and each lays its own ground, maria basalt, the highlands regolith over anorthosite and eldritch
- * ground end stone, obsidian, anorthosite and diorite; and the highlands stand over the maria, whose ground varies
+ * ground anorthosite, breccia and regolith; and the highlands stand over the maria, whose ground varies
  * less.
  * decision lunar-surface-has-maria-highlands-shadowed-basins-and-eldritch-ground
  * decision lunar-biomes-add-block-types-to-the-ground
@@ -147,7 +147,7 @@ public final class LunarBiomeTests {
     /**
      * Generates the lunar chunks over a square deep in eldritch ground and reads the surface block of every sampled
      * column standing in the biome, clear of every crater, ray, thrown boulder, tube and structure: the ground holds
-     * end stone, obsidian, anorthosite and diorite, all four, and no sculk.
+     * anorthosite, breccia and regolith, all three, and no sculk.
      * decision eldritch-ground-lies-on-end-stone-obsidian-anorthosite-and-diorite
      *
      * @param helper the gametest helper
@@ -175,7 +175,7 @@ public final class LunarBiomeTests {
                 ground.add(state.getBlock());
             }
         }
-        Set<Block> wanted = Set.of(Blocks.END_STONE, Blocks.OBSIDIAN, GooBlocks.ANORTHOSITE.get(), Blocks.DIORITE);
+        Set<Block> wanted = Set.of(GooBlocks.BRECCIA.get(), GooBlocks.ANORTHOSITE.get(), GooBlocks.REGOLITH.get());
         helper.assertTrue(ground.containsAll(wanted), String.format(ELDRITCH_HOLDS_ALL_FOUR, spot, wanted, ground));
         helper.succeed();
     }

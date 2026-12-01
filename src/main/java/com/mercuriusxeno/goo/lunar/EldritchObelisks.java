@@ -17,7 +17,7 @@ public final class EldritchObelisks {
     public static final int TALLEST_NEEDLE = 20;
     /** A needle's plinth, a base and a short obelisk reach a block round their centre: three by three. */
     private static final int NARROW = 1;
-    /** A needle's plinth of obsidian, two courses of three by three. */
+    /** A needle's plinth of breccia, two courses of three by three. */
     static final int PLINTH_COURSES = 2;
     /** A needle's shaft tapers: three by three for its first courses, a cross for its next, then one block wide. */
     private static final int SQUARE_COURSES = 3;
@@ -100,7 +100,7 @@ public final class EldritchObelisks {
     }
 
     /**
-     * A needle: an obsidian plinth, and a shaft of capped stone tapering from three by three through a cross to a
+     * A needle: an breccia plinth, and a shaft of capped stone tapering from three by three through a cross to a
      * single block, its top course as high as the needle stands.
      *
      * @param height the needle's height over the ground's top
@@ -109,7 +109,7 @@ public final class EldritchObelisks {
     private static List<Block> needle(int height) {
         List<Block> blocks = new ArrayList<>();
         for (int dy = 0; dy < PLINTH_COURSES; dy++) {
-            blocks.addAll(square(dy, Part.OBSIDIAN));
+            blocks.addAll(square(dy, Part.BRECCIA));
         }
         for (int dy = PLINTH_COURSES; dy < height; dy++) {
             int course = dy - PLINTH_COURSES;
@@ -125,13 +125,13 @@ public final class EldritchObelisks {
     }
 
     /**
-     * A broken obelisk: its stump of capped stone standing on an obsidian plinth, two fallen sections of its shaft lying
+     * A broken obelisk: its stump of capped stone standing on an breccia plinth, two fallen sections of its shaft lying
      * half buried beside it.
      *
      * @return every block it lays
      */
     private static List<Block> broken() {
-        List<Block> blocks = square(0, Part.OBSIDIAN);
+        List<Block> blocks = square(0, Part.BRECCIA);
         for (int dy = 1; dy <= STUMP_TOP; dy++) {
             blocks.add(new Block(0, dy, 0, Part.TRIM));
         }
@@ -145,7 +145,7 @@ public final class EldritchObelisks {
     }
 
     /**
-     * An obelisk ring: four short obelisks of capped stone on obsidian feet round a sunken centre, a tile pit whose heart
+     * An obelisk ring: four short obelisks of capped stone on breccia feet round a sunken centre, a tile pit whose heart
      * holds a monolith marker or a cache.
      *
      * @param marker whether the centre holds a marker rather than a cache
@@ -167,7 +167,7 @@ public final class EldritchObelisks {
     }
 
     private static void addShortObelisk(List<Block> blocks, int dx, int dz) {
-        blocks.add(new Block(dx, 0, dz, Part.OBSIDIAN));
+        blocks.add(new Block(dx, 0, dz, Part.BRECCIA));
         for (int dy = 1; dy <= SHORT_OBELISK_TOP; dy++) {
             blocks.add(new Block(dx, dy, dz, Part.TRIM));
         }
@@ -178,13 +178,13 @@ public final class EldritchObelisks {
     }
 
     /**
-     * A humming obelisk: a base of plain stone on an obsidian plinth, a light beacon glowing out of a recess in the base's
+     * A humming obelisk: a base of plain stone on an breccia plinth, a light beacon glowing out of a recess in the base's
      * south face, and a shaft of capped stone rising over it.
      *
      * @return every block it lays
      */
     private static List<Block> humming() {
-        List<Block> blocks = square(0, Part.OBSIDIAN);
+        List<Block> blocks = square(0, Part.BRECCIA);
         for (int dy = 1; dy <= BASE_TOP; dy++) {
             square(dy, Part.WALL).forEach(block -> blocks.add(isRecess(block) ? new Block(block.dx(), block.dy(),
                     block.dz(), Part.BEACON) : block));

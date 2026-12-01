@@ -136,7 +136,7 @@ public final class EldritchBunkerTests {
                 assertStands(helper, lunar, BuildingVarietal.BREACHED, BREACHED.offset(dx, dy, BOX_FRONT), Blocks.AIR);
             }
             BlockState rubble = lunar.getBlockState(BREACHED.offset(dx, 1, RUBBLE_SOUTH));
-            helper.assertTrue(rubble.is(Blocks.DIORITE) || rubble.is(GooBlocks.ANORTHOSITE.get()), String.format(
+            helper.assertTrue(rubble.is(GooBlocks.REGOLITH.get()) || rubble.is(GooBlocks.ANORTHOSITE.get()), String.format(
                     BUNKER_BLOCK, BuildingVarietal.BREACHED.spoken(), BREACHED, "rubble", BREACHED.offset(dx, 1,
                             RUBBLE_SOUTH), rubble));
         }

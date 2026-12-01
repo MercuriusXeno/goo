@@ -161,13 +161,13 @@ public final class EldritchSpires {
     }
 
     /**
-     * A thorn spire: a solid thorn on an obsidian foot, three by three of plain stone narrowing to a cross of tile
+     * A thorn spire: a solid thorn on an breccia foot, three by three of plain stone narrowing to a cross of tile
      * and then to a single tile at its point, curving a block east every four courses.
      *
      * @return every block it lays
      */
     private static List<Block> thorn() {
-        List<Block> blocks = new ArrayList<>(square(0, 0, Part.OBSIDIAN));
+        List<Block> blocks = new ArrayList<>(square(0, 0, Part.BRECCIA));
         for (int dy = 1; dy < THORN_HEIGHT; dy++) {
             int curve = dy / THORN_CURVE;
             if (dy < THORN_CROSS_FROM) {
@@ -182,14 +182,14 @@ public final class EldritchSpires {
     }
 
     /**
-     * A split spire: a trunk of plain stone three by three on an obsidian foot, forking at its top into two or three
+     * A split spire: a trunk of plain stone three by three on an breccia foot, forking at its top into two or three
      * prongs of tile each leaning a block further out every three courses.
      *
      * @param prongs how many prongs it forks into
      * @return every block it lays
      */
     private static List<Block> split(int prongs) {
-        List<Block> blocks = new ArrayList<>(square(0, 0, Part.OBSIDIAN));
+        List<Block> blocks = new ArrayList<>(square(0, 0, Part.BRECCIA));
         for (int dy = 1; dy <= TRUNK_HEIGHT; dy++) {
             blocks.addAll(square(0, dy, Part.WALL));
         }
@@ -204,13 +204,13 @@ public final class EldritchSpires {
     }
 
     /**
-     * A fallen spire: its stump standing on an obsidian foot, the rest of it snapped off and lying east along the
+     * A fallen spire: its stump standing on an breccia foot, the rest of it snapped off and lying east along the
      * ground, three by three of plain stone with every third course a room broken open to the sky.
      *
      * @return every block it lays
      */
     private static List<Block> fallen() {
-        List<Block> blocks = new ArrayList<>(square(STUMP_EAST, 0, Part.OBSIDIAN));
+        List<Block> blocks = new ArrayList<>(square(STUMP_EAST, 0, Part.BRECCIA));
         for (int dy = 1; dy <= STUMP_HEIGHT; dy++) {
             blocks.addAll(square(STUMP_EAST, dy, Part.WALL));
         }

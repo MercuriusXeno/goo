@@ -72,7 +72,7 @@ public final class EldritchObeliskTests {
 
     /**
      * Lays a flat floor in goo:lunar and builds each obelisk's piece on it, facing south: a needle stands its
-     * seed's height of 12 to 20 on an obsidian plinth; a broken obelisk's fallen sections lie under the ground's top
+     * seed's height of 12 to 20 on an breccia plinth; a broken obelisk's fallen sections lie under the ground's top
      * beside its stump; an obelisk ring's sunken centre holds a monolith marker or a cache rolling the small eldritch
      * cache; a humming obelisk's light beacon stands in the recess of its base giving full light, the floor's chunks held
      * ticking as a player standing there holds them.
@@ -111,13 +111,13 @@ public final class EldritchObeliskTests {
     }
 
     /**
-     * Asserts the needle's plinth of obsidian and its capped shaft of alien blocks standing as high as its seed sets,
+     * Asserts the needle's plinth of breccia and its capped shaft of alien blocks standing as high as its seed sets,
      * 12 to 20.
      */
     private static void assertNeedle(GameTestHelper helper, ServerLevel lunar) {
         for (int dy = 0; dy < PLINTH_COURSES; dy++) {
-            assertStands(helper, lunar, BuildingVarietal.NEEDLE, NEEDLE.above(dy), Blocks.OBSIDIAN);
-            assertStands(helper, lunar, BuildingVarietal.NEEDLE, NEEDLE.offset(1, dy, 1), Blocks.OBSIDIAN);
+            assertStands(helper, lunar, BuildingVarietal.NEEDLE, NEEDLE.above(dy), GooBlocks.BRECCIA.get());
+            assertStands(helper, lunar, BuildingVarietal.NEEDLE, NEEDLE.offset(1, dy, 1), GooBlocks.BRECCIA.get());
         }
         int top = PLINTH_COURSES;
         while (EldritchCityTests.isCityBlock(lunar.getBlockState(NEEDLE.above(top)))) {

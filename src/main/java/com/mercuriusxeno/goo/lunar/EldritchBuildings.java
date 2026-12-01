@@ -126,14 +126,14 @@ public final class EldritchBuildings {
         LARGE_CACHE(AlienBlock.CACHE),
         /** Open air inside the building. */
         AIR(AlienBlock.NONE),
-        /** End stone rubble or footing. */
-        END_STONE(AlienBlock.NONE),
-        /** Obsidian rubble or footing. */
-        OBSIDIAN(AlienBlock.NONE),
-        /** Anorthosite rubble or footing. */
+        /** Anorthosite rubble, footing or lining, the moon's pale highland rock. */
         ANORTHOSITE(AlienBlock.NONE),
-        /** Diorite rubble or footing. */
-        DIORITE(AlienBlock.NONE),
+        /** Breccia rubble, footing, plinth or lining, the moon's dark rock. */
+        BRECCIA(AlienBlock.NONE),
+        /** Regolith rubble or footing, the moon's dust. */
+        REGOLITH(AlienBlock.NONE),
+        /** Gloam alien stone, a monolith's black slab. */
+        GLOAM_STONE(AlienBlock.STONE),
         /** A monolith marker standing upright. */
         MARKER(AlienBlock.NONE),
         /** One alien tech block, the one its building's look draws, standing switched on. */

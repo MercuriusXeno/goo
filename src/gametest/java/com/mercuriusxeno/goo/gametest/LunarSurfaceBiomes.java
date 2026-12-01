@@ -59,7 +59,7 @@ final class LunarSurfaceBiomes {
 
     /**
      * Whether a block is the ground a surface biome lays at its top: basalt in maria, regolith in the highlands,
-     * breccia or impact glass in the shadowed basins, and end stone, obsidian, anorthosite or diorite on eldritch
+     * breccia or impact glass in the shadowed basins, and anorthosite, breccia or regolith on eldritch
      * ground.
      * decision lunar-biomes-add-block-types-to-the-ground
      * decision eldritch-ground-lies-on-end-stone-obsidian-anorthosite-and-diorite
@@ -83,7 +83,7 @@ final class LunarSurfaceBiomes {
 
     /**
      * Whether a block is one a surface biome lays over the stone: regolith, breccia, impact glass, or eldritch
-     * ground's end stone, obsidian or diorite.
+     * ground's breccia or regolith.
      *
      * @param state the block
      * @return true where the block is laid ground
@@ -95,7 +95,7 @@ final class LunarSurfaceBiomes {
 
     /** Eldritch ground's laid blocks other than the anorthosite every column stands on. */
     private static boolean isEldritchLaid(BlockState state) {
-        return state.is(Blocks.END_STONE) || state.is(Blocks.OBSIDIAN) || state.is(Blocks.DIORITE);
+        return state.is(GooBlocks.BRECCIA.get()) || state.is(GooBlocks.REGOLITH.get());
     }
 
     /**

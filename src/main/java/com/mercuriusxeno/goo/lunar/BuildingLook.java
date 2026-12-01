@@ -157,6 +157,7 @@ public record BuildingLook(AlienMaterial walls, AlienMaterial floors, AlienMater
                     part == Part.INLAID_CAPSTONE_FACING);
             case SEAM -> AlienMaterial.XENO_SEAM;
             case STACKING_END -> AlienMaterial.FRAMED_PANELS;
+            case GLOAM_STONE -> AlienMaterial.GLAZED;
             default -> walls;
         };
     }

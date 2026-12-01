@@ -325,10 +325,9 @@ public final class EldritchBuildingPiece extends StructurePiece {
 
     private static BlockState rockState(Part part) {
         return switch (part) {
-            case END_STONE -> Blocks.END_STONE.defaultBlockState();
-            case OBSIDIAN -> Blocks.OBSIDIAN.defaultBlockState();
+            case BRECCIA -> GooBlocks.BRECCIA.get().defaultBlockState();
+            case REGOLITH -> GooBlocks.REGOLITH.get().defaultBlockState();
             case ANORTHOSITE -> GooBlocks.ANORTHOSITE.get().defaultBlockState();
-            case DIORITE -> Blocks.DIORITE.defaultBlockState();
             default -> Blocks.AIR.defaultBlockState();
         };
     }

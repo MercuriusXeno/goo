@@ -147,7 +147,7 @@ public final class EldritchWarehouses {
     }
 
     /**
-     * Adds a mound of rubble heaped over a large cache: diorite and anorthosite round it and over it, two courses high.
+     * Adds a mound of rubble heaped over a large cache: regolith and anorthosite round it and over it, two courses high.
      *
      * @param blocks the warehouse's blocks so far
      * @param cx     the cache's offset east
@@ -156,7 +156,7 @@ public final class EldritchWarehouses {
     private static void addRubbleMound(List<Block> blocks, int cx, int cz) {
         for (int dx = cx - NARROW; dx <= cx + NARROW; dx++) {
             for (int dz = cz - NARROW; dz <= cz + NARROW; dz++) {
-                Part rubble = (dx + dz & 1) == 0 ? Part.DIORITE : Part.ANORTHOSITE;
+                Part rubble = (dx + dz & 1) == 0 ? Part.REGOLITH : Part.ANORTHOSITE;
                 blocks.add(new Block(dx, 1, dz, dx == cx && dz == cz ? Part.LARGE_CACHE : rubble));
                 blocks.add(new Block(dx, CRATE_COURSE, dz, rubble));
             }

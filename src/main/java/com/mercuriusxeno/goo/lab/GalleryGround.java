@@ -29,9 +29,9 @@ public record GalleryGround(String biome, boolean surface, int floorY, String fl
     /** The shadowed basins' breccia, where the surface noise lays no impact glass. */
     public static final GalleryGround SHADOWED_BASINS = new GalleryGround("goo:lunar_shadowed_basins", true, SURFACE_Y,
             "goo:breccia");
-    /** The eldritch ground's end stone, where its patch noise lays no obsidian, anorthosite or diorite. */
+    /** The eldritch ground's anorthosite, where its patch noise lays no breccia or regolith. */
     public static final GalleryGround ELDRITCH_GROUND = new GalleryGround("goo:lunar_eldritch_ground", true, SURFACE_Y,
-            "minecraft:end_stone");
+            "goo:anorthosite");
     /** The warrens' tunnel floor of sculk. */
     public static final GalleryGround WARRENS = new GalleryGround("goo:lunar_warrens", false, WARREN_Y,
             "minecraft:sculk");

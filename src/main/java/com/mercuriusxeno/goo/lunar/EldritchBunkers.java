@@ -181,7 +181,7 @@ public final class EldritchBunkers {
     }
 
     /**
-     * The rubble a breached bunker spills: blocks of diorite and anorthosite heaped on the ground out of the breach.
+     * The rubble a breached bunker spills: blocks of regolith and anorthosite heaped on the ground out of the breach.
      *
      * @return its blocks
      */
@@ -189,11 +189,11 @@ public final class EldritchBunkers {
         List<Block> blocks = new ArrayList<>();
         for (int dx = BREACH_WEST; dx <= BREACH_EAST; dx++) {
             for (int dz = BOX_FRONT + 1; dz <= RUBBLE_REACH; dz++) {
-                Part part = (dx + dz & 1) == 0 ? Part.DIORITE : Part.ANORTHOSITE;
+                Part part = (dx + dz & 1) == 0 ? Part.REGOLITH : Part.ANORTHOSITE;
                 blocks.add(new Block(dx, 1, dz, part));
             }
         }
-        blocks.add(new Block(BREACH_WEST, ROOM_BOTTOM, BOX_FRONT - ARM, Part.DIORITE));
+        blocks.add(new Block(BREACH_WEST, ROOM_BOTTOM, BOX_FRONT - ARM, Part.REGOLITH));
         return blocks;
     }
 

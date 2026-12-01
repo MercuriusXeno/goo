@@ -18,7 +18,7 @@ public final class EldritchNests {
     public static final int BURROW_FLOOR = -3;
     /** The building nest's cache stands on its ruin's floor, at its centre. */
     public static final int RUIN_CACHE_COURSE = 1;
-    /** The hive mound reaches this far from its centre and rises this high at it; its crust is obsidian. */
+    /** The hive mound reaches this far from its centre and rises this high at it; its crust is breccia. */
     public static final int MOUND_REACH = 5;
     public static final int MOUND_TOP = 4;
     /** The mound slopes a course lower for each eight of a cell's distance squared from its centre. */
@@ -79,20 +79,20 @@ public final class EldritchNests {
     }
 
     /**
-     * The lining a nest's dug walls take, obsidian and end stone in turn by the cell.
+     * The lining a nest's dug walls take, breccia and anorthosite in turn by the cell.
      *
      * @param dx the cell's offset east
      * @param dy its offset up
      * @param dz its offset south
-     * @return obsidian or end stone
+     * @return breccia or anorthosite
      */
     public static Part lining(int dx, int dy, int dz) {
-        return (dx + dy + dz & 1) == 0 ? Part.OBSIDIAN : Part.END_STONE;
+        return (dx + dy + dz & 1) == 0 ? Part.BRECCIA : Part.ANORTHOSITE;
     }
 
     /**
      * A burrow nest: a hollow dug into the ground under a roof at the ground's course, its walls, floor and roof lined in
-     * obsidian and end stone, a cache at its centre, and a ramp dug down to its doorway from the south.
+     * breccia and anorthosite, a cache at its centre, and a ramp dug down to its doorway from the south.
      *
      * @return every block it lays
      */
@@ -106,7 +106,7 @@ public final class EldritchNests {
         }
         for (int step = 1; step < -BURROW_FLOOR; step++) {
             int dy = BURROW_FLOOR + step;
-            blocks.add(new Block(0, dy, lined + step, Part.END_STONE));
+            blocks.add(new Block(0, dy, lined + step, Part.ANORTHOSITE));
             for (int open = dy + 1; open <= 0; open++) {
                 blocks.add(new Block(0, open, lined + step, Part.AIR));
             }
@@ -148,7 +148,7 @@ public final class EldritchNests {
     }
 
     /**
-     * A hive mound: a mound of end stone crusted in obsidian raised over the ground, a tunnel from its south edge
+     * A hive mound: a mound of anorthosite crusted in breccia raised over the ground, a tunnel from its south edge
      * running north through chambers dug into it, the cache in the chamber deepest in.
      *
      * @return every block it lays
@@ -181,7 +181,7 @@ public final class EldritchNests {
     private static void addMoundColumn(List<Block> blocks, int dx, int dz, int height) {
         boolean dug = isDug(dx, dz);
         if (dug) {
-            blocks.add(new Block(dx, HIVE_FLOOR, dz, Part.END_STONE));
+            blocks.add(new Block(dx, HIVE_FLOOR, dz, Part.ANORTHOSITE));
         }
         for (int dy = 0; dy <= height; dy++) {
             blocks.add(new Block(dx, dy, dz, dug && dy <= HIVE_OPEN_TOP ? Part.AIR : moundPart(dy, height)));
@@ -189,7 +189,7 @@ public final class EldritchNests {
     }
 
     private static Part moundPart(int dy, int height) {
-        return dy == height ? Part.OBSIDIAN : Part.END_STONE;
+        return dy == height ? Part.BRECCIA : Part.ANORTHOSITE;
     }
 
     /**
@@ -222,7 +222,7 @@ public final class EldritchNests {
     }
 
     /**
-     * A pit nest: a deep shaft lined in obsidian and end stone, ledges standing out from its walls on the way down and
+     * A pit nest: a deep shaft lined in breccia and anorthosite, ledges standing out from its walls on the way down and
      * the cache on its floor.
      *
      * @return every block it lays

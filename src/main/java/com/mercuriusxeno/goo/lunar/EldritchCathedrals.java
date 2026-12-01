@@ -172,7 +172,7 @@ public final class EldritchCathedrals {
     }
 
     /**
-     * Adds the fallen roof's rubble under the caved half: a lump of diorite or anorthosite on every fifth block of its
+     * Adds the fallen roof's rubble under the caved half: a lump of regolith or anorthosite on every fifth block of its
      * floor.
      *
      * @param blocks the nave's blocks so far
@@ -183,7 +183,7 @@ public final class EldritchCathedrals {
      */
     private static void addNaveCover(List<Block> blocks, int dx, int dz, int roof, boolean rubble) {
         if (rubble && Math.floorMod(dx * RUBBLE_SKEW + dz + roof, RUBBLE_EVERY) == 0) {
-            blocks.add(new Block(dx, 1, dz, (dx & 1) == 0 ? Part.DIORITE : Part.ANORTHOSITE));
+            blocks.add(new Block(dx, 1, dz, (dx & 1) == 0 ? Part.REGOLITH : Part.ANORTHOSITE));
         }
     }
 

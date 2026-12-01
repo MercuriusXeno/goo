@@ -35,8 +35,8 @@ public final class EldritchNestTests {
     private static final BlockPos PIT = FLOOR_CORNER.offset(50, 0, 10);
 
     private static final String NEST_BLOCK = "The %s at %s should stand %s at %s, stands %s";
-    private static final String LINING = "The burrow at %s should line its walls in obsidian and end stone, both; lines %d "
-            + "obsidian and %d end stone of %d";
+    private static final String LINING = "The burrow at %s should line its walls in breccia and anorthosite, both; lines %d "
+            + "breccia and %d anorthosite of %d";
     private static final String CACHES = "The %s at %s should hold one cache, at %s; holds caches at %s";
     private static final String DEEPEST = "The hive at %s should hold its cache in the chamber farthest from its entrance "
             + "at %d south, the chamber at %d south; holds it at %s";
@@ -55,8 +55,8 @@ public final class EldritchNestTests {
     }
 
     /**
-     * Lays a thick flat floor in goo:lunar and builds each nest's piece on it: the burrow's hollow lined in obsidian and
-     * end stone round its centre cache; the building nest's ruin with its one cache at its centre and its wall's corner standing; the hive's cache in
+     * Lays a thick flat floor in goo:lunar and builds each nest's piece on it: the burrow's hollow lined in breccia and
+     * anorthosite round its centre cache; the building nest's ruin with its one cache at its centre and its wall's corner standing; the hive's cache in
      * the chamber farthest from its entrance; the pit's shaft open to its depth, its ledges down its walls and its cache
      * on its floor.
      *
@@ -83,22 +83,22 @@ public final class EldritchNestTests {
     private static void assertBurrow(GameTestHelper helper, ServerLevel lunar, BoundingBox box) {
         assertOneCache(helper, lunar, "burrow", box, BURROW.above(EldritchNests.BURROW_FLOOR + 1));
         int lined = EldritchNests.BURROW_REACH + 1;
-        int obsidian = 0;
-        int endStone = 0;
+        int breccia = 0;
+        int anorthosite = 0;
         int cells = 0;
         for (int dy = EldritchNests.BURROW_FLOOR + 1; dy < 0; dy++) {
             for (int along = -EldritchNests.BURROW_REACH; along <= EldritchNests.BURROW_REACH; along++) {
                 for (BlockPos wall : List.of(BURROW.offset(-lined, dy, along), BURROW.offset(lined, dy, along),
                         BURROW.offset(along, dy, -lined))) {
                     BlockState state = lunar.getBlockState(wall);
-                    obsidian += state.is(Blocks.OBSIDIAN) ? 1 : 0;
-                    endStone += state.is(Blocks.END_STONE) ? 1 : 0;
+                    breccia += state.is(GooBlocks.BRECCIA.get()) ? 1 : 0;
+                    anorthosite += state.is(GooBlocks.ANORTHOSITE.get()) ? 1 : 0;
                     cells++;
                 }
             }
         }
-        boolean linedBoth = obsidian > 0 && endStone > 0 && obsidian + endStone == cells;
-        helper.assertTrue(linedBoth, String.format(LINING, BURROW, obsidian, endStone, cells));
+        boolean linedBoth = breccia > 0 && anorthosite > 0 && breccia + anorthosite == cells;
+        helper.assertTrue(linedBoth, String.format(LINING, BURROW, breccia, anorthosite, cells));
         assertStands(helper, lunar, "burrow", BURROW.offset(1, -1, 1), Blocks.AIR);
     }
 
@@ -111,8 +111,8 @@ public final class EldritchNestTests {
         helper.assertTrue(inDeepest, String.format(DEEPEST, HIVE, EldritchNests.HIVE_ENTRANCE, deepest, caches));
         BlockPos crown = HIVE.offset(EldritchNests.HIVE_ENTRANCE - 1, EldritchNests.moundHeight(
                 EldritchNests.HIVE_ENTRANCE - 1, 0), 0);
-        assertStands(helper, lunar, "hive", crown, Blocks.OBSIDIAN);
-        assertStands(helper, lunar, "hive", HIVE.above(EldritchNests.MOUND_TOP), Blocks.OBSIDIAN);
+        assertStands(helper, lunar, "hive", crown, GooBlocks.BRECCIA.get());
+        assertStands(helper, lunar, "hive", HIVE.above(EldritchNests.MOUND_TOP), GooBlocks.BRECCIA.get());
     }
 
     /** The hive chamber farthest from its entrance at the mound's south edge. */
@@ -131,7 +131,7 @@ public final class EldritchNestTests {
             assertStands(helper, lunar, "pit", PIT.above(dy), Blocks.AIR);
         }
         BlockState floor = lunar.getBlockState(PIT.above(-EldritchNests.PIT_DEPTH));
-        helper.assertTrue(floor.is(Blocks.OBSIDIAN) || floor.is(Blocks.END_STONE), String.format(NEST_BLOCK, "pit",
+        helper.assertTrue(floor.is(GooBlocks.BRECCIA.get()) || floor.is(GooBlocks.ANORTHOSITE.get()), String.format(NEST_BLOCK, "pit",
                 PIT, "its lined floor", PIT.above(-EldritchNests.PIT_DEPTH), floor));
         for (int[] ledge : EldritchNests.PIT_LEDGES) {
             assertStands(helper, lunar, "pit", PIT.offset(ledge[0], ledge[1], ledge[2]), GooBlocks.ALIEN_TILE.get());

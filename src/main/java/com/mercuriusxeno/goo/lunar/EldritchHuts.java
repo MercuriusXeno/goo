@@ -249,7 +249,7 @@ final class EldritchHuts {
     private static Part ruinPart(char mark) {
         return switch (mark) {
             case 'T' -> Part.FLOOR;
-            case 'D', 'r' -> Part.DIORITE;
+            case 'D', 'r' -> Part.REGOLITH;
             case 'A' -> Part.ANORTHOSITE;
             case 'W' -> Part.WALL;
             case 'g' -> Part.TRIM;

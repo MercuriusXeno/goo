@@ -8,7 +8,7 @@ import java.util.List;
 /**
  * The designs of eldritch ground's four monoliths, each laid out at offsets from its origin on the ground's top: a black
  * slab, a monolith pair, a floating monolith and a toppled monolith. A slab is three wide, one deep and nine tall, of
- * obsidian round a seam of tile.
+ * Gloam stone round a seam of tile.
  * decision lunar-monoliths-come-as-slab-pair-floating-and-toppled
  */
 public final class EldritchMonoliths {
@@ -65,14 +65,14 @@ public final class EldritchMonoliths {
     }
 
     /**
-     * A black slab standing alone on an obsidian foot, astral crystal grown round its base.
+     * A black slab standing alone on an breccia foot, astral crystal grown round its base.
      *
      * @return every block it lays
      */
     private static List<Block> slab() {
         List<Block> blocks = standing(0, 1);
         for (int dx = -SLAB_REACH; dx <= SLAB_REACH; dx++) {
-            blocks.add(new Block(dx, 0, 0, Part.OBSIDIAN));
+            blocks.add(new Block(dx, 0, 0, Part.BRECCIA));
         }
         for (int[] crystal : BASE_CRYSTALS) {
             blocks.add(new Block(crystal[EAST], 1, crystal[SOUTH], Part.ASTRAL_CRYSTAL));
@@ -123,7 +123,7 @@ public final class EldritchMonoliths {
         List<Block> blocks = new ArrayList<>();
         for (int along = 1; along <= HALF_LENGTH; along++) {
             for (int dz = -SLAB_REACH; dz <= SLAB_REACH; dz++) {
-                Part part = dz == 0 ? Part.TRIM : Part.OBSIDIAN;
+                Part part = dz == 0 ? Part.TRIM : Part.GLOAM_STONE;
                 blocks.add(new Block(-along, 1, dz, part));
                 blocks.add(new Block(along, 1, dz, part));
             }
@@ -135,7 +135,7 @@ public final class EldritchMonoliths {
     }
 
     /**
-     * A slab standing upright from a course, three wide along x at an offset south: obsidian round a seam of tile up
+     * A slab standing upright from a course, three wide along x at an offset south: Gloam stone round a seam of tile up
      * its middle.
      *
      * @param south the slab's offset south
@@ -147,7 +147,7 @@ public final class EldritchMonoliths {
         for (int dx = -SLAB_REACH; dx <= SLAB_REACH; dx++) {
             for (int course = 0; course < SLAB_HEIGHT; course++) {
                 boolean seam = dx == 0 && course > 0 && course < SLAB_HEIGHT - 1;
-                blocks.add(new Block(dx, from + course, south, seam ? Part.TRIM : Part.OBSIDIAN));
+                blocks.add(new Block(dx, from + course, south, seam ? Part.TRIM : Part.GLOAM_STONE));
             }
         }
         return blocks;

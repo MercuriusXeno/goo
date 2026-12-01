@@ -234,7 +234,7 @@ public final class EldritchCityTests {
     }
 
     /**
-     * Lays a flat floor of end stone in goo:lunar with clear air over it.
+     * Lays a flat floor of anorthosite in goo:lunar with clear air over it.
      *
      * @param lunar     goo:lunar
      * @param corner    the floor's north-west corner on its top
@@ -248,7 +248,7 @@ public final class EldritchCityTests {
         for (int dx = 0; dx <= length; dx++) {
             for (int dz = 0; dz <= depth; dz++) {
                 for (int dy = 1 - thickness; dy <= AIR_HEIGHT; dy++) {
-                    lunar.setBlock(corner.offset(dx, dy, dz), dy <= 0 ? Blocks.END_STONE.defaultBlockState()
+                    lunar.setBlock(corner.offset(dx, dy, dz), dy <= 0 ? GooBlocks.ANORTHOSITE.get().defaultBlockState()
                             : Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
                 }
             }
@@ -289,7 +289,7 @@ public final class EldritchCityTests {
         boolean alien = false;
         for (BlockPos at : laid(lunar, box, origin)) {
             BlockState state = lunar.getBlockState(at);
-            boolean footing = state.is(Blocks.END_STONE) || state.is(Blocks.OBSIDIAN) || state.is(Blocks.DIORITE)
+            boolean footing = state.is(GooBlocks.BRECCIA.get()) || state.is(GooBlocks.REGOLITH.get())
                     || state.is(GooBlocks.ANORTHOSITE.get());
             helper.assertTrue(isCityBlock(state) || footing, String.format(FAMILY, varietal.spoken(), origin, state,
                     at));
