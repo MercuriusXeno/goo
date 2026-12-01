@@ -29,7 +29,7 @@ public final class EldritchShrines {
     private static final int STAIR_END = 3;
     /** The roofed shrine's canopy course, over its pillars. */
     static final int CANOPY = 4;
-    /** The monolith shrine's ring of glyphs reaches a block round its marker. */
+    /** The monolith shrine's ring of tile reaches a block round its marker. */
     private static final int RING = 1;
     /** Each shrine's front, where its path starts, south of its origin. */
     private static final int SQUARE_FRONT = REACH + 1;
@@ -82,7 +82,7 @@ public final class EldritchShrines {
     }
 
     /**
-     * An altar shrine: an open platform of glyphs, an altar of plain stone at its centre holding a cache or alien tech,
+     * An altar shrine: an open platform of tile, an altar of plain stone at its centre holding a cache or alien tech,
      * framed by two short pillars east and west.
      *
      * @param tech whether the altar holds alien tech rather than a cache
@@ -101,7 +101,7 @@ public final class EldritchShrines {
 
     /**
      * A sunken shrine: a pit chamber walled in plain stone, its tile floor four blocks down and a cache at its back,
-     * reached by a stair of tile steps down from the south, a rim of glyphs round its mouth at the ground.
+     * reached by a stair of tile steps down from the south, a rim of tile round its mouth at the ground.
      *
      * @return every block it lays
      */
@@ -117,7 +117,7 @@ public final class EldritchShrines {
     }
 
     /**
-     * Adds one column of the sunken shrine: the chamber's, the stair's, or a wall's under its glyph rim.
+     * Adds one column of the sunken shrine: the chamber's, the stair's, or a wall's under its tile rim.
      *
      * @param blocks the shrine's blocks so far
      * @param dx     the column's offset east
@@ -166,7 +166,7 @@ public final class EldritchShrines {
     }
 
     /**
-     * A monolith shrine: a monolith marker standing on a plain stone base, a ring of glyphs laid round it.
+     * A monolith shrine: a monolith marker standing on a plain stone base, a ring of tile laid round it.
      *
      * @return every block it lays
      */

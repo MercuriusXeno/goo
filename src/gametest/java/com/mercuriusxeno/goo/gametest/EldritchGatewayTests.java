@@ -100,15 +100,15 @@ public final class EldritchGatewayTests {
         EldritchCityTests.build(lunar, BuildingVarietal.MACHINE_PLAZA, MACHINE, 0L, 1);
         EldritchCityTests.build(lunar, BuildingVarietal.FOUNTAIN_PLAZA, FOUNTAIN, 0L, 1);
         for (int dy = 1; dy <= EldritchGateways.LEG_TOP; dy++) {
-            assertStands(helper, lunar, PLAIN.offset(-EldritchGateways.LEG_OUT, dy, 0), GooBlocks.ALIEN_STONE.get());
-            assertStands(helper, lunar, PLAIN.offset(EldritchGateways.LEG_OUT, dy, 0), GooBlocks.ALIEN_STONE.get());
+            assertLeg(helper, lunar, PLAIN.offset(-EldritchGateways.LEG_OUT, dy, 0));
+            assertLeg(helper, lunar, PLAIN.offset(EldritchGateways.LEG_OUT, dy, 0));
             assertStands(helper, lunar, PLAIN.above(dy), Blocks.AIR);
-            assertStands(helper, lunar, BROKEN.offset(-EldritchGateways.LEG_OUT, dy, 0), GooBlocks.ALIEN_STONE.get());
+            assertLeg(helper, lunar, BROKEN.offset(-EldritchGateways.LEG_OUT, dy, 0));
         }
         assertStands(helper, lunar, PLAIN, GooBlocks.ALIEN_TILE.get());
-        assertStands(helper, lunar, PLAIN.above(EldritchGateways.SPAN_COURSE), GooBlocks.ALIEN_GLYPH.get());
+        assertStands(helper, lunar, PLAIN.above(EldritchGateways.SPAN_COURSE), GooBlocks.ALIEN_TILE.get());
         for (int dx = 0; dx <= EldritchGateways.LEG_OUT; dx++) {
-            assertStands(helper, lunar, BROKEN.offset(dx, 1, 0), GooBlocks.ALIEN_STONE.get());
+            assertStands(helper, lunar, BROKEN.offset(dx, 1, 0), GooBlocks.ALIEN_TILE.get());
         }
         assertStands(helper, lunar, BROKEN.offset(EldritchGateways.LEG_OUT, EldritchGateways.LEG_TOP, 0),
                 Blocks.AIR);
@@ -129,7 +129,8 @@ public final class EldritchGatewayTests {
 
     /**
      * Generates eldritch ground's city round a spot deep in it and asserts that a building the plan stands a gateway
-     * for has its arch over its road: at the gateway's span, alien stone, a glyph or a light beacon over alien tile.
+     * for has its arch over its road: at the gateway's span, its tile cap, alien stone or a light beacon over the road's alien
+     * tile.
      *
      * @param helper the gametest helper
      */
@@ -152,11 +153,14 @@ public final class EldritchGatewayTests {
         helper.succeed();
     }
 
-    /** Whether a span's column stands alien stone, a glyph or a light beacon at its top over alien tile under it. */
+    /**
+     * Whether a span's column stands an arch at its top, the tile capping its span, alien stone or a light beacon, over
+     * the road's alien tile under it.
+     */
     private static boolean archesRoad(ServerLevel lunar, EldritchGateways.Span span) {
         int top = lunar.getHeight(Heightmap.Types.WORLD_SURFACE, span.x(), span.z()) - 1;
         BlockState arch = lunar.getBlockState(new BlockPos(span.x(), top, span.z()));
-        boolean archBlock = arch.is(GooBlocks.ALIEN_STONE.get()) || arch.is(GooBlocks.ALIEN_GLYPH.get())
+        boolean archBlock = arch.is(GooBlocks.ALIEN_TILE.get()) || arch.is(GooBlocks.ALIEN_STONE.get())
                 || arch.is(GooBlocks.LIGHT_BEACON.get());
         for (int y = top - 1; archBlock && y > top - ROAD_UNDER_ARCH; y--) {
             if (lunar.getBlockState(new BlockPos(span.x(), y, span.z())).is(GooBlocks.ALIEN_TILE.get())) {
@@ -183,7 +187,7 @@ public final class EldritchGatewayTests {
 
     private static void assertPlazas(GameTestHelper helper, ServerLevel lunar) {
         assertStands(helper, lunar, RING.above(PIT_HOLDS), GooBlocks.MONOLITH_MARKER.get());
-        assertStands(helper, lunar, RING.offset(RING_REACH, 1, 0), GooBlocks.ALIEN_GLYPH.get());
+        assertStands(helper, lunar, RING.offset(RING_REACH, 1, 0), GooBlocks.ALIEN_STONE.get());
         BlockPos machine = MACHINE.above(EldritchPlazas.MACHINE_COURSE);
         BlockState holds = lunar.getBlockState(machine);
         helper.assertTrue(EldritchRuinFieldTests.isTech(holds), String.format(CENTREPIECE, "machine plaza", MACHINE,
@@ -195,6 +199,13 @@ public final class EldritchGatewayTests {
             assertStands(helper, lunar, plaza.offset(EldritchPlazas.SQUARE_REACH, 0, EldritchPlazas.SQUARE_REACH),
                     GooBlocks.ALIEN_TILE.get());
         }
+    }
+
+    /** Asserts a gateway's leg stands filler stone at a course, or the glyph its gateway marks in it. */
+    private static void assertLeg(GameTestHelper helper, ServerLevel lunar, BlockPos at) {
+        BlockState stands = lunar.getBlockState(at);
+        helper.assertTrue(stands.is(GooBlocks.ALIEN_STONE.get()) || stands.is(GooBlocks.ALIEN_GLYPH.get()),
+                String.format(ARCH, "leg's", at, "alien stone or a glyph", at, stands));
     }
 
     private static void assertStands(GameTestHelper helper, ServerLevel lunar, BlockPos at, Block block) {

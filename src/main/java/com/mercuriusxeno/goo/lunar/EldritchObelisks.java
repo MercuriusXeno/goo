@@ -7,12 +7,12 @@ import java.util.List;
 
 /**
  * The designs of eldritch ground's four obelisks, each laid out facing south with its foot on the ground's top, at
- * offsets from the obelisk's origin: a glyph needle, a broken obelisk, an obelisk ring and a humming obelisk.
+ * offsets from the obelisk's origin: a needle, a broken obelisk, an obelisk ring and a humming obelisk.
  * decision eldritch-obelisks-come-as-needle-broken-ring-and-humming
  */
 public final class EldritchObelisks {
 
-    /** A glyph needle stands 12 to 20 blocks high, its seed setting where. */
+    /** A needle stands 12 to 20 blocks high, its seed setting where. */
     public static final int SHORTEST_NEEDLE = 12;
     public static final int TALLEST_NEEDLE = 20;
     /** A needle's plinth, a base and a short obelisk reach a block round their centre: three by three. */
@@ -79,7 +79,7 @@ public final class EldritchObelisks {
     }
 
     /**
-     * A glyph needle's height over the ground's top, its top course included: 12 to 20 blocks.
+     * A needle's height over the ground's top, its top course included: 12 to 20 blocks.
      *
      * @param seed the building's seed
      * @return the height
@@ -100,7 +100,7 @@ public final class EldritchObelisks {
     }
 
     /**
-     * A glyph needle: an obsidian plinth, and a shaft of glyphs tapering from three by three through a cross to a
+     * A needle: an obsidian plinth, and a shaft of capped stone tapering from three by three through a cross to a
      * single block, its top course as high as the needle stands.
      *
      * @param height the needle's height over the ground's top
@@ -125,7 +125,7 @@ public final class EldritchObelisks {
     }
 
     /**
-     * A broken obelisk: its stump of glyphs standing on an obsidian plinth, two fallen sections of its shaft lying
+     * A broken obelisk: its stump of capped stone standing on an obsidian plinth, two fallen sections of its shaft lying
      * half buried beside it.
      *
      * @return every block it lays
@@ -145,7 +145,7 @@ public final class EldritchObelisks {
     }
 
     /**
-     * An obelisk ring: four short obelisks of glyphs on obsidian feet round a sunken centre, a tile pit whose heart
+     * An obelisk ring: four short obelisks of capped stone on obsidian feet round a sunken centre, a tile pit whose heart
      * holds a monolith marker or a cache.
      *
      * @param marker whether the centre holds a marker rather than a cache
@@ -179,7 +179,7 @@ public final class EldritchObelisks {
 
     /**
      * A humming obelisk: a base of plain stone on an obsidian plinth, a light beacon glowing out of a recess in the base's
-     * south face, and a shaft of glyphs rising over it.
+     * south face, and a shaft of capped stone rising over it.
      *
      * @return every block it lays
      */

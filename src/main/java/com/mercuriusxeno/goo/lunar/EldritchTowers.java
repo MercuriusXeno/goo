@@ -203,7 +203,7 @@ public final class EldritchTowers {
     }
 
     /**
-     * A beacon tower: a shaft of plain stone three by three crowned with a ring of glyphs and a light beacon standing
+     * A beacon tower: a shaft of plain stone three by three crowned with a ring of tile and a light beacon standing
      * switched on at its top, lighting the ground round it.
      *
      * @return every block it lays

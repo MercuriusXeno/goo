@@ -50,7 +50,7 @@ public final class EldritchMonolithTests {
 
     /**
      * Lays a flat floor in goo:lunar and builds each monolith's piece on it: the slab stands 3 wide, 1 deep and 9 tall of
-     * obsidian and glyphs with astral crystal at its base; the pair's slabs face across a tiled gap; the floating slab
+     * obsidian round a seam of tile-capped stone with astral crystal at its base; the pair's slabs face across a tiled gap; the floating slab
      * hovers over open air on a blackstone footing; the toppled slab lies flat in two halves, cracked at its middle.
      *
      * @param helper the gametest helper
@@ -100,7 +100,8 @@ public final class EldritchMonolithTests {
     }
 
     private static boolean isSlab(BlockState state) {
-        return state.is(Blocks.OBSIDIAN) || state.is(GooBlocks.ALIEN_GLYPH.get());
+        return state.is(Blocks.OBSIDIAN) || state.is(GooBlocks.ALIEN_STONE.get()) || state.is(GooBlocks.ALIEN_GLYPH.get())
+                || state.is(GooBlocks.ALIEN_TILE.get());
     }
 
     private static void assertToppled(GameTestHelper helper, ServerLevel lunar) {

@@ -160,9 +160,23 @@ public final class EldritchLotPiece extends StructurePiece {
                 level.setBlock(cell, state, PLACE_FLAGS);
             }
             if (block.dy() == 1) {
-                fillDown(level, chunkBox, cell.mutable(), state);
+                fillDown(level, chunkBox, cell.mutable(), footingUnder(block.part(), look));
             }
         }
+    }
+
+    /**
+     * What a gateway's block on its lowest course is filled down to the ground in: a pillar carries on as pillar, and
+     * every other block stands on filler stone, so no tile or glyph stacks on another.
+     * decision alien-walls-are-capped-filler-stone
+     *
+     * @param part the block's part
+     * @param look the look its alien blocks are cut in
+     * @return the block filled under it
+     */
+    private static BlockState footingUnder(EldritchBuildings.Part part, BuildingLook look) {
+        return EldritchBuildingPiece.stateOf(part == EldritchBuildings.Part.PILLAR ? part : EldritchBuildings.Part.WALL,
+                look);
     }
 
     private static void fillDown(WorldGenLevel level, BoundingBox chunkBox, BlockPos.MutableBlockPos below,

@@ -48,7 +48,7 @@ public final class EldritchObeliskTests {
     /** The humming obelisk's beacon stands in its base's recess, a block south of its centre. */
     private static final BlockPos RECESS = new BlockPos(0, 1, 1);
 
-    private static final String NEEDLE_HEIGHT = "The glyph needle at %s should stand %d to %d high, as its seed sets %d, "
+    private static final String NEEDLE_HEIGHT = "The needle at %s should stand %d to %d high, as its seed sets %d, "
             + "stands %d";
     private static final String OBELISK_BLOCK = "The %s obelisk at %s should stand %s at %s, stands %s";
     private static final String UNDER_GROUND = "The broken obelisk's fallen section at %s should lie under the ground's "
@@ -71,7 +71,7 @@ public final class EldritchObeliskTests {
     }
 
     /**
-     * Lays a flat floor in goo:lunar and builds each obelisk's piece on it, facing south: a glyph needle stands its
+     * Lays a flat floor in goo:lunar and builds each obelisk's piece on it, facing south: a needle stands its
      * seed's height of 12 to 20 on an obsidian plinth; a broken obelisk's fallen sections lie under the ground's top
      * beside its stump; an obelisk ring's sunken centre holds a monolith marker or a cache rolling the small eldritch
      * cache; a humming obelisk's light beacon stands in the recess of its base giving full light, the floor's chunks held
@@ -88,9 +88,9 @@ public final class EldritchObeliskTests {
         EldritchCityTests.build(lunar, BuildingVarietal.RING, CACHE_RING, CACHE_SEED, 1);
         EldritchCityTests.build(lunar, BuildingVarietal.HUMMING, HUMMING, 0L, 1);
         assertNeedle(helper, lunar);
-        assertStands(helper, lunar, BuildingVarietal.BROKEN, BROKEN.above(), GooBlocks.ALIEN_GLYPH.get());
+        assertStands(helper, lunar, BuildingVarietal.BROKEN, BROKEN.above(), GooBlocks.ALIEN_STONE.get());
         BlockPos fallen = BROKEN.offset(FIRST_SECTION_EAST, BURIED, 0);
-        assertStands(helper, lunar, BuildingVarietal.BROKEN, fallen, GooBlocks.ALIEN_GLYPH.get());
+        assertStands(helper, lunar, BuildingVarietal.BROKEN, fallen, GooBlocks.ALIEN_PILLAR.get());
         helper.assertTrue(fallen.getY() < BROKEN.getY(), String.format(UNDER_GROUND, fallen, BROKEN.getY()));
         assertStands(helper, lunar, BuildingVarietal.RING, MARKER_RING.above(PIT_HOLDS), GooBlocks.MONOLITH_MARKER.get());
         BlockPos cache = CACHE_RING.above(PIT_HOLDS);
@@ -110,16 +110,22 @@ public final class EldritchObeliskTests {
         });
     }
 
-    /** Asserts the needle's plinth of obsidian and its glyph shaft standing as high as its seed sets, 12 to 20. */
+    /**
+     * Asserts the needle's plinth of obsidian and its shaft of filler stone, its glyph set in it, standing as high as
+     * its seed sets, 12 to 20, under its tile cap.
+     */
     private static void assertNeedle(GameTestHelper helper, ServerLevel lunar) {
         for (int dy = 0; dy < PLINTH_COURSES; dy++) {
             assertStands(helper, lunar, BuildingVarietal.NEEDLE, NEEDLE.above(dy), Blocks.OBSIDIAN);
             assertStands(helper, lunar, BuildingVarietal.NEEDLE, NEEDLE.offset(1, dy, 1), Blocks.OBSIDIAN);
         }
         int top = PLINTH_COURSES;
-        while (lunar.getBlockState(NEEDLE.above(top)).is(GooBlocks.ALIEN_GLYPH.get())) {
+        while (lunar.getBlockState(NEEDLE.above(top)).is(GooBlocks.ALIEN_STONE.get())
+                || lunar.getBlockState(NEEDLE.above(top)).is(GooBlocks.ALIEN_GLYPH.get())) {
             top++;
         }
+        assertStands(helper, lunar, BuildingVarietal.NEEDLE, NEEDLE.above(top), GooBlocks.ALIEN_TILE.get());
+        top++;
         int expected = EldritchObelisks.needleHeight(0L);
         boolean inRange = top >= EldritchObelisks.SHORTEST_NEEDLE && top <= EldritchObelisks.TALLEST_NEEDLE;
         helper.assertTrue(inRange && top == expected, String.format(NEEDLE_HEIGHT, NEEDLE,

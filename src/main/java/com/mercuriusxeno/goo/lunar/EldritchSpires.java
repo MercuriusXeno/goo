@@ -161,8 +161,8 @@ public final class EldritchSpires {
     }
 
     /**
-     * A thorn spire: a solid thorn on an obsidian foot, three by three of plain stone narrowing to a cross of glyphs
-     * and then to a single glyph at its point, curving a block east every four courses.
+     * A thorn spire: a solid thorn on an obsidian foot, three by three of plain stone narrowing to a cross of tile
+     * and then to a single tile at its point, curving a block east every four courses.
      *
      * @return every block it lays
      */
@@ -183,7 +183,7 @@ public final class EldritchSpires {
 
     /**
      * A split spire: a trunk of plain stone three by three on an obsidian foot, forking at its top into two or three
-     * glyph prongs each leaning a block further out every three courses.
+     * prongs of tile each leaning a block further out every three courses.
      *
      * @param prongs how many prongs it forks into
      * @return every block it lays

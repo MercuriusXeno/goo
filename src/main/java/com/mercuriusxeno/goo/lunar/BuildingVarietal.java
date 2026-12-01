@@ -29,15 +29,15 @@ public enum BuildingVarietal {
     RUINED(Family.HUT, Layout.SINGLE, 3, Part.DIORITE),
     /** Three to five huts in a line along a path. */
     ROW(Family.HUT, Layout.WIDE, 3, Part.ANORTHOSITE),
-    /** An open platform of glyphs with an altar holding a cache or alien tech, framed by two short pillars. */
+    /** An open platform of tile with an altar holding a cache or alien tech, framed by two short pillars. */
     ALTAR(Family.SHRINE, Layout.SINGLE, 1, Part.OBSIDIAN),
     /** Steps down into a small pit chamber with a cache at its bottom. */
     SUNKEN(Family.SHRINE, Layout.SINGLE, 1, Part.ANORTHOSITE),
-    /** A ring of glyphs round a monolith marker. */
+    /** A ring of tile round a monolith marker. */
     MONOLITH(Family.SHRINE, Layout.SINGLE, 1, Part.END_STONE),
     /** Four pillars under a canopy with a cache inside. */
     ROOFED(Family.SHRINE, Layout.SINGLE, 1, Part.DIORITE),
-    /** A single tapering column of glyphs 12 to 20 high on an obsidian plinth. */
+    /** A single tapering column of capped stone 12 to 20 high on an obsidian plinth. */
     NEEDLE(Family.OBELISK, Layout.SINGLE, 1, Part.OBSIDIAN),
     /** A toppled obelisk, its stump standing and its fallen sections half buried. */
     BROKEN(Family.OBELISK, Layout.SINGLE, 1, Part.DIORITE),

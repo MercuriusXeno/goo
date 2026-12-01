@@ -92,7 +92,7 @@ final class EldritchHuts {
     }
 
     /**
-     * A dome hut: a tile floor, a shell of plain stone over one room with a band of glyphs round its foot, a low door
+     * A dome hut: a tile floor, a shell of plain stone over one room with a band of tile trim round its foot, a low door
      * in its south face and a cache against its back wall.
      *
      * @param radius the dome's radius past its centre
@@ -212,7 +212,7 @@ final class EldritchHuts {
 
     /**
      * A ruined hut: a square of broken plain stone walls standing one and two courses high on a cracked tile floor
-     * patched with rubble, open to the sky, a fallen glyph and a lump of rubble lying inside.
+     * patched with rubble, open to the sky, a fallen tile and a lump of rubble lying inside.
      *
      * @return every block it lays
      */
@@ -258,7 +258,7 @@ final class EldritchHuts {
     }
 
     /**
-     * A row of huts: square huts of plain stone walls under glyph roofs, side by side a block apart, their doors
+     * A row of huts: square huts of plain stone walls under tile roofs, side by side a block apart, their doors
      * facing south onto a tile path running the row's length.
      *
      * @param huts how many huts the row holds

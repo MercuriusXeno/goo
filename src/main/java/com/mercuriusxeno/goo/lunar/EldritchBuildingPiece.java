@@ -277,10 +277,11 @@ public final class EldritchBuildingPiece extends StructurePiece {
     }
 
     private static BlockState alienState(Part part, BuildingLook look) {
-        return switch (part) {
-            case WALL -> alien(GooBlocks.ALIEN_STONE.get().defaultBlockState(), look.walls());
-            case TRIM -> alien(GooBlocks.ALIEN_GLYPH.get().defaultBlockState(), look.walls());
-            case FLOOR -> alien(GooBlocks.ALIEN_TILE.get().defaultBlockState(), look.floors());
+        AlienMaterial material = part == Part.FLOOR ? look.floors() : look.walls();
+        return switch (part.alienBlock()) {
+            case STONE -> alien(GooBlocks.ALIEN_STONE.get().defaultBlockState(), material);
+            case GLYPH -> alien(GooBlocks.ALIEN_GLYPH.get().defaultBlockState(), material);
+            case TILE -> alien(GooBlocks.ALIEN_TILE.get().defaultBlockState(), material);
             case PILLAR -> alien(GooBlocks.ALIEN_PILLAR.get().defaultBlockState(), look.pillars())
                     .setValue(AlienPillarBlock.STYLE, look.style()).setValue(RotatedPillarBlock.AXIS, Direction.Axis.Y);
             default -> GooBlocks.ALIEN_CACHE.get().defaultBlockState().setValue(AlienCacheBlock.LOOK, look.cache());

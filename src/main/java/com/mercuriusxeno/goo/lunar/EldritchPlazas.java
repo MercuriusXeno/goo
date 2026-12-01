@@ -14,7 +14,7 @@ public final class EldritchPlazas {
 
     /** A plaza's square reaches this far round its centre: nine by nine. */
     public static final int SQUARE_REACH = 4;
-    /** The machine stands on a glyph plinth three by three, pillars at the corners round it this high. */
+    /** The machine stands on a tile plinth three by three, pillars at the corners round it this high. */
     private static final int PLINTH_REACH = 1;
     public static final int MACHINE_COURSE = 2;
     public static final int CORNER = 2;
@@ -65,7 +65,7 @@ public final class EldritchPlazas {
     }
 
     /**
-     * Adds a machine plaza's centrepiece: a plinth of glyphs holding the building's alien tech switched on, alien
+     * Adds a machine plaza's centrepiece: a plinth of tile holding the building's alien tech switched on, alien
      * pillars standing at its corners.
      *
      * @param blocks the plaza's blocks so far

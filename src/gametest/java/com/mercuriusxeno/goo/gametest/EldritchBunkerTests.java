@@ -81,7 +81,7 @@ public final class EldritchBunkerTests {
     /**
      * Lays a deep flat floor in goo:lunar and builds each bunker's piece into it, facing south: a half-buried bunker's
      * two rooms lie under the ground's top, a cache in each, a ramp down to its door; a shaft bunker's ladder drops from
-     * the ground to its rooms, a cache in each; a breached bunker's front wall lies blown open, rubble spilling out; and
+     * the ground to its rooms, a cache in each; a breached bunker's front wall lies blown open, its broken end a pillar, rubble spilling out; and
      * clusters of three and four small bunkers stand linked by trenches.
      *
      * @param helper the gametest helper
@@ -141,11 +141,11 @@ public final class EldritchBunkerTests {
                             RUBBLE_SOUTH), rubble));
         }
         assertStands(helper, lunar, BuildingVarietal.BREACHED, BREACHED.offset(BREACH_WEST - 1, ROOM_BOTTOM, BOX_FRONT),
-                GooBlocks.ALIEN_STONE.get());
+                GooBlocks.ALIEN_PILLAR.get());
     }
 
     /**
-     * Builds a cluster of a size and asserts its bunkers stand at its corners under plain stone roofs, each room
+     * Builds a cluster of a size and asserts its bunkers stand at its corners under tile roofs, each room
      * reached from the first through its trenches.
      */
     private static void assertCluster(GameTestHelper helper, ServerLevel lunar, BlockPos origin, int size) {
@@ -156,7 +156,7 @@ public final class EldritchBunkerTests {
                 origin.offset(CLUSTER_CORNER, ROOM_BOTTOM, CLUSTER_CORNER),
                 origin.offset(-CLUSTER_CORNER, ROOM_BOTTOM, CLUSTER_CORNER));
         List<BlockPos> bunkers = rooms.stream().filter(room -> lunar.getBlockState(room.atY(origin.getY()))
-                .is(GooBlocks.ALIEN_STONE.get()) && lunar.getBlockState(room).isAir()).toList();
+                .is(GooBlocks.ALIEN_TILE.get()) && lunar.getBlockState(room).isAir()).toList();
         helper.assertTrue(bunkers.size() == size, String.format(CLUSTER_COUNT, origin, size, bunkers.size()));
         Set<BlockPos> reached = walk(lunar, bunkers.getFirst(), origin);
         long linked = bunkers.stream().filter(reached::contains).count();

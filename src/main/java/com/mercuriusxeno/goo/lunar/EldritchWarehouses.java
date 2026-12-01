@@ -98,7 +98,7 @@ public final class EldritchWarehouses {
 
     /**
      * A storage hall: a long hall of plain stone with its door in the south wall, two rows of shelving down its length,
-     * posts of alien pillar holding tile boards, sealed glyph crates and large caches on them.
+     * posts of alien pillar holding tile boards, sealed tile crates and large caches on them.
      *
      * @return every block it lays
      */
@@ -185,7 +185,7 @@ public final class EldritchWarehouses {
 
     /**
      * A loading yard: a smaller hall of plain stone opening through its east wall onto a yard walled two courses high,
-     * crates stacked in it, sealed glyph crates beside them, and broken alien machinery.
+     * crates stacked in it, sealed tile crates beside them, and broken alien machinery.
      *
      * @return every block it lays
      */
@@ -204,7 +204,7 @@ public final class EldritchWarehouses {
     }
 
     /**
-     * Adds what the loading yard holds: crates stacked two high, sealed glyph crates beside them, broken machinery.
+     * Adds what the loading yard holds: crates stacked two high, sealed tile crates beside them, broken machinery.
      *
      * @param blocks the warehouse's blocks so far
      */

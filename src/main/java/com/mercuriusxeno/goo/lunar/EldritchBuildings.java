@@ -83,58 +83,87 @@ public final class EldritchBuildings {
      */
     public enum Part {
         /** A plain alien stone wall. */
-        WALL(true),
-        /** An alien glyph, the trim a design marks with its walls' rune. */
-        TRIM(true),
+        WALL(AlienBlock.STONE),
+        /** An alien tile in its walls' material: the cap topping a wall, a rib or an accent. */
+        TRIM(AlienBlock.TILE),
+        /** The one alien glyph a building marks beside its door. */
+        GLYPH(AlienBlock.GLYPH),
         /** An alien tile floor, ramp or path. */
-        FLOOR(true),
+        FLOOR(AlienBlock.TILE),
         /** An upright alien pillar. */
-        PILLAR(true),
+        PILLAR(AlienBlock.PILLAR),
         /** The building's small alien cache. */
-        CACHE(true),
+        CACHE(AlienBlock.CACHE),
         /** An alien cache rolling the large eldritch cache table, for the big buildings. */
-        LARGE_CACHE(true),
+        LARGE_CACHE(AlienBlock.CACHE),
         /** Open air inside the building. */
-        AIR(false),
+        AIR(AlienBlock.NONE),
         /** End stone rubble or footing. */
-        END_STONE(false),
+        END_STONE(AlienBlock.NONE),
         /** Obsidian rubble or footing. */
-        OBSIDIAN(false),
+        OBSIDIAN(AlienBlock.NONE),
         /** Anorthosite rubble or footing. */
-        ANORTHOSITE(false),
+        ANORTHOSITE(AlienBlock.NONE),
         /** Diorite rubble or footing. */
-        DIORITE(false),
+        DIORITE(AlienBlock.NONE),
         /** A monolith marker standing upright. */
-        MARKER(false),
+        MARKER(AlienBlock.NONE),
         /** One alien tech block, the one its building's look draws, standing switched on. */
-        TECH(false),
+        TECH(AlienBlock.NONE),
         /** A light beacon, standing switched on. */
-        BEACON(false),
+        BEACON(AlienBlock.NONE),
         /** A ladder up a wall, facing the building's front. */
-        LADDER(false),
+        LADDER(AlienBlock.NONE),
         /** A light beacon hung switched on under the block over it, shining down. */
-        HUNG_BEACON(false),
+        HUNG_BEACON(AlienBlock.NONE),
         /** A cell of xeno world goo, full. */
-        XENO_GOO(false),
+        XENO_GOO(AlienBlock.NONE),
         /** Astral crystal, grown on the ground. */
-        ASTRAL_CRYSTAL(false),
+        ASTRAL_CRYSTAL(AlienBlock.NONE),
         /** Scorched blackstone. */
-        BLACKSTONE(false);
+        BLACKSTONE(AlienBlock.NONE);
 
-        private final boolean alien;
+        private final AlienBlock alienBlock;
 
-        Part(boolean alien) {
-            this.alien = alien;
+        Part(AlienBlock alienBlock) {
+            this.alienBlock = alienBlock;
         }
 
         /**
          * Whether the part is an alien structure block, cut from a material family of its building's look.
          *
-         * @return true for walls, trim, floors, pillars and the cache
+         * @return true for walls, trim, glyphs, floors, pillars and the caches
          */
         public boolean alien() {
-            return alien;
+            return alienBlock != AlienBlock.NONE;
         }
+
+        /**
+         * The alien structure block the part lays.
+         *
+         * @return the block, or none for a part that lays no alien structure block
+         */
+        public AlienBlock alienBlock() {
+            return alienBlock;
+        }
+    }
+
+    /**
+     * The alien structure block a part lays, cut from a material family of its building's look.
+     */
+    public enum AlienBlock {
+        /** No alien structure block. */
+        NONE,
+        /** Alien stone, the filler a wall is built of. */
+        STONE,
+        /** An alien glyph. */
+        GLYPH,
+        /** An alien tile. */
+        TILE,
+        /** An upright alien pillar. */
+        PILLAR,
+        /** An alien cache. */
+        CACHE
     }
 
     /**
@@ -149,7 +178,9 @@ public final class EldritchBuildings {
     }
 
     /**
-     * The design of one building.
+     * The design of one building, its family's design shaped into alien walls: filler stone under a tile cap, a pillar
+     * at each wall run's end, and one glyph beside its door.
+     * decision alien-walls-are-capped-filler-stone
      *
      * @param varietal the varietal
      * @param seed     the building's seed, which sizes and fills it
@@ -157,7 +188,7 @@ public final class EldritchBuildings {
      * @return every block it lays, facing south
      */
     public static List<Block> design(BuildingVarietal varietal, long seed, int span) {
-        return DESIGNS.get(varietal.family()).design(varietal, seed, span);
+        return AlienWalls.shape(DESIGNS.get(varietal.family()).design(varietal, seed, span), doorFront(varietal, seed));
     }
 
     /**

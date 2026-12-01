@@ -101,12 +101,18 @@ public final class EldritchGateways {
     }
 
     /**
-     * A gateway's blocks laid along x, across a path running north and south at offset 0.
+     * A gateway's blocks laid along x, across a path running north and south at offset 0, shaped into alien walls: its
+     * legs filler stone under the tile its span caps them with, its glyph marked in a leg beside the path.
+     * decision alien-walls-are-capped-filler-stone
      *
      * @param kind the gateway
      * @return its blocks
      */
     public static List<Block> design(Kind kind) {
+        return AlienWalls.shape(arch(kind), 0);
+    }
+
+    private static List<Block> arch(Kind kind) {
         List<Block> blocks = new ArrayList<>();
         addLeg(blocks, -LEG_OUT);
         if (kind == Kind.BROKEN) {

@@ -8,7 +8,7 @@ import java.util.List;
 /**
  * The designs of eldritch ground's four monoliths, each laid out at offsets from its origin on the ground's top: a black
  * slab, a monolith pair, a floating monolith and a toppled monolith. A slab is three wide, one deep and nine tall, of
- * obsidian round a seam of glyphs.
+ * obsidian round a seam of tile.
  * decision lunar-monoliths-come-as-slab-pair-floating-and-toppled
  */
 public final class EldritchMonoliths {
@@ -135,7 +135,7 @@ public final class EldritchMonoliths {
     }
 
     /**
-     * A slab standing upright from a course, three wide along x at an offset south: obsidian round a seam of glyphs up
+     * A slab standing upright from a course, three wide along x at an offset south: obsidian round a seam of tile up
      * its middle.
      *
      * @param south the slab's offset south

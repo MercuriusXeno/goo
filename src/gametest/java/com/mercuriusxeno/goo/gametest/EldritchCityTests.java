@@ -357,13 +357,19 @@ public final class EldritchCityTests {
         }
     }
 
-    /** Asserts a row holds its huts: the separate stretches of plain wall standing over its floor, one per hut. */
+    /**
+     * Asserts a row holds its huts: the separate stretches of wall standing over its floor, filler stone between the
+     * pillars at its corners and door jambs, one per hut.
+     */
     private static void assertRow(GameTestHelper helper, ServerLevel lunar, BoundingBox box, BlockPos origin,
             int span) {
         assertBuiltOfTheFamily(helper, lunar, box, origin, BuildingVarietal.ROW);
         Set<BlockPos> walls = new HashSet<>();
         for (BlockPos at : LunarRuinTests.blocksIn(box)) {
-            if (at.getY() == origin.getY() + 1 && lunar.getBlockState(at).is(GooBlocks.ALIEN_STONE.get())) {
+            BlockState state = lunar.getBlockState(at);
+            boolean wall = state.is(GooBlocks.ALIEN_STONE.get()) || state.is(GooBlocks.ALIEN_GLYPH.get())
+                    || state.is(GooBlocks.ALIEN_PILLAR.get());
+            if (at.getY() == origin.getY() + 1 && wall) {
                 walls.add(at.immutable());
             }
         }

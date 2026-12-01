@@ -92,9 +92,10 @@ public final class EldritchShrineTests {
     }
 
     /**
-     * Lays a flat floor in goo:lunar and builds each shrine's piece on it, facing south: an altar shrine's glyph
-     * platform holds a plain stone altar with a cache on it between two short pillars; a sunken shrine's tile floor lies
-     * four blocks under the ground with a cache on it; a monolith shrine's marker stands in a ring of glyphs; a roofed
+     * Lays a flat floor in goo:lunar and builds each shrine's piece on it, facing south: an altar shrine's tile
+     * platform holds a tile-capped altar on filler stone with a cache on it between two short pillars; a sunken shrine's
+     * tile floor lies four blocks under the ground with a cache on it; a monolith shrine's marker stands in a ring of
+     * tile; a roofed
      * shrine's four pillars hold up a tile canopy over a cache.
      *
      * @param helper the gametest helper
@@ -108,12 +109,13 @@ public final class EldritchShrineTests {
         EldritchCityTests.build(lunar, BuildingVarietal.ROOFED, ROOFED, 0L, 1);
         for (int dx = -REACH; dx <= REACH; dx++) {
             for (int dz = -REACH; dz <= REACH; dz++) {
-                assertStands(helper, lunar, BuildingVarietal.ALTAR, ALTAR.offset(dx, 0, dz), GooBlocks.ALIEN_GLYPH.get());
+                Block platform = dx == 0 && dz == 0 ? GooBlocks.ALIEN_STONE.get() : GooBlocks.ALIEN_TILE.get();
+                assertStands(helper, lunar, BuildingVarietal.ALTAR, ALTAR.offset(dx, 0, dz), platform);
                 assertStands(helper, lunar, BuildingVarietal.ROOFED, ROOFED.offset(dx, CANOPY, dz),
                         GooBlocks.ALIEN_TILE.get());
             }
         }
-        assertStands(helper, lunar, BuildingVarietal.ALTAR, ALTAR.above(), GooBlocks.ALIEN_STONE.get());
+        assertStands(helper, lunar, BuildingVarietal.ALTAR, ALTAR.above(), GooBlocks.ALIEN_TILE.get());
         assertCache(helper, lunar, BuildingVarietal.ALTAR, ALTAR.above(ON_THE_ALTAR));
         for (int dy = 1; dy <= PILLAR_HEIGHT; dy++) {
             assertStands(helper, lunar, BuildingVarietal.ALTAR, ALTAR.offset(-REACH, dy, 0), GooBlocks.ALIEN_PILLAR.get());
@@ -126,7 +128,7 @@ public final class EldritchShrineTests {
         assertStands(helper, lunar, BuildingVarietal.MONOLITH, MONOLITH.above(), GooBlocks.MONOLITH_MARKER.get());
         for (BlockPos ring : List.of(MONOLITH.north(), MONOLITH.south(), MONOLITH.east(), MONOLITH.west(),
                 MONOLITH.north().east(), MONOLITH.south().west())) {
-            assertStands(helper, lunar, BuildingVarietal.MONOLITH, ring, GooBlocks.ALIEN_GLYPH.get());
+            assertStands(helper, lunar, BuildingVarietal.MONOLITH, ring, GooBlocks.ALIEN_TILE.get());
         }
         for (int dy = 1; dy < CANOPY; dy++) {
             assertStands(helper, lunar, BuildingVarietal.ROOFED, ROOFED.offset(REACH, dy, -REACH),

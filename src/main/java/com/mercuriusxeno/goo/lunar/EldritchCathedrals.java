@@ -18,7 +18,7 @@ public final class EldritchCathedrals {
     public static final int NAVE_WEST = -5;
     public static final int NAVE_NORTH = -5;
     public static final int NAVE_SOUTH = 9;
-    /** The nave's walls of glyphs stand eighteen courses, its ribbed vault rising six more to its ridge. */
+    /** The nave's walls of capped stone stand eighteen courses, its ribbed vault rising six more to its ridge. */
     public static final int NAVE_WALL_TOP = 18;
     public static final int NAVE_RIDGE = 24;
     /** The vault rises a course for every block in from a long wall, to the ridge. */
@@ -56,7 +56,7 @@ public final class EldritchCathedrals {
     private static final int TWIST_EAST = 10;
     private static final int TWIST_SOUTH = 10;
     private static final int TWIST_TOP = 16;
-    private static final int TWIST_GLYPHS_OVER = 8;
+    private static final int TWIST_TRIM_OVER = 8;
     /** How many courses each of its walls rises before it leans a block: each wall its own. */
     private static final int NORTH_LEAN = 5;
     private static final int SOUTH_LEAN = 4;
@@ -112,7 +112,7 @@ public final class EldritchCathedrals {
     }
 
     /**
-     * A ruined nave: long walls of glyphs under a vault of alien pillar ribs and a stone roof, the roof's east half caved
+     * A ruined nave: long walls of capped stone under a vault of alien pillar ribs and a stone roof, the roof's east half caved
      * in and its rubble on the floor, a door in its south wall, and at its east end an altar chamber under its own
      * ceiling holding a large cache and switched-on alien tech on an altar.
      *
@@ -226,7 +226,7 @@ public final class EldritchCathedrals {
     }
 
     /**
-     * Adds the altar chamber at the nave's east end: a wall of glyphs across the nave with a doorway, a ceiling, an
+     * Adds the altar chamber at the nave's east end: a wall of capped stone across the nave with a doorway, a ceiling, an
      * altar of plain stone holding switched-on alien tech, and a large cache.
      *
      * @param blocks the nave's blocks so far
@@ -336,7 +336,7 @@ public final class EldritchCathedrals {
     }
 
     /**
-     * A twisted cathedral: walls of plain stone and glyphs each leaning its own way as they rise, three spires of uneven
+     * A twisted cathedral: walls of plain stone and tile trim each leaning its own way as they rise, three spires of uneven
      * height, a rib of alien pillars curving over it, a door in its south wall, a cache and a switched-on machine inside,
      * built by something with no sense of symmetry.
      *
@@ -378,14 +378,14 @@ public final class EldritchCathedrals {
 
     /**
      * Adds one course of the twisted cathedral's walls: its north and south walls leaning north at their own paces,
-     * its west wall leaning east and its east wall standing straight, glyphs over the eighth course, the south door
+     * its west wall leaning east and its east wall standing straight, tile trim over the eighth course, the south door
      * open over its lowest three.
      *
      * @param blocks the cathedral's blocks so far
      * @param dy     the course
      */
     private static void addTwistedCourse(List<Block> blocks, int dy) {
-        Part part = dy > TWIST_GLYPHS_OVER ? Part.TRIM : Part.WALL;
+        Part part = dy > TWIST_TRIM_OVER ? Part.TRIM : Part.WALL;
         int north = -dy / NORTH_LEAN;
         int south = TWIST_SOUTH - dy / SOUTH_LEAN;
         int west = TWIST_WEST + dy / WEST_LEAN;

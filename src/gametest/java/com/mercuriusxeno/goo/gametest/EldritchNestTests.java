@@ -56,7 +56,7 @@ public final class EldritchNestTests {
 
     /**
      * Lays a thick flat floor in goo:lunar and builds each nest's piece on it: the burrow's hollow lined in obsidian and
-     * end stone round its centre cache; the building nest's ruin with its one cache at its centre; the hive's cache in
+     * end stone round its centre cache; the building nest's ruin with its one cache at its centre and a pillar at its wall's corner; the hive's cache in
      * the chamber farthest from its entrance; the pit's shaft open to its depth, its ledges down its walls and its cache
      * on its floor.
      *
@@ -72,7 +72,7 @@ public final class EldritchNestTests {
         assertBurrow(helper, lunar, burrow);
         BlockPos ruinCache = BUILDING_NEST.above(EldritchNests.RUIN_CACHE_COURSE);
         assertOneCache(helper, lunar, "building nest", ruin, ruinCache);
-        assertStands(helper, lunar, "building nest", BUILDING_NEST.offset(-2, 1, -2), GooBlocks.ALIEN_STONE.get());
+        assertStands(helper, lunar, "building nest", BUILDING_NEST.offset(-2, 1, -2), GooBlocks.ALIEN_PILLAR.get());
         assertHive(helper, lunar, hive);
         assertPit(helper, lunar, pit);
         helper.succeed();
