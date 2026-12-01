@@ -28,7 +28,7 @@ class AlienFacingNamesTest {
 
     static {
         SUBMITTED.put("glazed", "Gloam Facing");
-        SUBMITTED.put("polished_glass", "Earthen Facing");
+        SUBMITTED.put("earthen", "Earthen Facing");
         SUBMITTED.put("smooth", "Teal Facing");
         SUBMITTED.put("chiseled", "Green Facing");
         SUBMITTED.put("framed_panels", "Stacking Facing");

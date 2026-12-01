@@ -251,7 +251,7 @@ class LunarPaletteTest {
      * decision nine-alien-stones-are-redrawn-as-flat-fillers
      */
     private static Stream<String> alienFacingSprites() {
-        return Stream.of("glazed", "polished_glass", "xeno_runes_angular", "xeno_runes_diagonal", "xeno_seam",
+        return Stream.of("glazed", "earthen", "xeno_runes_angular", "xeno_runes_diagonal", "xeno_seam",
                 "framed_panels", "smooth", "chiseled", "inlaid", "hex_cells").map(face -> "alien_facing_" + face);
     }
 

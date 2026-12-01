@@ -3,8 +3,8 @@
     "material=glazed": {
       "model": "goo:block/alien_facing_glazed"
     },
-    "material=polished_glass": {
-      "model": "goo:block/alien_facing_polished_glass"
+    "material=earthen": {
+      "model": "goo:block/alien_facing_earthen"
     },
     "material=xeno_runes": [
       {
