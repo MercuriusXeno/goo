@@ -92,8 +92,8 @@ public final class EldritchShrineTests {
     }
 
     /**
-     * Lays a flat floor in goo:lunar and builds each shrine's piece on it, facing south: an altar shrine's tile
-     * platform holds a tile-capped altar on filler stone with a cache on it between two short pillars; a sunken shrine's
+     * Lays a flat floor in goo:lunar and builds each shrine's piece on it, facing south: an altar shrine's
+     * platform holds an altar capped in its seed's style with a cache on it between two short pillars; a sunken shrine's
      * tile floor lies four blocks under the ground with a cache on it; a monolith shrine's marker stands in a ring of
      * tile; a roofed
      * shrine's four pillars hold up a tile canopy over a cache.
@@ -109,13 +109,12 @@ public final class EldritchShrineTests {
         EldritchCityTests.build(lunar, BuildingVarietal.ROOFED, ROOFED, 0L, 1);
         for (int dx = -REACH; dx <= REACH; dx++) {
             for (int dz = -REACH; dz <= REACH; dz++) {
-                Block platform = dx == 0 && dz == 0 ? GooBlocks.ALIEN_STONE.get() : GooBlocks.ALIEN_TILE.get();
-                assertStands(helper, lunar, BuildingVarietal.ALTAR, ALTAR.offset(dx, 0, dz), platform);
+                assertWall(helper, lunar, BuildingVarietal.ALTAR, ALTAR.offset(dx, 0, dz));
                 assertStands(helper, lunar, BuildingVarietal.ROOFED, ROOFED.offset(dx, CANOPY, dz),
                         GooBlocks.ALIEN_TILE.get());
             }
         }
-        assertStands(helper, lunar, BuildingVarietal.ALTAR, ALTAR.above(), GooBlocks.ALIEN_TILE.get());
+        assertWall(helper, lunar, BuildingVarietal.ALTAR, ALTAR.above());
         assertCache(helper, lunar, BuildingVarietal.ALTAR, ALTAR.above(ON_THE_ALTAR));
         for (int dy = 1; dy <= PILLAR_HEIGHT; dy++) {
             assertStands(helper, lunar, BuildingVarietal.ALTAR, ALTAR.offset(-REACH, dy, 0), GooBlocks.ALIEN_PILLAR.get());
@@ -190,6 +189,13 @@ public final class EldritchShrineTests {
         }
         helper.fail(NO_BEACON_SEED);
         return 0L;
+    }
+
+    /** Asserts a block of a shrine's wall stands at a spot, in whatever cap, end or filler its seed draws. */
+    private static void assertWall(GameTestHelper helper, ServerLevel lunar, BuildingVarietal varietal, BlockPos at) {
+        BlockState stands = lunar.getBlockState(at);
+        helper.assertTrue(EldritchCityTests.isCityBlock(stands), String.format(SHRINE_BLOCK, varietal.spoken(), at,
+                "an alien block", at, stands));
     }
 
     private static void assertStands(GameTestHelper helper, ServerLevel lunar, BuildingVarietal varietal, BlockPos at,

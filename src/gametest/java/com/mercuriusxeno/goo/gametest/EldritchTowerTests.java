@@ -103,7 +103,7 @@ public final class EldritchTowerTests {
         int height = EldritchTowers.watchHeight(0L);
         BlockState roof = lunar.getBlockState(WATCH.above(height));
         boolean inRange = height >= EldritchTowers.SHORTEST_WATCH && height <= EldritchTowers.TALLEST_WATCH;
-        helper.assertTrue(inRange && roof.is(GooBlocks.ALIEN_TILE.get()) && lunar.getBlockState(WATCH.above(height + 1))
+        helper.assertTrue(inRange && EldritchCityTests.isCityBlock(roof) && lunar.getBlockState(WATCH.above(height + 1))
                 .isAir(), String.format(WATCH_HEIGHT, WATCH, EldritchTowers.SHORTEST_WATCH, EldritchTowers.TALLEST_WATCH,
                 height, WATCH.above(height), roof));
         int lookout = height - EldritchTowers.LOOKOUT_DEPTH;

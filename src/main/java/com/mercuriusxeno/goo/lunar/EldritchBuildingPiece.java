@@ -3,6 +3,8 @@ package com.mercuriusxeno.goo.lunar;
 import com.mercuriusxeno.goo.Goo;
 import com.mercuriusxeno.goo.block.ability.VolumeCellBlock;
 import com.mercuriusxeno.goo.block.alienstructure.AlienCacheBlock;
+import com.mercuriusxeno.goo.block.alienstructure.AlienFacingBlock;
+import com.mercuriusxeno.goo.block.alienstructure.AlienLooks;
 import com.mercuriusxeno.goo.block.alienstructure.AlienMaterial;
 import com.mercuriusxeno.goo.block.alienstructure.AlienMaterialBlock;
 import com.mercuriusxeno.goo.block.alienstructure.AlienPillarBlock;
@@ -283,9 +285,39 @@ public final class EldritchBuildingPiece extends StructurePiece {
             case GLYPH -> alien(GooBlocks.ALIEN_GLYPH.get().defaultBlockState(), material);
             case TILE -> alien(GooBlocks.ALIEN_TILE.get().defaultBlockState(), material);
             case PILLAR -> alien(GooBlocks.ALIEN_PILLAR.get().defaultBlockState(), look.pillars())
-                    .setValue(AlienPillarBlock.STYLE, look.style()).setValue(RotatedPillarBlock.AXIS, Direction.Axis.Y);
+                    .setValue(AlienPillarBlock.STYLE, look.style()).setValue(RotatedPillarBlock.AXIS, pillarAxis(part));
+            case FACING -> facing(facingMaterial(part, material));
             default -> GooBlocks.ALIEN_CACHE.get().defaultBlockState().setValue(AlienCacheBlock.LOOK, look.cache());
         };
+    }
+
+    private static Direction.Axis pillarAxis(Part part) {
+        return switch (part) {
+            case PILLAR_ALONG_X -> Direction.Axis.X;
+            case PILLAR_ALONG_Z -> Direction.Axis.Z;
+            default -> Direction.Axis.Y;
+        };
+    }
+
+    /**
+     * The material a facing part is cut from: a seam line in Seam, a Stacking end in Stacking, and every other facing
+     * in its walls' material, or in Stacking where its walls' material holds no facing.
+     * decision alien-walls-are-capped-filler-stone
+     *
+     * @param part  the facing part
+     * @param walls its walls' material
+     * @return the facing's material
+     */
+    static AlienMaterial facingMaterial(Part part, AlienMaterial walls) {
+        return switch (part) {
+            case SEAM -> AlienMaterial.XENO_SEAM;
+            case STACKING_END -> AlienMaterial.FRAMED_PANELS;
+            default -> AlienLooks.isFacingMaterial(walls) ? walls : AlienMaterial.FRAMED_PANELS;
+        };
+    }
+
+    private static BlockState facing(AlienMaterial material) {
+        return GooBlocks.ALIEN_FACING.get().defaultBlockState().setValue(AlienFacingBlock.MATERIAL, material);
     }
 
     private static BlockState groundState(Part part) {

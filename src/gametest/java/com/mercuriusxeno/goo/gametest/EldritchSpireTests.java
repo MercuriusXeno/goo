@@ -102,7 +102,7 @@ public final class EldritchSpireTests {
         int height = EldritchSpires.hollowHeight(0L);
         BlockState roof = lunar.getBlockState(HOLLOW.above(height));
         boolean inRange = height >= EldritchSpires.SHORTEST_HOLLOW && height <= EldritchSpires.TALLEST_HOLLOW;
-        helper.assertTrue(inRange && roof.is(GooBlocks.ALIEN_TILE.get()) && lunar.getBlockState(HOLLOW.above(height + 1))
+        helper.assertTrue(inRange && EldritchCityTests.isCityBlock(roof) && lunar.getBlockState(HOLLOW.above(height + 1))
                 .isAir(), String.format(HOLLOW_HEIGHT, HOLLOW, EldritchSpires.SHORTEST_HOLLOW,
                 EldritchSpires.TALLEST_HOLLOW, height, HOLLOW.above(height), roof));
         int chamberFloor = height - CHAMBER_DEPTH;

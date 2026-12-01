@@ -88,9 +88,9 @@ public final class EldritchObeliskTests {
         EldritchCityTests.build(lunar, BuildingVarietal.RING, CACHE_RING, CACHE_SEED, 1);
         EldritchCityTests.build(lunar, BuildingVarietal.HUMMING, HUMMING, 0L, 1);
         assertNeedle(helper, lunar);
-        assertStands(helper, lunar, BuildingVarietal.BROKEN, BROKEN.above(), GooBlocks.ALIEN_STONE.get());
+        assertWall(helper, lunar, BuildingVarietal.BROKEN, BROKEN.above());
         BlockPos fallen = BROKEN.offset(FIRST_SECTION_EAST, BURIED, 0);
-        assertStands(helper, lunar, BuildingVarietal.BROKEN, fallen, GooBlocks.ALIEN_PILLAR.get());
+        assertWall(helper, lunar, BuildingVarietal.BROKEN, fallen);
         helper.assertTrue(fallen.getY() < BROKEN.getY(), String.format(UNDER_GROUND, fallen, BROKEN.getY()));
         assertStands(helper, lunar, BuildingVarietal.RING, MARKER_RING.above(PIT_HOLDS), GooBlocks.MONOLITH_MARKER.get());
         BlockPos cache = CACHE_RING.above(PIT_HOLDS);
@@ -111,8 +111,8 @@ public final class EldritchObeliskTests {
     }
 
     /**
-     * Asserts the needle's plinth of obsidian and its shaft of filler stone, its glyph set in it, standing as high as
-     * its seed sets, 12 to 20, under its tile cap.
+     * Asserts the needle's plinth of obsidian and its capped shaft of alien blocks standing as high as its seed sets,
+     * 12 to 20.
      */
     private static void assertNeedle(GameTestHelper helper, ServerLevel lunar) {
         for (int dy = 0; dy < PLINTH_COURSES; dy++) {
@@ -120,16 +120,20 @@ public final class EldritchObeliskTests {
             assertStands(helper, lunar, BuildingVarietal.NEEDLE, NEEDLE.offset(1, dy, 1), Blocks.OBSIDIAN);
         }
         int top = PLINTH_COURSES;
-        while (lunar.getBlockState(NEEDLE.above(top)).is(GooBlocks.ALIEN_STONE.get())
-                || lunar.getBlockState(NEEDLE.above(top)).is(GooBlocks.ALIEN_GLYPH.get())) {
+        while (EldritchCityTests.isCityBlock(lunar.getBlockState(NEEDLE.above(top)))) {
             top++;
         }
-        assertStands(helper, lunar, BuildingVarietal.NEEDLE, NEEDLE.above(top), GooBlocks.ALIEN_TILE.get());
-        top++;
         int expected = EldritchObelisks.needleHeight(0L);
         boolean inRange = top >= EldritchObelisks.SHORTEST_NEEDLE && top <= EldritchObelisks.TALLEST_NEEDLE;
         helper.assertTrue(inRange && top == expected, String.format(NEEDLE_HEIGHT, NEEDLE,
                 EldritchObelisks.SHORTEST_NEEDLE, EldritchObelisks.TALLEST_NEEDLE, expected, top));
+    }
+
+    /** Asserts a block of an obelisk's wall stands at a spot, in whatever cap, end or filler its seed draws. */
+    private static void assertWall(GameTestHelper helper, ServerLevel lunar, BuildingVarietal varietal, BlockPos at) {
+        BlockState stands = lunar.getBlockState(at);
+        helper.assertTrue(EldritchCityTests.isCityBlock(stands), String.format(OBELISK_BLOCK, varietal.spoken(), at,
+                "an alien block", at, stands));
     }
 
     private static void assertStands(GameTestHelper helper, ServerLevel lunar, BuildingVarietal varietal, BlockPos at,

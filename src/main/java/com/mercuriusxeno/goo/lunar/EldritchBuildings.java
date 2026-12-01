@@ -92,6 +92,20 @@ public final class EldritchBuildings {
         FLOOR(AlienBlock.TILE),
         /** An upright alien pillar. */
         PILLAR(AlienBlock.PILLAR),
+        /** An alien pillar lying along x, a wall's lying cap. */
+        PILLAR_ALONG_X(AlienBlock.PILLAR),
+        /** An alien pillar lying along z, a wall's lying cap. */
+        PILLAR_ALONG_Z(AlienBlock.PILLAR),
+        /** A worked facing in its walls' material, topping a wall. */
+        FACING_CAP(AlienBlock.FACING),
+        /** A glyph in its walls' material, every other block of a glyph-band top. */
+        CAP_GLYPH(AlienBlock.GLYPH),
+        /** A worked facing in its walls' material, stacked at a wall's end. */
+        FACING_END(AlienBlock.FACING),
+        /** A Stacking facing, stacked at a wall's end. */
+        STACKING_END(AlienBlock.FACING),
+        /** A Seam facing, the one seam line run through a tall wall. */
+        SEAM(AlienBlock.FACING),
         /** The building's small alien cache. */
         CACHE(AlienBlock.CACHE),
         /** An alien cache rolling the large eldritch cache table, for the big buildings. */
@@ -160,8 +174,10 @@ public final class EldritchBuildings {
         GLYPH,
         /** An alien tile. */
         TILE,
-        /** An upright alien pillar. */
+        /** An alien pillar, upright or lying. */
         PILLAR,
+        /** An alien facing, a worked face. */
+        FACING,
         /** An alien cache. */
         CACHE
     }
@@ -178,8 +194,9 @@ public final class EldritchBuildings {
     }
 
     /**
-     * The design of one building, its family's design shaped into alien walls: filler stone under a tile cap, a pillar
-     * at each wall run's end, and one glyph beside its door.
+     * The design of one building, its family's design shaped into alien walls in the style its seed draws: filler stone
+     * under its top style's cap, its end style at each wall run's end, one seam line through every wall three or more
+     * high, and one glyph beside its door.
      * decision alien-walls-are-capped-filler-stone
      *
      * @param varietal the varietal
@@ -188,7 +205,8 @@ public final class EldritchBuildings {
      * @return every block it lays, facing south
      */
     public static List<Block> design(BuildingVarietal varietal, long seed, int span) {
-        return AlienWalls.shape(DESIGNS.get(varietal.family()).design(varietal, seed, span), doorFront(varietal, seed));
+        return AlienWalls.shape(DESIGNS.get(varietal.family()).design(varietal, seed, span), doorFront(varietal, seed),
+                WallStyle.of(seed));
     }
 
     /**
@@ -208,10 +226,25 @@ public final class EldritchBuildings {
         int dx = block.dx();
         int dz = block.dz();
         return switch (door) {
-            case WEST -> new Block(-dz, block.dy(), dx, block.part());
+            case WEST -> new Block(-dz, block.dy(), dx, quarterTurned(block.part()));
             case NORTH -> new Block(-dx, block.dy(), -dz, block.part());
-            case EAST -> new Block(dz, block.dy(), -dx, block.part());
+            case EAST -> new Block(dz, block.dy(), -dx, quarterTurned(block.part()));
             default -> block;
+        };
+    }
+
+    /**
+     * The part a block plays once its design is turned a quarter: a pillar lying along x lies along z, and along z
+     * lies along x; every other part stays.
+     *
+     * @param part the part
+     * @return the part turned
+     */
+    static Part quarterTurned(Part part) {
+        return switch (part) {
+            case PILLAR_ALONG_X -> Part.PILLAR_ALONG_Z;
+            case PILLAR_ALONG_Z -> Part.PILLAR_ALONG_X;
+            default -> part;
         };
     }
 

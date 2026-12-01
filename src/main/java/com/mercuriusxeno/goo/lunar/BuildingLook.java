@@ -5,11 +5,11 @@ import com.mercuriusxeno.goo.block.alienstructure.PillarStyle;
 
 /**
  * What one hut is cut from, fixed for the whole building and drawn from its seed, never per block: its walls, their
- * tile caps and the glyph beside its door from one material family, its floors, ramps and paths from a second, its
+ * caps, facings and glyphs from one material family, its floors, ramps and paths from a second, its
  * pillars from a third in one carved style, the look of its cache, and the alien tech it holds.
  * decision buildings-place-material-families-by-design-never-by-roll
  *
- * @param walls   the family its filler walls, their tile caps and trim, and its glyph are cut from
+ * @param walls   the family its filler walls, their caps, facings and trim, and its glyphs are cut from
  * @param floors  the family its floor tiles are cut from
  * @param pillars the family its pillars are cut from
  * @param style   the style every pillar is carved in

@@ -32,6 +32,14 @@ public final class RuinFields {
         PILLAR_ALONG_X,
         /** An alien pillar lying along z, in the field's family. */
         PILLAR_ALONG_Z,
+        /** An upright alien pillar, in the field's family. */
+        PILLAR,
+        /** A worked alien facing, in the field's family or Stacking where its family holds none. */
+        FACING,
+        /** A Stacking facing. */
+        STACKING,
+        /** A Seam facing, the one seam line through a tall stub. */
+        SEAM,
         /** An alien glyph, in the field's family. */
         GLYPH,
         /** An alien tile, in the field's family. */
@@ -48,39 +56,45 @@ public final class RuinFields {
 
     /**
      * One shape of a ruin field kind, laid along x: the part its blocks play, each block's offset east, up from its
-     * column's ground top (which 0 replaces) and south, and any cells it blasts open.
+     * column's ground top (which 0 replaces) and south, any upright pillar posts it stands, and any cells it blasts
+     * open. A shape of alien stone is a stretch of wall, topped, ended and seamed in the style its field's seed draws.
+     * decision alien-walls-are-capped-filler-stone
      */
     public enum Varietal {
         /** A heap of alien stone rubble over a square but two opposite corners, two blocks heaped on it. */
         RUBBLE_PILE(RuinFieldKind.RUBBLE, Part.STONE, new int[][]{{-1, 1, 0}, {-1, 1, 1}, {0, 1, -1}, {0, 1, 0},
-            {0, 1, 1}, {1, 1, -1}, {1, 1, 0}, {0, 2, 0}, {1, 2, 0}}, NONE),
+            {0, 1, 1}, {1, 1, -1}, {1, 1, 0}, {0, 2, 0}, {1, 2, 0}}, NONE, NONE),
         /** A stub of alien wall standing one to three blocks high. */
         WALL_STUB(RuinFieldKind.RUBBLE, Part.STONE, new int[][]{{-1, 1, 0}, {0, 1, 0}, {0, 2, 0}, {0, 3, 0},
-            {1, 1, 0}, {1, 2, 0}}, NONE),
+            {1, 1, 0}, {1, 2, 0}}, NONE, NONE),
         /** An alien pillar fallen on its side. */
-        FALLEN_PILLAR(RuinFieldKind.RUBBLE, Part.PILLAR_ALONG_X, new int[][]{{-1, 1, 0}, {0, 1, 0}, {1, 1, 0}}, NONE),
-        /** A ring of tile laid in the ground round a square, a tile footing standing a block over each corner. */
+        FALLEN_PILLAR(RuinFieldKind.RUBBLE, Part.PILLAR_ALONG_X, new int[][]{{-1, 1, 0}, {0, 1, 0}, {1, 1, 0}}, NONE,
+            NONE),
+        /** A ring of tile laid in the ground round a square, the stub of an upright pillar standing on each corner. */
         FOUNDATION(RuinFieldKind.FOUNDATION, Part.TILE, new int[][]{{-1, 0, -1}, {0, 0, -1}, {1, 0, -1}, {-1, 0, 0},
-            {1, 0, 0}, {-1, 0, 1}, {0, 0, 1}, {1, 0, 1}, {-1, 1, -1}, {1, 1, -1}, {-1, 1, 1}, {1, 1, 1}}, NONE),
+            {1, 0, 0}, {-1, 0, 1}, {0, 0, 1}, {1, 0, 1}}, new int[][]{{-1, 1, -1}, {1, 1, -1}, {-1, 1, 1}, {1, 1, 1}},
+            NONE),
         /** One loose alien glyph lying on the ground. */
-        LOOSE_BLOCK(RuinFieldKind.DEBRIS, Part.GLYPH, new int[][]{{0, 1, 0}}, NONE),
+        LOOSE_BLOCK(RuinFieldKind.DEBRIS, Part.GLYPH, new int[][]{{0, 1, 0}}, NONE, NONE),
         /** A small puddle of xeno goo. */
-        GOO_PUDDLE(RuinFieldKind.DEBRIS, Part.XENO_GOO, new int[][]{{0, 1, 0}, {1, 1, 0}}, NONE),
+        GOO_PUDDLE(RuinFieldKind.DEBRIS, Part.XENO_GOO, new int[][]{{0, 1, 0}, {1, 1, 0}}, NONE, NONE),
         /** One broken alien tech block, left to mine. */
-        BROKEN_TECH(RuinFieldKind.DEBRIS, Part.TECH, new int[][]{{0, 1, 0}}, NONE),
+        BROKEN_TECH(RuinFieldKind.DEBRIS, Part.TECH, new int[][]{{0, 1, 0}}, NONE, NONE),
         /** Blackstone laid in the ground over a three by three square, its heart blasted a block deeper. */
         BLAST_SCAR(RuinFieldKind.SCORCH, Part.BLACKSTONE, new int[][]{{-1, 0, -1}, {0, 0, -1}, {1, 0, -1},
-            {-1, 0, 0}, {1, 0, 0}, {-1, 0, 1}, {0, 0, 1}, {1, 0, 1}, {0, -1, 0}}, new int[][]{{0, 0, 0}});
+            {-1, 0, 0}, {1, 0, 0}, {-1, 0, 1}, {0, 0, 1}, {1, 0, 1}, {0, -1, 0}}, NONE, new int[][]{{0, 0, 0}});
 
         private final RuinFieldKind kind;
         private final Part part;
         private final int[][] cells;
+        private final int[][] posts;
         private final int[][] blasted;
 
-        Varietal(RuinFieldKind kind, Part part, int[][] cells, int[][] blasted) {
+        Varietal(RuinFieldKind kind, Part part, int[][] cells, int[][] posts, int[][] blasted) {
             this.kind = kind;
             this.part = part;
             this.cells = cells;
+            this.posts = posts;
             this.blasted = blasted;
         }
 
@@ -118,16 +132,57 @@ public final class RuinFields {
             return shapes;
         }
 
-        private List<Laid> blocks() {
-            List<Laid> blocks = new ArrayList<>();
-            for (int[] cell : cells) {
-                blocks.add(new Laid(cell[EAST], cell[UP], cell[SOUTH], part));
-            }
+        private List<Laid> blocks(long seed) {
+            List<Laid> blocks = new ArrayList<>(part == Part.STONE ? walled(seed) : laidAs(cells, part));
+            blocks.addAll(laidAs(posts, Part.PILLAR));
             for (int[] cell : blasted) {
                 blocks.add(new Laid(cell[EAST], cell[UP], cell[SOUTH], Part.AIR));
             }
             return blocks;
         }
+
+        /**
+         * The shape's stone laid as a stretch of wall, shaped in the style its field's seed draws.
+         *
+         * @param seed the field's seed
+         * @return its blocks
+         */
+        private List<Laid> walled(long seed) {
+            List<EldritchBuildings.Block> wall = new ArrayList<>();
+            for (int[] cell : cells) {
+                wall.add(new EldritchBuildings.Block(cell[EAST], cell[UP], cell[SOUTH], EldritchBuildings.Part.WALL));
+            }
+            return AlienWalls.capAndEdge(wall, WallStyle.of(seed)).stream()
+                    .map(block -> new Laid(block.dx(), block.dy(), block.dz(), fieldPartOf(block.part()))).toList();
+        }
+
+        private static List<Laid> laidAs(int[][] cells, Part part) {
+            List<Laid> blocks = new ArrayList<>();
+            for (int[] cell : cells) {
+                blocks.add(new Laid(cell[EAST], cell[UP], cell[SOUTH], part));
+            }
+            return blocks;
+        }
+    }
+
+    /**
+     * The part a ruin field lays for a block a wall's shaping laid.
+     *
+     * @param part the wall's part
+     * @return the field's part
+     */
+    private static Part fieldPartOf(EldritchBuildings.Part part) {
+        return switch (part) {
+            case TRIM, FLOOR -> Part.TILE;
+            case FACING_CAP, FACING_END -> Part.FACING;
+            case STACKING_END -> Part.STACKING;
+            case SEAM -> Part.SEAM;
+            case GLYPH, CAP_GLYPH -> Part.GLYPH;
+            case PILLAR -> Part.PILLAR;
+            case PILLAR_ALONG_X -> Part.PILLAR_ALONG_X;
+            case PILLAR_ALONG_Z -> Part.PILLAR_ALONG_Z;
+            default -> Part.STONE;
+        };
     }
 
     /**
@@ -149,12 +204,28 @@ public final class RuinFields {
      * @return its blocks
      */
     public static List<Laid> laid(Varietal varietal, boolean alongZ) {
-        List<Laid> blocks = varietal.blocks();
+        return laid(varietal, alongZ, 0L);
+    }
+
+    /**
+     * A shape's blocks, laid along x or turned to lie along z, its walls topped and ended in the style its seed draws.
+     *
+     * @param varietal the shape
+     * @param alongZ   whether it is turned to lie along z
+     * @param seed     the field's seed, which draws its wall style
+     * @return its blocks
+     */
+    public static List<Laid> laid(Varietal varietal, boolean alongZ, long seed) {
+        List<Laid> blocks = varietal.blocks(seed);
         return alongZ ? blocks.stream().map(RuinFields::turned).toList() : blocks;
     }
 
     private static Laid turned(Laid block) {
-        Part part = block.part() == Part.PILLAR_ALONG_X ? Part.PILLAR_ALONG_Z : block.part();
+        Part part = switch (block.part()) {
+            case PILLAR_ALONG_X -> Part.PILLAR_ALONG_Z;
+            case PILLAR_ALONG_Z -> Part.PILLAR_ALONG_X;
+            default -> block.part();
+        };
         return new Laid(block.dz(), block.dy(), block.dx(), part);
     }
 

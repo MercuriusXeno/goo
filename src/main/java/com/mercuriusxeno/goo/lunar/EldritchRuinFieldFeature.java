@@ -2,6 +2,8 @@ package com.mercuriusxeno.goo.lunar;
 
 import com.mercuriusxeno.goo.Goo;
 import com.mercuriusxeno.goo.block.ability.VolumeCellBlock;
+import com.mercuriusxeno.goo.block.alienstructure.AlienFacingBlock;
+import com.mercuriusxeno.goo.block.alienstructure.AlienLooks;
 import com.mercuriusxeno.goo.block.alienstructure.AlienMaterial;
 import com.mercuriusxeno.goo.block.alienstructure.AlienMaterialBlock;
 import com.mercuriusxeno.goo.lunar.EldritchCityPlan.EldritchGround;
@@ -77,7 +79,7 @@ public final class EldritchRuinFieldFeature implements Feature {
     public boolean place(WorldGenLevel level, ChunkGenerator chunkGenerator, RandomSource random, BlockPos origin) {
         List<Varietal> shapes = Varietal.of(kind);
         Varietal varietal = shapes.get(random.nextInt(shapes.size()));
-        List<Laid> blocks = RuinFields.laid(varietal, random.nextBoolean());
+        List<Laid> blocks = RuinFields.laid(varietal, random.nextBoolean(), random.nextLong());
         EldritchGround ground = CityGround.of(chunkGenerator, level.getLevel().getChunkSource().randomState(),
                 biome -> biome.is(CITY_BIOMES));
         for (int tryAt = 0; tryAt < SPOT_TRIES; tryAt++) {
@@ -119,6 +121,10 @@ public final class EldritchRuinFieldFeature implements Feature {
             case STONE -> alien(GooBlocks.ALIEN_STONE.get().defaultBlockState(), material);
             case PILLAR_ALONG_X -> pillar(material, Direction.Axis.X);
             case PILLAR_ALONG_Z -> pillar(material, Direction.Axis.Z);
+            case PILLAR -> pillar(material, Direction.Axis.Y);
+            case FACING -> facing(AlienLooks.isFacingMaterial(material) ? material : AlienMaterial.FRAMED_PANELS);
+            case STACKING -> facing(AlienMaterial.FRAMED_PANELS);
+            case SEAM -> facing(AlienMaterial.XENO_SEAM);
             case GLYPH -> alien(GooBlocks.ALIEN_GLYPH.get().defaultBlockState(), material);
             case TILE -> alien(GooBlocks.ALIEN_TILE.get().defaultBlockState(), material);
             default -> groundState(block, random);
@@ -137,6 +143,10 @@ public final class EldritchRuinFieldFeature implements Feature {
 
     private static BlockState pillar(AlienMaterial material, Direction.Axis axis) {
         return alien(GooBlocks.ALIEN_PILLAR.get().defaultBlockState(), material).setValue(RotatedPillarBlock.AXIS, axis);
+    }
+
+    private static BlockState facing(AlienMaterial material) {
+        return GooBlocks.ALIEN_FACING.get().defaultBlockState().setValue(AlienFacingBlock.MATERIAL, material);
     }
 
     private static BlockState alien(BlockState block, AlienMaterial material) {

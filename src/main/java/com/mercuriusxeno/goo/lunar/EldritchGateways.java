@@ -101,15 +101,17 @@ public final class EldritchGateways {
     }
 
     /**
-     * A gateway's blocks laid along x, across a path running north and south at offset 0, shaped into alien walls: its
-     * legs filler stone under the tile its span caps them with, its glyph marked in a leg beside the path.
+     * A gateway's blocks laid along x, across a path running north and south at offset 0, shaped into alien walls in
+     * the style its building's seed draws: its legs filler stone under the cap its span lays, its glyph marked in a leg
+     * beside the path.
      * decision alien-walls-are-capped-filler-stone
      *
      * @param kind the gateway
+     * @param seed its building's seed, which draws its wall style
      * @return its blocks
      */
-    public static List<Block> design(Kind kind) {
-        return AlienWalls.shape(arch(kind), 0);
+    public static List<Block> design(Kind kind, long seed) {
+        return AlienWalls.shape(arch(kind), 0, WallStyle.of(seed));
     }
 
     private static List<Block> arch(Kind kind) {
@@ -159,10 +161,12 @@ public final class EldritchGateways {
      *
      * @param kind   the gateway
      * @param alongX whether the arch runs along x
+     * @param seed   its building's seed, which draws its wall style
      * @return its blocks, at offsets from its span's cell
      */
-    public static List<Block> laid(Kind kind, boolean alongX) {
-        return alongX ? design(kind) : design(kind).stream()
-                .map(block -> new Block(block.dz(), block.dy(), block.dx(), block.part())).toList();
+    public static List<Block> laid(Kind kind, boolean alongX, long seed) {
+        return alongX ? design(kind, seed) : design(kind, seed).stream()
+                .map(block -> new Block(block.dz(), block.dy(), block.dx(), EldritchBuildings.quarterTurned(block.part())))
+                .toList();
     }
 }

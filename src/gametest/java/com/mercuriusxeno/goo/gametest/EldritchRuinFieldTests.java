@@ -66,8 +66,9 @@ public final class EldritchRuinFieldTests {
     }
 
     /**
-     * Whether a block marks a ruin field of a kind on the ground's top: rubble's alien stone or pillar, a foundation's
-     * tile, debris's loose glyph or broken tech, a blast scar's blackstone.
+     * Whether a block marks a ruin field of a kind on the ground's top: rubble's alien stone, pillar or the caps and
+     * ends its stubs are shaped with, a foundation's tile or pillar post, debris's loose glyph or broken tech, a blast
+     * scar's blackstone.
      *
      * @param kind  the kind
      * @param state the block
@@ -75,8 +76,8 @@ public final class EldritchRuinFieldTests {
      */
     static boolean marks(RuinFieldKind kind, BlockState state) {
         return switch (kind) {
-            case RUBBLE -> state.is(GooBlocks.ALIEN_STONE.get()) || state.is(GooBlocks.ALIEN_PILLAR.get());
-            case FOUNDATION -> state.is(GooBlocks.ALIEN_TILE.get());
+            case RUBBLE -> EldritchCityTests.isCityBlock(state) || state.is(GooBlocks.ALIEN_FACING.get());
+            case FOUNDATION -> state.is(GooBlocks.ALIEN_TILE.get()) || state.is(GooBlocks.ALIEN_PILLAR.get());
             case DEBRIS -> state.is(GooBlocks.ALIEN_GLYPH.get()) || isTech(state);
             case SCORCH -> state.is(Blocks.BLACKSTONE);
         };

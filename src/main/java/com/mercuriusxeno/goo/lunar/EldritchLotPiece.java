@@ -34,16 +34,9 @@ import java.util.List;
  */
 public final class EldritchLotPiece extends StructurePiece {
 
-    /** A wall stretch runs four blocks along the wall line before the next is drawn. */
-    static final int STRETCH = 4;
-    /** Two stretches in three stand; the third lies broken away. */
-    private static final int STRETCH_ODDS = 3;
-    /** A standing stretch rises one or two blocks over the ground. */
-    private static final int TALLEST_WALL = 2;
     /** How far over and under its building's ground the street's box reaches. */
     private static final int REACH_UP_DOWN = 16;
     private static final long WALL_FAMILY = 0x7F4A7C159E3779B9L;
-    private static final long STRETCHES = 0x27D4EB2F165667C5L;
     private static final int PLACE_FLAGS = Block.UPDATE_CLIENTS;
     private static final String VARIETAL = "Varietal";
     private static final String ORIGIN_X = "OX";
@@ -111,26 +104,44 @@ public final class EldritchLotPiece extends StructurePiece {
         Area area = building.area();
         List<Path> paths = building.paths();
         BlockState tile = GooBlocks.ALIEN_TILE.get().defaultBlockState().setValue(AlienMaterialBlock.MATERIAL, road);
-        BlockState wall = GooBlocks.ALIEN_STONE.get().defaultBlockState().setValue(AlienMaterialBlock.MATERIAL,
-                wallFamily(building.seed()));
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         for (int x = Math.max(area.minX(), chunkBox.minX()); x <= Math.min(area.maxX(), chunkBox.maxX()); x++) {
             for (int z = Math.max(area.minZ(), chunkBox.minZ()); z <= Math.min(area.maxZ(), chunkBox.maxZ()); z++) {
-                int top = level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, x, z) - 1;
-                if (isRoad(area, paths, x, z)) {
-                    level.setBlock(at.set(x, top, z), tile, PLACE_FLAGS);
-                } else if (area.onWallLine(x, z)) {
-                    for (int rise = 1; rise <= wallHeight(building.seed(), x, z); rise++) {
-                        level.setBlock(at.set(x, top + rise, z), wall, PLACE_FLAGS);
-                    }
+                if (CityWalls.isRoad(area, paths, x, z)) {
+                    level.setBlock(at.set(x, level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, x, z) - 1, z), tile,
+                            PLACE_FLAGS);
                 }
             }
         }
+        layWall(level, chunkBox, at);
         EldritchGateways.kindFor(building).ifPresent(kind -> {
             EldritchGateways.Span span = EldritchGateways.spanFor(building);
             layGateway(level, chunkBox, new BlockPos(span.x(), getBoundingBox().minY() + REACH_UP_DOWN, span.z()), kind,
-                    span.alongX(), BuildingLook.of(building.seed()));
+                    span.alongX(), building.seed());
         });
+    }
+
+    /**
+     * Lays the lot's city wall over each wall line column's ground top, in the family its building's seed draws.
+     * decision alien-walls-are-capped-filler-stone
+     *
+     * @param level    the level being built in
+     * @param chunkBox the chunk being built
+     * @param at       a cell to set
+     */
+    private void layWall(WorldGenLevel level, BoundingBox chunkBox, BlockPos.MutableBlockPos at) {
+        BuildingLook drawn = BuildingLook.of(building.seed());
+        BuildingLook look = new BuildingLook(wallFamily(building.seed()), drawn.floors(), drawn.pillars(), drawn.style(),
+                drawn.cache(), drawn.tech());
+        for (EldritchBuildings.Block block : CityWalls.wall(building.seed(), building.area(), building.paths())) {
+            if (block.dx() < chunkBox.minX() || block.dx() > chunkBox.maxX() || block.dz() < chunkBox.minZ()
+                    || block.dz() > chunkBox.maxZ()) {
+                continue;
+            }
+            int top = level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, block.dx(), block.dz()) - 1;
+            level.setBlock(at.set(block.dx(), top + block.dy(), block.dz()),
+                    EldritchBuildingPiece.stateOf(block.part(), look), PLACE_FLAGS);
+        }
     }
 
     /**
@@ -143,12 +154,13 @@ public final class EldritchLotPiece extends StructurePiece {
      * @param at       the span's cell on its building's ground
      * @param kind     the gateway
      * @param alongX   whether the arch runs along x
-     * @param look     the look its alien blocks are cut in
+     * @param seed     its building's seed, which draws the look its alien blocks are cut in and its wall style
      */
     public static void layGateway(WorldGenLevel level, BoundingBox chunkBox, BlockPos at,
-            EldritchGateways.Kind kind, boolean alongX, BuildingLook look) {
+            EldritchGateways.Kind kind, boolean alongX, long seed) {
+        BuildingLook look = BuildingLook.of(seed);
         BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
-        for (EldritchBuildings.Block block : EldritchGateways.laid(kind, alongX)) {
+        for (EldritchBuildings.Block block : EldritchGateways.laid(kind, alongX, seed)) {
             cell.set(at.getX() + block.dx(), at.getY() + block.dy(), at.getZ() + block.dz());
             if (!chunkBox.isInside(cell)) {
                 continue;
@@ -188,36 +200,6 @@ public final class EldritchLotPiece extends StructurePiece {
             }
             level.setBlock(below, state, PLACE_FLAGS);
         }
-    }
-
-    /**
-     * Whether a column of an area is road: its edge, or a path from its building's door.
-     *
-     * @param area  the area
-     * @param paths its building's paths
-     * @param x     the column's x
-     * @param z     the column's z
-     * @return true on the road
-     */
-    static boolean isRoad(Area area, List<Path> paths, int x, int z) {
-        return area.onEdge(x, z) || paths.stream().anyMatch(path -> path.holds(x, z));
-    }
-
-    /**
-     * How tall the wall stands on a column of the wall line: its stretch's roll leaves two stretches in three standing
-     * one or two blocks high, the third broken away to nothing.
-     *
-     * @param seed the building's seed
-     * @param x    the column's x
-     * @param z    the column's z
-     * @return the wall's height over the ground, zero where it lies broken away
-     */
-    static int wallHeight(long seed, int x, int z) {
-        long roll = EldritchCityPlan.mix(seed ^ STRETCHES, Math.floorDiv(x, STRETCH), Math.floorDiv(z, STRETCH));
-        if (Math.floorMod(roll, (long) STRETCH_ODDS) == 0) {
-            return 0;
-        }
-        return 1 + (int) Math.floorMod(roll >>> Integer.SIZE, (long) TALLEST_WALL);
     }
 
     /**

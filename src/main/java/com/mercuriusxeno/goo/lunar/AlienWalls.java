@@ -5,23 +5,35 @@ import com.mercuriusxeno.goo.lunar.EldritchBuildings.Block;
 import com.mercuriusxeno.goo.lunar.EldritchBuildings.Part;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
- * Shapes a building's design into alien walls: every wall of filler stone topped by a tile cap, every wall run ending
- * on a pillar at each vertical edge, so corners and door jambs stand pillar, no tile stacked on another, and one glyph
- * marked in a wall beside the door. Every family's design passes through it, so each building's walls follow one rule
- * set however its design draws them.
+ * Shapes a structure's design into alien walls in the style its seed draws: every wall of filler stone topped by its
+ * style's cap, a tile course, a worked facing course, a pillar lying along the wall, or glyphs alternating with facing;
+ * every wall run ending at each vertical edge on its style's end, an upright pillar or a stacked column of facing, so
+ * corners, door jambs and broken ends stand as ends; one seam line run through every wall three or more high; no glyph
+ * or tile stacked on another; and, for a building, one glyph marked in a wall beside its door. Every building, gateway,
+ * city wall and ruin stub passes through it, so each structure's walls follow one rule set however its design draws them.
  * decision alien-walls-are-capped-filler-stone
  */
 final class AlienWalls {
 
+    /** The parts that end a wall run, carried down through the filler under them. */
+    private static final Set<Part> ENDS = EnumSet.of(Part.PILLAR, Part.FACING_END, Part.STACKING_END);
+    /** The blocks that finish a wall standing over it, so it takes no cap of its own. */
+    private static final Set<AlienBlock> FINISHING = EnumSet.of(AlienBlock.TILE, AlienBlock.FACING, AlienBlock.GLYPH,
+            AlienBlock.PILLAR);
+    /** A wall this many courses of filler high runs one seam line through it. */
+    private static final int SEAMED_HEIGHT = 3;
+
     private AlienWalls() {
     }
 
-    /** A spot in a design, at offsets from the building's origin. */
+    /** A spot in a design, at offsets from the structure's origin. */
     private record Spot(int dx, int dy, int dz) {
         Spot moved(int east, int up, int south) {
             return new Spot(dx + east, dy + up, dz + south);
@@ -40,6 +52,13 @@ final class AlienWalls {
                     new Spot(dx, dy, dz - 1));
         }
 
+        List<Spot> neighbours() {
+            List<Spot> neighbours = new ArrayList<>(sides());
+            neighbours.add(above());
+            neighbours.add(below());
+            return neighbours;
+        }
+
         int distanceSquared(Spot other) {
             int east = dx - other.dx;
             int up = dy - other.dy;
@@ -49,21 +68,44 @@ final class AlienWalls {
     }
 
     /**
-     * A design shaped into alien walls, each spot laid once with the part the design laid there last.
+     * A building's design shaped into alien walls, one glyph marked beside its door, each spot laid once with the part
+     * the design laid there last.
      *
      * @param design    every block the design lays, facing south
      * @param doorFront how far south of the origin the cell in front of the building lies, where its glyph is marked
      *                  nearest
+     * @param style     how its walls are topped and ended
      * @return every block the building lays, facing south
      */
-    static List<Block> shape(List<Block> design, int doorFront) {
+    static List<Block> shape(List<Block> design, int doorFront, WallStyle style) {
+        Map<Spot, Part> parts = shaped(design, style);
+        markGlyph(parts, new Spot(0, 1, doorFront));
+        return blocksOf(parts);
+    }
+
+    /**
+     * A wall shaped into alien walls with no door glyph: a lot's city wall or a ruin field's stub.
+     *
+     * @param design every block the wall lays
+     * @param style  how its walls are topped and ended
+     * @return every block it lays
+     */
+    static List<Block> capAndEdge(List<Block> design, WallStyle style) {
+        return blocksOf(shaped(design, style));
+    }
+
+    private static Map<Spot, Part> shaped(List<Block> design, WallStyle style) {
         Map<Spot, Part> parts = new LinkedHashMap<>();
         design.forEach(block -> parts.put(new Spot(block.dx(), block.dy(), block.dz()), block.part()));
-        capWallTops(parts);
-        fillUnderTops(parts);
-        edgeWallRuns(parts);
-        carryPillarsDown(parts);
-        markGlyph(parts, new Spot(0, 1, doorFront));
+        capWallTops(parts, style.top());
+        fillUnderTiles(parts);
+        endWallRuns(parts, style.end());
+        carryEndsDown(parts);
+        runSeamLines(parts);
+        return parts;
+    }
+
+    private static List<Block> blocksOf(Map<Spot, Part> parts) {
         List<Block> shaped = new ArrayList<>(parts.size());
         parts.forEach((spot, part) -> shaped.add(new Block(spot.dx(), spot.dy(), spot.dz(), part)));
         return shaped;
@@ -74,54 +116,112 @@ final class AlienWalls {
         return part == null ? AlienBlock.NONE : part.alienBlock();
     }
 
-    private static boolean isTile(Map<Spot, Part> parts, Spot spot) {
-        return alienAt(parts, spot) == AlienBlock.TILE;
-    }
-
     private static boolean isWall(Map<Spot, Part> parts, Spot spot) {
         return parts.get(spot) == Part.WALL;
     }
 
-    /**
-     * Lays a tile cap on the top block of every wall whose column ends on anything but more wall, a tile or a pillar.
-     *
-     * @param parts the design's parts, shaped in place
-     */
-    private static void capWallTops(Map<Spot, Part> parts) {
-        List<Spot> tops = parts.keySet().stream().filter(spot -> isWall(parts, spot)).filter(spot -> {
-            Spot over = spot.above();
-            return !isWall(parts, over) && !isTile(parts, over) && alienAt(parts, over) != AlienBlock.PILLAR;
-        }).toList();
-        tops.forEach(spot -> parts.put(spot, Part.TRIM));
+    private static boolean isInWall(Map<Spot, Part> parts, Spot spot) {
+        Part part = parts.get(spot);
+        return part == Part.WALL || part == Part.SEAM || part == Part.GLYPH;
+    }
+
+    private static boolean isGlyphOrTile(Map<Spot, Part> parts, Spot spot) {
+        AlienBlock block = alienAt(parts, spot);
+        return block == AlienBlock.GLYPH || block == AlienBlock.TILE;
     }
 
     /**
-     * Lays filler stone under every tile and wall in place of a tile, so a column of wall and tile stands as filler
-     * under its one tile cap, and a floor under a wall becomes that wall's footing.
+     * Whether a block over a wall already finishes it: more wall, or a tile, facing, glyph or pillar.
+     *
+     * @param parts the design's parts
+     * @param over  the spot over the wall
+     * @return true where the wall needs no cap of its own
+     */
+    private static boolean finishesAWall(Map<Spot, Part> parts, Spot over) {
+        return isWall(parts, over) || FINISHING.contains(alienAt(parts, over));
+    }
+
+    /**
+     * Lays its style's cap on the top block of every wall whose column ends on anything that does not finish it.
+     *
+     * @param parts the design's parts, shaped in place
+     * @param top   how the walls are topped
+     */
+    private static void capWallTops(Map<Spot, Part> parts, WallStyle.Top top) {
+        Map<Spot, Part> caps = new LinkedHashMap<>();
+        parts.keySet().stream().filter(spot -> isWall(parts, spot)).filter(spot -> !finishesAWall(parts, spot.above()))
+                .forEach(spot -> caps.put(spot, capOf(parts, spot, top)));
+        parts.putAll(caps);
+    }
+
+    private static Part capOf(Map<Spot, Part> parts, Spot spot, WallStyle.Top top) {
+        return switch (top) {
+            case TILE -> Part.TRIM;
+            case FACING -> Part.FACING_CAP;
+            case LYING_PILLAR -> isWallAlong(parts, spot, 0, 1) && !isWallAlong(parts, spot, 1, 0)
+                    ? Part.PILLAR_ALONG_Z : Part.PILLAR_ALONG_X;
+            case GLYPH_BAND -> bandPart(parts, spot);
+        };
+    }
+
+    /**
+     * Whether a wall runs on from a spot along an axis, to either side of it.
+     *
+     * @param parts the design's parts
+     * @param spot  the spot
+     * @param east  the axis's step east
+     * @param south the axis's step south
+     * @return true where wall stands beside the spot along the axis
+     */
+    private static boolean isWallAlong(Map<Spot, Part> parts, Spot spot, int east, int south) {
+        return isWall(parts, spot.moved(east, 0, south)) || isWall(parts, spot.moved(-east, 0, -south));
+    }
+
+    /**
+     * A glyph-band top's block: a glyph on every other block of a wall standing on filler or tile, so no glyph touches
+     * another, and facing between them and on a lone block with nothing under it.
+     *
+     * @param parts the design's parts
+     * @param spot  the wall's top block
+     * @return the band's part there
+     */
+    private static Part bandPart(Map<Spot, Part> parts, Spot spot) {
+        boolean onFiller = isWall(parts, spot.below()) || alienAt(parts, spot.below()) == AlienBlock.TILE;
+        boolean even = ((spot.dx() + spot.dy() + spot.dz()) & 1) == 0;
+        return onFiller && even ? Part.CAP_GLYPH : Part.FACING_CAP;
+    }
+
+    /**
+     * Lays filler stone in place of every tile standing under a tile, a glyph or a wall, so a column of wall and tile
+     * stands as filler under its one cap, and a floor under a wall becomes that wall's footing.
      *
      * @param parts the design's parts, shaped in place
      */
-    private static void fillUnderTops(Map<Spot, Part> parts) {
-        List<Spot> under = parts.keySet().stream().filter(spot -> isTile(parts, spot)).filter(spot -> {
-            Spot over = spot.above();
-            return isTile(parts, over) || isWall(parts, over);
-        }).toList();
+    private static void fillUnderTiles(Map<Spot, Part> parts) {
+        List<Spot> under = parts.keySet().stream().filter(spot -> alienAt(parts, spot) == AlienBlock.TILE)
+                .filter(spot -> isGlyphOrTile(parts, spot.above()) || isWall(parts, spot.above())).toList();
         under.forEach(spot -> parts.put(spot, Part.WALL));
     }
 
     /**
-     * Stands a pillar at each end of every wall run two blocks long or more along either axis, where the run ends on
-     * anything but a pillar: a wall's corners, its door jambs and its broken ends.
+     * Stands its style's end at each end of every wall run two blocks long or more along either axis, where the run
+     * ends on anything but an end: a wall's corners, its door jambs and its broken ends.
      *
      * @param parts the design's parts, shaped in place
+     * @param end   how the walls end
      */
-    private static void edgeWallRuns(Map<Spot, Part> parts) {
+    private static void endWallRuns(Map<Spot, Part> parts, WallStyle.End end) {
+        Part endPart = switch (end) {
+            case PILLAR -> Part.PILLAR;
+            case OWN_FACING -> Part.FACING_END;
+            case STACKING_FACING -> Part.STACKING_END;
+        };
         List<Spot> ends = new ArrayList<>();
         parts.keySet().stream().filter(spot -> isWall(parts, spot)).forEach(spot -> {
             addRunEnds(parts, spot, 1, 0, ends);
             addRunEnds(parts, spot, 0, 1, ends);
         });
-        ends.forEach(spot -> parts.put(spot, Part.PILLAR));
+        ends.forEach(spot -> parts.put(spot, endPart));
     }
 
     private static void addRunEnds(Map<Spot, Part> parts, Spot spot, int east, int south, List<Spot> ends) {
@@ -136,49 +236,67 @@ final class AlienWalls {
         if (first.equals(last)) {
             return;
         }
-        if (alienAt(parts, first.moved(-east, 0, -south)) != AlienBlock.PILLAR) {
+        if (!ENDS.contains(parts.get(first.moved(-east, 0, -south)))) {
             ends.add(first);
         }
-        if (alienAt(parts, last.moved(east, 0, south)) != AlienBlock.PILLAR) {
+        if (!ENDS.contains(parts.get(last.moved(east, 0, south)))) {
             ends.add(last);
         }
     }
 
     /**
-     * Carries every pillar down through the wall under it, so no wall's column ends on a pillar.
+     * Carries every upright end down through the wall under it, so no wall's column ends on an end.
      *
      * @param parts the design's parts, shaped in place
      */
-    private static void carryPillarsDown(Map<Spot, Part> parts) {
-        List<Spot> pillars = parts.keySet().stream().filter(spot -> alienAt(parts, spot) == AlienBlock.PILLAR)
-                .toList();
-        for (Spot pillar : pillars) {
-            Spot under = pillar.below();
+    private static void carryEndsDown(Map<Spot, Part> parts) {
+        List<Spot> ends = parts.keySet().stream().filter(spot -> ENDS.contains(parts.get(spot))).toList();
+        for (Spot end : ends) {
+            Part part = parts.get(end);
+            Spot under = end.below();
             while (isWall(parts, under)) {
-                parts.put(under, Part.PILLAR);
+                parts.put(under, part);
                 under = under.below();
             }
         }
     }
 
     /**
+     * Runs one seam line through every wall three or more courses high: the course under its top course turns Seam, so
+     * a wall of one height carries its seam as one horizontal line.
+     *
+     * @param parts the design's parts, shaped in place
+     */
+    private static void runSeamLines(Map<Spot, Part> parts) {
+        List<Spot> seams = new ArrayList<>();
+        parts.keySet().stream().filter(spot -> isWall(parts, spot)).filter(spot -> !isWall(parts, spot.above()))
+                .forEach(top -> {
+                    int high = 0;
+                    for (Spot down = top; isWall(parts, down); down = down.below()) {
+                        high++;
+                    }
+                    if (high >= SEAMED_HEIGHT) {
+                        seams.add(top.below());
+                    }
+                });
+        seams.forEach(spot -> parts.put(spot, Part.SEAM));
+    }
+
+    /**
      * Marks one glyph in the wall block nearest the building's front that stands open to the air on a side, with wall
-     * over and under it, so the glyph is seen, sits in its wall, and stacks on no glyph or tile; a building with no
-     * such wall marks none.
+     * over and under it and no glyph beside it, so the glyph is seen, sits in its wall, and stacks on and touches no
+     * glyph or tile; a building with no such wall marks none.
      *
      * @param parts  the design's parts, shaped in place
      * @param target the spot the glyph is marked nearest, over the cell in front of the building
      */
     private static void markGlyph(Map<Spot, Part> parts, Spot target) {
         parts.keySet().stream().filter(spot -> isWall(parts, spot))
-                .filter(spot -> isWall(parts, spot.above()) && isWall(parts, spot.below()))
-                .filter(spot -> isOpenBeside(parts, spot))
+                .filter(spot -> isInWall(parts, spot.above()) && isInWall(parts, spot.below()))
+                .filter(spot -> spot.sides().stream().anyMatch(side -> isOpen(parts, side)))
+                .filter(spot -> spot.neighbours().stream().noneMatch(next -> alienAt(parts, next) == AlienBlock.GLYPH))
                 .min(Comparator.comparingInt(spot -> spot.distanceSquared(target)))
                 .ifPresent(spot -> parts.put(spot, Part.GLYPH));
-    }
-
-    private static boolean isOpenBeside(Map<Spot, Part> parts, Spot spot) {
-        return spot.sides().stream().anyMatch(side -> isOpen(parts, side));
     }
 
     private static boolean isOpen(Map<Spot, Part> parts, Spot spot) {

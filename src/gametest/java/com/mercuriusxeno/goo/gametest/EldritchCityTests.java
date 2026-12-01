@@ -125,11 +125,12 @@ public final class EldritchCityTests {
      * Whether a block is one eldritch ground's city builds: an alien structure block or an alien cache.
      *
      * @param state the block
-     * @return true for alien stone, glyph, tile, pillar and cache
+     * @return true for alien stone, glyph, tile, facing, pillar and cache
      */
     static boolean isCityBlock(BlockState state) {
         return state.is(GooBlocks.ALIEN_STONE.get()) || state.is(GooBlocks.ALIEN_GLYPH.get())
-                || state.is(GooBlocks.ALIEN_TILE.get()) || isAlienPillarOrCache(state);
+                || state.is(GooBlocks.ALIEN_TILE.get()) || state.is(GooBlocks.ALIEN_FACING.get())
+                || isAlienPillarOrCache(state);
     }
 
     private static boolean isAlienPillarOrCache(BlockState state) {
@@ -358,8 +359,8 @@ public final class EldritchCityTests {
     }
 
     /**
-     * Asserts a row holds its huts: the separate stretches of wall standing over its floor, filler stone between the
-     * pillars at its corners and door jambs, one per hut.
+     * Asserts a row holds its huts: the separate stretches of wall standing over its floor, filler between the ends at
+     * its corners and door jambs in whatever style its seed draws, one per hut.
      */
     private static void assertRow(GameTestHelper helper, ServerLevel lunar, BoundingBox box, BlockPos origin,
             int span) {
@@ -367,9 +368,7 @@ public final class EldritchCityTests {
         Set<BlockPos> walls = new HashSet<>();
         for (BlockPos at : LunarRuinTests.blocksIn(box)) {
             BlockState state = lunar.getBlockState(at);
-            boolean wall = state.is(GooBlocks.ALIEN_STONE.get()) || state.is(GooBlocks.ALIEN_GLYPH.get())
-                    || state.is(GooBlocks.ALIEN_PILLAR.get());
-            if (at.getY() == origin.getY() + 1 && wall) {
+            if (at.getY() == origin.getY() + 1 && isCityBlock(state)) {
                 walls.add(at.immutable());
             }
         }

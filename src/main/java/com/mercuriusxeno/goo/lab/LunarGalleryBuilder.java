@@ -357,7 +357,7 @@ public final class LunarGalleryBuilder {
             lunar.setBlock(centre.offset(0, 0, dz), road, PLACE_FLAGS);
         }
         BoundingBox everywhere = BoundingBox.infinite();
-        EldritchLotPiece.layGateway(lunar, everywhere, centre, gateway.kind(), true, look);
+        EldritchLotPiece.layGateway(lunar, everywhere, centre, gateway.kind(), true, 0L);
     }
 
     private static StructurePiece landmarkPiece(ServerLevel lunar, Landmark landmark, BlockPos centre) {
