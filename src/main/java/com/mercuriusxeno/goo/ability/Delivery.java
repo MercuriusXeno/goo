@@ -843,6 +843,24 @@ public record Delivery(DeliveryKind kind, double blocksPerTick, double range, do
     }
 
     /**
+     * This delivery carried a multiple of its reach: its range and how far it seeks the living both scaled, as a
+     * sprayer's nozzle carries a sprayed stream.
+     * decision nozzles-scale-a-sprayed-abilitys-cone-and-reach
+     *
+     * @param scale the multiple of the reach
+     * @return the delivery reaching that far, or this one for a multiple of 1
+     */
+    public Delivery reachingFarther(double scale) {
+        if (scale == 1) {
+            return this;
+        }
+        double seeking = seekRange > NO_SEEK_RANGE ? seekRange * scale : seekRange;
+        return new Delivery(kind, blocksPerTick, range * scale, coneDegrees, ticksPerCharge, grannyAllowed, particle,
+                transformAt, sound, charge, form, arcSpeed, seeking, drainsOnPlacement, throwSpeed, dripsPerTick,
+                spew, reachesBlockReach, peakShare, formSounds);
+    }
+
+    /**
      * Whether a charm-like cast's release spews a shulker bullet from the
      * held blob in place of the blob darting out.
      * charm-like-abilities-lock-the-highlighted-mob-on-right-click

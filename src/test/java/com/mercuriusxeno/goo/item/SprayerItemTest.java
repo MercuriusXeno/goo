@@ -1,16 +1,26 @@
 package com.mercuriusxeno.goo.item;
 
+import com.mercuriusxeno.goo.Goo;
+import com.mercuriusxeno.goo.ability.AbilityDefinition;
+import com.mercuriusxeno.goo.ability.AbilityJson;
+import com.mercuriusxeno.goo.ability.AbilityRegistry;
+import com.mercuriusxeno.goo.ability.HeldRoute;
 import com.mercuriusxeno.goo.item.SprayerItem.CanisterClick;
 import com.mercuriusxeno.goo.item.SprayerItem.ClickedStacks;
 import com.mercuriusxeno.goo.type.GooTypeDefinition;
 import com.mercuriusxeno.goo.type.GooTypes;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -117,6 +127,50 @@ class SprayerItemTest {
                 "no canister, or an empty one, reads as empty content");
         assertEquals(Optional.empty(), SprayerItem.sprayedResidual(
                 CanisterFluidContent.of(goo.resource(GooTypes.BLAZE), VOLUME), onlyWeird));
+    }
+
+    /**
+     * Over the shipped abilities, the sprayer sprays a residual and every channeled coned stream, and a setting
+     * picking Reserve, a channeled stream reaching nothing, sprays jelly's residual instead.
+     * decision if-it-sprays-the-sprayer-sprays-it
+     */
+    @Nested
+    class SprayableRule {
+
+        private static final List<String> CONED_STREAMS = List.of("blaze_flames", "frost_cold", "typhoon_gust",
+                "rock_petrify", "zombie_decay", "sculk_mycosis", "jelly_heal", "hex_drain", "leaf_growth",
+                "pulse_tick", "rock_bore", "void_vacuum");
+
+        private final AbilityRegistry shipped = new AbilityRegistry(AbilityJson.files().stream()
+                .collect(Collectors.toMap(file -> AbilityJson.idOf(file.getFileName().toString()),
+                        AbilityJson::decode)));
+
+        @Test
+        void spraysAResidualAndEveryChanneledConedStream() {
+            List<String> refused = Stream.concat(Stream.of("blaze_molten"), CONED_STREAMS.stream())
+                    .filter(name -> !sprays(ability(name))).toList();
+
+            assertEquals(List.of(), refused);
+        }
+
+        @Test
+        void settingPickingReserveSpraysTheTypesResidual() {
+            CanisterFluidContent jelly = CanisterFluidContent.of(goo.resource(GooTypes.JELLY), VOLUME);
+            SprayerSetting reserve = new SprayerSetting(Optional.of(GooTypes.JELLY),
+                    Optional.of(Identifier.fromNamespaceAndPath(Goo.MODID, "jelly_reserve")), SprayerFlow.MEDIUM,
+                    SprayerNozzle.SPRAY);
+
+            assertEquals(shipped.residualAbilityFor(GooTypes.JELLY),
+                    SprayerItem.sprayedAbility(jelly, reserve, shipped));
+        }
+
+        private AbilityDefinition ability(String name) {
+            return shipped.getAbility(Identifier.fromNamespaceAndPath(Goo.MODID, name));
+        }
+
+        private static boolean sprays(AbilityDefinition ability) {
+            return HeldRoute.sprays(ability.delivery(), ability.badge());
+        }
     }
 
     private static final ClickedStacks<StandInStack> KINDS = new ClickedStacks<>() {

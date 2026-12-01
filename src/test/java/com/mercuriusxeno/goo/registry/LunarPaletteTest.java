@@ -153,7 +153,27 @@ class LunarPaletteTest {
                         0x2e2e45),
                 drawnBy("alien hex cells",
                         0x050a0b, 0x081012, 0x0a1316, 0x0c1619, 0x101c1f, 0x111e21, 0x152428, 0x17272b,
-                        0x1b2c31, 0x1e3136, 0x253b41))
+                        0x1b2c31, 0x1e3136, 0x253b41),
+                alienFillerColors())
+                .flatMap(colors -> colors);
+    }
+
+    /**
+     * The flat filler stones' colors: each redrawn stone's six tones of its own hue, spaced as blackstone's are, as the
+     * operator picked them from the drafts page.
+     * decision nine-alien-stones-are-redrawn-as-flat-fillers
+     */
+    private static Stream<PaletteColor> alienFillerColors() {
+        return Stream.of(
+                drawnBy("alien glaze filler", 0x0e0d15, 0x171522, 0x201d30, 0x2a263e, 0x35304f, 0x433c62),
+                drawnBy("alien polished glass filler", 0x0e0e0f, 0x161719, 0x1f2023, 0x292a2e, 0x33353a, 0x404248),
+                drawnBy("alien smooth filler", 0x0b0e14, 0x131720, 0x1a202d, 0x222b3b, 0x2b364a, 0x36435d),
+                drawnBy("alien chiseled filler", 0x0b100e, 0x121a16, 0x19241f, 0x202f29, 0x293c33, 0x334a40),
+                drawnBy("alien framed panels filler", 0x0d0e10, 0x15171b, 0x1e2026, 0x272a31, 0x31353e, 0x3d424d),
+                drawnBy("alien hex cells filler", 0x091011, 0x0f1a1d, 0x152428, 0x1b3034, 0x223c42, 0x2a4b52),
+                drawnBy("alien inlaid filler", 0x0d0d15, 0x151523, 0x1e1e31, 0x272740, 0x313151, 0x3e3e65),
+                drawnBy("alien xeno runes filler", 0x0e0d13, 0x181520, 0x211d2c, 0x2b263a, 0x373049, 0x443c5b),
+                drawnBy("alien xeno seam filler", 0x0d0e10, 0x16171b, 0x1e2025, 0x282a31, 0x32353e, 0x3f424d))
                 .flatMap(colors -> colors);
     }
 
@@ -223,7 +243,16 @@ class LunarPaletteTest {
                 : Stream.of("alien_stone_" + material, "alien_glyph_" + material, "alien_tile_" + material));
         Stream<String> pillars = materials.stream().flatMap(material -> Stream.of("fluted", "banded", "runed", "top")
                 .map(part -> "alien_pillar_" + material + "_" + part));
-        return Stream.concat(cut, pillars);
+        return Stream.of(cut, pillars, alienFacingSprites()).flatMap(sprites -> sprites);
+    }
+
+    /**
+     * The alien Facing's sprites: the nine faces the redrawn stones wore, xeno runes' in both variants.
+     * decision nine-alien-stones-are-redrawn-as-flat-fillers
+     */
+    private static Stream<String> alienFacingSprites() {
+        return Stream.of("glazed", "polished_glass", "xeno_runes_angular", "xeno_runes_diagonal", "xeno_seam",
+                "framed_panels", "smooth", "chiseled", "inlaid", "hex_cells").map(face -> "alien_facing_" + face);
     }
 
     /** The sprites under assets/goo/textures/block/ held to the palette: every lunar block's variants. */

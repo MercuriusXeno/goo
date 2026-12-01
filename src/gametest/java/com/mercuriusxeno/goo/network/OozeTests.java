@@ -10,6 +10,7 @@ import com.mercuriusxeno.goo.registry.GooBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobCategory;
@@ -39,6 +40,8 @@ public final class OozeTests {
     /** The Ooze cell the slime is set on, in the middle of the bay's floor. */
     private static final BlockPos SLIME_CELL = new BlockPos(2, 1, 2);
     private static final int BAY_EDGE = 4;
+    /** Where the watching player stands: the bay's far corner, on its floor, clear of the slime's cell. */
+    private static final BlockPos WATCHER_STAND = new BlockPos(BAY_EDGE, 2, BAY_EDGE);
     private static final int BAY_TOP = 5;
     /** A cell's layers past a turn of 8, the one left once the turn spends them. */
     private static final int PAST_A_TURN = 9;
@@ -120,6 +123,7 @@ public final class OozeTests {
                 }
             }
         }
+        standAWatcherAtTheBay(helper);
         helper.setBlock(SLIME_CELL, GooBlocks.XENO_OOZE.get().defaultBlockState()
                 .setValue(VolumeCellBlock.LAYERS, layers));
         Slime slime = helper.spawnWithNoFreeWill(EntityTypes.SLIME, Vec3.atBottomCenterOf(SLIME_CELL.above()));
@@ -134,6 +138,20 @@ public final class OozeTests {
             check.read(slimes, born, left);
             helper.succeed();
         });
+    }
+
+    /**
+     * Stands a player at the bay's corner, as a player watching the slime turn
+     * would. The mob a turn draws is summoned, not persistent, so with every
+     * player past its category's despawn distance Mob.checkDespawn discards it
+     * on its first tick; the nearest player otherwise is whichever another
+     * test left, as far off as that test's site.
+     */
+    @SuppressWarnings("removal") // vanilla marks the mock server player helper for removal and names no replacement
+    private static void standAWatcherAtTheBay(GameTestHelper helper) {
+        ServerPlayer watcher = helper.makeMockServerPlayerInLevel();
+        Vec3 stand = Vec3.atBottomCenterOf(helper.absolutePos(WATCHER_STAND));
+        watcher.setPos(stand.x, stand.y, stand.z);
     }
 
     /** What a settled slime's test reads: the slimes standing, the hostiles born and the cell's layers. */

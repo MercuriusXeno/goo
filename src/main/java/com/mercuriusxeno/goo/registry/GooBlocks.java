@@ -22,6 +22,7 @@ import com.mercuriusxeno.goo.block.ability.VolumeCellBlock;
 import com.mercuriusxeno.goo.block.ability.WispBlock;
 import com.mercuriusxeno.goo.block.ability.ZapPulseBlock;
 import com.mercuriusxeno.goo.block.alienstructure.AlienCacheBlock;
+import com.mercuriusxeno.goo.block.alienstructure.AlienFacingBlock;
 import com.mercuriusxeno.goo.block.alienstructure.AlienMaterialBlock;
 import com.mercuriusxeno.goo.block.alienstructure.AlienPillarBlock;
 import com.mercuriusxeno.goo.block.alientech.LightBeaconBlock;
@@ -831,6 +832,14 @@ public class GooBlocks {
      */
     public static final DeferredBlock<AlienMaterialBlock> ALIEN_STONE = BLOCKS.registerBlock("alien_stone",
             AlienMaterialBlock::new, GooBlocks::alienStructureProperties);
+
+    /**
+     * Alien Facing: the face each beveled, runed or seamed alien stone wore before its stone was redrawn as a flat
+     * filler, mined like stone; its material is a block state.
+     * decision nine-alien-stones-are-redrawn-as-flat-fillers
+     */
+    public static final DeferredBlock<AlienFacingBlock> ALIEN_FACING = BLOCKS.registerBlock("alien_facing",
+            AlienFacingBlock::new, GooBlocks::alienStructureProperties);
 
     /**
      * Alien pillar: the alien structure family's column, standing along the axis it is placed on, its carving a block

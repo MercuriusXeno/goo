@@ -14,9 +14,9 @@ import org.jspecify.annotations.NonNull;
  * decision spray-item-sprays-more-or-less-per-tick
  */
 public enum SprayerFlow implements StringRepresentable {
-    LOW("low", 0.5),
-    MEDIUM("medium", 1.0),
-    HIGH("high", 2.0);
+    LOW("low", 0.5, 1),
+    MEDIUM("medium", 1.0, 2),
+    HIGH("high", 2.0, 4);
 
     /** Persistent codec, by name. */
     public static final Codec<SprayerFlow> CODEC = StringRepresentable.fromEnum(SprayerFlow::values);
@@ -29,10 +29,12 @@ public enum SprayerFlow implements StringRepresentable {
 
     private final String name;
     private final double rate;
+    private final int intervalDivisor;
 
-    SprayerFlow(String name, double rate) {
+    SprayerFlow(String name, double rate, int intervalDivisor) {
         this.name = name;
         this.rate = rate;
+        this.intervalDivisor = intervalDivisor;
     }
 
     @Override
@@ -52,6 +54,17 @@ public enum SprayerFlow implements StringRepresentable {
      */
     public double rate() {
         return rate;
+    }
+
+    /**
+     * What this step divides a sprayed ability's coded intervals by: low keeps them, medium halves them and high
+     * halves them again.
+     * decision flow-halves-a-sprayed-abilitys-interval-each-step
+     *
+     * @return the interval divisor
+     */
+    public int intervalDivisor() {
+        return intervalDivisor;
     }
 
     /**

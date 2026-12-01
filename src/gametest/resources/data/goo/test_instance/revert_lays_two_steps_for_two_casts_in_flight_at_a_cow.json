@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:function",
+  "function": "goo:revert_lays_two_steps_for_two_casts_in_flight_at_a_cow",
+  "environment": "minecraft:default",
+  "structure": "goo:test_bay",
+  "max_ticks": 100,
+  "setup_ticks": 0,
+  "required": true
+}

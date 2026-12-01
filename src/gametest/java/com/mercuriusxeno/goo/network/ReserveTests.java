@@ -1,8 +1,13 @@
 package com.mercuriusxeno.goo.network;
 
 import com.mercuriusxeno.goo.ability.AbilityRegistry;
+import com.mercuriusxeno.goo.ability.program.ReserveDrainStep;
+import com.mercuriusxeno.goo.ability.program.Variables;
 import com.mercuriusxeno.goo.ability.reserve.Reserve;
+import com.mercuriusxeno.goo.data.GooFraction;
+import com.mercuriusxeno.goo.data.GooValues;
 import com.mercuriusxeno.goo.gametest.KnownRecipes;
+import com.mercuriusxeno.goo.item.GooSourceScanner;
 import com.mercuriusxeno.goo.item.GooStacks;
 import com.mercuriusxeno.goo.registry.GooAttachments;
 import com.mercuriusxeno.goo.type.GooTypes;
@@ -38,12 +43,128 @@ public final class ReserveTests {
         GooTestFunctions.registerTest(registrar, RESERVE_DRAINS_FIRST, ReserveTests::reserveDrainsFirst);
         GooTestFunctions.registerTest(registrar, RESERVE_DRAINS_WHILE_HELD, ReserveTests::reserveDrainsWhileHeld);
         GooTestFunctions.registerTest(registrar, RESERVE_BANKS_SHANKS, ReserveTests::reserveBanksShanks);
+        GooTestFunctions.registerTest(registrar, RESERVE_PAYS_PER_POINT, ReserveTests::reservePaysAPricePerPointBanked);
+        GooTestFunctions.registerTest(registrar, RESERVE_PAYS_NOTHING_AT_ITS_CAP, ReserveTests::reservePaysNothingAtItsCap);
+        GooTestFunctions.registerTest(registrar, RESERVE_BANKS_NO_UNPAID_POINT,
+                ReserveTests::reserveBanksNoPointItCannotPayFor);
+    }
+
+    private static final String RESERVE_PAYS_PER_POINT = "reserve_pays_a_price_per_point_banked";
+    private static final String RESERVE_PAYS_NOTHING_AT_ITS_CAP = "reserve_pays_nothing_at_its_cap";
+    private static final String RESERVE_BANKS_NO_UNPAID_POINT = "reserve_pays_for_and_banks_no_point_it_cannot_afford";
+    /** Ticks after a hold ends before its reading, so a last tick's charge stands. */
+    private static final int PRICED_SETTLE_TICKS = 1;
+    /** Three seconds of a hold. */
+    private static final int PRICED_HOLD_TICKS = 60;
+    private static final String SHOULD_BANK = "The hold should bank at least one reserve point";
+    private static final String SHOULD_BANK_ONE = "Reserve holding one point's price should bank one point, banked %d";
+    private static final String SHOULD_RUN_OUT = "The player should hold no jelly goo, holds %d";
+    private static final String DRAINED_WRONG = "The hold should drain %s mb of jelly goo, drained %d (%d points)";
+
+    /**
+     * A hungry player holds Reserve for forty ticks: the player's jelly goo
+     * falls by Reserve's price, its cost, for each point the reserves bank,
+     * a half heart or a half shank, and nothing for the ticks held.
+     * reserve-pays-per-point-banked
+     *
+     * @param helper the gametest helper
+     */
+    public static void reservePaysAPricePerPointBanked(GameTestHelper helper) {
+        ServerPlayer player = reserver(helper);
+        int before = jellyHeld(player);
+        int pointsBefore = pointsOf(reserve(player));
+        hold(helper, player, HOLD_TICKS);
+        helper.runAfterDelay(HOLD_TICKS + PRICED_SETTLE_TICKS, () -> {
+            int banked = pointsOf(reserve(player)) - pointsBefore;
+            int drained = before - jellyHeld(player);
+            helper.getLevel().getServer().getPlayerList().remove(player);
+            helper.assertTrue(banked > 0, SHOULD_BANK);
+            helper.assertTrue(drained == pointPrice(helper).times(banked).ceiling(),
+                    String.format(DRAINED_WRONG, pointPrice(helper).times(banked), drained, banked));
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A player whose reserves stand at the step's cap holds Reserve for three
+     * seconds: nothing banks, and the player's jelly goo stays as it started.
+     * reserve-pays-per-point-banked
+     *
+     * @param helper the gametest helper
+     */
+    public static void reservePaysNothingAtItsCap(GameTestHelper helper) {
+        ServerPlayer player = reserver(helper);
+        int capHalves = Math.round(drainStep(helper).cap().evaluateFloat(Variables.NONE) * Reserve.HALVES_PER_SLOT);
+        player.setData(GooAttachments.RESERVE, new Reserve(capHalves, 0f, capHalves, 0f, 0f,
+                player.getFoodData().getFoodLevel()));
+        int before = jellyHeld(player);
+        hold(helper, player, PRICED_HOLD_TICKS);
+        helper.runAfterDelay(PRICED_HOLD_TICKS + PRICED_SETTLE_TICKS, () -> {
+            int drained = before - jellyHeld(player);
+            helper.getLevel().getServer().getPlayerList().remove(player);
+            helper.assertTrue(drained == 0, String.format(DRAINED_WRONG, 0, drained, 0));
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A hungry player holding exactly one point's price holds Reserve for
+     * three seconds: the reserves stand one point higher and the jelly goo
+     * runs out.
+     * reserve-pays-per-point-banked
+     *
+     * @param helper the gametest helper
+     */
+    public static void reserveBanksNoPointItCannotPayFor(GameTestHelper helper) {
+        ServerPlayer player = reserver(helper);
+        GooSourceScanner.deplete(player, GooTypes.JELLY, jellyHeld(player) - pointPrice(helper).ceiling());
+        int pointsBefore = pointsOf(reserve(player));
+        hold(helper, player, PRICED_HOLD_TICKS);
+        helper.runAfterDelay(PRICED_HOLD_TICKS + PRICED_SETTLE_TICKS, () -> {
+            int banked = pointsOf(reserve(player)) - pointsBefore;
+            int left = jellyHeld(player);
+            helper.getLevel().getServer().getPlayerList().remove(player);
+            helper.assertTrue(banked == 1, String.format(SHOULD_BANK_ONE, banked));
+            helper.assertTrue(left == 0, String.format(SHOULD_RUN_OUT, left));
+            helper.succeed();
+        });
+    }
+
+    /**
+     * The points a reserve holds: each half heart and each half shank banked is one point of health or hunger.
+     *
+     * @param reserve the reserve
+     * @return the points banked
+     */
+    private static int pointsOf(Reserve reserve) {
+        return reserve.heartHalves() + reserve.shankHalves();
+    }
+
+    private static ReserveDrainStep drainStep(GameTestHelper helper) {
+        return AbilityRegistry.of(helper.getLevel()).getAbility(JELLY_RESERVE).behaviors().stream()
+                .filter(ReserveDrainStep.class::isInstance).map(ReserveDrainStep.class::cast).findFirst()
+                .orElseThrow();
+    }
+
+    /**
+     * Reserve's price for each point it banks, its cost, read from the loaded definition.
+     *
+     * @param helper the gametest helper
+     * @return the exact price in mb
+     */
+    private static GooFraction pointPrice(GameTestHelper helper) {
+        return AbilityRegistry.of(helper.getLevel()).getAbility(JELLY_RESERVE).cost()
+                .exactIn(GooValues.of(helper.getLevel()));
+    }
+
+    private static int jellyHeld(ServerPlayer player) {
+        return GooSourceScanner.aggregateAvailable(player).getOrDefault(GooTypes.JELLY, 0);
     }
 
 
     private static final Identifier JELLY_RESERVE = Identifier.parse("goo:jelly_reserve");
-    /** Four thousand mB more jelly, enough for every held tick these tests stream. */
-    private static final int EXTRA_GOO = 4 * GooStacks.THOUSAND;
+    /** Thirty thousand mB more jelly, a point's price for every point these tests' holds bank. */
+    private static final int EXTRA_GOO = 30 * GooStacks.THOUSAND;
     private static final float FULL_HEALTH = 20f;
     /** One short of the eighteen food natural regeneration needs, so nothing heals the drain back. */
     private static final int FOOD_BELOW_REGEN = 17;

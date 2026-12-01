@@ -1,7 +1,9 @@
 package com.mercuriusxeno.goo.ability.program;
 
 import com.mercuriusxeno.goo.Goo;
+import com.mercuriusxeno.goo.ability.AbilityPrice;
 import com.mercuriusxeno.goo.ability.GooHitCredit;
+import com.mercuriusxeno.goo.data.GooFraction;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -17,6 +19,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
@@ -42,9 +46,15 @@ import java.util.stream.Stream;
  * @param healsUndead       whether an undead target is healed by the amount instead, as Decay's bite heals
  *                          it; a hit respecting i-frames heals no faster than it would land, and a
  *                          living caster the hit reaches takes nothing
+ * @param hitCost           the mB each hit that lands pays, a heal in its place included, through the host's
+ *                          placement price; zero for a hit the cost or the ticks held already pay for
+ * @param onHit             the steps run on the target each time the hit lands, paid for by the hit's price, as
+ *                          Cold's freeze lands with its hit
  */
 public record DamageStep(Expr amount, DamageKind source, boolean knockback,
-                         Optional<Expr> invulnerableTicks, boolean iFrames, boolean healsUndead) implements Step {
+                         Optional<Expr> invulnerableTicks, boolean iFrames, boolean healsUndead, Expr hitCost,
+                         List<Step> onHit)
+        implements Step {
 
     /**
      * Spikes' impale, goo's own copy of vanilla's stalagmite carrying its
@@ -64,9 +74,14 @@ public record DamageStep(Expr amount, DamageKind source, boolean knockback,
     private static final String FIELD_INVULNERABLE_TICKS = "invulnerable_ticks";
     private static final String FIELD_I_FRAMES = "i_frames";
     private static final String FIELD_HEALS_UNDEAD = "heals_undead";
+    private static final String FIELD_HIT_COST = "hit_cost";
+    private static final String FIELD_ON_HIT = "on_hit";
+    /** The hit cost of a hit paying nothing of its own. */
+    private static final Expr NO_HIT_COST = Expr.literal(0);
 
     /**
-     * Codec for the step's params.
+     * Codec for the step's params. The child list codec is read lazily
+     * because {@link StepTypes} registers this type while building it.
      */
     public static final MapCodec<DamageStep> CODEC = RecordCodecBuilder.mapCodec(inst -> inst.group(
             Expr.CODEC.fieldOf(FIELD_AMOUNT).forGetter(DamageStep::amount),
@@ -74,7 +89,13 @@ public record DamageStep(Expr amount, DamageKind source, boolean knockback,
             Codec.BOOL.optionalFieldOf(FIELD_KNOCKBACK, true).forGetter(DamageStep::knockback),
             Expr.CODEC.optionalFieldOf(FIELD_INVULNERABLE_TICKS).forGetter(DamageStep::invulnerableTicks),
             Codec.BOOL.optionalFieldOf(FIELD_I_FRAMES, false).forGetter(DamageStep::iFrames),
-            Codec.BOOL.optionalFieldOf(FIELD_HEALS_UNDEAD, false).forGetter(DamageStep::healsUndead)
+            Codec.BOOL.optionalFieldOf(FIELD_HEALS_UNDEAD, false).forGetter(DamageStep::healsUndead),
+            // decay-pays-per-block-degraded-and-bite
+            Expr.CODEC.validate(AbilityPrice::checkedUnitPrice).optionalFieldOf(FIELD_HIT_COST, NO_HIT_COST)
+                    .forGetter(DamageStep::hitCost),
+            // cold-pays-per-foliage-fire-and-freezing-hit
+            Codec.lazyInitialized(() -> StepTypes.LIST_CODEC).optionalFieldOf(FIELD_ON_HIT, List.of())
+                    .forGetter(DamageStep::onHit)
     ).apply(inst, DamageStep::new));
 
     /**
@@ -106,6 +127,37 @@ public record DamageStep(Expr amount, DamageKind source, boolean knockback,
         this(amount, source, knockback, invulnerableTicks, false, false);
     }
 
+    /**
+     * Creates a damage step whose hits pay nothing of their own.
+     *
+     * @param amount            the damage, evaluated when the step runs
+     * @param source            the damage source
+     * @param knockback         whether the hit may push the target
+     * @param invulnerableTicks the immunity ticks the hit leaves, when set; none otherwise
+     * @param iFrames           whether the hit respects the target's i-frames
+     * @param healsUndead       whether an undead target is healed by the amount instead
+     */
+    public DamageStep(Expr amount, DamageKind source, boolean knockback, Optional<Expr> invulnerableTicks,
+                      boolean iFrames, boolean healsUndead) {
+        this(amount, source, knockback, invulnerableTicks, iFrames, healsUndead, NO_HIT_COST);
+    }
+
+    /**
+     * Creates a damage step running nothing beside its hit.
+     *
+     * @param amount            the damage, evaluated when the step runs
+     * @param source            the damage source
+     * @param knockback         whether the hit may push the target
+     * @param invulnerableTicks the immunity ticks the hit leaves, when set; none otherwise
+     * @param iFrames           whether the hit respects the target's i-frames
+     * @param healsUndead       whether an undead target is healed by the amount instead
+     * @param hitCost           the mB each hit that lands pays
+     */
+    public DamageStep(Expr amount, DamageKind source, boolean knockback, Optional<Expr> invulnerableTicks,
+                      boolean iFrames, boolean healsUndead, Expr hitCost) {
+        this(amount, source, knockback, invulnerableTicks, iFrames, healsUndead, hitCost, List.of());
+    }
+
     @Override
     public StepType<DamageStep> type() {
         return TYPE;
@@ -113,10 +165,60 @@ public record DamageStep(Expr amount, DamageKind source, boolean knockback,
 
     @Override
     public boolean tick(StepContext context) {
-        LivingEntity target = context.hostAs(TargetHost.class).target();
-        if (healsUndead && healedOrSpared(target, context)) {
+        TargetHost host = context.hostAs(TargetHost.class);
+        PlacementPrice price = host.placementPrice();
+        GooFraction perHit = price.priced(hitCost);
+        // decay-pays-per-block-degraded-and-bite: a hit the player cannot pay for does not land
+        if (!price.affords(perHit)) {
             return true;
         }
+        if (landed(host, context)) {
+            price.pay(perHit);
+            // cold-pays-per-foliage-fire-and-freezing-hit: what lands with the hit lands only where the hit did
+            new ProgramBehavior(onHit).tick(context.host());
+        }
+        return true;
+    }
+
+    /**
+     * Lands the hit on the host's target, or a heal in its place on an undead target.
+     *
+     * @param host    the target's host
+     * @param context the tick's scope
+     * @return true where the hit or the heal landed
+     */
+    private boolean landed(TargetHost host, StepContext context) {
+        LivingEntity target = host.target();
+        if (healsUndead && (UndeadInversion.inverts(target) || UndeadInversion.sparesCaster(target, host.thrower()))) {
+            return healedInPlace(target, context);
+        }
+        return hurt(host, context);
+    }
+
+    /**
+     * Heals an undead target in place of the hit, or leaves a living caster
+     * the hit reached as it stands.
+     * decision decay-and-hive-heal-an-undead-target
+     * decision undead-player-counts-as-undead-for-heal-and-decay
+     *
+     * @param target  the undead target, or the living caster the hit reached
+     * @param context the tick's scope
+     * @return true where a heal landed
+     */
+    private boolean healedInPlace(LivingEntity target, StepContext context) {
+        return UndeadInversion.inverts(target)
+                && UndeadInversion.healUndead(target, amount.evaluateFloat(context), iFrames);
+    }
+
+    /**
+     * Hurts the host's target by the amount, naming the entity behind the hit.
+     *
+     * @param host    the target's host
+     * @param context the tick's scope
+     * @return true where the hurt landed
+     */
+    private boolean hurt(TargetHost host, StepContext context) {
+        LivingEntity target = host.target();
         // A goo hit clears damage immunity on both sides, so it lands in full through a hit the target just
         // took, a melee hit or another goo hit; a held bite respecting i-frames leaves it be.
         // decision attack-key-touches-plus-punches
@@ -125,7 +227,7 @@ public record DamageStep(Expr amount, DamageKind source, boolean knockback,
             target.damageCooldownTime = 0;
         }
         Vec3 before = target.getDeltaMovement();
-        target.hurtServer((ServerLevel) target.level(), damageSource(target, causeOf(context.hostAs(TargetHost.class))),
+        boolean hurt = target.hurtServer((ServerLevel) target.level(), damageSource(target, causeOf(host)),
                 amount.evaluateFloat(context));
         if (!knockback) {
             // An attacker's hit knocks back on the server, so no knockback restores the motion the hit found.
@@ -135,25 +237,7 @@ public record DamageStep(Expr amount, DamageKind source, boolean knockback,
         if (!iFrames) {
             target.damageCooldownTime = invulnerableTicks.map(ticks -> ticks.evaluateInt(context)).orElse(0);
         }
-        return true;
-    }
-
-    /**
-     * Heals an undead target in place of the hit, or leaves a living caster
-     * the hit reached as it stands.
-     * decision decay-and-hive-heal-an-undead-target
-     * decision undead-player-counts-as-undead-for-heal-and-decay
-     *
-     * @param target  the entity the hit reaches
-     * @param context the tick's scope
-     * @return true when the hit is spent without hurting
-     */
-    private boolean healedOrSpared(LivingEntity target, StepContext context) {
-        if (UndeadInversion.inverts(target)) {
-            UndeadInversion.healUndead(target, amount.evaluateFloat(context), iFrames);
-            return true;
-        }
-        return UndeadInversion.sparesCaster(target, context.hostAs(TargetHost.class).thrower());
+        return hurt;
     }
 
     /**
@@ -244,7 +328,19 @@ public record DamageStep(Expr amount, DamageKind source, boolean knockback,
     }
 
     @Override
+    public Stream<Expr> unitPrices() {
+        return AbilityPrice.isNothing(hitCost) ? Stream.empty() : Stream.of(hitCost);
+    }
+
+    @Override
+    public Stream<Step> children() {
+        return onHit.stream();
+    }
+
+    @Override
     public Set<HostCapability> requires() {
-        return Set.of(HostCapability.TARGET);
+        Set<HostCapability> needs = new HashSet<>(Set.of(HostCapability.TARGET));
+        children().forEach(child -> needs.addAll(child.requires()));
+        return needs;
     }
 }

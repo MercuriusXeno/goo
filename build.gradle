@@ -22,9 +22,12 @@ def buildDir = layout.buildDirectory
 // Gametests and their registration live apart from main so the shipped jar
 // carries the mod alone; only the gameTestServer run loads them (decision gametest-and-tools-source-sets).
 sourceSets {
+    // The site selector stands each game test on a site of its own, as a mod of its own whose mixin config
+    // only the gameTestServer run loads (decision goo-site-selector-spaces-every-gametest).
+    gametestSites {}
     gametest {
         compileClasspath += sourceSets.main.output
-        runtimeClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output + sourceSets.gametestSites.output
     }
     // Texture, lab-template and architecture generators run from Gradle, never from the jar; the values
     // workbench is the in-game screen in main (decision hosted-workbench-and-image-captures-leave-tools).
@@ -52,6 +55,7 @@ neoForge {
     accessTransformers = ['src/main/resources/META-INF/accesstransformer.cfg']
 
     addModdingDependenciesTo sourceSets.gametest
+    addModdingDependenciesTo sourceSets.gametestSites
     addModdingDependenciesTo sourceSets.tools
     addModdingDependenciesTo sourceSets.test
 
@@ -64,6 +68,9 @@ neoForge {
         gooWithGametests {
             sourceSet sourceSets.main
             sourceSet sourceSets.gametest
+        }
+        gooGametestSites {
+            sourceSet sourceSets.gametestSites
         }
     }
 
@@ -90,12 +97,20 @@ neoForge {
         gameTestServer {
             type = 'gameTestServer'
             sourceSet = sourceSets.gametest
-            loadedMods = [mods.gooWithGametests]
+            loadedMods = [mods.gooWithGametests, mods.gooGametestSites]
             // JUnit XML report for sca-digest.py consumption
             programArguments.addAll '--report', file("${buildDir.get()}/test-results/gameTest/TEST-gametest.xml").absolutePath
             // -PgameTestSelect=goo:fx_program_* runs one selector instead of every registered test
             if (project.hasProperty('gameTestSelect')) {
                 programArguments.addAll '--tests', project.property('gameTestSelect').toString()
+            }
+            // -PgameTestRepeat=40 runs each selected test 40 times, so a flake shows its rate in one run
+            if (project.hasProperty('gameTestRepeat')) {
+                programArguments.addAll '--repeatCount', project.property('gameTestRepeat').toString()
+            }
+            // -PgameTestClock=18000 starts the overworld clock at night, where a long whole-suite run reaches it
+            if (project.hasProperty('gameTestClock')) {
+                systemProperty 'goo.gameTestClock', project.property('gameTestClock').toString()
             }
             // Folder datapacks the gametest world loads, such as the seventeenth goo type; -PgameTestPacks=<folder>
             // names another root. No workbench draft rides here: the in-game manager runs its dumps in-process
@@ -275,6 +290,7 @@ tasks.named('check') {
 tasks.named('spotbugsTest') { enabled = false }
 tasks.named('spotbugsGametest') { enabled = false }
 tasks.named('spotbugsTools') { enabled = false }
+tasks.named('spotbugsGametestSites') { enabled = false }
 
 // The max-sensitivity run over main that full carries (decision full-runs-the-slow-runs-in-one-command).
 // It reports to max.xml so its outputs never overlap spotbugsMain's; scaDigest reads max.xml when the build asks for it.
@@ -442,7 +458,7 @@ tasks.withType(ProcessResources).configureEach {
 // UTF-8 applies everywhere; deprecation-as-error is scoped to the four mod compile tasks.
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
-    if (name in ['compileJava', 'compileTestJava', 'compileGametestJava', 'compileToolsJava']) {
+    if (name in ['compileJava', 'compileTestJava', 'compileGametestJava', 'compileGametestSitesJava', 'compileToolsJava']) {
         options.compilerArgs += ['-Xlint:deprecation', '-Werror']
     }
 }

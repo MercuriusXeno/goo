@@ -111,8 +111,16 @@ public final class LeafSteps {
             pulse -> Stream.of(pulse.amount()), TARGET, (pulse, context) -> {
                 TargetHost host = context.hostAs(TargetHost.class);
                 LivingEntity target = host.target();
-                if (pulse.dueOn(target, target.level().getGameTime())) {
-                    UndeadInversion.heal(target, pulse.amount().evaluateFloat(context), host.thrower());
+                if (!pulse.dueOn(target, target.level().getGameTime(), host.holdBeat())) {
+                    return true;
+                }
+                float amount = pulse.amount().evaluateFloat(context);
+                if (UndeadInversion.inverts(target)) {
+                    // heal-harms-an-undead-target: the harm stands outside what Heal pays for
+                    UndeadInversion.heal(target, amount, host.thrower());
+                } else {
+                    // heal-pays-per-health-restored-and-gauge-drained
+                    pulse.healPaidFor(host, amount);
                 }
                 return true;
             });

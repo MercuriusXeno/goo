@@ -291,7 +291,8 @@ public final class StreamDeliveryTests {
     private static final BlockPos STAND_POS = new BlockPos(1, 1, 3);
     /** Four blocks east of the player. */
     static final BlockPos ZOMBIE_POS = STAND_POS.east(4);
-    private static final int HELD_GOO = 2;
+    /** Goo the streamer holds, thousands: Heal's price for every point of health a held test restores. */
+    private static final int HELD_GOO = 20;
     /** The yaw a player faces east, toward +x, at. */
     private static final float FACING_EAST = -90f;
     /** Pitch down from the eye toward the zombie's middle four blocks off. */

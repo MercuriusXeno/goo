@@ -1,5 +1,6 @@
 package com.mercuriusxeno.goo.ability.program;
 
+import com.mercuriusxeno.goo.data.GooFraction;
 import com.mercuriusxeno.goo.network.EntityVisuals;
 import com.mercuriusxeno.goo.network.LaserPayload;
 import com.mojang.serialization.Codec;
@@ -38,9 +39,11 @@ import java.util.stream.Stream;
  * @param where  the filters a struck mob must pass; empty keeps any living entity
  * @param steps  the child steps run on each mob a hit lands on
  * @param impact the steps run where the ray lands each tick of the hold, on the mob or block face it strikes
+ * @param hitPaysCost whether each hit that damages a living thing pays the ability's cost through the host's
+ *                    placement price, as Laser pays per hit dealt; false for a ray the ticks held already pay for
  */
 public record RayStep(double range, int every, List<EntityFilter> where, List<Step> steps,
-                      List<Step> impact) implements ReachesTheAim {
+                      List<Step> impact, boolean hitPaysCost) implements ReachesTheAim {
 
     private static final String NAME = "ray";
     private static final String FIELD_RANGE = "range";
@@ -48,6 +51,7 @@ public record RayStep(double range, int every, List<EntityFilter> where, List<St
     private static final String FIELD_WHERE = "where";
     private static final String FIELD_STEPS = "steps";
     private static final String FIELD_IMPACT = "impact";
+    private static final String FIELD_HIT_PAYS_COST = "hit_pays_cost";
 
     /**
      * Codec for the step's params. The child list codec is read lazily
@@ -59,13 +63,28 @@ public record RayStep(double range, int every, List<EntityFilter> where, List<St
             EntityFilter.CODEC.listOf().optionalFieldOf(FIELD_WHERE, List.of()).forGetter(RayStep::where),
             Codec.lazyInitialized(() -> StepTypes.LIST_CODEC).fieldOf(FIELD_STEPS).forGetter(RayStep::steps),
             Codec.lazyInitialized(() -> StepTypes.LIST_CODEC).optionalFieldOf(FIELD_IMPACT, List.of())
-                    .forGetter(RayStep::impact)
+                    .forGetter(RayStep::impact),
+            // sunbeam-pays-per-hit-dealt
+            Codec.BOOL.optionalFieldOf(FIELD_HIT_PAYS_COST, false).forGetter(RayStep::hitPaysCost)
     ).apply(inst, RayStep::new));
 
     /**
      * The registered type.
      */
     public static final StepType<RayStep> TYPE = new StepType<>(NAME, CODEC);
+
+    /**
+     * A ray whose hits pay nothing of their own.
+     *
+     * @param range  how far the ray reaches, in blocks
+     * @param every  the ticks between hits; the hold's first tick hits
+     * @param where  the filters a struck mob must pass; empty keeps any living entity
+     * @param steps  the child steps run on each mob a hit lands on
+     * @param impact the steps run where the ray lands each tick of the hold
+     */
+    public RayStep(double range, int every, List<EntityFilter> where, List<Step> steps, List<Step> impact) {
+        this(range, every, where, steps, impact, false);
+    }
 
     @Override
     public StepType<RayStep> type() {
@@ -86,7 +105,7 @@ public record RayStep(double range, int every, List<EntityFilter> where, List<St
         int held = aim.get().held();
         boolean hits = hitsOn(held);
         if (hits && hit instanceof EntityHitResult struck && struck.getEntity() instanceof LivingEntity living) {
-            runOn(new EntityHost(level, living, caster));
+            hitPaidFor(level, living, caster, channel);
         }
         impactAt(level, eye, hit, held, hits);
         EntityVisuals.sendToWatchers(caster, new LaserPayload(caster.getId(), hit.getLocation(), range));
@@ -193,8 +212,27 @@ public record RayStep(double range, int every, List<EntityFilter> where, List<St
         return EntityScan.passes(living, Set.copyOf(where), caster);
     }
 
-    private void runOn(EntityHost struck) {
-        new ProgramBehavior(steps).tick(struck);
+    /**
+     * Lands a hit on the mob the ray struck once the player covers a share of the cost, and pays it where the
+     * hit damaged the mob; a hit the player cannot pay for does not land.
+     * sunbeam-pays-per-hit-dealt
+     *
+     * @param level  the server level
+     * @param living the mob struck
+     * @param caster  the channeling entity
+     * @param channel the channel's host, whose placement price the hit pays where it pays the cost
+     */
+    private void hitPaidFor(ServerLevel level, LivingEntity living, LivingEntity caster, ChannelHost channel) {
+        PlacementPrice price = hitPaysCost ? channel.placementPrice() : PlacementPrice.FREE;
+        GooFraction perHit = price.placementShare(1);
+        if (!price.affords(perHit)) {
+            return;
+        }
+        float before = living.getHealth();
+        new ProgramBehavior(steps).tick(EntityHost.paying(level, living, caster, price));
+        if (living.getHealth() < before) {
+            price.pay(perHit);
+        }
     }
 
     @Override

@@ -47,9 +47,10 @@ import java.util.function.Consumer;
  * @param charge        the share of a full charge a charged ability's hold reached, 0 outside a charge
  * @param placementPrice what each thing a held stream lays pays as it lands, free outside a stream draining on
  *                       placement
+ * @param holdBeat      the beat of its tick a held stream's pass runs on, a whole tick outside a sprayer's flow
  */
 public record PlayerHost(ServerLevel level, ServerPlayer player, Optional<ChannelAim> channelAim, float charge,
-                         PlacementPrice placementPrice)
+                         PlacementPrice placementPrice, HoldBeat holdBeat)
         implements TargetHost, ExplodeHost, EntityScanHost, ChannelHost, FrostHost, ZoneHost, AstralLunarHost,
         EndHost, TartarusHost {
 
@@ -63,6 +64,20 @@ public record PlayerHost(ServerLevel level, ServerPlayer player, Optional<Channe
     public static final double REACH_SLACK = 1.0;
     /** Log: how many devices a Tick pulse found to toggle among its cone's cells. */
     private static final String LOG_TOGGLES = "Tick toggles {} devices and pulses {} receivers among {} cells";
+
+    /**
+     * The host of a cast run as a whole tick.
+     *
+     * @param level          the server level
+     * @param player         the invoking player
+     * @param channelAim     the held channel's aim this tick, empty outside a channel
+     * @param charge         the share of a full charge a charged ability's hold reached
+     * @param placementPrice what each thing a held stream lays pays as it lands
+     */
+    public PlayerHost(ServerLevel level, ServerPlayer player, Optional<ChannelAim> channelAim, float charge,
+                      PlacementPrice placementPrice) {
+        this(level, player, channelAim, charge, placementPrice, HoldBeat.WHOLE_TICK);
+    }
 
     /**
      * The host of a glove invocation.
@@ -101,17 +116,33 @@ public record PlayerHost(ServerLevel level, ServerPlayer player, Optional<Channe
     }
 
     /**
-     * The host a stream's drip lands through once it strikes, whether or not
-     * its caster still holds the stream, carrying the price what it lays pays.
+     * The host of a stream's caster outside its block pass, carrying the price
+     * what the stream does pays: a drip landing once it strikes, whether or
+     * not its caster still holds the stream, or a hit on the caster itself.
      * goop-and-slick-coat-lands-where-each-drip-arc-strikes
+     * decay-pays-per-block-degraded-and-bite
      *
-     * @param level  the level the drip struck in
-     * @param caster the player who threw the drip
-     * @param price  what each placement pays
+     * @param level  the level the stream acts in
+     * @param caster the stream's caster
+     * @param price  what each placement or hit pays
      * @return the host carrying the price and no aim
      */
-    public static PlayerHost landing(ServerLevel level, ServerPlayer caster, PlacementPrice price) {
+    public static PlayerHost paying(ServerLevel level, ServerPlayer caster, PlacementPrice price) {
         return new PlayerHost(level, caster, Optional.empty(), NO_CHARGE, price);
+    }
+
+    /**
+     * The host of a stream's caster on one beat of its tick, carrying the price each hit on the caster pays.
+     * decision flow-halves-a-sprayed-abilitys-interval-each-step
+     *
+     * @param level  the level the stream acts in
+     * @param caster the stream's caster
+     * @param price  what each placement or hit pays
+     * @param beat   the beat of its tick the pass runs on
+     * @return the host carrying the price, the beat and no aim
+     */
+    public static PlayerHost paying(ServerLevel level, ServerPlayer caster, PlacementPrice price, HoldBeat beat) {
+        return new PlayerHost(level, caster, Optional.empty(), NO_CHARGE, price, beat);
     }
 
     /**
@@ -257,8 +288,18 @@ public record PlayerHost(ServerLevel level, ServerPlayer player, Optional<Channe
         List<BlockPos> receivers = cells.stream().filter(pos -> ZapDevice.pulsedByTick(level.getBlockState(pos)))
                 .map(BlockPos::immutable).distinct().toList();
         Goo.LOGGER.debug(LOG_TOGGLES, devices.size(), receivers.size(), cells.size());
-        devices.forEach(device -> ZapDevice.toggleByHand(level, device));
-        receivers.forEach(receiver -> ZapDevice.pulseInPlace(level, receiver));
+        // pulser-pays-per-device-toggled: each device toggled and each receiver pulsed pays a share of the cost, and
+        // one the player cannot pay for stands as it was
+        for (BlockPos device : devices) {
+            if (placementPrice.pay(1)) {
+                ZapDevice.toggleByHand(level, device);
+            }
+        }
+        for (BlockPos receiver : receivers) {
+            if (placementPrice.pay(1)) {
+                ZapDevice.pulseInPlace(level, receiver);
+            }
+        }
     }
 
     @Override
@@ -271,7 +312,8 @@ public record PlayerHost(ServerLevel level, ServerPlayer player, Optional<Channe
         for (LivingEntity living : level.getEntitiesOfClass(LivingEntity.class, bounds, living -> living != player
                 && living.isAlive() && boxes.stream().anyMatch(living.getBoundingBox()::intersects)
                 && EntityScan.passes(living, filters, player, player))) {
-            body.accept(new EntityHost(level, living, player));
+            // bore-pays-per-block-broken-and-hit: a hit on a living thing in the cells pays the hold's price
+            body.accept(EntityHost.paying(level, living, player, placementPrice));
         }
     }
 

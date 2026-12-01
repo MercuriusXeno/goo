@@ -83,6 +83,9 @@ public class GooItems {
     /** The alien structure family's items, each stack named by its look (decision alien-looks-read-the-names-i-submitted). */
     public static final DeferredItem<AlienLookBlockItem> ALIEN_STONE = ITEMS.registerItem("alien_stone",
             props -> new AlienLookBlockItem(GooBlocks.ALIEN_STONE.get(), props.useBlockDescriptionPrefix()));
+    /** Each Facing stack named by its material (decision alien-looks-read-the-names-i-submitted). */
+    public static final DeferredItem<AlienLookBlockItem> ALIEN_FACING = ITEMS.registerItem("alien_facing",
+            props -> new AlienLookBlockItem(GooBlocks.ALIEN_FACING.get(), props.useBlockDescriptionPrefix()));
     public static final DeferredItem<AlienLookBlockItem> ALIEN_PILLAR = ITEMS.registerItem("alien_pillar",
             props -> new AlienLookBlockItem(GooBlocks.ALIEN_PILLAR.get(), props.useBlockDescriptionPrefix()));
     public static final DeferredItem<AlienLookBlockItem> ALIEN_GLYPH = ITEMS.registerItem("alien_glyph",

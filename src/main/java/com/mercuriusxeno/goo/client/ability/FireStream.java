@@ -82,6 +82,18 @@ public final class FireStream {
     }
 
     /**
+     * @return the cone Flames was poured through this frame and the frame's draw has yet to take, or null
+     */
+    static @Nullable SprayCone pouredThisFrame() {
+        return poured;
+    }
+
+    /** Lets go of a pour the frame's draw has yet to take. */
+    static void forgetThePour() {
+        poured = null;
+    }
+
+    /**
      * Pins a looping jet at the glove, down the look, as Flames would pour it now.
      *
      * @return whether a jet was pinned: false with no player in a level

@@ -39,6 +39,16 @@ public interface TargetHost extends StepHost {
     }
 
     /**
+     * The beat of its tick a held stream's pass runs this host on: a whole tick outside a sprayer's flow.
+     * decision flow-halves-a-sprayed-abilitys-interval-each-step
+     *
+     * @return the beat
+     */
+    default HoldBeat holdBeat() {
+        return HoldBeat.WHOLE_TICK;
+    }
+
+    /**
      * Sets the target moving and marks the motion for the target's client.
      *
      * @param motion the velocity to set, in blocks per tick

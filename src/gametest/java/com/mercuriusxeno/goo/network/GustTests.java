@@ -2,9 +2,13 @@ package com.mercuriusxeno.goo.network;
 
 import com.mercuriusxeno.goo.ability.AbilityDefinition;
 import com.mercuriusxeno.goo.ability.AbilityRegistry;
+import com.mercuriusxeno.goo.data.GooFraction;
+import com.mercuriusxeno.goo.data.GooValues;
 import com.mercuriusxeno.goo.gametest.GooTestFunctions;
 import com.mercuriusxeno.goo.gametest.KnownRecipes;
 import com.mercuriusxeno.goo.gametest.RegistersGameTests;
+import com.mercuriusxeno.goo.item.GooSourceScanner;
+import com.mercuriusxeno.goo.item.GooStacks;
 import com.mercuriusxeno.goo.type.GooTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -32,7 +36,27 @@ public final class GustTests {
      */
     public static void register(RegisterEvent.RegisterHelper<Consumer<GameTestHelper>> registrar) {
         GooTestFunctions.registerTest(registrar, GUST_FLINGS_A_ZOMBIE, GustTests::gustFlingsAZombie);
+        GooTestFunctions.registerTest(registrar, GUST_PAYS_PER_PUSH, GustTests::gustPaysAPricePerPush);
+        GooTestFunctions.registerTest(registrar, GUST_PAYS_NOTHING_AT_THE_SKY, GustTests::gustPaysNothingAtTheOpenSky);
+        GooTestFunctions.registerTest(registrar, GUST_LAYS_NO_UNPAID_PUSH, GustTests::gustLaysNoPushItCannotPayFor);
     }
+
+    private static final String GUST_PAYS_PER_PUSH = "gust_pays_a_price_per_push_on_a_mob";
+    private static final String GUST_PAYS_NOTHING_AT_THE_SKY = "gust_pays_nothing_at_the_open_sky";
+    private static final String GUST_LAYS_NO_UNPAID_PUSH = "gust_pays_for_and_lays_no_push_it_cannot_afford";
+    /** Typhoon goo the pricing tests' streamer holds, thousands: enough for every push a hold lays. */
+    private static final int PRICED_GOO = 20;
+    /** Pitch up into open air, the cone well clear of every mob. */
+    private static final float AT_THE_SKY = -80f;
+    /** Three seconds of a hold at the open sky. */
+    private static final int OPEN_AIR_TICKS = 60;
+    /** The speed a push leaves a stilled golem at, well short of the push's own strength. */
+    private static final double PUSHED_SPEED = 0.5;
+    private static final int PRICED_SETTLE_TICKS = 2;
+    private static final String SHOULD_PUSH = "Gust should push the golem at least once";
+    private static final String SHOULD_PUSH_ONCE = "Gust holding one push price should push once, pushed %d";
+    private static final String SHOULD_RUN_OUT = "The player should hold no typhoon goo, holds %d";
+    private static final String DRAINED_WRONG = "The hold should drain %s mb of typhoon goo, drained %d (%d pushes)";
 
 
     private static final Identifier TYPHOON_GUST = Identifier.parse("goo:typhoon_gust");
@@ -68,6 +92,130 @@ public final class GustTests {
             helper.assertTrue(away > stood, String.format(SHOULD_FLING_OUT, stood, away));
             helper.succeed();
         });
+    }
+
+    /**
+     * A Gust hold on an iron golem stilled before each stream tick pushes it
+     * each tick the golem stands in the cone: the player's typhoon goo falls
+     * by Gust's price, its cost, for each push, and nothing for the ticks held.
+     * gust-pays-per-push-on-a-mob
+     *
+     * @param helper the gametest helper
+     */
+    public static void gustPaysAPricePerPush(GameTestHelper helper) {
+        Mob golem = helper.spawnWithNoFreeWill(EntityTypes.IRON_GOLEM, LONG_RUN_ZOMBIE_POS);
+        ServerPlayer streamer = pricedStreamer(helper, LEVEL);
+        int before = typhoonHeld(streamer);
+        int[] pushes = holdCountingPushes(helper, streamer, golem, HOLD_TICKS);
+        helper.runAfterDelay(HOLD_TICKS + PRICED_SETTLE_TICKS, () -> {
+            helper.getLevel().getServer().getPlayerList().remove(streamer);
+            helper.assertTrue(pushes[0] > 0, SHOULD_PUSH);
+            assertDrained(helper, pushPrice(helper).times(pushes[0]), before - typhoonHeld(streamer), pushes[0]);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A Gust hold at the open sky for several seconds pushes no mob, and
+     * leaves the player's typhoon goo as it started.
+     * gust-pays-per-push-on-a-mob
+     *
+     * @param helper the gametest helper
+     */
+    public static void gustPaysNothingAtTheOpenSky(GameTestHelper helper) {
+        ServerPlayer streamer = pricedStreamer(helper, AT_THE_SKY);
+        int before = typhoonHeld(streamer);
+        holdCountingPushes(helper, streamer, null, OPEN_AIR_TICKS);
+        helper.runAfterDelay(OPEN_AIR_TICKS + PRICED_SETTLE_TICKS, () -> {
+            helper.getLevel().getServer().getPlayerList().remove(streamer);
+            assertDrained(helper, GooFraction.ZERO, before - typhoonHeld(streamer), 0);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A player holding exactly one push price holds Gust on an iron golem,
+     * stilled before each stream tick, for several ticks: one push is laid on
+     * the golem and the typhoon goo runs out.
+     * gust-pays-per-push-on-a-mob
+     *
+     * @param helper the gametest helper
+     */
+    public static void gustLaysNoPushItCannotPayFor(GameTestHelper helper) {
+        Mob golem = helper.spawnWithNoFreeWill(EntityTypes.IRON_GOLEM, LONG_RUN_ZOMBIE_POS);
+        ServerPlayer streamer = pricedStreamer(helper, LEVEL);
+        GooSourceScanner.deplete(streamer, GooTypes.TYPHOON, typhoonHeld(streamer) - pushPrice(helper).ceiling());
+        int[] pushes = holdCountingPushes(helper, streamer, golem, HOLD_TICKS);
+        helper.runAfterDelay(HOLD_TICKS + PRICED_SETTLE_TICKS, () -> {
+            helper.getLevel().getServer().getPlayerList().remove(streamer);
+            helper.assertTrue(pushes[0] == 1, String.format(SHOULD_PUSH_ONCE, pushes[0]));
+            helper.assertTrue(typhoonHeld(streamer) == 0, String.format(SHOULD_RUN_OUT, typhoonHeld(streamer)));
+            helper.succeed();
+        });
+    }
+
+    /**
+     * Holds Gust each tick of a hold, stilling the mob and putting it back where it stood before each stream tick
+     * and counting each stream tick that left it moving at a push's speed.
+     *
+     * @param helper   the gametest helper
+     * @param streamer the streaming player
+     * @param pushed   the mob whose pushes are counted, or null for none
+     * @param ticks    how many ticks the hold lasts
+     * @return a one-cell counter the test reads once the hold ends
+     */
+    private static int[] holdCountingPushes(GameTestHelper helper, ServerPlayer streamer, Mob pushed, int ticks) {
+        GooStreamPayload tick = tick(streamer);
+        Vec3 stood = pushed == null ? Vec3.ZERO : pushed.position();
+        int[] pushes = {0};
+        for (int held = 1; held <= ticks; held++) {
+            helper.runAfterDelay(held, () -> {
+                if (pushed != null) {
+                    pushed.setPos(stood);
+                    pushed.setDeltaMovement(Vec3.ZERO);
+                }
+                GooStreamHandler.streamTick(streamer, tick);
+                if (pushed != null && pushed.getDeltaMovement().length() > PUSHED_SPEED) {
+                    pushes[0]++;
+                }
+            });
+        }
+        return pushes;
+    }
+
+    /**
+     * Gust's price for each push it lays on a mob, its cost, read from the loaded definition.
+     *
+     * @param helper the gametest helper
+     * @return the exact price in mb
+     */
+    private static GooFraction pushPrice(GameTestHelper helper) {
+        return AbilityRegistry.of(helper.getLevel()).getAbility(TYPHOON_GUST).cost()
+                .exactIn(GooValues.of(helper.getLevel()));
+    }
+
+    private static int typhoonHeld(ServerPlayer player) {
+        return GooSourceScanner.aggregateAvailable(player).getOrDefault(GooTypes.TYPHOON, 0);
+    }
+
+    /**
+     * Asserts a hold drained the whole mb an exact price comes to, the part
+     * of a mb overpaid banked in the player's remainder.
+     *
+     * @param helper  the gametest helper
+     * @param price   the exact price the hold should pay
+     * @param drained the mb the hold drained
+     * @param pushes  the pushes the price counts, for the message
+     */
+    private static void assertDrained(GameTestHelper helper, GooFraction price, int drained, int pushes) {
+        helper.assertTrue(drained == price.ceiling(), String.format(DRAINED_WRONG, price, drained, pushes));
+    }
+
+    private static ServerPlayer pricedStreamer(GameTestHelper helper, float pitch) {
+        ServerPlayer streamer = streamer(helper, LONG_RUN_STREAMER_POS);
+        streamer.setXRot(pitch);
+        streamer.getInventory().add(GooStacks.createForOutput(GooTypes.TYPHOON, PRICED_GOO * GooStacks.THOUSAND));
+        return streamer;
     }
 
     private static ServerPlayer streamer(GameTestHelper helper, BlockPos standing) {

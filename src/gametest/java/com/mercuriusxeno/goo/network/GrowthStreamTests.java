@@ -2,7 +2,10 @@ package com.mercuriusxeno.goo.network;
 
 import com.mercuriusxeno.goo.ability.AbilityDefinition;
 import com.mercuriusxeno.goo.ability.AbilityRegistry;
+import com.mercuriusxeno.goo.data.GooFraction;
+import com.mercuriusxeno.goo.data.GooValues;
 import com.mercuriusxeno.goo.gametest.KnownRecipes;
+import com.mercuriusxeno.goo.item.GooSourceScanner;
 import com.mercuriusxeno.goo.item.GooStacks;
 import com.mercuriusxeno.goo.registry.GooItems;
 import com.mercuriusxeno.goo.type.GooTypes;
@@ -19,6 +22,7 @@ import net.minecraft.world.level.block.VineBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.registries.RegisterEvent;
+import java.util.List;
 import java.util.function.Consumer;
 import com.mercuriusxeno.goo.gametest.GooTestFunctions;
 import com.mercuriusxeno.goo.gametest.RegistersGameTests;
@@ -42,7 +46,26 @@ public final class GrowthStreamTests {
     public static void register(RegisterEvent.RegisterHelper<Consumer<GameTestHelper>> registrar) {
         GooTestFunctions.registerTest(registrar, GROWTH_MATURES_WHEAT, GrowthStreamTests::growthMaturesWheat);
         GooTestFunctions.registerTest(registrar, GROWTH_SPREADS_A_VINE, GrowthStreamTests::growthSpreadsAVine);
+        GooTestFunctions.registerTest(registrar, GROWTH_PAYS_PER_STAGE, GrowthStreamTests::growthPaysAPricePerStage);
+        GooTestFunctions.registerTest(registrar, GROWTH_PAYS_NOTHING_GROWING_NOTHING,
+                GrowthStreamTests::growthPaysNothingOverFullGrownCrops);
+        GooTestFunctions.registerTest(registrar, GROWTH_GROWS_NO_UNPAID_STAGE,
+                GrowthStreamTests::growthGrowsNoStageItCannotPayFor);
     }
+
+    private static final String GROWTH_PAYS_PER_STAGE = "growth_pays_a_price_per_stage_grown";
+    private static final String GROWTH_PAYS_NOTHING_GROWING_NOTHING = "growth_pays_nothing_over_full_grown_crops";
+    private static final String GROWTH_GROWS_NO_UNPAID_STAGE = "growth_pays_for_and_grows_no_stage_it_cannot_afford";
+    /** Ticks of the pricing hold over young wheat, a stage a tick for each crop. */
+    private static final int PRICED_HOLD_TICKS = 3;
+    /** Three seconds of a hold over full grown wheat. */
+    private static final int FULL_GROWN_HOLD_TICKS = 60;
+    /** Ticks after a hold ends before its reading, so a last tick's charge stands. */
+    private static final int PRICED_SETTLE_TICKS = 2;
+    private static final String SHOULD_GROW = "Growth should grow the young wheat at least a stage";
+    private static final String SHOULD_GROW_ONE_STAGE = "Growth holding one stage's price should grow one stage, grew %d";
+    private static final String SHOULD_RUN_OUT = "The player should hold no leaf goo, holds %d";
+    private static final String DRAINED_WRONG = "The hold should drain %s mb of leaf goo, drained %d (%d stages)";
 
 
     private static final BlockPos STAND_POS = new BlockPos(0, 1, 2);
@@ -130,6 +153,121 @@ public final class GrowthStreamTests {
             helper.assertTrue(grown > planted, String.format(SHOULD_SPREAD, planted, grown));
             helper.succeed();
         });
+    }
+
+    /**
+     * A Growth hold over a row of young wheat grows each crop a stage a tick:
+     * the player's leaf goo falls by Growth's price, its cost, for each stage
+     * the crops' ages rose, and nothing for the ticks held.
+     * growth-pays-per-plant-stage-grown
+     *
+     * @param helper the gametest helper
+     */
+    public static void growthPaysAPricePerStage(GameTestHelper helper) {
+        List<BlockPos> wheat = plantWheat(helper, 0);
+        ServerPlayer player = grower(helper);
+        int before = leafHeld(player);
+        int agesBefore = agesOf(helper, wheat);
+        holdGrowth(helper, player, PRICED_HOLD_TICKS);
+        helper.runAtTickTime(PRICED_HOLD_TICKS + PRICED_SETTLE_TICKS, () -> {
+            helper.getLevel().getServer().getPlayerList().remove(player);
+            int stages = agesOf(helper, wheat) - agesBefore;
+            helper.assertTrue(stages > 0, SHOULD_GROW);
+            assertDrained(helper, stagePrice(helper).times(stages), before - leafHeld(player), stages);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A Growth hold over full grown wheat for several seconds grows nothing,
+     * and leaves the player's leaf goo as it started.
+     * growth-pays-per-plant-stage-grown
+     *
+     * @param helper the gametest helper
+     */
+    public static void growthPaysNothingOverFullGrownCrops(GameTestHelper helper) {
+        plantWheat(helper, CropBlock.MAX_AGE);
+        ServerPlayer player = grower(helper);
+        int before = leafHeld(player);
+        holdGrowth(helper, player, FULL_GROWN_HOLD_TICKS);
+        helper.runAtTickTime(FULL_GROWN_HOLD_TICKS + PRICED_SETTLE_TICKS, () -> {
+            helper.getLevel().getServer().getPlayerList().remove(player);
+            assertDrained(helper, GooFraction.ZERO, before - leafHeld(player), 0);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A player holding exactly one stage's price holds Growth over a row of
+     * young wheat: the crops' ages rise by one stage in all and the leaf goo
+     * runs out.
+     * growth-pays-per-plant-stage-grown
+     *
+     * @param helper the gametest helper
+     */
+    public static void growthGrowsNoStageItCannotPayFor(GameTestHelper helper) {
+        List<BlockPos> wheat = plantWheat(helper, 0);
+        ServerPlayer player = grower(helper);
+        GooSourceScanner.deplete(player, GooTypes.LEAF, leafHeld(player) - stagePrice(helper).ceiling());
+        int agesBefore = agesOf(helper, wheat);
+        holdGrowth(helper, player, PRICED_HOLD_TICKS);
+        helper.runAtTickTime(PRICED_HOLD_TICKS + PRICED_SETTLE_TICKS, () -> {
+            helper.getLevel().getServer().getPlayerList().remove(player);
+            int stages = agesOf(helper, wheat) - agesBefore;
+            helper.assertTrue(stages == 1, String.format(SHOULD_GROW_ONE_STAGE, stages));
+            helper.assertTrue(leafHeld(player) == 0, String.format(SHOULD_RUN_OUT, leafHeld(player)));
+            helper.succeed();
+        });
+    }
+
+    /**
+     * Plants wheat at an age on moist farmland in the wheat cell and the cell on either side of it.
+     *
+     * @param helper the gametest helper
+     * @param age    the age the wheat is planted at
+     * @return the wheat cells
+     */
+    private static List<BlockPos> plantWheat(GameTestHelper helper, int age) {
+        List<BlockPos> wheat = List.of(WHEAT_POS.north(), WHEAT_POS, WHEAT_POS.south());
+        for (BlockPos pos : wheat) {
+            helper.setBlock(pos.below(), Blocks.FARMLAND.defaultBlockState().setValue(FarmlandBlock.MOISTURE,
+                    FarmlandBlock.MAX_MOISTURE));
+            helper.setBlock(pos, Blocks.WHEAT.defaultBlockState().setValue(CropBlock.AGE, age));
+        }
+        return wheat;
+    }
+
+    private static int agesOf(GameTestHelper helper, List<BlockPos> wheat) {
+        return wheat.stream().mapToInt(pos -> helper.getBlockState(pos).getValue(CropBlock.AGE)).sum();
+    }
+
+    /**
+     * Growth's price for each stage it grows, its cost, read from the loaded definition.
+     *
+     * @param helper the gametest helper
+     * @return the exact price in mb
+     */
+    private static GooFraction stagePrice(GameTestHelper helper) {
+        AbilityDefinition growth = AbilityRegistry.of(helper.getLevel()).getAbility(LEAF_GROWTH);
+        helper.assertTrue(growth != null, ABILITY_REQUIRED);
+        return growth.cost().exactIn(GooValues.of(helper.getLevel()));
+    }
+
+    private static int leafHeld(ServerPlayer player) {
+        return GooSourceScanner.aggregateAvailable(player).getOrDefault(GooTypes.LEAF, 0);
+    }
+
+    /**
+     * Asserts a hold drained the whole mb an exact price comes to, the part
+     * of a mb overpaid banked in the player's remainder.
+     *
+     * @param helper  the gametest helper
+     * @param price   the exact price the hold should pay
+     * @param drained the mb the hold drained
+     * @param stages  the stages the price counts, for the message
+     */
+    private static void assertDrained(GameTestHelper helper, GooFraction price, int drained, int stages) {
+        helper.assertTrue(drained == price.ceiling(), String.format(DRAINED_WRONG, price, drained, stages));
     }
 
     private static int vinesIn(GameTestHelper helper) {
