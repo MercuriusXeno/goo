@@ -72,40 +72,40 @@
       "model": "goo:block/alien_pillar_iridescent_runed",
       "x": 90
     },
-    "axis=x,material=polished_glass,style=fluted": {
-      "model": "goo:block/alien_pillar_polished_glass_fluted",
+    "axis=x,material=earthen,style=fluted": {
+      "model": "goo:block/alien_pillar_earthen_fluted",
       "x": 90,
       "y": 90
     },
-    "axis=y,material=polished_glass,style=fluted": {
-      "model": "goo:block/alien_pillar_polished_glass_fluted"
+    "axis=y,material=earthen,style=fluted": {
+      "model": "goo:block/alien_pillar_earthen_fluted"
     },
-    "axis=z,material=polished_glass,style=fluted": {
-      "model": "goo:block/alien_pillar_polished_glass_fluted",
+    "axis=z,material=earthen,style=fluted": {
+      "model": "goo:block/alien_pillar_earthen_fluted",
       "x": 90
     },
-    "axis=x,material=polished_glass,style=banded": {
-      "model": "goo:block/alien_pillar_polished_glass_banded",
+    "axis=x,material=earthen,style=banded": {
+      "model": "goo:block/alien_pillar_earthen_banded",
       "x": 90,
       "y": 90
     },
-    "axis=y,material=polished_glass,style=banded": {
-      "model": "goo:block/alien_pillar_polished_glass_banded"
+    "axis=y,material=earthen,style=banded": {
+      "model": "goo:block/alien_pillar_earthen_banded"
     },
-    "axis=z,material=polished_glass,style=banded": {
-      "model": "goo:block/alien_pillar_polished_glass_banded",
+    "axis=z,material=earthen,style=banded": {
+      "model": "goo:block/alien_pillar_earthen_banded",
       "x": 90
     },
-    "axis=x,material=polished_glass,style=runed": {
-      "model": "goo:block/alien_pillar_polished_glass_runed",
+    "axis=x,material=earthen,style=runed": {
+      "model": "goo:block/alien_pillar_earthen_runed",
       "x": 90,
       "y": 90
     },
-    "axis=y,material=polished_glass,style=runed": {
-      "model": "goo:block/alien_pillar_polished_glass_runed"
+    "axis=y,material=earthen,style=runed": {
+      "model": "goo:block/alien_pillar_earthen_runed"
     },
-    "axis=z,material=polished_glass,style=runed": {
-      "model": "goo:block/alien_pillar_polished_glass_runed",
+    "axis=z,material=earthen,style=runed": {
+      "model": "goo:block/alien_pillar_earthen_runed",
       "x": 90
     },
     "axis=x,material=xeno_runes,style=fluted": {

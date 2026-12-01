@@ -3,6 +3,9 @@ package com.mercuriusxeno.goo.registry;
 import com.mercuriusxeno.goo.Goo;
 import com.mercuriusxeno.goo.lunar.AnorthositeUnderRegolithProcessor;
 import com.mercuriusxeno.goo.lunar.DarkSideSpread;
+import com.mercuriusxeno.goo.lunar.EldritchBuildingPiece;
+import com.mercuriusxeno.goo.lunar.EldritchCityStructure;
+import com.mercuriusxeno.goo.lunar.EldritchLotPiece;
 import com.mercuriusxeno.goo.lunar.LandmarkStructure;
 import com.mercuriusxeno.goo.lunar.MeteoritePiece;
 import com.mercuriusxeno.goo.lunar.MonolithPiece;
@@ -64,6 +67,19 @@ public final class GooStructures {
             PIECE_TYPES.register("monolith", () -> (StructurePieceType.ContextlessType) MonolithPiece::new);
 
     /**
+     * {@code goo:eldritch_city}, eldritch ground's field of alien buildings, linked by roads and walls.
+     * decision eldritch-ground-is-a-massive-field-of-alien-buildings
+     */
+    public static final DeferredHolder<StructureType<?>, StructureType<EldritchCityStructure>> ELDRITCH_CITY =
+            STRUCTURE_TYPES.register("eldritch_city", GooStructures::eldritchCityType);
+    /** One building of the city. */
+    public static final DeferredHolder<StructurePieceType, StructurePieceType> ELDRITCH_BUILDING_PIECE =
+            PIECE_TYPES.register("eldritch_building", () -> (StructurePieceType.ContextlessType) EldritchBuildingPiece::new);
+    /** The street round one building of the city. */
+    public static final DeferredHolder<StructurePieceType, StructurePieceType> ELDRITCH_LOT_PIECE =
+            PIECE_TYPES.register("eldritch_lot", () -> (StructurePieceType.ContextlessType) EldritchLotPiece::new);
+
+    /**
      * Deferred register for structure placement types.
      */
     public static final DeferredRegister<MapCodec<? extends StructurePlacement>> PLACEMENT_TYPES =
@@ -97,6 +113,10 @@ public final class GooStructures {
             Supplier<StructureType<?>> type) {
         MapCodec<LandmarkStructure> codec = LandmarkStructure.codec(pieces, type);
         return () -> codec;
+    }
+
+    private static StructureType<EldritchCityStructure> eldritchCityType() {
+        return () -> EldritchCityStructure.CODEC;
     }
 
     private static StructureType<?> meteorite() {

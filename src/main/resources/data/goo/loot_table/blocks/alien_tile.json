@@ -7,15 +7,13 @@
         {
           "name": "goo:alien_tile",
           "type": "minecraft:item",
-          "functions": [
-            {
-              "function": "minecraft:copy_state",
-              "block": "goo:alien_tile",
-              "properties": [
-                "material"
-              ]
-            }
-          ]
+          "modifier": {
+            "block": "goo:alien_tile",
+            "properties": [
+              "material"
+            ],
+            "type": "minecraft:copy_state"
+          }
         }
       ],
       "condition": {

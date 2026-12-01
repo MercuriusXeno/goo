@@ -19,10 +19,10 @@
         }
       },
       {
-        "when": "polished_glass",
+        "when": "earthen",
         "model": {
           "type": "minecraft:model",
-          "model": "goo:block/alien_glyph_polished_glass"
+          "model": "goo:block/alien_glyph_earthen"
         }
       },
       {

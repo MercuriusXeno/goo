@@ -6,15 +6,19 @@ import com.mercuriusxeno.goo.lunar.Lunar;
 import com.mercuriusxeno.goo.lunar.LunarRolls;
 import com.mercuriusxeno.goo.registry.GooBlocks;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
 import net.minecraft.world.level.levelgen.RandomState;
+import net.minecraft.world.level.levelgen.structure.Structure;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import java.util.HashSet;
 import java.util.Set;
@@ -24,15 +28,19 @@ import java.util.function.Predicate;
 /**
  * Gametests for lunar's four surface biomes: a wide grid of surface samples finds maria, highlands, shadowed basins and
  * eldritch ground, and each lays its own ground, maria basalt, the highlands regolith over anorthosite and eldritch
- * ground the sculk family; and the highlands stand over the maria, whose ground varies less.
+ * ground anorthosite, breccia and regolith; and the highlands stand over the maria, whose ground varies
+ * less.
  * decision lunar-surface-has-maria-highlands-shadowed-basins-and-eldritch-ground
  * decision lunar-biomes-add-block-types-to-the-ground
+ * decision eldritch-ground-lies-on-end-stone-obsidian-anorthosite-and-diorite
  */
 @RegistersGameTests
 public final class LunarBiomeTests {
     private static final String LUNAR_SURFACE_HOLDS_FOUR_BIOMES = "lunar_surface_holds_four_biomes";
     private static final String LUNAR_BIOMES_LAY_THEIR_OWN_GROUND = "lunar_biomes_lay_their_own_ground";
     private static final String LUNAR_HIGHLANDS_STAND_OVER_THE_MARIA = "lunar_highlands_stand_over_the_maria";
+    private static final String ELDRITCH_GROUND_LIES_ON_FOUR_ROCKS =
+            "eldritch_ground_lies_on_end_stone_obsidian_anorthosite_and_diorite";
 
     /** The grid reaches this far each way from the origin, a sample every step. */
     private static final int GRID_REACH = 4096;
@@ -42,6 +50,9 @@ public final class LunarBiomeTests {
     private static final int COLUMN_STEP = 8;
     /** A ground read's column stands this far inside its biome every way. */
     private static final int BIOME_MARGIN = 8;
+    /** Eldritch ground's surface is sampled this far each way from a spot deep in it, a column every step. */
+    private static final int ELDRITCH_SAMPLE_REACH = 64;
+    private static final int ELDRITCH_SAMPLE_STEP = 4;
 
     /** Heights are sampled this far each way from a spot deep in a biome, a sample every step. */
     private static final int HEIGHT_REACH = 768;
@@ -66,8 +77,10 @@ public final class LunarBiomeTests {
             + "surface y %d, reads %s";
     private static final String UNDER_THE_REGOLITH = "The highlands column %s should read anorthosite under its "
             + "regolith at y %d, reads %s";
-    private static final String ELDRITCH_READS_SCULK = "The eldritch ground column %s should read a sculk family "
-            + "block at its surface y %d, reads %s";
+    private static final String ELDRITCH_READS_SCULK = "The eldritch ground column %s should read no sculk at its "
+            + "surface y %d, reads %s";
+    private static final String ELDRITCH_HOLDS_ALL_FOUR = "The eldritch ground around %s should lie on all of %s, "
+            + "lies on %s";
 
     private LunarBiomeTests() {
     }
@@ -83,6 +96,8 @@ public final class LunarBiomeTests {
                 LunarBiomeTests::lunarBiomesLayTheirOwnGround);
         GooTestFunctions.registerTest(registrar, LUNAR_HIGHLANDS_STAND_OVER_THE_MARIA,
                 LunarBiomeTests::lunarHighlandsStandOverTheMaria);
+        GooTestFunctions.registerTest(registrar, ELDRITCH_GROUND_LIES_ON_FOUR_ROCKS,
+                LunarBiomeTests::eldritchGroundLiesOnEndStoneObsidianAnorthositeAndDiorite);
     }
 
     /**
@@ -111,9 +126,8 @@ public final class LunarBiomeTests {
     }
 
     /**
-     * Finds a column deep in maria, the highlands and eldritch ground, each clear of every crater, ray, thrown boulder
-     * and tube; maria's surface reads basalt, the highlands' regolith with anorthosite under it, and eldritch ground's
-     * a sculk family block.
+     * Finds a column deep in maria and the highlands, each clear of every crater, ray, thrown boulder and tube;
+     * maria's surface reads basalt, and the highlands' regolith with anorthosite under it.
      *
      * @param helper the gametest helper
      */
@@ -127,11 +141,53 @@ public final class LunarBiomeTests {
                 String.format(MARIA_READS_BASALT, maria, surface(lunar, maria).getY(), mariaTop));
         BlockPos highlands = columnIn(helper, lunar, LunarSurfaceBiomes.HIGHLANDS, clear);
         assertRegolithOverAnorthosite(helper, lunar, highlands);
-        BlockPos eldritch = columnIn(helper, lunar, LunarSurfaceBiomes.ELDRITCH_GROUND, clear);
-        BlockState eldritchTop = lunar.getBlockState(surface(lunar, eldritch));
-        helper.assertTrue(LunarSurfaceBiomes.isSculkFamily(eldritchTop),
-                String.format(ELDRITCH_READS_SCULK, eldritch, surface(lunar, eldritch).getY(), eldritchTop));
         helper.succeed();
+    }
+
+    /**
+     * Generates the lunar chunks over a square deep in eldritch ground and reads the surface block of every sampled
+     * column standing in the biome, clear of every crater, ray, thrown boulder, tube and structure: the ground holds
+     * anorthosite, breccia and regolith, all three, and no sculk.
+     * decision eldritch-ground-lies-on-end-stone-obsidian-anorthosite-and-diorite
+     *
+     * @param helper the gametest helper
+     */
+    public static void eldritchGroundLiesOnEndStoneObsidianAnorthositeAndDiorite(GameTestHelper helper) {
+        ServerLevel lunar = helper.getLevel().getServer().getLevel(Lunar.LEVEL);
+        helper.assertTrue(lunar != null, LUNAR_REQUIRED);
+        BlockPos spot = LunarSurfaceBiomes.spotIn(lunar, LunarSurfaceBiomes.ELDRITCH_GROUND);
+        helper.assertTrue(spot != null, String.format(NO_SPOT, LunarSurfaceBiomes.ELDRITCH_GROUND.identifier()));
+        Predicate<BlockPos> clear = clearGround(lunar);
+        Set<Block> ground = new HashSet<>();
+        for (int dx = -ELDRITCH_SAMPLE_REACH; dx <= ELDRITCH_SAMPLE_REACH; dx += ELDRITCH_SAMPLE_STEP) {
+            for (int dz = -ELDRITCH_SAMPLE_REACH; dz <= ELDRITCH_SAMPLE_REACH; dz += ELDRITCH_SAMPLE_STEP) {
+                BlockPos column = spot.offset(dx, 0, dz);
+                if (!inBiomeWithMargin(lunar, column, LunarSurfaceBiomes.ELDRITCH_GROUND) || !clear.test(column)) {
+                    continue;
+                }
+                BlockPos top = surface(lunar, column);
+                BlockState state = lunar.getBlockState(top);
+                if (EldritchCityTests.isCityBlock(state) || standsUnderAStructureBesidesTheCity(lunar, top)) {
+                    continue;
+                }
+                helper.assertFalse(LunarSurfaceBiomes.isSculkFamily(state),
+                        String.format(ELDRITCH_READS_SCULK, column, top.getY(), state));
+                ground.add(state.getBlock());
+            }
+        }
+        Set<Block> wanted = Set.of(GooBlocks.BRECCIA.get(), GooBlocks.ANORTHOSITE.get(), GooBlocks.REGOLITH.get());
+        helper.assertTrue(ground.containsAll(wanted), String.format(ELDRITCH_HOLDS_ALL_FOUR, spot, wanted, ground));
+        helper.succeed();
+    }
+
+    /**
+     * Whether a block stands inside a structure other than eldritch ground's city, whose lots cover the ground they
+     * stand on and whose blocks the caller reads apart.
+     */
+    private static boolean standsUnderAStructureBesidesTheCity(ServerLevel lunar, BlockPos at) {
+        Registry<Structure> structures = lunar.registryAccess().lookupOrThrow(Registries.STRUCTURE);
+        return lunar.structureManager().getAllStructuresAt(at).keySet().stream()
+                .anyMatch(structure -> !EldritchCityTests.CITY.identifier().equals(structures.getKey(structure)));
     }
 
     /**

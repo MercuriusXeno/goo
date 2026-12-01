@@ -79,7 +79,7 @@
             "humidity": 0.0,
             "continentalness": [
               -2.0,
-              0.0
+              2.0
             ],
             "erosion": [
               -2.0,

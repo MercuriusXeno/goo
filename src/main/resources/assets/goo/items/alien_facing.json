@@ -12,10 +12,10 @@
         }
       },
       {
-        "when": "polished_glass",
+        "when": "earthen",
         "model": {
           "type": "minecraft:model",
-          "model": "goo:block/alien_facing_polished_glass"
+          "model": "goo:block/alien_facing_earthen"
         }
       },
       {

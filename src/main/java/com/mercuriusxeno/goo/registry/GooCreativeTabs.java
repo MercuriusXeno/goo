@@ -1,6 +1,7 @@
 package com.mercuriusxeno.goo.registry;
 
 import com.mercuriusxeno.goo.Goo;
+import com.mercuriusxeno.goo.block.alienstructure.AlienCacheBlock;
 import com.mercuriusxeno.goo.block.alienstructure.AlienLooks;
 import com.mercuriusxeno.goo.fluid.GooBucketItem;
 import com.mercuriusxeno.goo.item.GooItem;
@@ -103,6 +104,8 @@ public class GooCreativeTabs {
         AlienLooks.pillarLooks().forEach(look -> output.accept(withState(GooItems.ALIEN_PILLAR.get(), look)));
         AlienLooks.glyphLooks().forEach(look -> output.accept(withState(GooItems.ALIEN_GLYPH.get(), look)));
         AlienLooks.materialLooks().forEach(look -> output.accept(withState(GooItems.ALIEN_TILE.get(), look)));
+        AlienCacheBlock.LOOK.getPossibleValues().forEach(look -> output.accept(withState(GooItems.ALIEN_CACHE.get(),
+                Map.of(AlienCacheBlock.LOOK.getName(), look.getSerializedName()))));
     }
 
     private static ItemStack withState(Item item, Map<String, String> look) {

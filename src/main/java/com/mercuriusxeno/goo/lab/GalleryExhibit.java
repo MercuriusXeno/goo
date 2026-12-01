@@ -2,6 +2,9 @@ package com.mercuriusxeno.goo.lab;
 
 import com.mercuriusxeno.goo.block.alienstructure.AlienMaterial;
 import com.mercuriusxeno.goo.block.alienstructure.PillarStyle;
+import com.mercuriusxeno.goo.lunar.BuildingVarietal;
+import com.mercuriusxeno.goo.lunar.EldritchGateways;
+import com.mercuriusxeno.goo.lunar.RuinFields;
 import com.mercuriusxeno.goo.lunar.WarrenRuinShapes.Shape;
 
 /**
@@ -43,6 +46,53 @@ public sealed interface GalleryExhibit {
         @Override
         public String shows() {
             return structure;
+        }
+    }
+
+    /**
+     * One building of eldritch ground's city, stood on the plot's ground with its door facing south.
+     * decision eldritch-huts-come-as-dome-stilt-ruined-and-row
+     *
+     * @param varietal the hut it builds
+     * @param seed     the building's seed, which sizes and dresses it
+     * @param span     a row's hut count, or how far east of its origin a cathedral reaches; one for every other building
+     */
+    record CityBuilding(BuildingVarietal varietal, long seed, int span) implements GalleryExhibit {
+        /** The city's structure. */
+        static final String STRUCTURE = "goo:eldritch_city";
+
+        @Override
+        public String shows() {
+            return STRUCTURE;
+        }
+    }
+
+    /**
+     * One gateway of eldritch ground's city, its arch running along x over a short tile road running north and south.
+     * decision eldritch-gateways-come-as-plain-tech-and-broken
+     *
+     * @param kind the gateway
+     */
+    record Gateway(EldritchGateways.Kind kind) implements GalleryExhibit {
+        @Override
+        public String shows() {
+            return CityBuilding.STRUCTURE;
+        }
+    }
+
+    /**
+     * One ruin field shape of eldritch ground, laid along x on the plot's ground.
+     * decision eldritch-ruin-fields-hold-rubble-foundations-debris-and-scorch
+     *
+     * @param varietal the shape
+     */
+    record RuinField(RuinFields.Varietal varietal) implements GalleryExhibit {
+        /** The ruin fields' feature type. */
+        static final String FEATURE = "goo:eldritch_ruin_field";
+
+        @Override
+        public String shows() {
+            return FEATURE;
         }
     }
 
