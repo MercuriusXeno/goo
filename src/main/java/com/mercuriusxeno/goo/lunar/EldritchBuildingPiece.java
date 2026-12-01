@@ -279,41 +279,34 @@ public final class EldritchBuildingPiece extends StructurePiece {
     }
 
     private static BlockState alienState(Part part, BuildingLook look) {
-        AlienMaterial material = part == Part.FLOOR ? look.floors() : look.walls();
+        AlienMaterial material = look.materialOf(part);
         return switch (part.alienBlock()) {
             case STONE -> alien(GooBlocks.ALIEN_STONE.get().defaultBlockState(), material);
             case GLYPH -> alien(GooBlocks.ALIEN_GLYPH.get().defaultBlockState(), material);
             case TILE -> alien(GooBlocks.ALIEN_TILE.get().defaultBlockState(), material);
-            case PILLAR -> alien(GooBlocks.ALIEN_PILLAR.get().defaultBlockState(), look.pillars())
+            case PILLAR -> alien(GooBlocks.ALIEN_PILLAR.get().defaultBlockState(), material)
                     .setValue(AlienPillarBlock.STYLE, look.style()).setValue(RotatedPillarBlock.AXIS, pillarAxis(part));
-            case FACING -> facing(facingMaterial(part, material));
+            case FACING -> facing(facingMaterial(material));
             default -> GooBlocks.ALIEN_CACHE.get().defaultBlockState().setValue(AlienCacheBlock.LOOK, look.cache());
         };
     }
 
     private static Direction.Axis pillarAxis(Part part) {
         return switch (part) {
-            case PILLAR_ALONG_X -> Direction.Axis.X;
-            case PILLAR_ALONG_Z -> Direction.Axis.Z;
+            case PILLAR_ALONG_X, LINTEL_ALONG_X -> Direction.Axis.X;
+            case PILLAR_ALONG_Z, LINTEL_ALONG_Z -> Direction.Axis.Z;
             default -> Direction.Axis.Y;
         };
     }
 
     /**
-     * The material a facing part is cut from: a seam line in Seam, a Stacking end in Stacking, and every other facing
-     * in its walls' material, or in Stacking where its walls' material holds no facing.
-     * decision alien-walls-are-capped-filler-stone
+     * The material a facing is cut from: the one its look gives its part, or Stacking where no facing is cut from that.
      *
-     * @param part  the facing part
-     * @param walls its walls' material
+     * @param material the material its look gives its part
      * @return the facing's material
      */
-    static AlienMaterial facingMaterial(Part part, AlienMaterial walls) {
-        return switch (part) {
-            case SEAM -> AlienMaterial.XENO_SEAM;
-            case STACKING_END -> AlienMaterial.FRAMED_PANELS;
-            default -> AlienLooks.isFacingMaterial(walls) ? walls : AlienMaterial.FRAMED_PANELS;
-        };
+    static AlienMaterial facingMaterial(AlienMaterial material) {
+        return AlienLooks.isFacingMaterial(material) ? material : AlienMaterial.FRAMED_PANELS;
     }
 
     private static BlockState facing(AlienMaterial material) {

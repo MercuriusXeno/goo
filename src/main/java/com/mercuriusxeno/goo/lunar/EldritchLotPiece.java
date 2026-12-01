@@ -36,7 +36,6 @@ public final class EldritchLotPiece extends StructurePiece {
 
     /** How far over and under its building's ground the street's box reaches. */
     private static final int REACH_UP_DOWN = 16;
-    private static final long WALL_FAMILY = 0x7F4A7C159E3779B9L;
     private static final int PLACE_FLAGS = Block.UPDATE_CLIENTS;
     private static final String VARIETAL = "Varietal";
     private static final String ORIGIN_X = "OX";
@@ -131,8 +130,8 @@ public final class EldritchLotPiece extends StructurePiece {
      */
     private void layWall(WorldGenLevel level, BoundingBox chunkBox, BlockPos.MutableBlockPos at) {
         BuildingLook drawn = BuildingLook.of(building.seed());
-        BuildingLook look = new BuildingLook(wallFamily(building.seed()), drawn.floors(), drawn.pillars(), drawn.style(),
-                drawn.cache(), drawn.tech());
+        BuildingLook look = new BuildingLook(CityWalls.wallFamily(building.seed()), drawn.floors(), drawn.pillars(),
+                drawn.style(), drawn.cache(), drawn.tech());
         for (EldritchBuildings.Block block : CityWalls.wall(building.seed(), building.area(), building.paths())) {
             if (block.dx() < chunkBox.minX() || block.dx() > chunkBox.maxX() || block.dz() < chunkBox.minZ()
                     || block.dz() > chunkBox.maxZ()) {
@@ -202,14 +201,4 @@ public final class EldritchLotPiece extends StructurePiece {
         }
     }
 
-    /**
-     * The family a building's walls are cut from, drawn from its seed.
-     *
-     * @param seed the building's seed
-     * @return the family
-     */
-    static AlienMaterial wallFamily(long seed) {
-        AlienMaterial[] families = AlienMaterial.values();
-        return families[(int) Math.floorMod(EldritchCityPlan.mix(seed ^ WALL_FAMILY, 0, 0), (long) families.length)];
-    }
 }

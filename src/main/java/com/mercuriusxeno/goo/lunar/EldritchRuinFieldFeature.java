@@ -106,13 +106,14 @@ public final class EldritchRuinFieldFeature implements Feature {
      */
     public static void lay(WorldGenLevel level, BlockPos spot, List<Laid> blocks, RandomSource random,
             Heightmap.Types ground) {
-        AlienMaterial material = RuinLook.pickOf(AlienMaterial.values(), random);
+        AlienMaterial field = RuinLook.pickOf(RuinFields.FIELD_MATERIALS.toArray(AlienMaterial[]::new), random);
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         for (Laid block : blocks) {
             int x = spot.getX() + block.dx();
             int z = spot.getZ() + block.dz();
             int top = level.getHeight(ground, x, z) - 1;
-            level.setBlock(at.set(x, top + block.dy(), z), stateOf(block, material, random), PLACE_FLAGS);
+            level.setBlock(at.set(x, top + block.dy(), z), stateOf(block, RuinFields.materialOf(block, field), random),
+                    PLACE_FLAGS);
         }
     }
 
@@ -123,8 +124,9 @@ public final class EldritchRuinFieldFeature implements Feature {
             case PILLAR_ALONG_Z -> pillar(material, Direction.Axis.Z);
             case PILLAR -> pillar(material, Direction.Axis.Y);
             case FACING -> facing(AlienLooks.isFacingMaterial(material) ? material : AlienMaterial.FRAMED_PANELS);
-            case STACKING -> facing(AlienMaterial.FRAMED_PANELS);
-            case SEAM -> facing(AlienMaterial.XENO_SEAM);
+            case STACKING, SEAM, CAPSTONE_FACING -> facing(AlienLooks.isFacingMaterial(material) ? material
+                    : AlienMaterial.FRAMED_PANELS);
+            case CAPSTONE_TILE -> alien(GooBlocks.ALIEN_TILE.get().defaultBlockState(), material);
             case GLYPH -> alien(GooBlocks.ALIEN_GLYPH.get().defaultBlockState(), material);
             case TILE -> alien(GooBlocks.ALIEN_TILE.get().defaultBlockState(), material);
             default -> groundState(block, random);

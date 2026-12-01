@@ -106,6 +106,20 @@ public final class EldritchBuildings {
         STACKING_END(AlienBlock.FACING),
         /** A Seam facing, the one seam line run through a tall wall. */
         SEAM(AlienBlock.FACING),
+        /** A pillar lying along x across a door opening's head. */
+        LINTEL_ALONG_X(AlienBlock.PILLAR),
+        /** A pillar lying along z across a door opening's head. */
+        LINTEL_ALONG_Z(AlienBlock.PILLAR),
+        /** An upright pillar ending a wall run, its column topped by its structure's capstone. */
+        END_PILLAR(AlienBlock.PILLAR),
+        /** A tile in its floor family topping an end column. */
+        FLOOR_CAPSTONE_TILE(AlienBlock.TILE),
+        /** A facing in its floor family topping an end column. */
+        FLOOR_CAPSTONE_FACING(AlienBlock.FACING),
+        /** An Inlaid tile topping an end column. */
+        INLAID_CAPSTONE_TILE(AlienBlock.TILE),
+        /** An Inlaid facing topping an end column. */
+        INLAID_CAPSTONE_FACING(AlienBlock.FACING),
         /** The building's small alien cache. */
         CACHE(AlienBlock.CACHE),
         /** An alien cache rolling the large eldritch cache table, for the big buildings. */
@@ -244,6 +258,8 @@ public final class EldritchBuildings {
         return switch (part) {
             case PILLAR_ALONG_X -> Part.PILLAR_ALONG_Z;
             case PILLAR_ALONG_Z -> Part.PILLAR_ALONG_X;
+            case LINTEL_ALONG_X -> Part.LINTEL_ALONG_Z;
+            case LINTEL_ALONG_Z -> Part.LINTEL_ALONG_X;
             default -> part;
         };
     }

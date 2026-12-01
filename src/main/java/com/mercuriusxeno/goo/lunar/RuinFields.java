@@ -1,5 +1,7 @@
 package com.mercuriusxeno.goo.lunar;
 
+import com.mercuriusxeno.goo.block.alienstructure.AlienLooks;
+import com.mercuriusxeno.goo.block.alienstructure.AlienMaterial;
 import com.mercuriusxeno.goo.lunar.EldritchCityPlan.EldritchGround;
 import java.util.ArrayList;
 import java.util.List;
@@ -14,6 +16,11 @@ import java.util.Locale;
 public final class RuinFields {
 
     private static final int[][] NONE = {};
+    /** The families a ruin field is cut from: every material but Seam, which stands only as a seam line. */
+    public static final List<AlienMaterial> FIELD_MATERIALS = List.of(BuildingLook.FAMILIES);
+    /** What a stub's capstone is cut from, in order, the first that repeats no cap beside it. */
+    private static final List<AlienMaterial> CAPSTONES = List.of(AlienMaterial.INLAID, AlienMaterial.EARTHEN,
+            AlienMaterial.GLAZED, AlienMaterial.CHISELED);
     /** Where a shape's cell holds its offset east, up and south. */
     private static final int EAST = 0;
     private static final int UP = 1;
@@ -40,6 +47,10 @@ public final class RuinFields {
         STACKING,
         /** A Seam facing, the one seam line through a tall stub. */
         SEAM,
+        /** A tile finishing a stub's end column. */
+        CAPSTONE_TILE,
+        /** A facing finishing a stub's end column. */
+        CAPSTONE_FACING,
         /** An alien glyph, in the field's family. */
         GLYPH,
         /** An alien tile, in the field's family. */
@@ -178,10 +189,36 @@ public final class RuinFields {
             case STACKING_END -> Part.STACKING;
             case SEAM -> Part.SEAM;
             case GLYPH, CAP_GLYPH -> Part.GLYPH;
-            case PILLAR -> Part.PILLAR;
-            case PILLAR_ALONG_X -> Part.PILLAR_ALONG_X;
-            case PILLAR_ALONG_Z -> Part.PILLAR_ALONG_Z;
+            case PILLAR, END_PILLAR -> Part.PILLAR;
+            case FLOOR_CAPSTONE_TILE, INLAID_CAPSTONE_TILE -> Part.CAPSTONE_TILE;
+            case FLOOR_CAPSTONE_FACING, INLAID_CAPSTONE_FACING -> Part.CAPSTONE_FACING;
+            case PILLAR_ALONG_X, LINTEL_ALONG_X -> Part.PILLAR_ALONG_X;
+            case PILLAR_ALONG_Z, LINTEL_ALONG_Z -> Part.PILLAR_ALONG_Z;
             default -> Part.STONE;
+        };
+    }
+
+    /**
+     * The material a ruin field's block is cut from in the field's family: a tile, facing, glyph or lying pillar
+     * raised off the ground tops it, so it takes the family where Runic or Seam would not, else Earthen; a capstone the
+     * first of Inlaid, Earthen, Gloam and Green that repeats no cap beside it; a Stacking end Stacking; a seam line
+     * Seam; and every other block the field's family.
+     * decision alien-walls-are-capped-filler-stone
+     *
+     * @param block the block
+     * @param field the field's family
+     * @return the block's material
+     */
+    public static AlienMaterial materialOf(Laid block, AlienMaterial field) {
+        AlienMaterial cap = BuildingLook.topping(field, AlienMaterial.EARTHEN);
+        return switch (block.part()) {
+            case TILE, FACING, GLYPH, PILLAR_ALONG_X, PILLAR_ALONG_Z -> block.dy() > 0 ? cap : field;
+            case CAPSTONE_TILE, CAPSTONE_FACING -> CAPSTONES.stream().filter(material -> material != cap)
+                    .filter(material -> block.part() == Part.CAPSTONE_TILE || AlienLooks.isFacingMaterial(material))
+                    .findFirst().orElse(AlienMaterial.HEX_CELLS);
+            case STACKING -> AlienMaterial.FRAMED_PANELS;
+            case SEAM -> AlienMaterial.XENO_SEAM;
+            default -> field;
         };
     }
 

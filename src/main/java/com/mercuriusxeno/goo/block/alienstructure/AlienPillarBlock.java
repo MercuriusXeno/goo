@@ -1,5 +1,9 @@
 package com.mercuriusxeno.goo.block.alienstructure;
 
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -35,5 +39,22 @@ public final class AlienPillarBlock extends RotatedPillarBlock {
     @Override
     protected void createBlockStateDefinition(StateDefinition.@NonNull Builder<Block, BlockState> builder) {
         builder.add(STATE_PROPERTIES.toArray(Property<?>[]::new));
+    }
+
+    /**
+     * The stack this block is picked as: its own item carrying the look it wears, so the stack reads that look's name.
+     * decision alien-looks-read-the-names-i-submitted
+     *
+     * @param level       the level
+     * @param pos         the block's position
+     * @param state       the block's state
+     * @param includeData whether the pick carries the block's data
+     * @param player      the player picking it
+     * @return the stack of its look
+     */
+    @Override
+    public @NonNull ItemStack getCloneItemStack(@NonNull LevelReader level, @NonNull BlockPos pos,
+            @NonNull BlockState state, boolean includeData, @NonNull Player player) {
+        return AlienLookStacks.picked(state);
     }
 }

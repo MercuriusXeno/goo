@@ -1,5 +1,6 @@
 package com.mercuriusxeno.goo.lunar;
 
+import com.mercuriusxeno.goo.block.alienstructure.AlienMaterial;
 import com.mercuriusxeno.goo.lunar.EldritchBuildings.Block;
 import com.mercuriusxeno.goo.lunar.EldritchBuildings.Part;
 import com.mercuriusxeno.goo.lunar.EldritchCityPlan.Area;
@@ -23,6 +24,7 @@ public final class CityWalls {
     /** A standing stretch rises one or two courses of filler over the ground. */
     private static final int TALLEST_WALL = 2;
     private static final long STRETCHES = 0x27D4EB2F165667C5L;
+    private static final long WALL_FAMILY = 0x7F4A7C159E3779B9L;
 
     private CityWalls() {
     }
@@ -51,6 +53,17 @@ public final class CityWalls {
             }
         }
         return AlienWalls.capAndEdge(blocks, WallStyle.of(seed));
+    }
+
+    /**
+     * The family a building's city wall is cut from, drawn from its seed, never Seam.
+     *
+     * @param seed the building's seed
+     * @return the family
+     */
+    public static AlienMaterial wallFamily(long seed) {
+        AlienMaterial[] families = BuildingLook.FAMILIES;
+        return families[(int) Math.floorMod(EldritchCityPlan.mix(seed ^ WALL_FAMILY, 0, 0), (long) families.length)];
     }
 
     /**

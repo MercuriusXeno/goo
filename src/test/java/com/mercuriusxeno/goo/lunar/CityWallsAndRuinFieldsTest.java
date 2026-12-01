@@ -1,7 +1,12 @@
 package com.mercuriusxeno.goo.lunar;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
+import com.mercuriusxeno.goo.block.alienstructure.AlienLooks;
+import com.mercuriusxeno.goo.block.alienstructure.AlienMaterial;
+import com.mercuriusxeno.goo.lunar.AlienWallChecks.Laid;
 import com.mercuriusxeno.goo.lunar.AlienWallChecks.Role;
 import com.mercuriusxeno.goo.lunar.AlienWallChecks.Spot;
 import com.mercuriusxeno.goo.lunar.EldritchBuildings.Block;
@@ -20,9 +25,10 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 /**
  * The alien walls the eldritch city lays outside its buildings, a lot's city wall across a spread of seeds and every
- * height its stretches stand, and every ruin field shape laid both ways across seeds, build their walls of filler stone
- * topped by a cap, ended on pillars or facing and run through by one seam line where three or more high, and stack no
- * glyph or tile on another.
+ * height its stretches stand, and every ruin field shape laid both ways across seeds and every field family, build their
+ * walls of filler stone topped by a cap, ended on pillars or facing, each end column finished by a capstone unlike the
+ * cap beside it, run through by one seam line on one course where three or more high; stack no glyph or tile on
+ * another; cut no cap, roof or capstone from Runic or Seam; and draw no family from Seam.
  * decision alien-walls-are-capped-filler-stone
  * decision eldritch-walls-and-roads-link-the-buildings-into-one-city
  * decision eldritch-ruin-fields-hold-rubble-foundations-debris-and-scorch
@@ -38,16 +44,28 @@ class CityWallsAndRuinFieldsTest {
     @Nested
     class CityWall {
 
+        private Map<Spot, Laid> laid(long seed) {
+            BuildingLook look = new BuildingLook(CityWalls.wallFamily(seed), BuildingLook.floorsOf(seed),
+                    BuildingLook.pillarsOf(seed), null, null, null);
+            Map<Spot, Laid> laid = new HashMap<>();
+            for (Block block : CityWalls.wall(seed, AREA, PATHS)) {
+                laid.put(new Spot(block.dx(), block.dy(), block.dz()), EldritchBuildingWallsTest.laidAs(block.part(),
+                        look));
+            }
+            return laid;
+        }
+
         @Test
-        void capEndAndSeamEveryStretchAcrossSeeds() {
+        void capEndSeamAndFinishEveryStretchAcrossSeeds() {
             for (long seed : SEEDS) {
-                Map<Spot, Role> roles = new HashMap<>();
-                for (Block block : CityWalls.wall(seed, AREA, PATHS)) {
-                    roles.put(new Spot(block.dx(), block.dy(), block.dz()), EldritchBuildingWallsTest.roleOf(block.part()));
-                }
+                Map<Spot, Laid> laid = laid(seed);
                 String name = "city wall seed " + seed;
-                AlienWallChecks.assertCappedFillerWalls(name, roles);
-                AlienWallChecks.assertNoGlyphOrTileStackedOrGlyphsTouching(name, roles);
+                AlienWallChecks.assertCappedFillerWalls(name, laid);
+                AlienWallChecks.assertNoGlyphOrTileStackedOrGlyphsTouching(name, laid);
+                AlienWallChecks.assertCapsAvoidRunicAndSeam(name, laid);
+                AlienWallChecks.assertSeamOnOneCourse(name, laid);
+                AlienWallChecks.assertEndColumnsFinished(name, laid, isRisen(seed));
+                assertNotEquals(AlienMaterial.XENO_SEAM, CityWalls.wallFamily(seed), name + " draws a Seam family");
             }
         }
 
@@ -72,30 +90,59 @@ class CityWallsAndRuinFieldsTest {
 
         @ParameterizedTest
         @EnumSource(RuinFields.Varietal.class)
-        void capEndAndSeamEveryStubAndStackNoGlyphOrTile(RuinFields.Varietal varietal) {
+        void capEndSeamAndFinishEveryStubAndStackNoGlyphOrTile(RuinFields.Varietal varietal) {
             for (long seed : SEEDS) {
                 for (boolean alongZ : new boolean[] {false, true}) {
-                    Map<Spot, Role> roles = new HashMap<>();
-                    for (RuinFields.Laid block : RuinFields.laid(varietal, alongZ, seed)) {
-                        roles.put(new Spot(block.dx(), block.dy(), block.dz()), roleOf(block.part()));
+                    List<RuinFields.Laid> blocks = RuinFields.laid(varietal, alongZ, seed);
+                    for (AlienMaterial field : RuinFields.FIELD_MATERIALS) {
+                        Map<Spot, Laid> laid = new HashMap<>();
+                        for (RuinFields.Laid block : blocks) {
+                            laid.put(new Spot(block.dx(), block.dy(), block.dz()), laidAs(varietal, block, field));
+                        }
+                        String name = varietal + (alongZ ? " along z" : " along x") + " seed " + seed + " in " + field;
+                        AlienWallChecks.assertCappedFillerWalls(name, laid);
+                        AlienWallChecks.assertNoGlyphOrTileStackedOrGlyphsTouching(name, laid);
+                        AlienWallChecks.assertCapsAvoidRunicAndSeam(name, laid);
+                        AlienWallChecks.assertSeamOnOneCourse(name, laid);
+                        AlienWallChecks.assertEndColumnsFinished(name, laid, isRisen(seed));
                     }
-                    String name = varietal + (alongZ ? " along z" : " along x") + " seed " + seed;
-                    AlienWallChecks.assertCappedFillerWalls(name, roles);
-                    AlienWallChecks.assertNoGlyphOrTileStackedOrGlyphsTouching(name, roles);
                 }
             }
         }
+
+        @Test
+        void drawNoFieldFamilyFromSeam() {
+            assertFalse(RuinFields.FIELD_MATERIALS.contains(AlienMaterial.XENO_SEAM), "a ruin field draws Seam");
+        }
     }
 
-    private static Role roleOf(RuinFields.Part part) {
-        return switch (part) {
+    private static boolean isRisen(long seed) {
+        return WallStyle.of(seed).capstone() == WallStyle.Capstone.RISEN;
+    }
+
+    private static Laid laidAs(RuinFields.Varietal varietal, RuinFields.Laid block, AlienMaterial field) {
+        AlienMaterial material = RuinFields.materialOf(block, field);
+        Role role = roleOf(varietal, block);
+        if ((role == Role.FACING || role == Role.CAPSTONE_FACING) && !AlienLooks.isFacingMaterial(material)) {
+            material = AlienMaterial.FRAMED_PANELS;
+        }
+        return new Laid(role, block.part().name(), material);
+    }
+
+    private static Role roleOf(RuinFields.Varietal varietal, RuinFields.Laid block) {
+        return switch (block.part()) {
             case STONE -> Role.FILLER;
             case SEAM -> Role.SEAM;
-            case TILE -> Role.TILE;
+            case TILE -> block.dy() > 0 ? Role.TILE : Role.FLOOR;
             case FACING -> Role.FACING;
             case GLYPH -> Role.CAP_GLYPH;
-            case PILLAR_ALONG_X, PILLAR_ALONG_Z -> Role.CAP_PILLAR;
-            case PILLAR, STACKING -> Role.END;
+            case PILLAR_ALONG_X -> Role.LYING_X;
+            case PILLAR_ALONG_Z -> Role.LYING_Z;
+            case PILLAR -> varietal == RuinFields.Varietal.FOUNDATION ? Role.POST : Role.END;
+            case STACKING -> Role.END;
+            case CAPSTONE_TILE -> Role.CAPSTONE_TILE;
+            case CAPSTONE_FACING -> Role.CAPSTONE_FACING;
+            case AIR -> Role.AIR;
             default -> Role.OTHER;
         };
     }
