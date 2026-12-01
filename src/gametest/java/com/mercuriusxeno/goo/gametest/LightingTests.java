@@ -123,6 +123,16 @@ public final class LightingTests {
      * load produces (blockstate placed, BE contents read after), brightens
      * the adjacent air once {@code onLoad} runs.
      *
+     * <p>Its structure, sealed_light_bay, walls {@link #BE_POS} and
+     * {@link #AIR_ABOVE} in stone from the moment the grid spawns it: the game
+     * test server never clears a finished site, so in an open bay a lit block
+     * on a neighbouring site, such as the beacon {@link LightBeaconBlockTests}
+     * leaves, could light this air before the first tick. The
+     * light_canister_load_beside_glowstone instance runs this test with
+     * glowstone lit through its setup ticks outside the walls, under a
+     * 3000-tick budget: the light engine's own thread lights the air in
+     * wall-clock time while the game test server ticks without sleeping.
+     *
      * @param helper the gametest helper
      */
     public static void loadedCanisterLightsNeighbour(GameTestHelper helper) {

@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:function",
+  "function": "goo:light_canister_load",
+  "environment": "minecraft:default",
+  "structure": "goo:sealed_light_bay_beside_glowstone",
+  "max_ticks": 3000,
+  "setup_ticks": 20,
+  "required": true
+}

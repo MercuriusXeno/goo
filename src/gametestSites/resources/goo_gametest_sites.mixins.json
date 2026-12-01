@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "package": "com.mercuriusxeno.gametestsites.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "GameTestServerSiteSelectorMixin"
+  ]
+}
