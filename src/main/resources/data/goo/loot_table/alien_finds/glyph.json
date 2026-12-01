@@ -1,0 +1,132 @@
+{
+  "type": "minecraft:chest",
+  "random_sequence": "goo:alien_finds/glyph",
+  "pools": [
+    {
+      "rolls": 1,
+      "bonus_rolls": 0,
+      "entries": [
+        {
+          "name": "goo:alien_glyph",
+          "type": "minecraft:item",
+          "modifier": {
+            "type": "minecraft:set_components",
+            "components": {
+              "minecraft:block_state": {
+                "material": "glazed"
+              }
+            }
+          }
+        },
+        {
+          "name": "goo:alien_glyph",
+          "type": "minecraft:item",
+          "modifier": {
+            "type": "minecraft:set_components",
+            "components": {
+              "minecraft:block_state": {
+                "material": "iridescent"
+              }
+            }
+          }
+        },
+        {
+          "name": "goo:alien_glyph",
+          "type": "minecraft:item",
+          "modifier": {
+            "type": "minecraft:set_components",
+            "components": {
+              "minecraft:block_state": {
+                "material": "earthen"
+              }
+            }
+          }
+        },
+        {
+          "name": "goo:alien_glyph",
+          "type": "minecraft:item",
+          "modifier": {
+            "type": "minecraft:set_components",
+            "components": {
+              "minecraft:block_state": {
+                "material": "xeno_runes"
+              }
+            }
+          }
+        },
+        {
+          "name": "goo:alien_glyph",
+          "type": "minecraft:item",
+          "modifier": {
+            "type": "minecraft:set_components",
+            "components": {
+              "minecraft:block_state": {
+                "material": "xeno_seam"
+              }
+            }
+          }
+        },
+        {
+          "name": "goo:alien_glyph",
+          "type": "minecraft:item",
+          "modifier": {
+            "type": "minecraft:set_components",
+            "components": {
+              "minecraft:block_state": {
+                "material": "framed_panels"
+              }
+            }
+          }
+        },
+        {
+          "name": "goo:alien_glyph",
+          "type": "minecraft:item",
+          "modifier": {
+            "type": "minecraft:set_components",
+            "components": {
+              "minecraft:block_state": {
+                "material": "smooth"
+              }
+            }
+          }
+        },
+        {
+          "name": "goo:alien_glyph",
+          "type": "minecraft:item",
+          "modifier": {
+            "type": "minecraft:set_components",
+            "components": {
+              "minecraft:block_state": {
+                "material": "chiseled"
+              }
+            }
+          }
+        },
+        {
+          "name": "goo:alien_glyph",
+          "type": "minecraft:item",
+          "modifier": {
+            "type": "minecraft:set_components",
+            "components": {
+              "minecraft:block_state": {
+                "material": "inlaid"
+              }
+            }
+          }
+        },
+        {
+          "name": "goo:alien_glyph",
+          "type": "minecraft:item",
+          "modifier": {
+            "type": "minecraft:set_components",
+            "components": {
+              "minecraft:block_state": {
+                "material": "hex_cells"
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

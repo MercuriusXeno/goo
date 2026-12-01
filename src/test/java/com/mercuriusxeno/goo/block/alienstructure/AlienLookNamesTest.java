@@ -144,6 +144,26 @@ class AlienLookNamesTest {
         assertEquals(60, names.size(), "the 60 look stacks should read 60 names, read " + names);
     }
 
+    /**
+     * A stack carrying no look, from a cache, /give or a recipe, reads the look it shows and places, its block's
+     * default.
+     * decision alien-looks-read-the-names-i-submitted
+     */
+    @Test
+    void aStackCarryingNoLookReadsItsBlocksDefaultLook() {
+        Map<String, String> expected = Map.of("alien_stone", "Gloam Stone", "alien_pillar", "Gloam Pillar · Fluted",
+                "alien_glyph", "Gloam Glyph", "alien_tile", "Gloam Tile", "alien_facing", "Gloam Facing");
+        Map<String, String> read = new LinkedHashMap<>();
+        expected.keySet().forEach(block -> {
+            String key = AlienLookNames.translationKey("block.goo." + block, Map.of(),
+                    "alien_pillar".equals(block) ? AlienLooks.defaultPillarLook() : AlienLooks.defaultMaterialLook());
+            read.put(block, lang.has(key) ? lang.get(key).getAsString() : key);
+        });
+        assertEquals(expected, read);
+        assertEquals("Monolith Marker", lang.get(AlienLookNames.translationKey("block.goo.monolith_marker", Map.of(),
+                Map.of())).getAsString());
+    }
+
     @Test
     void everyMonolithMarkerStackReadsMonolithMarker() {
         Stream.of(MarkerLook.values()).forEach(look -> assertEquals("Monolith Marker",
