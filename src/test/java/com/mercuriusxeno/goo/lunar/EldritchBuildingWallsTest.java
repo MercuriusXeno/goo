@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.mercuriusxeno.goo.block.alienstructure.AlienLooks;
 import com.mercuriusxeno.goo.block.alienstructure.AlienMaterial;
+import com.mercuriusxeno.goo.block.alienstructure.PillarStyle;
 import com.mercuriusxeno.goo.lunar.AlienWallChecks.Laid;
 import com.mercuriusxeno.goo.lunar.AlienWallChecks.Role;
 import com.mercuriusxeno.goo.lunar.AlienWallChecks.Spot;
@@ -139,6 +140,21 @@ class EldritchBuildingWallsTest {
         return new Design(name, laid, WallStyle.of(seed).capstone() == WallStyle.Capstone.RISEN);
     }
 
+    private static final java.util.Set<Part> LYING = java.util.EnumSet.of(Part.PILLAR_ALONG_X, Part.PILLAR_ALONG_Z,
+            Part.LINTEL_ALONG_X, Part.LINTEL_ALONG_Z);
+
+    private static List<Block> blocksOf(String building, long seed) {
+        if (building.startsWith(GATEWAY)) {
+            return EldritchGateways.design(EldritchGateways.Kind.valueOf(building.substring(GATEWAY.length())), seed);
+        }
+        BuildingVarietal varietal = BuildingVarietal.valueOf(building);
+        List<Block> blocks = new ArrayList<>();
+        for (int span : spans(varietal)) {
+            blocks.addAll(EldritchBuildings.design(varietal, seed, span));
+        }
+        return blocks;
+    }
+
     private static int[] spans(BuildingVarietal varietal) {
         if (varietal == BuildingVarietal.ROW) {
             return ROW_SPANS;
@@ -229,6 +245,25 @@ class EldritchBuildingWallsTest {
                 for (AlienMaterial family : List.of(BuildingLook.wallsOf(seed), BuildingLook.floorsOf(seed),
                         BuildingLook.pillarsOf(seed))) {
                     assertNotEquals(AlienMaterial.XENO_SEAM, family, "seed " + seed + " draws a Seam family");
+                }
+            }
+        }
+    }
+
+    @Nested
+    class LyingPillars {
+
+        @ParameterizedTest
+        @MethodSource("com.mercuriusxeno.goo.lunar.EldritchBuildingWallsTest#buildings")
+        void carveNoLyingPillarRuned(String building) {
+            for (long seed : SEEDS) {
+                BuildingLook look = new BuildingLook(BuildingLook.wallsOf(seed), BuildingLook.floorsOf(seed),
+                        BuildingLook.pillarsOf(seed), BuildingLook.styleOf(seed), null, null);
+                for (Block block : blocksOf(building, seed)) {
+                    if (LYING.contains(block.part())) {
+                        assertNotEquals(PillarStyle.RUNED, look.styleOf(block.part()), building + " seed " + seed
+                                + " carves its lying pillar at " + block + " Runed");
+                    }
                 }
             }
         }

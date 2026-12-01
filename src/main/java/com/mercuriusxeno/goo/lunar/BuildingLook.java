@@ -47,8 +47,33 @@ public record BuildingLook(AlienMaterial walls, AlienMaterial floors, AlienMater
      * @return the look
      */
     public static BuildingLook of(long seed) {
-        return new BuildingLook(wallsOf(seed), floorsOf(seed), pillarsOf(seed), pick(PillarStyle.values(), seed, STYLE),
+        return new BuildingLook(wallsOf(seed), floorsOf(seed), pillarsOf(seed), styleOf(seed),
                 pick(CACHE_LOOKS, seed, CACHE), pick(AlienTech.values(), seed, TECH));
+    }
+
+    /**
+     * The carving style a seed draws a look's pillars in.
+     *
+     * @param seed the building's seed
+     * @return the style
+     */
+    public static PillarStyle styleOf(long seed) {
+        return pick(PillarStyle.values(), seed, STYLE);
+    }
+
+    /**
+     * The carving style a pillar part is cut in this look: a pillar lying as a cap, a roof or a lintel is never Runed,
+     * whose channel of runes reads as script spread along its length, and takes Banded in its place; an upright pillar
+     * keeps the look's style.
+     * decision alien-walls-are-capped-filler-stone
+     *
+     * @param part the pillar part
+     * @return the style
+     */
+    public PillarStyle styleOf(Part part) {
+        boolean lying = part == Part.PILLAR_ALONG_X || part == Part.PILLAR_ALONG_Z || part == Part.LINTEL_ALONG_X
+                || part == Part.LINTEL_ALONG_Z;
+        return lying && style == PillarStyle.RUNED ? PillarStyle.BANDED : style;
     }
 
     /**

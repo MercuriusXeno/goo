@@ -285,7 +285,8 @@ public final class EldritchBuildingPiece extends StructurePiece {
             case GLYPH -> alien(GooBlocks.ALIEN_GLYPH.get().defaultBlockState(), material);
             case TILE -> alien(GooBlocks.ALIEN_TILE.get().defaultBlockState(), material);
             case PILLAR -> alien(GooBlocks.ALIEN_PILLAR.get().defaultBlockState(), material)
-                    .setValue(AlienPillarBlock.STYLE, look.style()).setValue(RotatedPillarBlock.AXIS, pillarAxis(part));
+                    .setValue(AlienPillarBlock.STYLE, look.styleOf(part)).setValue(RotatedPillarBlock.AXIS,
+                            pillarAxis(part));
             case FACING -> facing(facingMaterial(material));
             default -> GooBlocks.ALIEN_CACHE.get().defaultBlockState().setValue(AlienCacheBlock.LOOK, look.cache());
         };
