@@ -70,6 +70,14 @@ class CityWallsAndRuinFieldsTest {
         }
 
         @Test
+        void paveNoCityRoadInSeam() {
+            for (long seed = 0; seed < 512; seed++) {
+                assertNotEquals(AlienMaterial.XENO_SEAM, CityWalls.roadFamily(seed), "world seed " + seed
+                        + " paves its city's roads in Seam");
+            }
+        }
+
+        @Test
         void standEveryHeightTheStretchesDraw() {
             Set<Integer> heights = new TreeSet<>();
             for (long seed : SEEDS) {

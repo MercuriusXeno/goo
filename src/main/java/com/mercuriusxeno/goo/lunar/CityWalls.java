@@ -25,6 +25,8 @@ public final class CityWalls {
     private static final int TALLEST_WALL = 2;
     private static final long STRETCHES = 0x27D4EB2F165667C5L;
     private static final long WALL_FAMILY = 0x7F4A7C159E3779B9L;
+    /** Keeps the city's road family's roll apart from its buildings'. */
+    private static final long ROAD_FAMILY = 0x1F83D9ABFB41BD6BL;
 
     private CityWalls() {
     }
@@ -64,6 +66,19 @@ public final class CityWalls {
     public static AlienMaterial wallFamily(long seed) {
         AlienMaterial[] families = BuildingLook.FAMILIES;
         return families[(int) Math.floorMod(EldritchCityPlan.mix(seed ^ WALL_FAMILY, 0, 0), (long) families.length)];
+    }
+
+    /**
+     * The family a world's city roads are cut from, one for the whole city, drawn from the world's seed, never Seam,
+     * which stands only as a wall's one seam line.
+     * decision alien-walls-are-capped-filler-stone
+     *
+     * @param seed the world's seed
+     * @return the family
+     */
+    public static AlienMaterial roadFamily(long seed) {
+        AlienMaterial[] families = BuildingLook.FAMILIES;
+        return families[(int) Math.floorMod(EldritchCityPlan.mix(seed ^ ROAD_FAMILY, 0, 0), (long) families.length)];
     }
 
     /**

@@ -24,8 +24,6 @@ public final class EldritchCityStructure extends Structure {
 
     /** The data codec, which takes only the shared settings. */
     public static final MapCodec<EldritchCityStructure> CODEC = simpleCodec(EldritchCityStructure::new);
-    /** Keeps the city's road family's roll apart from its buildings'. */
-    private static final long ROAD_FAMILY = 0x1F83D9ABFB41BD6BL;
 
     private EldritchCityStructure(Structure.StructureSettings settings) {
         super(settings);
@@ -43,7 +41,7 @@ public final class EldritchCityStructure extends Structure {
         Building first = buildings.getFirst();
         BlockPos stub = new BlockPos(first.originX(), groundAt(context, first.originX(), first.originZ()),
                 first.originZ());
-        AlienMaterial road = roadFamily(context.seed());
+        AlienMaterial road = CityWalls.roadFamily(context.seed());
         return Optional.of(new Structure.GenerationStub(stub, builder -> buildings.forEach(building ->
                 addPieces(builder, building, groundAt(context, building.originX(), building.originZ()), road))));
     }
@@ -60,17 +58,6 @@ public final class EldritchCityStructure extends Structure {
         builder.addPiece(new EldritchLotPiece(building, groundY, road));
         builder.addPiece(new EldritchBuildingPiece(building.varietal(), new BlockPos(building.originX(), groundY,
                 building.originZ()), building.door(), building.seed(), building.span()));
-    }
-
-    /**
-     * The family a world's city roads are cut from, one for the whole city, drawn from the world's seed.
-     *
-     * @param seed the world's seed
-     * @return the family
-     */
-    public static AlienMaterial roadFamily(long seed) {
-        AlienMaterial[] families = AlienMaterial.values();
-        return families[(int) Math.floorMod(EldritchCityPlan.mix(seed ^ ROAD_FAMILY, 0, 0), (long) families.length)];
     }
 
     private static int groundAt(Structure.GenerationContext context, int x, int z) {
