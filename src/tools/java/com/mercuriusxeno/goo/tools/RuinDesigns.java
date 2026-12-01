@@ -8,8 +8,8 @@ import java.util.Map;
  * The shadowed basins' ruins, each drawn in three dimensions from the alien structure blocks, its states fixed by
  * design: a body stone, a trim that frames it in courses, ledges and plinths, pillars standing at its bays, tile
  * floors, and glyphs set only where a lintel, a keystone or a crown calls for one. Each ruin is broken along one
- * direction, its rubble lying where its walls fell; end stone, obsidian, anorthosite and diorite stand only as
- * foundation and rubble.
+ * direction, its rubble lying where its walls fell; anorthosite, breccia and regolith stand only as foundation and
+ * rubble.
  * decision basin-ruin-is-rebuilt-from-alien-structure-blocks
  * decision buildings-place-material-families-by-design-never-by-roll
  */
@@ -27,10 +27,10 @@ final class RuinDesigns {
     private static final Map<Character, Cell> COMMON = Map.of(
             OPEN, Cell.of("minecraft:air"),
             KEEP, Cell.of("minecraft:structure_void"),
-            'O', Cell.of("minecraft:obsidian"),
-            'E', Cell.of("minecraft:end_stone"),
+            'O', Cell.of("goo:breccia"),
+            'E', Cell.of("goo:anorthosite"),
             'A', Cell.of("goo:anorthosite"),
-            'D', Cell.of("minecraft:diorite"));
+            'D', Cell.of("goo:regolith"));
 
     private RuinDesigns() {
     }
@@ -657,7 +657,7 @@ final class RuinDesigns {
     private static final int SPLIT_HEIGHT = 13;
     private static final int SPLIT_NEAR = 2;
     private static final int SPLIT_FAR = SPLIT_SIDE - 1 - SPLIT_NEAR;
-    /** The tile floor's layer, over the obsidian footing. */
+    /** The tile floor's layer, over the breccia footing. */
     private static final int SPLIT_FLOOR = 1;
     /** How many courses the split's north half has lifted over its south half. */
     private static final int SPLIT_LIFT = 2;
@@ -670,7 +670,7 @@ final class RuinDesigns {
     private static final int[][] SPLIT_BRANCH = {{5, 9}, {6, 7}, {9, 7}, {9, 6}, {10, 5}, {12, 10}};
 
     /**
-     * The crystal-split ruin: a square alien shrine of smooth moon-carved stone on an obsidian footing, banded by hex
+     * The crystal-split ruin: a square alien shrine of smooth moon-carved stone on a breccia footing, banded by hex
      * tile courses, its corners standing as buttressed towers on runed pillars, split in two by a crack running across
      * its inlaid tile floor from wall to wall and up through both walls in a widening gap, glyphs set along the gap's
      * edges. The north half has lifted two courses over the south, its walls, floor and the roof beam it carries standing
