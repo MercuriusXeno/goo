@@ -5,6 +5,8 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.FieldSource;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -138,6 +140,38 @@ class LunarLootTablesTest {
             assertTrue(chances.entrySet().stream().filter(chance -> !MOONROCK.equals(chance.getKey()))
                     .allMatch(chance -> chance.getValue() > moonrock),
                     RUIN + " should roll Moonrock under every other entry, rolls " + chances);
+        }
+    }
+
+    /**
+     * Eldritch ground's caches, the small one and the large one the big buildings hold: xeno-rich alien finds, loose
+     * alien tech, the ruin table's prizes and the eldritch's own exorite ingredients and infinity droplets, and no
+     * diamond or gold.
+     * decision eldritch-caches-hold-alien-finds-tech-ruin-rewards-and-exorite-ingredients
+     */
+    @Nested
+    class EldritchCaches {
+        static final List<String> CACHES = List.of("/data/goo/loot_table/chests/eldritch_cache.json",
+                "/data/goo/loot_table/chests/eldritch_cache_large.json");
+        private static final Set<String> NAMED = Set.of("goo:monolith_marker", "goo:alien_stone", "goo:alien_pillar",
+                "goo:alien_glyph", "goo:alien_tile", "goo:xeno", "goo:relay", "goo:reflector", "goo:oculus",
+                "goo:light_beacon", "goo:metronome", "goo:astral_crystal", "minecraft:ancient_debris",
+                "goo:moonrock", "minecraft:echo_shard", "minecraft:netherite_scrap", "goo:infinity");
+
+        @ParameterizedTest
+        @FieldSource("CACHES")
+        void cacheRollsEveryNamedFind(String cache) throws IOException {
+            Set<String> items = itemsOf(entriesOf(table(cache)));
+            Set<String> missing = NAMED.stream().filter(item -> !items.contains(item)).collect(Collectors.toSet());
+            assertEquals(Set.of(), missing, cache + " should roll every named find, rolls " + items);
+        }
+
+        @ParameterizedTest
+        @FieldSource("CACHES")
+        void cacheRollsNoDiamondOrGold(String cache) throws IOException {
+            List<String> barred = itemsOf(entriesOf(table(cache))).stream()
+                    .filter(item -> item.contains("diamond") || item.contains("gold")).toList();
+            assertEquals(List.of(), barred, cache + " should roll no diamond or gold");
         }
     }
 

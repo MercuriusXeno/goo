@@ -21,6 +21,7 @@ import com.mercuriusxeno.goo.block.ability.VinesCellBlock;
 import com.mercuriusxeno.goo.block.ability.VolumeCellBlock;
 import com.mercuriusxeno.goo.block.ability.WispBlock;
 import com.mercuriusxeno.goo.block.ability.ZapPulseBlock;
+import com.mercuriusxeno.goo.block.alienstructure.AlienCacheBlock;
 import com.mercuriusxeno.goo.block.alienstructure.AlienFacingBlock;
 import com.mercuriusxeno.goo.block.alienstructure.AlienMaterialBlock;
 import com.mercuriusxeno.goo.block.alienstructure.AlienPillarBlock;
@@ -861,6 +862,14 @@ public class GooBlocks {
      */
     public static final DeferredBlock<AlienMaterialBlock> ALIEN_TILE = BLOCKS.registerBlock("alien_tile",
             AlienMaterialBlock::new, GooBlocks::alienStructureProperties);
+
+    /**
+     * Alien cache: the alien structure family's sealed crate, opening like a chest on the loot it was placed with, its
+     * look a block state.
+     * decision lunar-loot-sits-in-a-new-alien-cache-block
+     */
+    public static final DeferredBlock<AlienCacheBlock> ALIEN_CACHE = BLOCKS.registerBlock("alien_cache",
+            AlienCacheBlock::new, GooBlocks::alienStructureProperties);
 
     /** A volatile crystal's height and width in pixels, and the faint light its unstable core gives. */
     private static final float VOLATILE_CRYSTAL_HEIGHT = 7.0F;

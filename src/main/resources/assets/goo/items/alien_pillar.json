@@ -75,7 +75,7 @@
         }
       },
       {
-        "when": "polished_glass",
+        "when": "earthen",
         "model": {
           "type": "minecraft:select",
           "property": "minecraft:block_state",
@@ -85,27 +85,27 @@
               "when": "fluted",
               "model": {
                 "type": "minecraft:model",
-                "model": "goo:block/alien_pillar_polished_glass_fluted"
+                "model": "goo:block/alien_pillar_earthen_fluted"
               }
             },
             {
               "when": "banded",
               "model": {
                 "type": "minecraft:model",
-                "model": "goo:block/alien_pillar_polished_glass_banded"
+                "model": "goo:block/alien_pillar_earthen_banded"
               }
             },
             {
               "when": "runed",
               "model": {
                 "type": "minecraft:model",
-                "model": "goo:block/alien_pillar_polished_glass_runed"
+                "model": "goo:block/alien_pillar_earthen_runed"
               }
             }
           ],
           "fallback": {
             "type": "minecraft:model",
-            "model": "goo:block/alien_pillar_polished_glass_fluted"
+            "model": "goo:block/alien_pillar_earthen_fluted"
           }
         }
       },

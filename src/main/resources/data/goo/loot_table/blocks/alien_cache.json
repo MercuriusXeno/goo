@@ -1,0 +1,26 @@
+{
+  "pools": [
+    {
+      "rolls": 1,
+      "bonus_rolls": 0,
+      "entries": [
+        {
+          "name": "goo:alien_cache",
+          "type": "minecraft:item",
+          "modifier": {
+            "block": "goo:alien_cache",
+            "properties": [
+              "look"
+            ],
+            "type": "minecraft:copy_state"
+          }
+        }
+      ],
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      }
+    }
+  ],
+  "random_sequence": "goo:blocks/alien_cache",
+  "type": "minecraft:block"
+}

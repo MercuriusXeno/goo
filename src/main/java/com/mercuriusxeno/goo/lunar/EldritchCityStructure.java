@@ -1,0 +1,72 @@
+package com.mercuriusxeno.goo.lunar;
+
+import com.mercuriusxeno.goo.block.alienstructure.AlienMaterial;
+import com.mercuriusxeno.goo.lunar.EldritchCityPlan.Building;
+import com.mercuriusxeno.goo.registry.GooStructures;
+import com.mojang.serialization.MapCodec;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructureType;
+import net.minecraft.world.level.levelgen.structure.pieces.StructurePiecesBuilder;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * Eldritch ground's city: every chunk starts the buildings whose origins its city plan puts inside it, each on the
+ * ground at its origin with the street round its area, wherever the structure's biomes hold its lots. Its structure
+ * set places it in every chunk, since the plan, not the chunk grid, spaces its buildings 15 to 20 blocks apart.
+ * decision eldritch-ground-is-a-massive-field-of-alien-buildings
+ * decision eldritch-walls-and-roads-link-the-buildings-into-one-city
+ */
+public final class EldritchCityStructure extends Structure {
+
+    /** The data codec, which takes only the shared settings. */
+    public static final MapCodec<EldritchCityStructure> CODEC = simpleCodec(EldritchCityStructure::new);
+
+    private EldritchCityStructure(Structure.StructureSettings settings) {
+        super(settings);
+    }
+
+    @Override
+    public Optional<Structure.GenerationStub> findGenerationPoint(Structure.GenerationContext context) {
+        ChunkPos chunk = context.chunkPos();
+        List<Building> buildings = EldritchCityPlan.buildingsIn(context.seed(), chunk.getMinBlockX(),
+                chunk.getMinBlockZ(), chunk.getMaxBlockX(), chunk.getMaxBlockZ(),
+                CityGround.of(context.chunkGenerator(), context.randomState(), context.validBiome()));
+        if (buildings.isEmpty()) {
+            return Optional.empty();
+        }
+        Building first = buildings.getFirst();
+        BlockPos stub = new BlockPos(first.originX(), groundAt(context, first.originX(), first.originZ()),
+                first.originZ());
+        AlienMaterial road = CityWalls.roadFamily(context.seed());
+        return Optional.of(new Structure.GenerationStub(stub, builder -> buildings.forEach(building ->
+                addPieces(builder, building, groundAt(context, building.originX(), building.originZ()), road))));
+    }
+
+    /**
+     * Adds one building's pieces to a start: the street round its area first, then the building on its ground.
+     *
+     * @param builder  the start's pieces
+     * @param building the building
+     * @param groundY  the top of its ground at its origin
+     * @param road     the family the city's roads are cut from
+     */
+    static void addPieces(StructurePiecesBuilder builder, Building building, int groundY, AlienMaterial road) {
+        builder.addPiece(new EldritchLotPiece(building, groundY, road));
+        builder.addPiece(new EldritchBuildingPiece(building.varietal(), new BlockPos(building.originX(), groundY,
+                building.originZ()), building.door(), building.seed(), building.span()));
+    }
+
+    private static int groundAt(Structure.GenerationContext context, int x, int z) {
+        return context.chunkGenerator().getFirstOccupiedHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG,
+                context.heightAccessor(), context.randomState());
+    }
+
+    @Override
+    public StructureType<?> type() {
+        return GooStructures.ELDRITCH_CITY.get();
+    }
+}

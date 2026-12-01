@@ -1,0 +1,179 @@
+{
+  "type": "minecraft:chest",
+  "random_sequence": "goo:chests/eldritch_cache_large",
+  "pools": [
+    {
+      "rolls": {
+        "type": "minecraft:uniform",
+        "min": 6,
+        "max": 10
+      },
+      "bonus_rolls": 0,
+      "entries": [
+        {
+          "name": "goo:monolith_marker",
+          "type": "minecraft:item",
+          "weight": 6,
+          "modifier": {
+            "count": {
+              "type": "minecraft:uniform",
+              "min": 1,
+              "max": 2
+            },
+            "type": "minecraft:set_count"
+          }
+        },
+        {
+          "name": "goo:alien_stone",
+          "type": "minecraft:item",
+          "weight": 6,
+          "modifier": {
+            "count": {
+              "type": "minecraft:uniform",
+              "min": 2,
+              "max": 8
+            },
+            "type": "minecraft:set_count"
+          }
+        },
+        {
+          "name": "goo:alien_pillar",
+          "type": "minecraft:item",
+          "weight": 6,
+          "modifier": {
+            "count": {
+              "type": "minecraft:uniform",
+              "min": 1,
+              "max": 4
+            },
+            "type": "minecraft:set_count"
+          }
+        },
+        {
+          "name": "goo:alien_glyph",
+          "type": "minecraft:item",
+          "weight": 6,
+          "modifier": {
+            "count": {
+              "type": "minecraft:uniform",
+              "min": 1,
+              "max": 4
+            },
+            "type": "minecraft:set_count"
+          }
+        },
+        {
+          "name": "goo:alien_tile",
+          "type": "minecraft:item",
+          "weight": 6,
+          "modifier": {
+            "count": {
+              "type": "minecraft:uniform",
+              "min": 2,
+              "max": 8
+            },
+            "type": "minecraft:set_count"
+          }
+        },
+        {
+          "name": "goo:goo",
+          "type": "minecraft:item",
+          "weight": 12,
+          "modifier": {
+            "components": {
+              "goo:goo_type": "goo:xeno",
+              "goo:goo_volume": 500
+            },
+            "type": "minecraft:set_components"
+          }
+        },
+        {
+          "name": "goo:relay",
+          "type": "minecraft:item",
+          "weight": 2
+        },
+        {
+          "name": "goo:reflector",
+          "type": "minecraft:item",
+          "weight": 2
+        },
+        {
+          "name": "goo:oculus",
+          "type": "minecraft:item",
+          "weight": 2
+        },
+        {
+          "name": "goo:light_beacon",
+          "type": "minecraft:item",
+          "weight": 2
+        },
+        {
+          "name": "goo:metronome",
+          "type": "minecraft:item",
+          "weight": 2
+        },
+        {
+          "name": "goo:astral_crystal",
+          "type": "minecraft:item",
+          "weight": 8,
+          "modifier": {
+            "count": {
+              "type": "minecraft:uniform",
+              "min": 1,
+              "max": 6
+            },
+            "type": "minecraft:set_count"
+          }
+        },
+        {
+          "name": "minecraft:ancient_debris",
+          "type": "minecraft:item",
+          "weight": 4,
+          "modifier": {
+            "count": {
+              "type": "minecraft:uniform",
+              "min": 1,
+              "max": 4
+            },
+            "type": "minecraft:set_count"
+          }
+        },
+        {
+          "name": "minecraft:echo_shard",
+          "type": "minecraft:item",
+          "weight": 6,
+          "modifier": {
+            "count": {
+              "type": "minecraft:uniform",
+              "min": 1,
+              "max": 4
+            },
+            "type": "minecraft:set_count"
+          }
+        },
+        {
+          "name": "minecraft:netherite_scrap",
+          "type": "minecraft:item",
+          "weight": 3
+        },
+        {
+          "name": "goo:goo",
+          "type": "minecraft:item",
+          "weight": 1,
+          "modifier": {
+            "components": {
+              "goo:goo_type": "goo:infinity",
+              "goo:goo_volume": 10
+            },
+            "type": "minecraft:set_components"
+          }
+        },
+        {
+          "name": "goo:moonrock",
+          "type": "minecraft:item",
+          "weight": 1
+        }
+      ]
+    }
+  ]
+}

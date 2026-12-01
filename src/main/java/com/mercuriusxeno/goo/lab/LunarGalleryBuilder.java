@@ -2,9 +2,19 @@ package com.mercuriusxeno.goo.lab;
 
 import com.mercuriusxeno.goo.block.alienstructure.AlienMaterial;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.BasinRuin;
+import com.mercuriusxeno.goo.lab.GalleryExhibit.CityBuilding;
+import com.mercuriusxeno.goo.lab.GalleryExhibit.Gateway;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.Landmark;
+import com.mercuriusxeno.goo.lab.GalleryExhibit.RuinField;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.WarrenRuin;
+import com.mercuriusxeno.goo.lunar.BuildingLook;
+import com.mercuriusxeno.goo.lunar.EldritchBuildingPiece;
+import com.mercuriusxeno.goo.lunar.EldritchBuildings;
+import com.mercuriusxeno.goo.lunar.EldritchGateways;
+import com.mercuriusxeno.goo.lunar.EldritchLotPiece;
+import com.mercuriusxeno.goo.lunar.EldritchRuinFieldFeature;
 import com.mercuriusxeno.goo.lunar.LandmarkStructure;
+import com.mercuriusxeno.goo.lunar.RuinFields;
 import com.mercuriusxeno.goo.lunar.RuinLook;
 import com.mercuriusxeno.goo.lunar.WarrenRuinFeature;
 import com.mercuriusxeno.goo.lunar.WarrenRuinShapes.Part;
@@ -12,6 +22,7 @@ import com.mercuriusxeno.goo.lunar.WarrenRuinShapes.Placement;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.datafixers.util.Pair;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -30,6 +41,7 @@ import net.minecraft.world.level.block.entity.SignTextSlot;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
@@ -63,6 +75,7 @@ public final class LunarGalleryBuilder {
     private static final ResourceKey<StructureTemplatePool> RUIN_POOL = ResourceKey.create(Registries.TEMPLATE_POOL,
             Identifier.parse(BasinRuin.STRUCTURE));
     private static final String NO_RUIN_TEMPLATE = "Pool goo:lunar_ruin holds no element for ";
+    private static final String NOT_ELDRITCH = "The lunar gallery places no eldritch exhibit as ";
     private static final String NOT_A_LANDMARK = "The lunar gallery places landmark structures alone, not ";
 
     private LunarGalleryBuilder() {
@@ -194,6 +207,25 @@ public final class LunarGalleryBuilder {
             }
             case Landmark landmark -> landmarkPiece(lunar, landmark, centre).getBoundingBox();
             case WarrenRuin warren -> warrenBox(warren, centre.above());
+            default -> eldritchBox(plot.entry().exhibit(), centre);
+        };
+    }
+
+    /**
+     * Answers the box one of eldritch ground's exhibits is placed in: a city building's piece, a ruin field's blocks, or
+     * a gateway over its road.
+     *
+     * @param exhibit the exhibit
+     * @param centre  the pad-top block it centres over
+     * @return the exhibit's box
+     */
+    private static BoundingBox eldritchBox(GalleryExhibit exhibit, BlockPos centre) {
+        return switch (exhibit) {
+            case CityBuilding building -> cityPiece(building, centre).getBoundingBox();
+            case RuinField field -> ruinFieldBox(field, centre);
+            default -> new BoundingBox(centre.getX() - EldritchGateways.LEG_OUT, centre.getY(),
+                    centre.getZ() - LunarGallery.GATEWAY_ROAD_REACH, centre.getX() + EldritchGateways.LEG_OUT,
+                    centre.getY() + EldritchGateways.SPAN_COURSE + 1, centre.getZ() + LunarGallery.GATEWAY_ROAD_REACH);
         };
     }
 
@@ -209,9 +241,31 @@ public final class LunarGalleryBuilder {
         BlockPos centre = LabBuilder.worldPos(origin, plot.centre());
         switch (plot.entry().exhibit()) {
             case BasinRuin ruin -> placeRuin(lunar, ruin, centre, random);
-            case Landmark landmark -> placeLandmark(lunar, landmark, centre, random);
+            case Landmark landmark -> placePiece(lunar, landmark.structure(), landmarkPiece(lunar, landmark, centre),
+                    random);
             case WarrenRuin warren -> WarrenRuinFeature.lay(lunar, centre.above(), warren.shape(), lookOf(warren),
                     random);
+            default -> placeEldritch(lunar, plot.entry().exhibit(), centre, random);
+        }
+    }
+
+    /**
+     * Places one of eldritch ground's exhibits centred over the pad: a city building's piece, a ruin field, or a gateway
+     * over its road.
+     *
+     * @param lunar   goo:lunar
+     * @param exhibit the exhibit
+     * @param centre  the pad-top block it centres over
+     * @param random  the exhibit's random
+     */
+    private static void placeEldritch(ServerLevel lunar, GalleryExhibit exhibit, BlockPos centre, RandomSource random) {
+        switch (exhibit) {
+            case CityBuilding building -> placePiece(lunar, CityBuilding.STRUCTURE, cityPiece(building, centre),
+                    random);
+            case RuinField field -> EldritchRuinFieldFeature.lay(lunar, centre, RuinFields.laid(field.varietal(), false),
+                    random, Heightmap.Types.WORLD_SURFACE);
+            case Gateway gateway -> placeGateway(lunar, gateway, centre);
+            default -> throw new IllegalStateException(NOT_ELDRITCH + exhibit);
         }
     }
 
@@ -234,19 +288,18 @@ public final class LunarGalleryBuilder {
     }
 
     /**
-     * Places a landmark's one piece stood on the pad, through a start placed chunk by chunk as the place command
+     * Places a structure's one piece stood on the pad, through a start placed chunk by chunk as the place command
      * places a structure.
      *
-     * @param lunar    goo:lunar
-     * @param landmark the landmark
-     * @param centre   the pad-top block it stands on
-     * @param random   the piece's random
+     * @param lunar       goo:lunar
+     * @param structureId the structure's id, such as {@code goo:meteorite}
+     * @param piece       the piece
+     * @param random      the piece's random
      */
-    private static void placeLandmark(ServerLevel lunar, Landmark landmark, BlockPos centre, RandomSource random) {
-        StructurePiece piece = landmarkPiece(lunar, landmark, centre);
+    private static void placePiece(ServerLevel lunar, String structureId, StructurePiece piece, RandomSource random) {
         Structure structure = lunar.registryAccess().lookupOrThrow(Registries.STRUCTURE)
-                .getValueOrThrow(ResourceKey.create(Registries.STRUCTURE, Identifier.parse(landmark.structure())));
-        StructureStart start = new StructureStart(structure, ChunkPos.containing(centre), 0,
+                .getValueOrThrow(ResourceKey.create(Registries.STRUCTURE, Identifier.parse(structureId)));
+        StructureStart start = new StructureStart(structure, ChunkPos.containing(piece.getBoundingBox().getCenter()), 0,
                 new PiecesContainer(List.of(piece)));
         BoundingBox box = start.getBoundingBox();
         ChunkGenerator generator = lunar.getChunkSource().getGenerator();
@@ -255,6 +308,56 @@ public final class LunarGalleryBuilder {
                 start.placeInChunk(lunar, lunar.structureManager(), generator, random,
                         new BoundingBox(chunk.getMinBlockX(), lunar.getMinY(), chunk.getMinBlockZ(),
                                 chunk.getMaxBlockX(), lunar.getMaxY(), chunk.getMaxBlockZ()), chunk));
+    }
+
+    /**
+     * An eldritch building's piece stood on the pad, its door facing south and its design centred over the pad's
+     * centre.
+     * decision eldritch-huts-come-as-dome-stilt-ruined-and-row
+     *
+     * @param building the building
+     * @param centre   the pad-top block it centres over
+     * @return the piece
+     */
+    private static StructurePiece cityPiece(CityBuilding building, BlockPos centre) {
+        return new EldritchBuildingPiece(building.varietal(), centre.west(LunarGallery.originWestOfCentre(building)),
+                Direction.SOUTH, building.seed(), building.span());
+    }
+
+    /**
+     * The box a ruin field lays in over the pad's centre: its blocks' reach across, from a block under the pad's top to
+     * the top of its tallest stub.
+     *
+     * @param field  the ruin field
+     * @param centre the pad-top block it centres over
+     * @return the box
+     */
+    private static BoundingBox ruinFieldBox(RuinField field, BlockPos centre) {
+        List<RuinFields.Laid> blocks = RuinFields.laid(field.varietal(), false);
+        return new BoundingBox(centre.getX() + blocks.stream().mapToInt(RuinFields.Laid::dx).min().orElse(0),
+                centre.getY() + blocks.stream().mapToInt(RuinFields.Laid::dy).min().orElse(0),
+                centre.getZ() + blocks.stream().mapToInt(RuinFields.Laid::dz).min().orElse(0),
+                centre.getX() + blocks.stream().mapToInt(RuinFields.Laid::dx).max().orElse(0),
+                centre.getY() + blocks.stream().mapToInt(RuinFields.Laid::dy).max().orElse(0),
+                centre.getZ() + blocks.stream().mapToInt(RuinFields.Laid::dz).max().orElse(0));
+    }
+
+    /**
+     * Lays a gateway's road of alien tile in the pad north and south through its centre, and the gateway over it.
+     * decision eldritch-gateways-come-as-plain-tech-and-broken
+     *
+     * @param lunar   goo:lunar
+     * @param gateway the gateway
+     * @param centre  the pad-top block it centres over
+     */
+    private static void placeGateway(ServerLevel lunar, Gateway gateway, BlockPos centre) {
+        BuildingLook look = BuildingLook.of(0L);
+        BlockState road = EldritchBuildingPiece.stateOf(EldritchBuildings.Part.FLOOR, look);
+        for (int dz = -LunarGallery.GATEWAY_ROAD_REACH; dz <= LunarGallery.GATEWAY_ROAD_REACH; dz++) {
+            lunar.setBlock(centre.offset(0, 0, dz), road, PLACE_FLAGS);
+        }
+        BoundingBox everywhere = BoundingBox.infinite();
+        EldritchLotPiece.layGateway(lunar, everywhere, centre, gateway.kind(), true, 0L);
     }
 
     private static StructurePiece landmarkPiece(ServerLevel lunar, Landmark landmark, BlockPos centre) {

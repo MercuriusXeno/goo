@@ -7,11 +7,11 @@
       "model": "goo:block/monolith_marker",
       "y": 90
     },
-    "axis=x,look=polished_glass": {
-      "model": "goo:block/monolith_marker_polished_glass"
+    "axis=x,look=earthen": {
+      "model": "goo:block/monolith_marker_earthen"
     },
-    "axis=z,look=polished_glass": {
-      "model": "goo:block/monolith_marker_polished_glass",
+    "axis=z,look=earthen": {
+      "model": "goo:block/monolith_marker_earthen",
       "y": 90
     },
     "axis=x,look=xeno_seam": {

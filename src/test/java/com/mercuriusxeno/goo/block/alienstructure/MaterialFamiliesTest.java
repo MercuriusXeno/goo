@@ -1,6 +1,7 @@
 package com.mercuriusxeno.goo.block.alienstructure;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mercuriusxeno.goo.lunar.MarkerLook;
@@ -32,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class MaterialFamiliesTest {
 
     /** The six families landed before the new varietals: the two refined ones and the four marker-draft families. */
-    static final Set<String> LANDED_BEFORE_VARIETALS = Set.of("glazed", "iridescent", "polished_glass",
+    static final Set<String> LANDED_BEFORE_VARIETALS = Set.of("glazed", "iridescent", "earthen",
             "xeno_runes", "xeno_seam", "framed_panels");
     /** The new black varietals the operator picked from the drafts page. */
     static final Set<String> NEW_VARIETALS = Set.of("smooth", "chiseled", "inlaid", "hex_cells");
@@ -41,7 +42,7 @@ class MaterialFamiliesTest {
             NEW_VARIETALS.stream()).collect(Collectors.toSet());
     private static final int FEWEST_NEW_VARIETALS = 4;
     /** The marker's looks: its first, and drafts A and D. */
-    static final Set<String> MARKER_LOOKS = Set.of("xeno_runes", "polished_glass", "xeno_seam");
+    static final Set<String> MARKER_LOOKS = Set.of("xeno_runes", "earthen", "xeno_seam");
 
     private static JsonObject resourceJson(String path) throws IOException {
         try (InputStream stream = MaterialFamiliesTest.class.getResourceAsStream(path)) {
@@ -50,14 +51,22 @@ class MaterialFamiliesTest {
         }
     }
 
-    /** The state properties a block's loot table copies onto its drop. */
+    /**
+     * The state properties a block's loot table copies onto its drop, read where the game reads an entry's item
+     * functions: its modifier, one function or a list, each naming its type.
+     */
     private static Set<String> copiedStates(String block) throws IOException {
         JsonObject entry = resourceJson("/data/goo/loot_table/blocks/" + block + ".json").getAsJsonArray("pools")
                 .get(0).getAsJsonObject().getAsJsonArray("entries").get(0).getAsJsonObject();
-        JsonArray functions = entry.getAsJsonArray("functions");
-        assertNotNull(functions, block + " drops with no functions");
-        JsonArray properties = functions.get(0).getAsJsonObject().getAsJsonArray("properties");
-        return properties.asList().stream().map(p -> p.getAsString()).collect(Collectors.toSet());
+        JsonElement modifier = entry.get("modifier");
+        assertNotNull(modifier, block + " drops with no modifier");
+        for (JsonElement function : modifier.isJsonArray() ? modifier.getAsJsonArray().asList() : List.of(modifier)) {
+            if ("minecraft:copy_state".equals(function.getAsJsonObject().get("type").getAsString())) {
+                JsonArray properties = function.getAsJsonObject().getAsJsonArray("properties");
+                return properties.asList().stream().map(p -> p.getAsString()).collect(Collectors.toSet());
+            }
+        }
+        return Set.of();
     }
 
     @Nested

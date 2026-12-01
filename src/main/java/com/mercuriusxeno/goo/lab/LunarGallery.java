@@ -3,8 +3,15 @@ package com.mercuriusxeno.goo.lab;
 import com.mercuriusxeno.goo.block.alienstructure.AlienMaterial;
 import com.mercuriusxeno.goo.block.alienstructure.PillarStyle;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.BasinRuin;
+import com.mercuriusxeno.goo.lab.GalleryExhibit.CityBuilding;
+import com.mercuriusxeno.goo.lab.GalleryExhibit.Gateway;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.Landmark;
+import com.mercuriusxeno.goo.lab.GalleryExhibit.RuinField;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.WarrenRuin;
+import com.mercuriusxeno.goo.lunar.BuildingVarietal;
+import com.mercuriusxeno.goo.lunar.EldritchBuildings;
+import com.mercuriusxeno.goo.lunar.EldritchGateways;
+import com.mercuriusxeno.goo.lunar.RuinFields;
 import com.mercuriusxeno.goo.lunar.WarrenRuinShapes;
 import com.mercuriusxeno.goo.lunar.WarrenRuinShapes.Shape;
 import java.util.ArrayList;
@@ -60,6 +67,24 @@ public final class LunarGallery {
     /** The basin ruin pool's template folder. */
     private static final String RUIN_TEMPLATES = "goo:lunar_ruin/";
     private static final String WORD_GAP = " ";
+    private static final String ELDRITCH = "Eldritch ";
+    private static final String ELDRITCH_ROW = "eldritch ";
+    private static final String ROW_PLURAL = "s";
+    /** A seed whose second bit sets an altar holding alien tech. */
+    private static final long ALTAR_TECH_SEED = 2L;
+    /** An odd seed builds a dome 7 across, the larger of its two sizes. */
+    private static final long LARGE_DOME_SEED = 1L;
+    /** The gallery's row of huts holds four. */
+    private static final int GALLERY_ROW_HUTS = 4;
+    /** The gallery's nave reaches 24 blocks east of its origin, 30 long; its other cathedrals keep to the least span. */
+    private static final int NAVE_SPAN = 24;
+    private static final int CATHEDRAL_SPAN = 19;
+    private static final String RUIN_FIELD = "Ruin field";
+    private static final String ELDRITCH_GATEWAY = "Eldritch gateway";
+    private static final String ELDRITCH_GATEWAYS_ROW = "eldritch gateways";
+    /** A gateway's road runs this far north and south of the plot's centre, past its arch's legs. */
+    public static final int GATEWAY_ROAD_REACH = 3;
+    private static final String RUIN_FIELDS_ROW = "eldritch ruin fields";
 
     /** Every structure the gallery shows one by one, a line each; the warrens ruins' grid follows them. */
     private static final List<GalleryEntry> STRUCTURES = List.of(
@@ -69,19 +94,68 @@ public final class LunarGallery {
             basinRuin("split", SMALL_RUIN_REACH),
             landmark("Meteorite", "goo:meteorite", GalleryGround.MARIA, METEORITE_REACH),
             landmark("Eldritch nest", "goo:eldritch_nest", GalleryGround.ELDRITCH_GROUND, NEST_REACH),
-            landmark("Monolith", "goo:monolith", GalleryGround.ELDRITCH_GROUND, MONOLITH_REACH));
+            landmark("Monolith", "goo:monolith", GalleryGround.ELDRITCH_GROUND, MONOLITH_REACH),
+            building(BuildingVarietal.DOME, LARGE_DOME_SEED, 1),
+            building(BuildingVarietal.STILT, 0L, 1),
+            building(BuildingVarietal.RUINED, 0L, 1),
+            building(BuildingVarietal.ROW, 0L, GALLERY_ROW_HUTS),
+            building(BuildingVarietal.ALTAR, ALTAR_TECH_SEED, 1),
+            building(BuildingVarietal.SUNKEN, 0L, 1),
+            building(BuildingVarietal.MONOLITH, 0L, 1),
+            building(BuildingVarietal.ROOFED, 0L, 1),
+            building(BuildingVarietal.NEEDLE, 0L, 1),
+            building(BuildingVarietal.BROKEN, 0L, 1),
+            building(BuildingVarietal.RING, 0L, 1),
+            building(BuildingVarietal.HUMMING, 0L, 1),
+            building(BuildingVarietal.BURIED, 0L, 1),
+            building(BuildingVarietal.SHAFT, 0L, 1),
+            building(BuildingVarietal.BREACHED, 0L, 1),
+            building(BuildingVarietal.CLUSTER, 0L, 1),
+            building(BuildingVarietal.HOLLOW, 0L, 1),
+            building(BuildingVarietal.THORN, 0L, 1),
+            building(BuildingVarietal.SPLIT, 0L, 1),
+            building(BuildingVarietal.FALLEN, 0L, 1),
+            building(BuildingVarietal.HALL, 0L, 1),
+            building(BuildingVarietal.COLLAPSED, 0L, 1),
+            building(BuildingVarietal.DEPOT, 0L, 1),
+            building(BuildingVarietal.YARD, 0L, 1),
+            building(BuildingVarietal.NAVE, 0L, NAVE_SPAN),
+            building(BuildingVarietal.DOMED, 0L, CATHEDRAL_SPAN),
+            building(BuildingVarietal.TWISTED, 0L, CATHEDRAL_SPAN),
+            building(BuildingVarietal.WATCH, 0L, 1),
+            building(BuildingVarietal.RUINED_TOWER, 0L, 1),
+            building(BuildingVarietal.BEACON_TOWER, 0L, 1),
+            building(BuildingVarietal.TWIN, 0L, 1),
+            building(BuildingVarietal.RING_PLAZA, 0L, 1),
+            building(BuildingVarietal.MACHINE_PLAZA, 0L, 1),
+            building(BuildingVarietal.FOUNTAIN_PLAZA, 0L, 1),
+            building(BuildingVarietal.SLAB, 0L, 1),
+            building(BuildingVarietal.PAIR, 0L, 1),
+            building(BuildingVarietal.FLOATING, 0L, 1),
+            building(BuildingVarietal.TOPPLED, 0L, 1),
+            building(BuildingVarietal.BURROW, 0L, 1),
+            building(BuildingVarietal.BUILDING_NEST, 0L, 1),
+            building(BuildingVarietal.HIVE, 0L, 1),
+            building(BuildingVarietal.PIT, 0L, 1),
+            gateway(EldritchGateways.Kind.PLAIN),
+            gateway(EldritchGateways.Kind.TECH),
+            gateway(EldritchGateways.Kind.BROKEN));
 
     private LunarGallery() {
     }
 
     /**
-     * Answers every entry the gallery shows, in the order it lays them: the basin ruins, the landmarks, then the
-     * warrens ruins as one row per shape and pillar style across every material.
+     * Answers every entry the gallery shows, in the order it lays them: the basin ruins, the landmarks, the eldritch
+     * huts, eldritch ground's ruin fields, then the warrens ruins as one row per shape and pillar style across every
+     * material.
      *
      * @return the entries
      */
     public static List<GalleryEntry> entries() {
         List<GalleryEntry> entries = new ArrayList<>(STRUCTURES);
+        for (RuinFields.Varietal varietal : RuinFields.Varietal.values()) {
+            entries.add(ruinField(varietal));
+        }
         for (Shape shape : WarrenRuinShapes.ALL) {
             for (PillarStyle style : PillarStyle.values()) {
                 for (AlienMaterial material : AlienMaterial.values()) {
@@ -150,6 +224,82 @@ public final class LunarGallery {
     private static GalleryEntry landmark(String name, String structure, GalleryGround ground, int reach) {
         return new GalleryEntry(List.of(name, ground.signName()), ground, new Landmark(structure), reach,
                 LANDMARKS_ROW);
+    }
+
+    /**
+     * An eldritch building's entry, signed with its family and varietal and set in its family's row, reaching as far as
+     * its design does from the plot's centre once the gallery centres it.
+     * decision eldritch-huts-come-as-dome-stilt-ruined-and-row
+     * decision eldritch-shrines-come-as-altar-sunken-monolith-and-roofed
+     * decision eldritch-obelisks-come-as-needle-broken-ring-and-humming
+     * decision eldritch-bunkers-come-as-buried-shaft-breached-and-cluster
+     * decision eldritch-spires-come-as-hollow-thorn-split-and-fallen
+     * decision eldritch-warehouses-come-as-hall-collapsed-depot-and-yard
+     * decision eldritch-cathedrals-come-as-nave-dome-and-twisted
+     * decision eldritch-towers-come-as-watch-ruined-beacon-and-twin
+     * decision eldritch-plazas-center-an-obelisk-ring-a-machine-or-a-goo-fountain
+     * decision lunar-monoliths-come-as-slab-pair-floating-and-toppled
+     * decision eldritch-nests-come-as-burrow-building-hive-and-pit
+     *
+     * @param varietal the building
+     * @param seed     the building's seed, which sizes and dresses it
+     * @param span     a row's hut count, or how far east of its origin a cathedral reaches; one for every other building
+     * @return the entry
+     */
+    private static GalleryEntry building(BuildingVarietal varietal, long seed, int span) {
+        CityBuilding building = new CityBuilding(varietal, seed, span);
+        int reach = centredDesign(building).stream()
+                .mapToInt(block -> Math.max(Math.abs(block.dx()), Math.abs(block.dz()))).max().orElse(0);
+        String family = varietal.family().name().toLowerCase(Locale.ROOT);
+        return new GalleryEntry(List.of(ELDRITCH + family, varietal.spoken()), GalleryGround.ELDRITCH_GROUND, building,
+                reach, ELDRITCH_ROW + family + ROW_PLURAL);
+    }
+
+    /**
+     * How far west of its plot's centre an eldritch building's origin stands, so its design centres there: a row's
+     * first hut stands at its origin and the rest east of it.
+     *
+     * @param building the building
+     * @return the distance west
+     */
+    public static int originWestOfCentre(CityBuilding building) {
+        List<EldritchBuildings.Block> blocks = EldritchBuildings.design(building.varietal(), building.seed(), building.span());
+        int west = blocks.stream().mapToInt(EldritchBuildings.Block::dx).min().orElse(0);
+        int east = blocks.stream().mapToInt(EldritchBuildings.Block::dx).max().orElse(0);
+        return (west + east) / SIDES;
+    }
+
+    private static List<EldritchBuildings.Block> centredDesign(CityBuilding building) {
+        int shift = originWestOfCentre(building);
+        return EldritchBuildings.design(building.varietal(), building.seed(), building.span()).stream()
+                .map(block -> new EldritchBuildings.Block(block.dx() - shift, block.dy(), block.dz(), block.part()))
+                .toList();
+    }
+
+    /**
+     * A ruin field shape's entry on eldritch ground, reaching as far as its blocks do from the plot's centre.
+     * decision eldritch-ruin-fields-hold-rubble-foundations-debris-and-scorch
+     *
+     * @param varietal the shape
+     * @return the entry
+     */
+    private static GalleryEntry ruinField(RuinFields.Varietal varietal) {
+        int reach = RuinFields.laid(varietal, false).stream()
+                .mapToInt(block -> Math.max(Math.abs(block.dx()), Math.abs(block.dz()))).max().orElse(0);
+        return new GalleryEntry(List.of(RUIN_FIELD, varietal.spoken()), GalleryGround.ELDRITCH_GROUND,
+                new RuinField(varietal), reach, RUIN_FIELDS_ROW);
+    }
+
+    /**
+     * A gateway's entry on eldritch ground, its arch over a short road through the plot's centre.
+     * decision eldritch-gateways-come-as-plain-tech-and-broken
+     *
+     * @param kind the gateway
+     * @return the entry
+     */
+    private static GalleryEntry gateway(EldritchGateways.Kind kind) {
+        return new GalleryEntry(List.of(ELDRITCH_GATEWAY, kind.spoken()), GalleryGround.ELDRITCH_GROUND, new Gateway(kind),
+                GATEWAY_ROAD_REACH, ELDRITCH_GATEWAYS_ROW);
     }
 
     private static GalleryEntry warrenRuin(Shape shape, AlienMaterial material, PillarStyle style) {

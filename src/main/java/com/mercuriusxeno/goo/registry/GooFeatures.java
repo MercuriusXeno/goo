@@ -6,6 +6,7 @@ import com.mercuriusxeno.goo.lunar.BoulderFeature;
 import com.mercuriusxeno.goo.lunar.CraterPoolsFeature;
 import com.mercuriusxeno.goo.lunar.CrystalClusters;
 import com.mercuriusxeno.goo.lunar.DepositGooPocketFeature;
+import com.mercuriusxeno.goo.lunar.EldritchRuinFieldFeature;
 import com.mercuriusxeno.goo.lunar.GooPocketFeature;
 import com.mercuriusxeno.goo.lunar.MonolithMarkerFeature;
 import com.mercuriusxeno.goo.lunar.NativeIronLodeFeature;
@@ -102,6 +103,14 @@ public final class GooFeatures {
      */
     public static final DeferredHolder<MapCodec<? extends Feature>, MapCodec<WarrenSculkPatchFeature>>
             WARREN_SCULK_PATCH = FEATURES.register("warren_sculk_patch", () -> WarrenSculkPatchFeature.CODEC);
+
+    /**
+     * {@code goo:eldritch_ruin_field}, one ruin field of eldritch ground between its city's buildings: rubble, a
+     * foundation, debris or a blast scar.
+     * decision eldritch-ruin-fields-hold-rubble-foundations-debris-and-scorch
+     */
+    public static final DeferredHolder<MapCodec<? extends Feature>, MapCodec<EldritchRuinFieldFeature>>
+            ELDRITCH_RUIN_FIELD = FEATURES.register("eldritch_ruin_field", () -> EldritchRuinFieldFeature.CODEC);
 
     /**
      * {@code goo:air_geyser}, a hole in lunar's ground holding Updraft goo, with trace Updraft around it.

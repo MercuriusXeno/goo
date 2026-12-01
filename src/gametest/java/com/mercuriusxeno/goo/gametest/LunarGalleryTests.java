@@ -3,10 +3,13 @@ package com.mercuriusxeno.goo.gametest;
 import com.mercuriusxeno.goo.Goo;
 import com.mercuriusxeno.goo.block.alienstructure.AlienMaterialBlock;
 import com.mercuriusxeno.goo.block.alienstructure.AlienPillarBlock;
-import com.mercuriusxeno.goo.lab.GalleryExhibit;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.BasinRuin;
+import com.mercuriusxeno.goo.lab.GalleryExhibit.CityBuilding;
+import com.mercuriusxeno.goo.lab.GalleryExhibit.Gateway;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.Landmark;
+import com.mercuriusxeno.goo.lab.GalleryExhibit.RuinField;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.WarrenRuin;
+import com.mercuriusxeno.goo.lab.GalleryExhibit;
 import com.mercuriusxeno.goo.lab.GalleryPlot;
 import com.mercuriusxeno.goo.lab.LabBox;
 import com.mercuriusxeno.goo.lab.LabBuilder;
@@ -15,6 +18,7 @@ import com.mercuriusxeno.goo.lab.LabOffset;
 import com.mercuriusxeno.goo.lab.LabPlan;
 import com.mercuriusxeno.goo.lab.LunarGallery;
 import com.mercuriusxeno.goo.lab.LunarGalleryBuilder;
+import com.mercuriusxeno.goo.lunar.BuildingVarietal;
 import com.mercuriusxeno.goo.lunar.RuinLook.LaidBlock;
 import com.mercuriusxeno.goo.lunar.WarrenRuinShapes.Part;
 import com.mercuriusxeno.goo.registry.GooBlocks;
@@ -97,6 +101,10 @@ public final class LunarGalleryTests {
             "goo:monolith", GooBlocks.IMPACT_GLASS.get());
     private static final String RUIN_BLOCK = "The %s ruin at %s should stand %s from its template, stands %s";
     private static final String LANDMARK_MARK = "The %s at %s should hold %s in its box %s";
+    private static final String HUT_BUILT = "The eldritch %s hut should build alien structure blocks in its box %s";
+    private static final String HUT_CACHE = "The eldritch dome hut should hold its cache in its box %s";
+    private static final String GATEWAY_LEG = "The %s gateway should stand its west leg in its box %s";
+    private static final String RUIN_FIELD_MARK = "The %s ruin field should lay its mark in its box %s";
     private static final String NEST_CACHE = "The eldritch nest at %s should hold its cache in its box %s";
     private static final String WARREN_BLOCK = "The warren ruin %s at %s should lay %s, lays %s";
     private static final String WARREN_LOOK = "The warren ruin %s at %s should lay every alien block in %s %s, lays %s";
@@ -333,7 +341,37 @@ public final class LunarGalleryTests {
         switch (exhibit) {
             case BasinRuin ruin -> assertHoldsTheTemplate(helper, lunar, ruin, box);
             case Landmark landmark -> assertHoldsTheMark(helper, lunar, landmark, box);
+            case CityBuilding building -> assertBuildsTheHut(helper, lunar, building, box);
+            case RuinField field -> assertLaysTheRuinField(helper, lunar, field, box);
+            case Gateway gateway -> helper.assertTrue(lunar.getBlockState(new BlockPos(box.minX(), box.minY() + 1,
+                    box.getCenter().getZ())).is(GooBlocks.ALIEN_STONE.get()), String.format(GATEWAY_LEG,
+                    gateway.kind().spoken(), box));
             case WarrenRuin warren -> assertLaysTheRuin(helper, lunar, origin, plot, warren, box);
+        }
+    }
+
+    /** Asserts a ruin field's box holds the block that marks its shape. */
+    private static void assertLaysTheRuinField(GameTestHelper helper, ServerLevel lunar, RuinField field,
+            BoundingBox box) {
+        boolean marked = false;
+        for (BlockPos at : LunarRuinTests.blocksIn(box)) {
+            marked |= EldritchRuinFieldTests.marks(field.varietal(), lunar.getBlockState(at));
+        }
+        helper.assertTrue(marked, String.format(RUIN_FIELD_MARK, field.varietal().spoken(), box));
+    }
+
+    /** Asserts an eldritch hut's box holds alien structure blocks, and a dome's its cache. */
+    private static void assertBuildsTheHut(GameTestHelper helper, ServerLevel lunar, CityBuilding building,
+            BoundingBox box) {
+        boolean alien = false;
+        boolean cache = false;
+        for (BlockPos at : LunarRuinTests.blocksIn(box)) {
+            alien |= EldritchCityTests.isCityBlock(lunar.getBlockState(at));
+            cache |= lunar.getBlockEntity(at) instanceof RandomizableContainerBlockEntity;
+        }
+        helper.assertTrue(alien, String.format(HUT_BUILT, building.varietal().spoken(), box));
+        if (building.varietal() == BuildingVarietal.DOME) {
+            helper.assertTrue(cache, String.format(HUT_CACHE, box));
         }
     }
 

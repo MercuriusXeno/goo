@@ -59,8 +59,10 @@ final class LunarSurfaceBiomes {
 
     /**
      * Whether a block is the ground a surface biome lays at its top: basalt in maria, regolith in the highlands,
-     * breccia or impact glass in the shadowed basins, and a sculk family block on eldritch ground.
+     * breccia or impact glass in the shadowed basins, and anorthosite, breccia or regolith on eldritch
+     * ground.
      * decision lunar-biomes-add-block-types-to-the-ground
+     * decision eldritch-ground-lies-on-end-stone-obsidian-anorthosite-and-diorite
      *
      * @param biome the biome
      * @param state the block
@@ -74,21 +76,26 @@ final class LunarSurfaceBiomes {
             return state.is(GooBlocks.BRECCIA.get()) || state.is(GooBlocks.IMPACT_GLASS.get());
         }
         if (biome.is(ELDRITCH_GROUND)) {
-            return isSculkFamily(state);
+            return isEldritchLaid(state) || state.is(GooBlocks.ANORTHOSITE.get());
         }
         return state.is(GooBlocks.REGOLITH.get());
     }
 
     /**
-     * Whether a block is one a surface biome lays over the stone: regolith, breccia, impact glass or a sculk family
-     * block.
+     * Whether a block is one a surface biome lays over the stone: regolith, breccia, impact glass, or eldritch
+     * ground's breccia or regolith.
      *
      * @param state the block
      * @return true where the block is laid ground
      */
     static boolean isLaidGround(BlockState state) {
         return state.is(GooBlocks.REGOLITH.get()) || state.is(GooBlocks.BRECCIA.get())
-                || state.is(GooBlocks.IMPACT_GLASS.get()) || isSculkFamily(state);
+                || state.is(GooBlocks.IMPACT_GLASS.get()) || isEldritchLaid(state);
+    }
+
+    /** Eldritch ground's laid blocks other than the anorthosite every column stands on. */
+    private static boolean isEldritchLaid(BlockState state) {
+        return state.is(GooBlocks.BRECCIA.get()) || state.is(GooBlocks.REGOLITH.get());
     }
 
     /**

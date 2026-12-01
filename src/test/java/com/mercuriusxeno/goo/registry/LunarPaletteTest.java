@@ -132,7 +132,7 @@ class LunarPaletteTest {
                         0x1d2b3b, 0x1f253d, 0x20263f, 0x20393c, 0x213244, 0x222843, 0x222c3e, 0x223d40,
                         0x233548, 0x24223e, 0x273348, 0x28484c, 0x292646, 0x2a2345, 0x2a2748, 0x2a364d,
                         0x2d2a4d, 0x302950, 0x332b55, 0x4a3f9a, 0x5a4cb8),
-                drawnBy("alien polished glass",
+                drawnBy("alien earthen",
                         0x090a0b, 0x0c0c0e, 0x0d0e10, 0x0f0f11, 0x121314, 0x141517, 0x151618, 0x17181b,
                         0x1b1d20, 0x232429, 0x232528, 0x292b2e, 0x2c2d32, 0x2e3034, 0x35383c, 0x3c3f45,
                         0x45484e),
@@ -220,10 +220,12 @@ class LunarPaletteTest {
      * decision warrens-hold-xeno-rich-alien-blocks
      */
     static final List<String> WARREN_SPRITES = Stream.of(
-            Stream.of("monolith_marker", "monolith_marker_polished_glass", "monolith_marker_xeno_seam"),
+            Stream.of("monolith_marker", "monolith_marker_earthen", "monolith_marker_xeno_seam"),
             alienStructureSprites(),
             Stream.of("resonator_ring", "resonator_ring_active", "resonator_tip", "resonator_tip_active",
-                    "wireless_emitter", "wireless_emitter_active"))
+                    "wireless_emitter", "wireless_emitter_active"),
+            Stream.of("alien_cache_glazed_side", "alien_cache_glazed_top", "alien_cache_hex_cells_side",
+                    "alien_cache_hex_cells_top"))
             .flatMap(sprites -> sprites).toList();
 
     /**
@@ -233,7 +235,7 @@ class LunarPaletteTest {
      * decision black-runic-material-families-grow-from-the-marker-drafts
      */
     private static Stream<String> alienStructureSprites() {
-        List<String> materials = List.of("glazed", "iridescent", "polished_glass", "xeno_runes", "xeno_seam",
+        List<String> materials = List.of("glazed", "iridescent", "earthen", "xeno_runes", "xeno_seam",
                 "framed_panels", "smooth", "chiseled", "inlaid", "hex_cells");
         Stream<String> cut = materials.stream().flatMap(material -> material.equals("xeno_runes")
                 ? Stream.of("alien_stone_xeno_runes_angular", "alien_stone_xeno_runes_diagonal",
@@ -249,7 +251,7 @@ class LunarPaletteTest {
      * decision nine-alien-stones-are-redrawn-as-flat-fillers
      */
     private static Stream<String> alienFacingSprites() {
-        return Stream.of("glazed", "polished_glass", "xeno_runes_angular", "xeno_runes_diagonal", "xeno_seam",
+        return Stream.of("glazed", "earthen", "xeno_runes_angular", "xeno_runes_diagonal", "xeno_seam",
                 "framed_panels", "smooth", "chiseled", "inlaid", "hex_cells").map(face -> "alien_facing_" + face);
     }
 

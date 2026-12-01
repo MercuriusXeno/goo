@@ -80,17 +80,20 @@ public class GooItems {
             GooBlocks.ASTRAL_CRYSTAL);
     public static final DeferredItem<BlockItem> MONOLITH_MARKER = ITEMS.registerSimpleBlockItem("monolith_marker",
             GooBlocks.MONOLITH_MARKER);
-    public static final DeferredItem<BlockItem> ALIEN_STONE = ITEMS.registerSimpleBlockItem("alien_stone",
-            GooBlocks.ALIEN_STONE);
+    /** The alien structure family's items, each stack named by its look (decision alien-looks-read-the-names-i-submitted). */
+    public static final DeferredItem<AlienLookBlockItem> ALIEN_STONE = ITEMS.registerItem("alien_stone",
+            props -> new AlienLookBlockItem(GooBlocks.ALIEN_STONE.get(), props.useBlockDescriptionPrefix()));
     /** Each Facing stack named by its material (decision alien-looks-read-the-names-i-submitted). */
     public static final DeferredItem<AlienLookBlockItem> ALIEN_FACING = ITEMS.registerItem("alien_facing",
             props -> new AlienLookBlockItem(GooBlocks.ALIEN_FACING.get(), props.useBlockDescriptionPrefix()));
-    public static final DeferredItem<BlockItem> ALIEN_PILLAR = ITEMS.registerSimpleBlockItem("alien_pillar",
-            GooBlocks.ALIEN_PILLAR);
-    public static final DeferredItem<BlockItem> ALIEN_GLYPH = ITEMS.registerSimpleBlockItem("alien_glyph",
-            GooBlocks.ALIEN_GLYPH);
-    public static final DeferredItem<BlockItem> ALIEN_TILE = ITEMS.registerSimpleBlockItem("alien_tile",
-            GooBlocks.ALIEN_TILE);
+    public static final DeferredItem<AlienLookBlockItem> ALIEN_PILLAR = ITEMS.registerItem("alien_pillar",
+            props -> new AlienLookBlockItem(GooBlocks.ALIEN_PILLAR.get(), props.useBlockDescriptionPrefix()));
+    public static final DeferredItem<AlienLookBlockItem> ALIEN_GLYPH = ITEMS.registerItem("alien_glyph",
+            props -> new AlienLookBlockItem(GooBlocks.ALIEN_GLYPH.get(), props.useBlockDescriptionPrefix()));
+    public static final DeferredItem<AlienLookBlockItem> ALIEN_TILE = ITEMS.registerItem("alien_tile",
+            props -> new AlienLookBlockItem(GooBlocks.ALIEN_TILE.get(), props.useBlockDescriptionPrefix()));
+    public static final DeferredItem<BlockItem> ALIEN_CACHE = ITEMS.registerSimpleBlockItem("alien_cache",
+            GooBlocks.ALIEN_CACHE);
     public static final DeferredItem<BlockItem> VOLATILE_CRYSTAL = ITEMS.registerSimpleBlockItem("volatile_crystal",
             GooBlocks.VOLATILE_CRYSTAL);
     public static final DeferredItem<BlockItem> WIRELESS_EMITTER = ITEMS.registerSimpleBlockItem("wireless_emitter",

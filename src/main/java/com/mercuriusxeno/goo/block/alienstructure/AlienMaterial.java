@@ -15,8 +15,8 @@ public enum AlienMaterial implements StringRepresentable {
     GLAZED,
     /** Black with a faint oil-slick sheen drifting blue, violet and teal. */
     IRIDESCENT,
-    /** Polished black glass, the monolith marker's draft A. */
-    POLISHED_GLASS,
+    /** Earthen: dark earth-grey stone, the monolith marker's draft A. */
+    EARTHEN,
     /** Smooth black with runes in xeno's violets, the marker's look C. */
     XENO_RUNES,
     /** Black split by thin violet seams, as if lit from inside, the marker's draft D. */
