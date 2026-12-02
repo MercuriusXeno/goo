@@ -17,7 +17,35 @@ public final class AlienLooks {
     /** The carving style state's name on alien_pillar. */
     public static final String STYLE = "style";
 
+    /** The material an alien structure block wears in its default state. */
+    public static final AlienMaterial DEFAULT_MATERIAL = AlienMaterial.GLAZED;
+    /** The carving style an alien pillar wears in its default state. */
+    public static final PillarStyle DEFAULT_STYLE = PillarStyle.FLUTED;
+
     private AlienLooks() {
+    }
+
+    /**
+     * The look alien_stone, alien_glyph, alien_tile and alien_facing show and place from a stack carrying none.
+     * decision alien-looks-read-the-names-i-submitted
+     *
+     * @return the default state's look
+     */
+    public static Map<String, String> defaultMaterialLook() {
+        return Map.of(MATERIAL, DEFAULT_MATERIAL.getSerializedName());
+    }
+
+    /**
+     * The look alien_pillar shows and places from a stack carrying none.
+     * decision alien-looks-read-the-names-i-submitted
+     *
+     * @return the default state's look
+     */
+    public static Map<String, String> defaultPillarLook() {
+        Map<String, String> look = new LinkedHashMap<>();
+        look.put(MATERIAL, DEFAULT_MATERIAL.getSerializedName());
+        look.put(STYLE, DEFAULT_STYLE.getSerializedName());
+        return look;
     }
 
     /**

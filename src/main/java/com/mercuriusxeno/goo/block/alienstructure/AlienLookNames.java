@@ -24,6 +24,22 @@ public final class AlienLookNames {
      * @param state         the block state properties the stack carries, empty where it carries none
      * @return the key naming the stack
      */
+    /**
+     * The lang key a stack reads its name from, a stack carrying no look reading the look its block shows and places
+     * from it, so a bare alien stone reads Gloam Stone; a block with no look, as the monolith marker's default look
+     * carries no material, reads its own key.
+     * decision alien-looks-read-the-names-i-submitted
+     *
+     * @param descriptionId the block's own lang key, such as block.goo.alien_stone
+     * @param state         the block state properties the stack carries, empty where it carries none
+     * @param defaultLook   the look the block's default state wears
+     * @return the key naming the stack
+     */
+    public static String translationKey(String descriptionId, Map<String, String> state,
+            Map<String, String> defaultLook) {
+        return translationKey(descriptionId, state.containsKey(AlienLooks.MATERIAL) ? state : defaultLook);
+    }
+
     public static String translationKey(String descriptionId, Map<String, String> state) {
         String material = state.get(AlienLooks.MATERIAL);
         if (material == null) {

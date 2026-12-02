@@ -24,8 +24,8 @@
           }
         },
         {
-          "name": "goo:alien_stone",
-          "type": "minecraft:item",
+          "value": "goo:alien_finds/stone",
+          "type": "minecraft:loot_table",
           "weight": 6,
           "modifier": {
             "count": {
@@ -37,8 +37,8 @@
           }
         },
         {
-          "name": "goo:alien_pillar",
-          "type": "minecraft:item",
+          "value": "goo:alien_finds/pillar",
+          "type": "minecraft:loot_table",
           "weight": 6,
           "modifier": {
             "count": {
@@ -50,8 +50,8 @@
           }
         },
         {
-          "name": "goo:alien_glyph",
-          "type": "minecraft:item",
+          "value": "goo:alien_finds/glyph",
+          "type": "minecraft:loot_table",
           "weight": 6,
           "modifier": {
             "count": {
@@ -63,8 +63,8 @@
           }
         },
         {
-          "name": "goo:alien_tile",
-          "type": "minecraft:item",
+          "value": "goo:alien_finds/tile",
+          "type": "minecraft:loot_table",
           "weight": 6,
           "modifier": {
             "count": {

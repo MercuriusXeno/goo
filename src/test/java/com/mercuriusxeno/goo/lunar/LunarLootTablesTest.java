@@ -3,6 +3,7 @@ package com.mercuriusxeno.goo.lunar;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mercuriusxeno.goo.block.alienstructure.AlienLooks;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -54,6 +55,8 @@ class LunarLootTablesTest {
             for (JsonObject entry : poolEntries) {
                 if (entry.has("name")) {
                     entries.add(new Entry(itemOf(entry), weightOf(entry) / total));
+                } else if (entry.has("value")) {
+                    entries.add(new Entry(nestedItemOf(entry), weightOf(entry) / total));
                 }
             }
         }
@@ -78,6 +81,70 @@ class LunarLootTablesTest {
             }
         }
         return name;
+    }
+
+    /** Every entry of every pool of a table. */
+    static List<JsonObject> allEntries(JsonObject table) {
+        List<JsonObject> entries = new ArrayList<>();
+        table.getAsJsonArray("pools").forEach(pool -> pool.getAsJsonObject().getAsJsonArray("entries")
+                .forEach(entry -> entries.add(entry.getAsJsonObject())));
+        return entries;
+    }
+
+    /** The one item a minecraft:loot_table entry's table rolls, in whatever look. */
+    private static String nestedItemOf(JsonObject entry) {
+        try {
+            return allEntries(table(nestedTablePath(entry))).getFirst().get("name").getAsString();
+        } catch (IOException missing) {
+            throw new java.io.UncheckedIOException(missing);
+        }
+    }
+
+    /** The table a minecraft:loot_table entry rolls, as a classpath path. */
+    private static String nestedTablePath(JsonObject entry) {
+        String id = entry.get("value").getAsString();
+        return "/data/" + id.substring(0, id.indexOf(':')) + "/loot_table/" + id.substring(id.indexOf(':') + 1)
+                + ".json";
+    }
+
+    /** The modifiers an entry applies, one or a list. */
+    private static List<JsonElement> modifiersOf(JsonObject entry) {
+        JsonElement modifiers = entry.has("functions") ? entry.get("functions") : entry.get("modifier");
+        if (modifiers == null) {
+            return List.of();
+        }
+        return modifiers.isJsonArray() ? modifiers.getAsJsonArray().asList() : List.of(modifiers);
+    }
+
+    /**
+     * Gathers the look each alien entry sets, following minecraft:loot_table entries into the tables they roll, and
+     * the alien entries setting none.
+     */
+    static void collectAlienLooks(JsonObject entry, Map<String, Set<Map<String, String>>> rolled, List<String> bare)
+            throws IOException {
+        if (entry.has("value") && "minecraft:loot_table".equals(entry.get("type").getAsString())) {
+            for (JsonObject nested : allEntries(table(nestedTablePath(entry)))) {
+                collectAlienLooks(nested, rolled, bare);
+            }
+            return;
+        }
+        String name = entry.has("name") ? entry.get("name").getAsString() : "";
+        if (!name.startsWith("goo:alien_") || "goo:alien_cache".equals(name)) {
+            return;
+        }
+        Map<String, String> look = null;
+        for (JsonElement modifier : modifiersOf(entry)) {
+            JsonObject components = modifier.getAsJsonObject().getAsJsonObject("components");
+            if (components != null && components.has("minecraft:block_state")) {
+                look = components.getAsJsonObject("minecraft:block_state").entrySet().stream()
+                        .collect(Collectors.toMap(Map.Entry::getKey, field -> field.getValue().getAsString()));
+            }
+        }
+        if (look == null) {
+            bare.add(name);
+        } else {
+            rolled.computeIfAbsent(name, key -> new java.util.HashSet<>()).add(look);
+        }
     }
 
     /** The items a table names, each once. */
@@ -164,6 +231,30 @@ class LunarLootTablesTest {
             Set<String> items = itemsOf(entriesOf(table(cache)));
             Set<String> missing = NAMED.stream().filter(item -> !items.contains(item)).collect(Collectors.toSet());
             assertEquals(Set.of(), missing, cache + " should roll every named find, rolls " + items);
+        }
+
+        /** Each alien block a cache rolls, beside every look that block holds. */
+        private static final Map<String, List<Map<String, String>>> ALIEN_LOOKS = Map.of(
+                "goo:alien_stone", AlienLooks.materialLooks(), "goo:alien_pillar", AlienLooks.pillarLooks(),
+                "goo:alien_glyph", AlienLooks.glyphLooks(), "goo:alien_tile", AlienLooks.materialLooks());
+
+        /**
+         * A cache rolls each alien block across every look it holds, each stack carrying its look, so none reads a
+         * bare block name.
+         * decision alien-looks-read-the-names-i-submitted
+         */
+        @ParameterizedTest
+        @FieldSource("CACHES")
+        void cacheRollsEveryLookOfEachAlienBlockEachCarryingItsLook(String cache) throws IOException {
+            Map<String, Set<Map<String, String>>> rolled = new java.util.TreeMap<>();
+            List<String> bare = new ArrayList<>();
+            for (JsonObject entry : allEntries(table(cache))) {
+                collectAlienLooks(entry, rolled, bare);
+            }
+            Map<String, Set<Map<String, String>>> expected = new java.util.TreeMap<>();
+            ALIEN_LOOKS.forEach((block, looks) -> expected.put(block, Set.copyOf(looks)));
+            assertEquals(List.of(), bare, cache + " should roll no alien block without its look");
+            assertEquals(expected, rolled, cache + " should roll every look of each alien block");
         }
 
         @ParameterizedTest

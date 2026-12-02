@@ -29,7 +29,7 @@ public class AlienFacingBlock extends Block {
      */
     public AlienFacingBlock(Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(MATERIAL, AlienMaterial.GLAZED));
+        registerDefaultState(stateDefinition.any().setValue(MATERIAL, AlienLooks.DEFAULT_MATERIAL));
     }
 
     @Override

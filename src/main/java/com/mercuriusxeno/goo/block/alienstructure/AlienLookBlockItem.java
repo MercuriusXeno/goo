@@ -7,10 +7,11 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.BlockItemStateProperties;
 import net.minecraft.world.level.block.Block;
 import org.jspecify.annotations.NonNull;
+import java.util.Map;
 
 /**
  * An alien stone, glyph, tile or pillar stack, named by the look its block state carries: Gloam Stone, Runic Pillar,
- * Lattice Tile. A stack carrying no state reads its block's name.
+ * Lattice Tile. A stack carrying no state reads the look it shows and places, its block's default.
  * decision alien-looks-read-the-names-i-submitted
  */
 public class AlienLookBlockItem extends BlockItem {
@@ -28,10 +29,8 @@ public class AlienLookBlockItem extends BlockItem {
     @Override
     public @NonNull Component getName(@NonNull ItemStack stack) {
         BlockItemStateProperties state = stack.get(DataComponents.BLOCK_STATE);
-        if (state == null || state.isEmpty()) {
-            return super.getName(stack);
-        }
-        return Component.translatable(AlienLookNames.translationKey(getBlock().getDescriptionId(),
-                state.properties()));
+        Map<String, String> carried = state == null ? Map.of() : state.properties();
+        return Component.translatable(AlienLookNames.translationKey(getBlock().getDescriptionId(), carried,
+                AlienLookStacks.lookOf(getBlock().defaultBlockState())));
     }
 }

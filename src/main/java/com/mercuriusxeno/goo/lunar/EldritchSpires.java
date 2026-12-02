@@ -31,7 +31,12 @@ public final class EldritchSpires {
     /** The thorn: its height, and the courses at which it narrows from three by three to a cross and to a point. */
     static final int THORN_HEIGHT = 16;
     private static final int THORN_CROSS_FROM = 5;
-    private static final int THORN_POINT_FROM = 10;
+    /**
+     * The point starts on the course the curve steps east, so its first block rests on the cross arm under it, face to
+     * face, and the thorn still narrows course by course.
+     * decision eldritch-spires-come-as-hollow-thorn-split-and-fallen
+     */
+    private static final int THORN_POINT_FROM = 12;
     /** The thorn curves a block east every this many courses. */
     private static final int THORN_CURVE = 4;
     /** The split spire's trunk height, its prongs' height over it and how far each leans out over that. */
@@ -207,12 +212,28 @@ public final class EldritchSpires {
         }
         for (int prong = 0; prong < prongs; prong++) {
             for (int rise = 1; rise <= PRONG_HEIGHT; rise++) {
-                int lean = NARROW + rise / PRONG_LEAN_EVERY;
-                blocks.add(new Block(LEANS[prong][EAST] * lean, TRUNK_HEIGHT + rise, LEANS[prong][SOUTH] * lean,
-                        Part.TRIM));
+                int lean = prongLean(rise);
+                int course = TRUNK_HEIGHT + rise;
+                if (lean != prongLean(rise - 1)) {
+                    blocks.add(new Block(LEANS[prong][EAST] * lean, course - 1, LEANS[prong][SOUTH] * lean, Part.TRIM));
+                }
+                blocks.add(new Block(LEANS[prong][EAST] * lean, course, LEANS[prong][SOUTH] * lean, Part.TRIM));
             }
         }
         return blocks;
+    }
+
+    /**
+     * How far a split spire's prong stands out from its trunk's centre at a rise over the trunk, a block further every
+     * three courses. Where it moves out, the prong lays its new place a course lower too, so each step meets the one
+     * under it face to face, as a stair does, never at an edge alone.
+     * decision eldritch-spires-come-as-hollow-thorn-split-and-fallen
+     *
+     * @param rise the course over the trunk's top, zero at the trunk's top
+     * @return the lean
+     */
+    private static int prongLean(int rise) {
+        return NARROW + rise / PRONG_LEAN_EVERY;
     }
 
     /**

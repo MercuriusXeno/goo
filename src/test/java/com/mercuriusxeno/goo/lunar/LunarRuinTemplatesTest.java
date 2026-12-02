@@ -22,8 +22,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The basin ruins' templates are built from the alien structure blocks, with end stone, obsidian, anorthosite and
- * diorite only as foundation and rubble, and no processor list their pool names rolls an alien block. Read from the
+ * The basin ruins' templates are built from the alien structure blocks, with anorthosite, breccia and regolith only
+ * as foundation and rubble, and no processor list their pool names rolls an alien block. Read from the
  * shipped templates and pool on the classpath.
  * decision basin-ruin-is-rebuilt-from-alien-structure-blocks
  * decision buildings-place-material-families-by-design-never-by-roll
@@ -43,9 +43,11 @@ class LunarRuinTemplatesTest {
     private static final Set<String> ALIEN_BLOCKS = Set.of(STONE, PILLAR, GLYPH, TILE);
     /** The cells a template leaves open: air, or the world it is placed in. */
     private static final Set<String> OPEN = Set.of("minecraft:air", "minecraft:structure_void");
+    /** The lunar rock a ruin lays as its foundation and rubble. */
+    private static final Set<String> LUNAR_ROCK = Set.of("goo:anorthosite", "goo:breccia", "goo:regolith");
     /** Every block a ruin may stand besides the alien blocks: the empty cells, its loot, its foundation and rubble. */
     private static final Set<String> FOUNDATION_RUBBLE_AND_LOOT = Set.of("minecraft:air", "minecraft:structure_void",
-            "minecraft:chest", "minecraft:end_stone", "minecraft:obsidian", "goo:anorthosite", "minecraft:diorite");
+            "minecraft:chest", "goo:anorthosite", "goo:breccia", "goo:regolith");
 
     private static InputStream resource(String path) {
         InputStream stream = LunarRuinTemplatesTest.class.getResourceAsStream(path);
@@ -318,6 +320,22 @@ class LunarRuinTemplatesTest {
             assertTrue(neither.isEmpty(), SPLIT + "'s floor inside its walls should be tile or open cracks, holds "
                     + neither);
             assertTrue(cracks > 0, SPLIT + "'s tile floor should be cracked open");
+        }
+    }
+
+    /**
+     * Each ruin's foundation and rubble is lunar rock: every block it stands besides the alien blocks, the empty cells
+     * and its loot is anorthosite, breccia or regolith, and it lays at least one of them.
+     * decision basin-ruin-is-rebuilt-from-alien-structure-blocks
+     */
+    @Test
+    void everyBasinRuinLaysLunarRockAsFoundationAndRubble() throws IOException {
+        for (String template : List.of(VAULT, HALL, TOWER, SPLIT)) {
+            Set<String> palette = paletteBlocks(template);
+            List<String> foundation = palette.stream().filter(block -> !ALIEN_BLOCKS.contains(block)
+                    && !OPEN.contains(block) && !"minecraft:chest".equals(block)).sorted().toList();
+            assertTrue(!foundation.isEmpty() && LUNAR_ROCK.containsAll(foundation), template
+                    + " should lay its foundation and rubble from " + LUNAR_ROCK + ", lays " + foundation);
         }
     }
 
