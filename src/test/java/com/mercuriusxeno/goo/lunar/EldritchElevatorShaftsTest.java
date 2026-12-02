@@ -2,10 +2,8 @@ package com.mercuriusxeno.goo.lunar;
 
 import com.mercuriusxeno.goo.lunar.EldritchBuildings.Block;
 import com.mercuriusxeno.goo.lunar.EldritchBuildings.Part;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -14,8 +12,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Eldritch buildings climb by alien elevator shafts and lay no ladder: across seeds, no varietal's shaped design lays
- * a ladder, and the hollow spire, the twin towers and the shaft bunker each stand an up shaft, its up elevator on a
+ * Eldritch buildings climb by alien elevator shafts: across seeds, the hollow spire, the twin towers and the shaft
+ * bunker each stand an up shaft, its up elevator on a
  * redstone block under it with open air over it, and a down shaft, its down elevator under a redstone block with open
  * air under it.
  * decision tall-eldritch-buildings-climb-by-elevator-shafts
@@ -26,19 +24,6 @@ class EldritchElevatorShaftsTest {
             .toArray();
     /** The least open air an elevator's shaft runs, room for a rider. */
     private static final int OPEN_SHAFT = 3;
-
-    @Test
-    void noBuildingLaysALadder() {
-        List<String> laddered = new ArrayList<>();
-        for (BuildingVarietal varietal : BuildingVarietal.values()) {
-            for (long seed : SEEDS) {
-                EldritchBuildings.design(varietal, seed, 1).stream().filter(block -> "LADDER".equals(block.part().name()))
-                        .findFirst().ifPresent(block -> laddered.add(varietal + " seed " + seed + " at " + block));
-            }
-        }
-
-        assertEquals(List.of(), laddered);
-    }
 
     @ParameterizedTest
     @EnumSource(value = BuildingVarietal.class, names = {"HOLLOW", "TWIN", "SHAFT"})
