@@ -14,7 +14,6 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.animal.pig.Pig;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -70,8 +69,8 @@ public final class EldritchSpireTests {
 
     private static final String HOLLOW_HEIGHT = "The hollow spire at %s should stand %d to %d high, as its seed sets "
             + "%d, roofs at %s with %s";
-    private static final String ELEVATOR = "The hollow spire at %s should stand an elevator pointing %s at %s with a "
-            + "redstone block behind it, stands %s by %s";
+    private static final String ELEVATOR = "The hollow spire at %s should stand an elevator pointing %s at %s, "
+            + "stands %s";
     private static final String LIFTED = "The hollow spire at %s should lift a pig on its up elevator into its chamber"
             + " at y %d, the pig's feet stand at %.2f after %d ticks";
     private static final String LARGE_CACHE = "The hollow spire at %s should hold a cache rolling the large eldritch "
@@ -100,8 +99,8 @@ public final class EldritchSpireTests {
 
     /**
      * Lays a flat floor in goo:lunar and builds each spire's piece on it, facing south: a hollow spire stands its
-     * seed's height of 30 to 50, an up elevator on a redstone block in its floor and a down elevator under a redstone
-     * block at its roof serving its top chamber, where a cache rolls
+     * seed's height of 30 to 50, an up elevator in its floor and a down elevator in its roof serving its top chamber,
+     * where a cache rolls
      * the large eldritch cache table; a thorn narrows course by course to a point; split spires fork into two and three
      * prongs; a fallen spire lies at least eight blocks along the ground with a room broken open.
      *
@@ -139,14 +138,13 @@ public final class EldritchSpireTests {
     }
 
     /**
-     * Asserts an alien elevator stands at a spot pointing a way, a redstone block on its far side from its shaft.
+     * Asserts an alien elevator stands at a spot pointing a way.
      */
     private static void assertElevator(GameTestHelper helper, BlockPos at, Direction facing, ServerLevel lunar) {
         BlockState elevator = lunar.getBlockState(at);
-        BlockState power = lunar.getBlockState(at.relative(facing.getOpposite()));
         boolean stands = elevator.is(GooBlocks.ALIEN_ELEVATOR.get())
-                && elevator.getValue(AlienElevatorBlock.FACING) == facing && power.is(Blocks.REDSTONE_BLOCK);
-        helper.assertTrue(stands, String.format(ELEVATOR, HOLLOW, facing.getSerializedName(), at, elevator, power));
+                && elevator.getValue(AlienElevatorBlock.FACING) == facing;
+        helper.assertTrue(stands, String.format(ELEVATOR, HOLLOW, facing.getSerializedName(), at, elevator));
     }
 
     /**

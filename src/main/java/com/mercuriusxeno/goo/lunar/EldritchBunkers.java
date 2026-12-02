@@ -206,10 +206,9 @@ public final class EldritchBunkers {
 
     /**
      * A bunker with shafts: a small hatch of plain stone standing on the ground over two shafts side by side down into
-     * two rooms under it, a middle wall between them, a cache in each. The up shaft's elevator lies in the rooms' floor
-     * on a redstone block under it, lifting a rider to the hatch's roof, where its south side opens onto the ground;
-     * the down shaft's elevator hangs in the hatch's roof under a redstone block over it, pushing a rider down to the
-     * rooms' floor.
+     * two rooms under it, a middle wall between them, a cache in each. The up shaft's elevator lies in the rooms' floor,
+     * lifting a rider to the hatch's roof, where its south side opens onto the ground; the down shaft's elevator hangs
+     * in the hatch's roof, pushing a rider down to the rooms' floor. Both run unpowered at full strength.
      * decision tall-eldritch-buildings-climb-by-elevator-shafts
      *
      * @return every block it lays
@@ -227,10 +226,8 @@ public final class EldritchBunkers {
                 addHatchColumn(blocks, dx, dz);
             }
         }
-        blocks.add(new Block(UP_SHAFT_EAST, SHAFT_ROOM_FLOOR - 1, SHAFT_COLUMN, Part.REDSTONE_BLOCK));
         blocks.add(new Block(UP_SHAFT_EAST, SHAFT_ROOM_FLOOR, SHAFT_COLUMN, Part.ELEVATOR_UP));
         blocks.add(new Block(DOWN_SHAFT_EAST, HATCH_ROOF, SHAFT_COLUMN, Part.ELEVATOR_DOWN));
-        blocks.add(new Block(DOWN_SHAFT_EAST, HATCH_ROOF + 1, SHAFT_COLUMN, Part.REDSTONE_BLOCK));
         blocks.add(new Block(-SHAFT_ROOM_REACH, SHAFT_ROOM_BOTTOM, -SHAFT_ROOM_REACH, Part.CACHE));
         blocks.add(new Block(SHAFT_ROOM_REACH, SHAFT_ROOM_BOTTOM, SHAFT_ROOM_REACH, Part.CACHE));
         return blocks;

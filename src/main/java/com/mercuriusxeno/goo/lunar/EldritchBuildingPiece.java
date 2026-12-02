@@ -264,27 +264,19 @@ public final class EldritchBuildingPiece extends StructurePiece {
             case TECH, BEACON, HUNG_BEACON -> techState(part, look);
             case XENO_GOO -> GooBlocks.XENO_OOZE.get().defaultBlockState().setValue(VolumeCellBlock.LAYERS,
                     VolumeCellBlock.MAX_LAYERS);
-            case ELEVATOR_UP, ELEVATOR_DOWN, REDSTONE_BLOCK -> shaftState(part);
+            case ELEVATOR_UP -> elevator(Direction.UP);
+            case ELEVATOR_DOWN -> elevator(Direction.DOWN);
             default -> groundState(part);
         };
     }
 
     /**
-     * The block a shaft part lays: an alien elevator pointing up its shaft or down it, or the redstone block powering
-     * it.
+     * An alien elevator pointing up its shaft or down it, unpowered at full strength.
      * decision tall-eldritch-buildings-climb-by-elevator-shafts
      *
-     * @param part the shaft part
+     * @param facing the way it points
      * @return the block
      */
-    private static BlockState shaftState(Part part) {
-        return switch (part) {
-            case ELEVATOR_UP -> elevator(Direction.UP);
-            case ELEVATOR_DOWN -> elevator(Direction.DOWN);
-            default -> Blocks.REDSTONE_BLOCK.defaultBlockState();
-        };
-    }
-
     private static BlockState elevator(Direction facing) {
         return GooBlocks.ALIEN_ELEVATOR.get().defaultBlockState().setValue(AlienElevatorBlock.FACING, facing);
     }

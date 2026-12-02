@@ -8,7 +8,7 @@ import java.util.Optional;
 
 /**
  * The column an alien elevator pushes along: a block wide, leaving the face the elevator points out of, four blocks
- * long for each level of the redstone signal it holds. Pointing up it lifts what stands in the column at Updraft's
+ * long for each level of the redstone signal it holds and sixty with none. Pointing up it lifts what stands in the column at Updraft's
  * rise, eased to land on the column's top and held there by a band over it that cancels a rise, and a sneaking rider
  * takes Updraft's sneak instead, no rise and a slow fall; pointing down it pushes a fall faster than the moon's gravity alone, no faster than its cap.
  * decision alien-elevator-pushes-up-or-down-its-column
@@ -22,6 +22,8 @@ public record ElevatorColumn(Direction facing, Vec3 origin, double reach) {
 
     /** The blocks of reach each level of signal adds. */
     public static final int BLOCKS_PER_LEVEL = 4;
+    /** The strongest redstone signal, whose reach an unpowered elevator takes. */
+    private static final int FULL_SIGNAL = 15;
     /** Updraft's rise, in blocks per tick, which an up column lifts at. */
     public static final double RISE = 0.4;
     /** The speed a down column adds to a fall each tick, in blocks per tick. */
@@ -52,15 +54,15 @@ public record ElevatorColumn(Direction facing, Vec3 origin, double reach) {
     }
 
     /**
-     * How far a column reaches at a signal: four blocks a level, so a full signal reaches sixty and none reaches
-     * nothing.
+     * How far a column reaches at a signal: four blocks a level, and with no signal the full sixty a full signal
+     * reaches, so an elevator works unpowered and a signal dials it down.
      * decision alien-elevator-reaches-four-blocks-per-redstone-level
      *
      * @param power the redstone signal, 0 to 15
      * @return the reach in blocks
      */
     public static int reachOf(int power) {
-        return BLOCKS_PER_LEVEL * power;
+        return BLOCKS_PER_LEVEL * (power == 0 ? FULL_SIGNAL : power);
     }
 
     /**
@@ -78,13 +80,13 @@ public record ElevatorColumn(Direction facing, Vec3 origin, double reach) {
     /**
      * Whether a point stands in the column, an up column's hold band included: within its half width of the middle
      * on both level axes and along its length, an up column's far end left out and a down column's floor end kept,
-     * so feet standing on the floor a down column reaches stand in it. An unpowered column holds nothing.
+     * so feet standing on the floor a down column reaches stand in it.
      *
      * @param feet the point, an entity's feet
      * @return true inside the column
      */
     public boolean holds(Vec3 feet) {
-        if (reach <= 0 || Math.abs(feet.x - origin.x) > HALF_WIDTH || Math.abs(feet.z - origin.z) > HALF_WIDTH) {
+        if (Math.abs(feet.x - origin.x) > HALF_WIDTH || Math.abs(feet.z - origin.z) > HALF_WIDTH) {
             return false;
         }
         double along = alongOf(feet);

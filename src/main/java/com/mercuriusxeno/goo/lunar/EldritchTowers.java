@@ -42,8 +42,6 @@ public final class EldritchTowers {
     public static final int DOWN_SHAFT_SOUTH = 0;
     public static final int UP_SHAFT_SOUTH = -1;
     private static final int TWIN_NORTH = UP_SHAFT_SOUTH - 1;
-    /** The course under a twin's floor, where its up shaft's redstone block lies. */
-    private static final int UNDER_FLOOR = -1;
     /** Each tower's front, where its path starts, south of its origin. */
     private static final int SQUARE_FRONT = TOWER_REACH + 1;
     private static final int RUIN_FRONT = TOWER_REACH + 3;
@@ -248,8 +246,8 @@ public final class EldritchTowers {
     /**
      * Adds one twin: three blocks across and four deep of plain stone, a door south. Inside stand two shafts side by
      * side, each open from the floor to the roof and onto the bridge through a doorway over it. The down shaft, behind
-     * the door, hangs its elevator in the roof under a redstone block over it; the up shaft, north of it, lays its
-     * elevator in the floor on a redstone block under it, lifting a rider to the roof beside the bridge's doorway.
+     * the door, hangs its elevator in the roof; the up shaft, north of it, lays its elevator in the floor, lifting a
+     * rider to the roof beside the bridge's doorway. Both run unpowered at full strength.
      * decision tall-eldritch-buildings-climb-by-elevator-shafts
      *
      * @param blocks the towers' blocks so far
@@ -262,10 +260,8 @@ public final class EldritchTowers {
                 addTwinColumn(blocks, dx, dz, east, towardBridge);
             }
         }
-        blocks.add(new Block(east, UNDER_FLOOR, UP_SHAFT_SOUTH, Part.REDSTONE_BLOCK));
         blocks.add(new Block(east, 0, UP_SHAFT_SOUTH, Part.ELEVATOR_UP));
         blocks.add(new Block(east, TWIN_TOP, DOWN_SHAFT_SOUTH, Part.ELEVATOR_DOWN));
-        blocks.add(new Block(east, TWIN_TOP + 1, DOWN_SHAFT_SOUTH, Part.REDSTONE_BLOCK));
     }
 
     private static void addTwinColumn(List<Block> blocks, int dx, int dz, int east, int towardBridge) {

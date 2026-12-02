@@ -11,7 +11,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The alien elevator's column: its reach follows the signal four blocks a level, it runs from the face the elevator
+ * The alien elevator's column: its reach follows the signal four blocks a level and runs the full sixty with no
+ * signal, it runs from the face the elevator
  * points out of, an up column lifts at Updraft's rise and eases onto its top, and a down column speeds a fall to its
  * cap.
  * decision alien-elevator-pushes-up-or-down-its-column
@@ -24,9 +25,14 @@ class ElevatorColumnTest {
 
     @Test
     void reachIsFourBlocksPerLevel() {
-        assertEquals(0, ElevatorColumn.reachOf(0));
+        assertEquals(4, ElevatorColumn.reachOf(1));
         assertEquals(8, ElevatorColumn.reachOf(2));
         assertEquals(60, ElevatorColumn.reachOf(15));
+    }
+
+    @Test
+    void unpoweredReachIsTheFullSixty() {
+        assertEquals(60, ElevatorColumn.reachOf(0));
     }
 
     @Nested
@@ -118,9 +124,10 @@ class ElevatorColumnTest {
     }
 
     @Test
-    void unpoweredColumnPushesNothing() {
+    void unpoweredColumnLiftsAtTheRise() {
         ElevatorColumn column = ElevatorColumn.of(ELEVATOR, Direction.UP, 0);
 
-        assertEquals(Optional.empty(), column.pushed(Vec3.ZERO, new Vec3(10.5, 65, -2.5), false));
+        assertEquals(Optional.of(new Vec3(0, ElevatorColumn.RISE, 0)),
+                column.pushed(Vec3.ZERO, new Vec3(10.5, 65, -2.5), false));
     }
 }

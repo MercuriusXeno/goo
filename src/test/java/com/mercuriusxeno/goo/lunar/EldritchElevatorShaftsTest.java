@@ -8,13 +8,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.LongStream;
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Eldritch buildings climb by alien elevator shafts: across seeds, the hollow spire, the twin towers and the shaft
- * bunker each stand an up shaft, its up elevator on a
- * redstone block under it with open air over it, and a down shaft, its down elevator under a redstone block with open
+ * bunker each stand an up shaft, its up elevator with open air over it, and a down shaft, its down elevator with open
  * air under it.
  * decision tall-eldritch-buildings-climb-by-elevator-shafts
  */
@@ -37,14 +35,10 @@ class EldritchElevatorShaftsTest {
             assertTrue(!ups.isEmpty() && !downs.isEmpty(), building + " stands up elevators " + ups + " and down "
                     + downs);
             for (List<Integer> up : ups) {
-                assertEquals(Part.REDSTONE_BLOCK, parts.get(moved(up, -1)), building + " up elevator at " + up
-                        + " stands on");
                 assertTrue(openRun(parts, up, 1) >= OPEN_SHAFT, building + " up shaft over " + up + " runs open "
                         + openRun(parts, up, 1));
             }
             for (List<Integer> down : downs) {
-                assertEquals(Part.REDSTONE_BLOCK, parts.get(moved(down, 1)), building + " down elevator at " + down
-                        + " hangs under");
                 assertTrue(openRun(parts, down, -1) >= OPEN_SHAFT, building + " down shaft under " + down
                         + " runs open " + openRun(parts, down, -1));
             }

@@ -23,9 +23,9 @@ import java.util.function.Consumer;
 /**
  * Gametests for the alien elevator in goo:lunar, each laying its own stone shafts high over the terrain: an up
  * elevator lifts a pig standing on it to the top of its reach, four blocks a level, at a signal of 2 carried down a
- * line of redstone dust and at the full 15 of a redstone block under it, and an unpowered one lifts nothing; a down
- * elevator under a redstone block pushes a pig falling down its column faster than a pig falls unaided beside it,
- * no faster than its cap.
+ * line of redstone dust and at the full 15 of a redstone block under it, and an unpowered one lifts it the full sixty;
+ * an unpowered down elevator pushes a pig falling down its column faster than a pig falls unaided beside it, no
+ * faster than its cap.
  * decision alien-elevator-pushes-up-or-down-its-column
  * decision alien-elevator-reaches-four-blocks-per-redstone-level
  */
@@ -38,7 +38,6 @@ public final class AlienElevatorTests {
     private static final String LUNAR_REQUIRED = "The server should hold goo:lunar";
     private static final String LIFTED = "A pig on an up elevator at signal %d should rise to within a block of its %d"
             + " block reach and no higher, rose %.2f";
-    private static final String UNPOWERED = "A pig on an unpowered elevator should not be lifted, rose %.2f";
     private static final String OVER_THE_CAP = "A pig the down elevator pushes should fall no faster than %.2f a tick,"
             + " fell %.3f";
     private static final String NOT_FASTER = "A pig the down elevator pushes should fall farther than one falling"
@@ -64,7 +63,8 @@ public final class AlienElevatorTests {
     private static final int SHAFT_SLACK = 6;
     private static final double SHORT_OF_THE_TOP = 1.0;
     private static final double PAST_THE_TOP = 0.5;
-    private static final double UNLIFTED = 0.5;
+    /** The signal an elevator with no redstone by it holds, which reaches as far as a full one. */
+    private static final int NO_SIGNAL = 0;
 
     /** How deep the down shaft runs under its elevator. */
     private static final int DESCENT_DEPTH = 40;
@@ -91,8 +91,8 @@ public final class AlienElevatorTests {
     /**
      * Three up elevators in walled one-wide shafts: one fed a signal of 2 by a line of dust from a redstone block,
      * one standing on a redstone block, and one unpowered. Once the site's entities tick a pig stands on each, and
-     * after a full reach's ride the first two have risen to within a block of their 8 and 60 block reach and no
-     * higher, the third not at all.
+     * after a full reach's ride each has risen to within a block of its reach and no higher: 8 blocks at a signal of
+     * 2, and 60 both at the full signal and unpowered.
      *
      * @param helper the gametest helper
      */
@@ -109,7 +109,7 @@ public final class AlienElevatorTests {
         layElevator(lunar, unpowered, Direction.UP);
         layShaft(lunar, low.above(), ElevatorColumn.reachOf(LOW_SIGNAL) + SHAFT_SLACK);
         layShaft(lunar, full.above(), ElevatorColumn.reachOf(FULL_SIGNAL) + SHAFT_SLACK);
-        layShaft(lunar, unpowered.above(), SHAFT_SLACK);
+        layShaft(lunar, unpowered.above(), ElevatorColumn.reachOf(FULL_SIGNAL) + SHAFT_SLACK);
         List<BlockPos> elevators = List.of(low, full, unpowered);
         Pig[] riders = new Pig[elevators.size()];
         double[] rose = new double[elevators.size()];
@@ -137,13 +137,13 @@ public final class AlienElevatorTests {
             lunar.setChunkForced(site.getX() >> 4, site.getZ() >> 4, false);
             assertLifted(helper, LOW_SIGNAL, rose[0]);
             assertLifted(helper, FULL_SIGNAL, rose[1]);
-            helper.assertTrue(rose[2] <= UNLIFTED, String.format(UNPOWERED, rose[2]));
+            assertLiftedTo(helper, NO_SIGNAL, ElevatorColumn.reachOf(FULL_SIGNAL), rose[2]);
             helper.succeed();
         });
     }
 
     /**
-     * A down elevator under a redstone block heads a walled shaft forty deep, and an open shaft as deep stands beside
+     * An unpowered down elevator heads a walled shaft forty deep, and an open shaft as deep stands beside
      * it. Once the site's entities tick a pig hangs just under each shaft's head: over thirty ticks the pig under the
      * elevator falls no faster than its cap any tick, and farther than the pig falling unaided.
      *
@@ -159,7 +159,6 @@ public final class AlienElevatorTests {
         lunar.setBlockAndUpdate(unaidedFloor.below(), Blocks.STONE.defaultBlockState());
         layShaft(lunar, floor, DESCENT_DEPTH);
         layShaft(lunar, unaidedFloor, DESCENT_DEPTH);
-        lunar.setBlockAndUpdate(elevator.above(), Blocks.REDSTONE_BLOCK.defaultBlockState());
         layElevator(lunar, elevator, Direction.DOWN);
         Pig[] pigs = new Pig[2];
         double[] last = new double[2];
@@ -199,7 +198,10 @@ public final class AlienElevatorTests {
     }
 
     private static void assertLifted(GameTestHelper helper, int signal, double rose) {
-        int reach = ElevatorColumn.reachOf(signal);
+        assertLiftedTo(helper, signal, ElevatorColumn.reachOf(signal), rose);
+    }
+
+    private static void assertLiftedTo(GameTestHelper helper, int signal, int reach, double rose) {
         helper.assertTrue(rose >= reach - SHORT_OF_THE_TOP && rose <= reach + PAST_THE_TOP,
                 String.format(LIFTED, signal, reach, rose));
     }

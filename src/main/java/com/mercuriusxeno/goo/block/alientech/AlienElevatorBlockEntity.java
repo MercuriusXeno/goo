@@ -41,9 +41,6 @@ public class AlienElevatorBlockEntity extends BlockEntity {
     public static void serverTick(Level level, BlockPos pos, BlockState state, AlienElevatorBlockEntity elevator) {
         BlockState powered = AlienElevatorBlock.takeUpSignal(level, pos, state);
         ElevatorColumn column = AlienElevatorBlock.columnOf(pos, powered);
-        if (column.reach() <= 0) {
-            return;
-        }
         for (Entity entity : level.getEntities((Entity) null, column.box(), entity -> !entity.isSpectator())) {
             if (!column.holds(entity.position())) {
                 continue;
@@ -72,9 +69,6 @@ public class AlienElevatorBlockEntity extends BlockEntity {
      */
     public static void clientTick(Level level, BlockPos pos, BlockState state, AlienElevatorBlockEntity elevator) {
         ElevatorColumn column = AlienElevatorBlock.columnOf(pos, state);
-        if (column.reach() <= 0) {
-            return;
-        }
         for (Player player : level.getEntitiesOfClass(Player.class, column.box(), Player::isLocalPlayer)) {
             if (movesOnItsOwn(player)) {
                 Optional<Vec3> pushed = column.pushed(player.getDeltaMovement(), player.position(),
