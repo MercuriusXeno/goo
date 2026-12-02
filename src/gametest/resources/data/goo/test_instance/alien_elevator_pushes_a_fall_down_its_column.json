@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:function",
+  "function": "goo:alien_elevator_pushes_a_fall_down_its_column",
+  "environment": "minecraft:default",
+  "structure": "goo:test_bay",
+  "max_ticks": 900,
+  "setup_ticks": 0,
+  "required": true
+}

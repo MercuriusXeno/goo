@@ -75,6 +75,7 @@ public class GooCreativeTabs {
                 output.accept(GooItems.LIGHT_BEACON.get());
                 output.accept(GooItems.OCULUS.get());
                 output.accept(GooItems.RELAY.get());
+                output.accept(GooItems.ALIEN_ELEVATOR.get());
                 output.accept(GooItems.MOLTEN_IRON_BUCKET.get());
                 output.accept(GooItems.MOONROCK.get());
                 // Equipment

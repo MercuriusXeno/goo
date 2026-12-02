@@ -25,6 +25,7 @@ import com.mercuriusxeno.goo.block.alienstructure.AlienCacheBlock;
 import com.mercuriusxeno.goo.block.alienstructure.AlienFacingBlock;
 import com.mercuriusxeno.goo.block.alienstructure.AlienMaterialBlock;
 import com.mercuriusxeno.goo.block.alienstructure.AlienPillarBlock;
+import com.mercuriusxeno.goo.block.alientech.AlienElevatorBlock;
 import com.mercuriusxeno.goo.block.alientech.LightBeaconBlock;
 import com.mercuriusxeno.goo.block.alientech.MetronomeBlock;
 import com.mercuriusxeno.goo.block.alientech.OculusBlock;
@@ -1012,6 +1013,15 @@ public class GooBlocks {
             OculusBlock::new, () -> BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_PURPLE)
                     .strength(REFLECTOR_HARDNESS).sound(SoundType.LANTERN).noOcclusion()
                     .pushReaction(PushReaction.POPPED));
+    /**
+     * Alien Elevator: a force emitter pointing up or down, pushing what stands in its column four blocks for each
+     * level of its redstone signal, broken with a pickaxe and dropping itself so a crucible can melt it.
+     * decision alien-elevator-pushes-up-or-down-its-column
+     * decision alien-elevator-reaches-four-blocks-per-redstone-level
+     */
+    public static final DeferredBlock<AlienElevatorBlock> ALIEN_ELEVATOR = BLOCKS.registerBlock("alien_elevator",
+            AlienElevatorBlock::new, () -> BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_CYAN)
+                    .strength(REFLECTOR_HARDNESS).requiresCorrectToolForDrops().sound(SoundType.METAL));
 
     /** Molten iron's liquid block, glowing as lava does. */
     public static final DeferredBlock<LiquidBlock> MOLTEN_IRON = BLOCKS.registerBlock(GooFluids.MOLTEN_IRON_PATH,

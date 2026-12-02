@@ -1,0 +1,6 @@
+{
+  "variants": {
+    "facing=up": {"model": "goo:block/alien_elevator"},
+    "facing=down": {"model": "goo:block/alien_elevator", "x": 180}
+  }
+}

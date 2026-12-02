@@ -17,6 +17,7 @@
     "goo:volatile_crystal",
     "goo:resonator",
     "goo:void_crystal",
-    "goo:breccia"
+    "goo:breccia",
+    "goo:alien_elevator"
   ]
 }

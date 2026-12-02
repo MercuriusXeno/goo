@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "goo:block/alien_elevator_emitter",
+    "bottom": "goo:block/alien_elevator_side",
+    "side": "goo:block/alien_elevator_side"
+  }
+}

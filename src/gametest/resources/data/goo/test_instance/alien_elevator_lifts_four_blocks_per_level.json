@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:function",
+  "function": "goo:alien_elevator_lifts_four_blocks_per_level",
+  "environment": "minecraft:default",
+  "structure": "goo:test_bay",
+  "max_ticks": 900,
+  "setup_ticks": 0,
+  "required": true
+}
