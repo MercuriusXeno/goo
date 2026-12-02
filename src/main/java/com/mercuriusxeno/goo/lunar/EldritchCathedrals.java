@@ -298,9 +298,21 @@ public final class EldritchCathedrals {
             addUpright(blocks, x, z, DOME_SPRING, Part.PILLAR);
         }
         int top = shellTop(dx, dz);
-        if (top == 0) {
-            return;
+        for (int rise = shellReachesDown(dx, dz); top > 0 && rise <= top; rise++) {
+            blocks.add(new Block(x, DOME_SPRING + rise, z, rise == 1 ? Part.TRIM : Part.WALL));
         }
+    }
+
+    /**
+     * The lowest course the dome's shell lays over a column: its own lowest, or the top of the lowest column beside it
+     * where that lies lower, so the column meets that one face to face.
+     * decision eldritch-cathedrals-come-as-nave-dome-and-twisted
+     *
+     * @param dx the column's offset east of the dome's centre
+     * @param dz the column's offset south of the dome's centre
+     * @return the course, counted from the dome's spring
+     */
+    private static int shellReachesDown(int dx, int dz) {
         int bottom = shellBottom(dx, dz);
         for (int[] face : FACES) {
             int beside = shellTop(dx + face[EAST], dz + face[SOUTH]);
@@ -308,9 +320,7 @@ public final class EldritchCathedrals {
                 bottom = Math.min(bottom, beside);
             }
         }
-        for (int rise = bottom; rise <= top; rise++) {
-            blocks.add(new Block(x, DOME_SPRING + rise, z, rise == 1 ? Part.TRIM : Part.WALL));
-        }
+        return bottom;
     }
 
     /**
