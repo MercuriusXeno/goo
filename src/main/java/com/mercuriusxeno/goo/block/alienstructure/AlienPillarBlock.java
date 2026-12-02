@@ -32,8 +32,8 @@ public final class AlienPillarBlock extends RotatedPillarBlock {
      */
     public AlienPillarBlock(Properties properties) {
         super(properties);
-        registerDefaultState(defaultBlockState().setValue(AlienMaterialBlock.MATERIAL, AlienMaterial.GLAZED)
-                .setValue(STYLE, PillarStyle.FLUTED));
+        registerDefaultState(defaultBlockState().setValue(AlienMaterialBlock.MATERIAL, AlienLooks.DEFAULT_MATERIAL)
+                .setValue(STYLE, AlienLooks.DEFAULT_STYLE));
     }
 
     @Override
