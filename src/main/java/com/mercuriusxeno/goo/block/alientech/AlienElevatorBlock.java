@@ -23,7 +23,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The alien elevator: an alien tech force emitter pointing up or down, which pushes what stands in the column it
- * points along, four blocks of it for each level of the redstone signal it holds. Placed against a ceiling it points
+ * points along, four blocks of it for each level of the redstone signal it holds and sixty with none, its wind
+ * blowing along it. Placed against a ceiling it points
  * down, and against a floor or a wall it points up.
  * decision alien-elevator-pushes-up-or-down-its-column
  * decision alien-elevator-reaches-four-blocks-per-redstone-level
