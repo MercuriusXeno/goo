@@ -19,8 +19,13 @@ public final class EldritchSpires {
     /** A hollow spire's walls reach this far round its centre, its open shaft a block less. */
     static final int HOLLOW_REACH = 2;
     private static final int SHAFT_REACH = HOLLOW_REACH - 1;
-    /** Its top chamber's floor lies this far under its roof, the ladder rising through it to the chamber. */
+    /** Its top chamber's floor lies this far under its roof, the shafts rising through it to the chamber. */
     static final int CHAMBER_DEPTH = 4;
+    /** Its up shaft stands against the north wall, its down shaft beside it to the west. */
+    private static final int UP_SHAFT_EAST = 0;
+    private static final int DOWN_SHAFT_EAST = -1;
+    /** The course under its floor, where the up shaft's redstone block lies. */
+    private static final int UNDER_FLOOR = -1;
     /** Its door's height in its south face. */
     private static final int DOOR_HEIGHT = 2;
     /** The thorn: its height, and the courses at which it narrows from three by three to a cross and to a point. */
@@ -108,9 +113,12 @@ public final class EldritchSpires {
     }
 
     /**
-     * A hollow spire: walls of plain stone five by five round an open shaft, a door in its south face, a ladder up its
-     * north wall from the floor through a chamber floor four blocks under its roof, the chamber holding a cache on the
-     * large eldritch cache table.
+     * A hollow spire: walls of plain stone five by five round an open shaft, a door in its south face, and two shafts
+     * side by side along its north wall rising through a chamber floor four blocks under its roof, the chamber holding
+     * a cache on the large eldritch cache table. The up shaft's elevator lies in the floor on a redstone block under
+     * it, lifting a rider to the roof over the chamber; the down shaft's elevator hangs under the roof on a redstone
+     * block in it, pushing a rider down from the chamber to the floor.
+     * decision tall-eldritch-buildings-climb-by-elevator-shafts
      *
      * @param height the spire's height over the ground's top
      * @return every block it lays
@@ -123,9 +131,10 @@ public final class EldritchSpires {
                 addHollowColumn(blocks, dx, dz, height, chamberFloor);
             }
         }
-        for (int dy = 1; dy < height - 1; dy++) {
-            blocks.add(new Block(0, dy, -SHAFT_REACH, Part.LADDER));
-        }
+        blocks.add(new Block(UP_SHAFT_EAST, UNDER_FLOOR, -SHAFT_REACH, Part.REDSTONE_BLOCK));
+        blocks.add(new Block(UP_SHAFT_EAST, 0, -SHAFT_REACH, Part.ELEVATOR_UP));
+        blocks.add(new Block(DOWN_SHAFT_EAST, height - 1, -SHAFT_REACH, Part.ELEVATOR_DOWN));
+        blocks.add(new Block(DOWN_SHAFT_EAST, height, -SHAFT_REACH, Part.REDSTONE_BLOCK));
         blocks.add(new Block(SHAFT_REACH, chamberFloor + 1, SHAFT_REACH, Part.LARGE_CACHE));
         return blocks;
     }
@@ -152,8 +161,11 @@ public final class EldritchSpires {
         if (wall) {
             return isDoor(dx, dy, dz) ? Part.AIR : Part.WALL;
         }
-        boolean ladderHole = dx == 0 && dz == -SHAFT_REACH;
-        return dy == chamberFloor && !ladderHole ? Part.FLOOR : Part.AIR;
+        return dy == chamberFloor && !isShaft(dx, dz) ? Part.FLOOR : Part.AIR;
+    }
+
+    private static boolean isShaft(int dx, int dz) {
+        return dz == -SHAFT_REACH && (dx == UP_SHAFT_EAST || dx == DOWN_SHAFT_EAST);
     }
 
     private static boolean isDoor(int dx, int dy, int dz) {

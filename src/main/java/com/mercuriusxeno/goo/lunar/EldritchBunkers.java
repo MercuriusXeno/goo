@@ -39,6 +39,13 @@ public final class EldritchBunkers {
     private static final int SHAFT_ROOM_CEILING = -5;
     private static final int SHAFT_ROOM_REACH = 2;
     static final int SHAFT_COLUMN = -2;
+    /** The up shaft stands on the shaft's column, the down shaft east of it, the hatch a block round both. */
+    public static final int UP_SHAFT_EAST = 0;
+    public static final int DOWN_SHAFT_EAST = 1;
+    private static final int HATCH_WEST = UP_SHAFT_EAST - 1;
+    private static final int HATCH_EAST = DOWN_SHAFT_EAST + 1;
+    /** The hatch's roof, high enough over the ground for a rider to step out under it. */
+    public static final int HATCH_ROOF = 3;
     /** The cluster's small bunkers stand at these corners from its centre, their floors and roofs. */
     static final int CLUSTER_CORNER = 3;
     private static final int SMALL_FLOOR = -3;
@@ -198,8 +205,12 @@ public final class EldritchBunkers {
     }
 
     /**
-     * A bunker with a shaft: a small hatch of plain stone on the ground over a laddered shaft down into two rooms under
-     * it, a middle wall between them, a cache in each.
+     * A bunker with shafts: a small hatch of plain stone standing on the ground over two shafts side by side down into
+     * two rooms under it, a middle wall between them, a cache in each. The up shaft's elevator lies in the rooms' floor
+     * on a redstone block under it, lifting a rider to the hatch's roof, where its south side opens onto the ground;
+     * the down shaft's elevator hangs in the hatch's roof under a redstone block over it, pushing a rider down to the
+     * rooms' floor.
+     * decision tall-eldritch-buildings-climb-by-elevator-shafts
      *
      * @return every block it lays
      */
@@ -211,20 +222,42 @@ public final class EldritchBunkers {
                 addShaftRoomColumn(blocks, dx, dz, roomEdge);
             }
         }
-        for (int dy = SHAFT_ROOM_CEILING; dy <= 0; dy++) {
-            for (int dx = -ARM; dx <= ARM; dx++) {
-                blocks.add(new Block(dx, dy, SHAFT_COLUMN - ARM, Part.WALL));
-                blocks.add(new Block(dx, dy, SHAFT_COLUMN + ARM, Part.WALL));
+        for (int dx = HATCH_WEST; dx <= HATCH_EAST; dx++) {
+            for (int dz = SHAFT_COLUMN - ARM; dz <= SHAFT_COLUMN + ARM; dz++) {
+                addHatchColumn(blocks, dx, dz);
             }
-            blocks.add(new Block(-ARM, dy, SHAFT_COLUMN, Part.WALL));
-            blocks.add(new Block(ARM, dy, SHAFT_COLUMN, Part.WALL));
         }
-        for (int dy = SHAFT_ROOM_BOTTOM; dy <= 0; dy++) {
-            blocks.add(new Block(0, dy, SHAFT_COLUMN, Part.LADDER));
-        }
+        blocks.add(new Block(UP_SHAFT_EAST, SHAFT_ROOM_FLOOR - 1, SHAFT_COLUMN, Part.REDSTONE_BLOCK));
+        blocks.add(new Block(UP_SHAFT_EAST, SHAFT_ROOM_FLOOR, SHAFT_COLUMN, Part.ELEVATOR_UP));
+        blocks.add(new Block(DOWN_SHAFT_EAST, HATCH_ROOF, SHAFT_COLUMN, Part.ELEVATOR_DOWN));
+        blocks.add(new Block(DOWN_SHAFT_EAST, HATCH_ROOF + 1, SHAFT_COLUMN, Part.REDSTONE_BLOCK));
         blocks.add(new Block(-SHAFT_ROOM_REACH, SHAFT_ROOM_BOTTOM, -SHAFT_ROOM_REACH, Part.CACHE));
         blocks.add(new Block(SHAFT_ROOM_REACH, SHAFT_ROOM_BOTTOM, SHAFT_ROOM_REACH, Part.CACHE));
         return blocks;
+    }
+
+    /**
+     * Adds one column of the shaft bunker's hatch, from the rooms' ceiling up to its roof: plain stone round its two
+     * shafts, open down the shafts, and open on its south side over the ground beside them.
+     *
+     * @param blocks the bunker's blocks so far
+     * @param dx     the column's offset east
+     * @param dz     the column's offset south
+     */
+    private static void addHatchColumn(List<Block> blocks, int dx, int dz) {
+        for (int dy = SHAFT_ROOM_CEILING; dy < HATCH_ROOF; dy++) {
+            blocks.add(new Block(dx, dy, dz, hatchPart(dx, dy, dz)));
+        }
+        blocks.add(new Block(dx, HATCH_ROOF, dz, Part.WALL));
+    }
+
+    private static Part hatchPart(int dx, int dy, int dz) {
+        if (dx != UP_SHAFT_EAST && dx != DOWN_SHAFT_EAST) {
+            return Part.WALL;
+        }
+        boolean shaft = dz == SHAFT_COLUMN;
+        boolean opening = dz == SHAFT_COLUMN + ARM && dy > 0;
+        return shaft || opening ? Part.AIR : Part.WALL;
     }
 
     /**
@@ -242,9 +275,7 @@ public final class EldritchBunkers {
         for (int dy = SHAFT_ROOM_BOTTOM; dy <= SHAFT_ROOM_TOP; dy++) {
             blocks.add(new Block(dx, dy, dz, room));
         }
-        if (dx != 0 || dz != SHAFT_COLUMN) {
-            blocks.add(new Block(dx, SHAFT_ROOM_CEILING, dz, Part.WALL));
-        }
+        blocks.add(new Block(dx, SHAFT_ROOM_CEILING, dz, Part.WALL));
     }
 
     private static boolean isShaftRoomWall(int dx, int dz, int roomEdge) {

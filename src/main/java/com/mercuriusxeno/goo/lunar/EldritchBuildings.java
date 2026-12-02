@@ -140,8 +140,12 @@ public final class EldritchBuildings {
         TECH(AlienBlock.NONE),
         /** A light beacon, standing switched on. */
         BEACON(AlienBlock.NONE),
-        /** A ladder up a wall, facing the building's front. */
-        LADDER(AlienBlock.NONE),
+        /** An alien elevator pointing up, at an up shaft's foot. */
+        ELEVATOR_UP(AlienBlock.NONE),
+        /** An alien elevator pointing down, at a down shaft's head. */
+        ELEVATOR_DOWN(AlienBlock.NONE),
+        /** A redstone block, powering the alien elevator beside it. */
+        REDSTONE_BLOCK(AlienBlock.NONE),
         /** A light beacon hung switched on under the block over it, shining down. */
         HUNG_BEACON(AlienBlock.NONE),
         /** A cell of xeno world goo, full. */

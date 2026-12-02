@@ -8,6 +8,7 @@ import com.mercuriusxeno.goo.block.alienstructure.AlienLooks;
 import com.mercuriusxeno.goo.block.alienstructure.AlienMaterial;
 import com.mercuriusxeno.goo.block.alienstructure.AlienMaterialBlock;
 import com.mercuriusxeno.goo.block.alienstructure.AlienPillarBlock;
+import com.mercuriusxeno.goo.block.alientech.AlienElevatorBlock;
 import com.mercuriusxeno.goo.block.alientech.FaceMountedBlock;
 import com.mercuriusxeno.goo.lunar.EldritchBuildings.Part;
 import com.mercuriusxeno.goo.registry.GooBlocks;
@@ -24,7 +25,6 @@ import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.LadderBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -159,7 +159,7 @@ public final class EldritchBuildingPiece extends StructurePiece {
 
     /**
      * Places one block of the building: alien tech stood switched on, a cache set to roll the small eldritch cache
-     * table, a ladder facing the building's front, and every other block as its look cuts it.
+     * table, and every other block as its look cuts it.
      *
      * @param level  the level being built in
      * @param at     where the block goes
@@ -168,8 +168,7 @@ public final class EldritchBuildingPiece extends StructurePiece {
      * @param random the cache's loot seed
      */
     private void place(WorldGenLevel level, BlockPos at, Part part, BuildingLook look, RandomSource random) {
-        BlockState state = part == Part.LADDER ? Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, door)
-                : stateOf(part, look);
+        BlockState state = stateOf(part, look);
         if (isTech(part)) {
             AlienTech.stand(level, at, state, PLACE_FLAGS);
             return;
@@ -265,8 +264,29 @@ public final class EldritchBuildingPiece extends StructurePiece {
             case TECH, BEACON, HUNG_BEACON -> techState(part, look);
             case XENO_GOO -> GooBlocks.XENO_OOZE.get().defaultBlockState().setValue(VolumeCellBlock.LAYERS,
                     VolumeCellBlock.MAX_LAYERS);
+            case ELEVATOR_UP, ELEVATOR_DOWN, REDSTONE_BLOCK -> shaftState(part);
             default -> groundState(part);
         };
+    }
+
+    /**
+     * The block a shaft part lays: an alien elevator pointing up its shaft or down it, or the redstone block powering
+     * it.
+     * decision tall-eldritch-buildings-climb-by-elevator-shafts
+     *
+     * @param part the shaft part
+     * @return the block
+     */
+    private static BlockState shaftState(Part part) {
+        return switch (part) {
+            case ELEVATOR_UP -> elevator(Direction.UP);
+            case ELEVATOR_DOWN -> elevator(Direction.DOWN);
+            default -> Blocks.REDSTONE_BLOCK.defaultBlockState();
+        };
+    }
+
+    private static BlockState elevator(Direction facing) {
+        return GooBlocks.ALIEN_ELEVATOR.get().defaultBlockState().setValue(AlienElevatorBlock.FACING, facing);
     }
 
     private static BlockState techState(Part part, BuildingLook look) {

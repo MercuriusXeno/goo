@@ -1,13 +1,21 @@
 package com.mercuriusxeno.goo.gametest;
 
+import com.mercuriusxeno.goo.block.alientech.AlienElevatorBlock;
 import com.mercuriusxeno.goo.lunar.BuildingVarietal;
 import com.mercuriusxeno.goo.lunar.EldritchBuildingPiece;
 import com.mercuriusxeno.goo.lunar.EldritchSpires;
 import com.mercuriusxeno.goo.registry.GooBlocks;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.animal.pig.Pig;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -24,6 +32,7 @@ import java.util.function.Consumer;
 public final class EldritchSpireTests {
 
     private static final String ELDRITCH_SPIRES_BUILD_THEIR_VARIETALS = "eldritch_spires_build_their_varietals";
+    private static final String HOLLOW_SPIRE_LIFTS_A_MOB_TO_ITS_CHAMBER = "hollow_spire_lifts_a_mob_to_its_chamber";
     /** The spires' flat floor, far from every other lunar test's ground and low enough for the tallest spire. */
     private static final BlockPos FLOOR_CORNER = new BlockPos(6600, 100, 6000);
     private static final int FLOOR_LENGTH = 72;
@@ -34,8 +43,17 @@ public final class EldritchSpireTests {
     private static final BlockPos TWO_PRONGS = FLOOR_CORNER.offset(28, 0, 8);
     private static final BlockPos THREE_PRONGS = FLOOR_CORNER.offset(40, 0, 8);
     private static final BlockPos FALLEN = FLOOR_CORNER.offset(58, 0, 8);
-    /** The designs' places, from each spire's origin. */
+    /** The lift test's floor, in a chunk of its own apart from every other lunar test's ground, and its spire. */
+    private static final BlockPos LIFT_FLOOR_CORNER = new BlockPos(6704, 100, 6096);
+    private static final int LIFT_FLOOR_SIZE = 15;
+    private static final BlockPos LIFT_HOLLOW = LIFT_FLOOR_CORNER.offset(8, 0, 8);
+    /** The chunks each way of the lift test's chunk that stand loaded before its entities tick. */
+    private static final int ENTITY_TICKING_REACH = 2;
+    /** The ticks a pig rides before its height is read: the tallest spire at the elevator's rise, and slack. */
+    private static final int LIFT_TICKS = 300;
+    /** The designs' places, from each spire's origin: the shafts' row, and the down shaft west of the up one. */
     private static final int SHAFT_NORTH = -1;
+    private static final int DOWN_SHAFT_EAST = -1;
     private static final int CHAMBER_DEPTH = 4;
     private static final int THORN_HEIGHT = 16;
     private static final int THORN_REACH = 4;
@@ -52,8 +70,10 @@ public final class EldritchSpireTests {
 
     private static final String HOLLOW_HEIGHT = "The hollow spire at %s should stand %d to %d high, as its seed sets "
             + "%d, roofs at %s with %s";
-    private static final String LADDER = "The hollow spire at %s should climb by ladder from its floor to its chamber, "
-            + "breaks at %s";
+    private static final String ELEVATOR = "The hollow spire at %s should stand an elevator pointing %s at %s with a "
+            + "redstone block behind it, stands %s by %s";
+    private static final String LIFTED = "The hollow spire at %s should lift a pig on its up elevator into its chamber"
+            + " at y %d, the pig's feet stand at %.2f after %d ticks";
     private static final String LARGE_CACHE = "The hollow spire at %s should hold a cache rolling the large eldritch "
             + "cache at %s, holds %s";
     private static final String NARROWING = "The thorn at %s should narrow as it rises, its courses %s";
@@ -74,11 +94,14 @@ public final class EldritchSpireTests {
     public static void register(RegisterEvent.RegisterHelper<Consumer<GameTestHelper>> registrar) {
         GooTestFunctions.registerTest(registrar, ELDRITCH_SPIRES_BUILD_THEIR_VARIETALS,
                 EldritchSpireTests::eldritchSpiresBuildTheirVarietals);
+        GooTestFunctions.registerTest(registrar, HOLLOW_SPIRE_LIFTS_A_MOB_TO_ITS_CHAMBER,
+                EldritchSpireTests::hollowSpireLiftsAMobToItsChamber);
     }
 
     /**
      * Lays a flat floor in goo:lunar and builds each spire's piece on it, facing south: a hollow spire stands its
-     * seed's height of 30 to 50, climbed by an unbroken ladder from its floor to its top chamber, where a cache rolls
+     * seed's height of 30 to 50, an up elevator on a redstone block in its floor and a down elevator under a redstone
+     * block at its roof serving its top chamber, where a cache rolls
      * the large eldritch cache table; a thorn narrows course by course to a point; split spires fork into two and three
      * prongs; a fallen spire lies at least eight blocks along the ground with a room broken open.
      *
@@ -106,15 +129,75 @@ public final class EldritchSpireTests {
                 .isAir(), String.format(HOLLOW_HEIGHT, HOLLOW, EldritchSpires.SHORTEST_HOLLOW,
                 EldritchSpires.TALLEST_HOLLOW, height, HOLLOW.above(height), roof));
         int chamberFloor = height - CHAMBER_DEPTH;
-        for (int dy = 1; dy <= chamberFloor + 1; dy++) {
-            BlockPos rung = HOLLOW.offset(0, dy, SHAFT_NORTH);
-            helper.assertTrue(lunar.getBlockState(rung).is(Blocks.LADDER), String.format(LADDER, HOLLOW, rung));
-        }
+        assertElevator(helper, HOLLOW.offset(0, 0, SHAFT_NORTH), Direction.UP, lunar);
+        assertElevator(helper, HOLLOW.offset(DOWN_SHAFT_EAST, height - 1, SHAFT_NORTH), Direction.DOWN, lunar);
         BlockPos cache = HOLLOW.offset(1, chamberFloor + 1, 1);
         Object rolled = lunar.getBlockEntity(cache) instanceof RandomizableContainerBlockEntity container
                 && lunar.getBlockState(cache).is(GooBlocks.ALIEN_CACHE.get()) ? container.getLootTable() : null;
         helper.assertTrue(EldritchBuildingPiece.LARGE_CACHE_LOOT.equals(rolled), String.format(LARGE_CACHE, HOLLOW,
                 cache, rolled));
+    }
+
+    /**
+     * Asserts an alien elevator stands at a spot pointing a way, a redstone block on its far side from its shaft.
+     */
+    private static void assertElevator(GameTestHelper helper, BlockPos at, Direction facing, ServerLevel lunar) {
+        BlockState elevator = lunar.getBlockState(at);
+        BlockState power = lunar.getBlockState(at.relative(facing.getOpposite()));
+        boolean stands = elevator.is(GooBlocks.ALIEN_ELEVATOR.get())
+                && elevator.getValue(AlienElevatorBlock.FACING) == facing && power.is(Blocks.REDSTONE_BLOCK);
+        helper.assertTrue(stands, String.format(ELEVATOR, HOLLOW, facing.getSerializedName(), at, elevator, power));
+    }
+
+    /**
+     * Lays a flat floor in goo:lunar in a forced chunk of its own, builds a hollow spire on it and, once the chunk's
+     * entities tick, stands a pig on the spire's up elevator: the elevator lifts it up the shaft through the chamber
+     * floor into its top chamber.
+     * decision tall-eldritch-buildings-climb-by-elevator-shafts
+     *
+     * @param helper the gametest helper
+     */
+    public static void hollowSpireLiftsAMobToItsChamber(GameTestHelper helper) {
+        ServerLevel lunar = LunarRuinTests.lunar(helper);
+        EldritchCityTests.layFloor(lunar, LIFT_FLOOR_CORNER, LIFT_FLOOR_SIZE, LIFT_FLOOR_SIZE, FLOOR_THICKNESS);
+        EldritchCityTests.build(lunar, BuildingVarietal.HOLLOW, LIFT_HOLLOW, 0L, 1);
+        int chunkX = LIFT_HOLLOW.getX() >> 4;
+        int chunkZ = LIFT_HOLLOW.getZ() >> 4;
+        lunar.setChunkForced(chunkX, chunkZ, true);
+        for (int dx = -ENTITY_TICKING_REACH; dx <= ENTITY_TICKING_REACH; dx++) {
+            for (int dz = -ENTITY_TICKING_REACH; dz <= ENTITY_TICKING_REACH; dz++) {
+                lunar.getChunk(chunkX + dx, chunkZ + dz);
+            }
+        }
+        int chamber = LIFT_HOLLOW.getY() + EldritchSpires.hollowHeight(0L) - CHAMBER_DEPTH + 1;
+        Pig[] rider = {null};
+        int[] ridden = {0};
+        helper.onEachTick(() -> {
+            if (rider[0] == null) {
+                if (lunar.isPositionEntityTicking(LIFT_HOLLOW)) {
+                    rider[0] = pigOn(lunar, LIFT_HOLLOW.offset(0, 1, SHAFT_NORTH));
+                }
+                return;
+            }
+            if (rider[0].getY() < chamber && ++ridden[0] < LIFT_TICKS) {
+                return;
+            }
+            double feet = rider[0].getY();
+            rider[0].discard();
+            lunar.setChunkForced(chunkX, chunkZ, false);
+            helper.assertTrue(feet >= chamber, String.format(LIFTED, LIFT_HOLLOW, chamber, feet, ridden[0]));
+            helper.succeed();
+        });
+    }
+
+    private static Pig pigOn(ServerLevel lunar, BlockPos feet) {
+        Pig pig = EntityTypes.PIG.create(lunar, EntitySpawnReason.COMMAND);
+        pig.setPos(Vec3.atBottomCenterOf(feet));
+        pig.removeFreeWill();
+        pig.setPersistenceRequired();
+        pig.addEffect(new MobEffectInstance(MobEffects.WATER_BREATHING, LIFT_TICKS * 2));
+        lunar.addFreshEntity(pig);
+        return pig;
     }
 
     /** Asserts the thorn's courses hold no more blocks than the course under them, down to a single block at its tip. */
