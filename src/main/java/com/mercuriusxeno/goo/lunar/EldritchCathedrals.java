@@ -44,9 +44,15 @@ public final class EldritchCathedrals {
     /** The domed hall's centre, its dome's radius and the course its shell rises from over its pillar ring. */
     public static final int DOME_CENTRE = 7;
     private static final int DOME_RADIUS = 6;
-    private static final int PILLAR_RING = 5;
+    /**
+     * The pillar ring stands at the dome's radius, under its shell's lowest ring, so the dome rests on its pillars.
+     * decision eldritch-cathedrals-come-as-nave-dome-and-twisted
+     */
+    private static final int PILLAR_RING = DOME_RADIUS;
     private static final int DOME_SPRING = 6;
     private static final double HALF = 0.5;
+    /** The four columns beside a column, east, west, south and north. */
+    private static final int[][] FACES = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
     /** The domed hall's four chapels stand this far from its centre, five blocks across, their roofs over three courses. */
     public static final int CHAPEL_OUT = 9;
     private static final int CHAPEL_REACH = 2;
@@ -272,7 +278,10 @@ public final class EldritchCathedrals {
     }
 
     /**
-     * Adds one column of the dome: its floor, a pillar where the ring stands, and the shell over it.
+     * Adds one column of the dome: its floor, a pillar where the ring stands, and the shell over it. The shell reaches
+     * down each column to the top of the lowest column beside it, so where the dome climbs steeply each course meets the
+     * next face to face, never at an edge alone.
+     * decision eldritch-cathedrals-come-as-nave-dome-and-twisted
      *
      * @param blocks the hall's blocks so far
      * @param dx     the column's offset east of the dome's centre
@@ -288,11 +297,53 @@ public final class EldritchCathedrals {
         if (Math.abs(across - PILLAR_RING) < HALF) {
             addUpright(blocks, x, z, DOME_SPRING, Part.PILLAR);
         }
-        for (int rise = 1; rise <= DOME_RADIUS; rise++) {
-            if (inShell(Math.sqrt(across * across + rise * rise))) {
-                blocks.add(new Block(x, DOME_SPRING + rise, z, rise == 1 ? Part.TRIM : Part.WALL));
+        int top = shellTop(dx, dz);
+        if (top == 0) {
+            return;
+        }
+        int bottom = shellBottom(dx, dz);
+        for (int[] face : FACES) {
+            int beside = shellTop(dx + face[EAST], dz + face[SOUTH]);
+            if (beside > 0) {
+                bottom = Math.min(bottom, beside);
             }
         }
+        for (int rise = bottom; rise <= top; rise++) {
+            blocks.add(new Block(x, DOME_SPRING + rise, z, rise == 1 ? Part.TRIM : Part.WALL));
+        }
+    }
+
+    /**
+     * The highest course of the dome's shell over a column, counted from its spring, or zero where the shell passes over
+     * none of it.
+     *
+     * @param dx the column's offset east of the dome's centre
+     * @param dz the column's offset south of the dome's centre
+     * @return the course
+     */
+    private static int shellTop(int dx, int dz) {
+        for (int rise = DOME_RADIUS; rise >= 1; rise--) {
+            if (inShell(Math.sqrt(dx * dx + dz * dz + rise * rise))) {
+                return rise;
+            }
+        }
+        return 0;
+    }
+
+    /**
+     * The lowest course of the dome's shell over a column, counted from its spring; a column the shell passes over.
+     *
+     * @param dx the column's offset east of the dome's centre
+     * @param dz the column's offset south of the dome's centre
+     * @return the course
+     */
+    private static int shellBottom(int dx, int dz) {
+        for (int rise = 1; rise <= DOME_RADIUS; rise++) {
+            if (inShell(Math.sqrt(dx * dx + dz * dz + rise * rise))) {
+                return rise;
+            }
+        }
+        return DOME_RADIUS;
     }
 
     private static boolean inShell(double reach) {
@@ -363,16 +414,26 @@ public final class EldritchCathedrals {
     }
 
     /**
-     * Adds the twisted cathedral's curved rib, a quarter circle of alien pillars rising east from its west wall.
+     * Adds the twisted cathedral's curved rib, a quarter circle of alien pillars rising east from its west wall. Where
+     * the curve moves both east and up from one step to the next, it lays a pillar at its new place a course lower, so
+     * each step meets the last face to face, as a stair does, never at an edge alone.
+     * decision eldritch-cathedrals-come-as-nave-dome-and-twisted
      *
      * @param blocks the cathedral's blocks so far
      */
     private static void addCurvedRib(List<Block> blocks) {
+        int lastDx = TWIST_WEST + 1;
+        int lastDy = 1;
         for (int step = 0; step <= RIB_STEPS; step++) {
             double angle = Math.PI * HALF * step / RIB_STEPS;
             int dx = TWIST_WEST + 1 + (int) Math.round(RIB_REACH * (1 - Math.cos(angle)));
             int dy = 1 + (int) Math.round(RIB_RISE * Math.sin(angle));
+            if (dx != lastDx && dy != lastDy) {
+                blocks.add(new Block(dx, lastDy, RIB_SOUTH, Part.PILLAR));
+            }
             blocks.add(new Block(dx, dy, RIB_SOUTH, Part.PILLAR));
+            lastDx = dx;
+            lastDy = dy;
         }
     }
 
