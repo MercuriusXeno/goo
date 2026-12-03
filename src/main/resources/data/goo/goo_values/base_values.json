@@ -794,6 +794,7 @@
     "goo:alien_glyph": "$mundane_block + $lunar + 3 $xeno",
     "goo:alien_tile": "$mundane_block + $lunar + 2 $xeno",
     "goo:alien_cache": "$mundane_block + $lunar + 2 $xeno",
+    "goo:alien_elevator": {"xeno": "8 $base", "typhoon": "8 $base", "pulse": "8 $base"},
     "goo:volatile_crystal": {"crystal": "8 $base", "unstable": "8 $base"},
     "goo:resonator": "$mundane_block + 8 $pulse",
     "goo:wireless_emitter": "$mundane_block + 8 $pulse",

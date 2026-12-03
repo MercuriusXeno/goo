@@ -47,7 +47,7 @@ public enum BuildingVarietal {
     HUMMING(Family.OBELISK, Layout.SINGLE, 1, Part.ANORTHOSITE),
     /** A low thick-walled box half sunk in the ground, a ramp down to its door, two rooms holding caches. */
     BURIED(Family.BUNKER, Layout.SINGLE, 1, Part.ANORTHOSITE),
-    /** A small hatch on the ground over a laddered shaft into rooms under it. */
+    /** A small hatch on the ground over an up shaft and a down shaft into rooms under it. */
     SHAFT(Family.BUNKER, Layout.SINGLE, 1, Part.ANORTHOSITE),
     /** A box bunker its front wall blown open, its rooms exposed and rubble spilling out. */
     BREACHED(Family.BUNKER, Layout.SINGLE, 1, Part.REGOLITH),

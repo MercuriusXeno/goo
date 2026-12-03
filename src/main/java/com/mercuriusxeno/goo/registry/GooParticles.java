@@ -317,6 +317,14 @@ public class GooParticles {
         PARTICLE_TYPES.register("void_mote", () -> new SimpleParticleType(false));
 
     /**
+     * The elevator mote: a glowing mote in the alien elevator's purple, flying straight along its push to the end
+     * of the area it covers.
+     * alien-elevator-streams-its-own-motes-along-its-push
+     */
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> ELEVATOR_MOTE =
+        PARTICLE_TYPES.register("elevator_mote", () -> new SimpleParticleType(false));
+
+    /**
      * The hex wisp: a wisp of drawn life in hex purple, scattering off a
      * victim then curling home to whoever it heals: Leech goo's splashes and
      * Drain's trickle.

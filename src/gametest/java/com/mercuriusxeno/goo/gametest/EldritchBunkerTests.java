@@ -1,5 +1,6 @@
 package com.mercuriusxeno.goo.gametest;
 
+import com.mercuriusxeno.goo.block.alientech.AlienElevatorBlock;
 import com.mercuriusxeno.goo.lunar.BuildingVarietal;
 import com.mercuriusxeno.goo.lunar.EldritchBuildingPiece;
 import com.mercuriusxeno.goo.lunar.EldritchBunkers;
@@ -59,8 +60,8 @@ public final class EldritchBunkerTests {
     private static final String BUNKER_BLOCK = "The %s bunker at %s should stand %s at %s, stands %s";
     private static final String UNDER_GROUND = "The %s bunker's room at %s should lie under the ground's top at y %d";
     private static final String CACHE = "The %s bunker should hold a cache rolling the small eldritch cache at %s, holds %s";
-    private static final String SHAFT_DEPTH = "The shaft at %s should drop a ladder from the ground to its rooms at y %d, "
-            + "reaches y %d";
+    private static final String SHAFT_ELEVATOR = "The shaft bunker at %s should stand an elevator pointing %s at %s, "
+            + "stands %s";
     private static final String NO_SEED = "Some seed should set a cluster of %d bunkers";
     private static final String CLUSTER_COUNT = "The bunker cluster at %s should hold %d bunkers, holds %d";
     private static final String UNLINKED = "The bunker cluster at %s should link its bunkers by trenches, reaches %d of %d";
@@ -80,8 +81,9 @@ public final class EldritchBunkerTests {
 
     /**
      * Lays a deep flat floor in goo:lunar and builds each bunker's piece into it, facing south: a half-buried bunker's
-     * two rooms lie under the ground's top, a cache in each, a ramp down to its door; a shaft bunker's ladder drops from
-     * the ground to its rooms, a cache in each; a breached bunker's front wall lies blown open, its broken end standing, rubble spilling out; and
+     * two rooms lie under the ground's top, a cache in each, a ramp down to its door; a shaft bunker's two shafts run open
+     * from its hatch to its rooms, an up elevator in the rooms' floor and a down elevator in the hatch's roof, a cache
+     * in each room; a breached bunker's front wall lies blown open, its broken end standing, rubble spilling out; and
      * clusters of three and four small bunkers stand linked by trenches.
      *
      * @param helper the gametest helper
@@ -116,18 +118,27 @@ public final class EldritchBunkerTests {
     }
 
     private static void assertShaft(GameTestHelper helper, ServerLevel lunar) {
-        BlockPos shaft = SHAFT.offset(0, 0, SHAFT_COLUMN);
-        int bottom = shaft.getY();
-        while (lunar.getBlockState(shaft.atY(bottom - 1)).is(Blocks.LADDER)) {
-            bottom--;
+        assertElevator(helper, lunar, SHAFT.offset(EldritchBunkers.UP_SHAFT_EAST, EldritchBunkers.SHAFT_ROOM_FLOOR,
+                SHAFT_COLUMN), Direction.UP);
+        assertElevator(helper, lunar, SHAFT.offset(EldritchBunkers.DOWN_SHAFT_EAST, EldritchBunkers.HATCH_ROOF,
+                SHAFT_COLUMN), Direction.DOWN);
+        for (int dy = SHAFT_ROOM_BOTTOM; dy < EldritchBunkers.HATCH_ROOF; dy++) {
+            for (int east : new int[]{EldritchBunkers.UP_SHAFT_EAST, EldritchBunkers.DOWN_SHAFT_EAST}) {
+                assertStands(helper, lunar, BuildingVarietal.SHAFT, SHAFT.offset(east, dy, SHAFT_COLUMN), Blocks.AIR);
+            }
         }
-        boolean fromGround = lunar.getBlockState(shaft).is(Blocks.LADDER);
-        int rooms = SHAFT.getY() + SHAFT_ROOM_BOTTOM;
-        helper.assertTrue(fromGround && bottom == rooms, String.format(SHAFT_DEPTH, shaft, rooms, bottom));
         assertCache(helper, lunar, BuildingVarietal.SHAFT, SHAFT.offset(-SHAFT_ROOM_REACH, SHAFT_ROOM_BOTTOM,
                 -SHAFT_ROOM_REACH));
         assertCache(helper, lunar, BuildingVarietal.SHAFT, SHAFT.offset(SHAFT_ROOM_REACH, SHAFT_ROOM_BOTTOM,
                 SHAFT_ROOM_REACH));
+    }
+
+    /** Asserts an alien elevator stands at a spot pointing a way. */
+    private static void assertElevator(GameTestHelper helper, ServerLevel lunar, BlockPos at, Direction facing) {
+        BlockState elevator = lunar.getBlockState(at);
+        boolean stands = elevator.is(GooBlocks.ALIEN_ELEVATOR.get())
+                && elevator.getValue(AlienElevatorBlock.FACING) == facing;
+        helper.assertTrue(stands, String.format(SHAFT_ELEVATOR, SHAFT, facing.getSerializedName(), at, elevator));
     }
 
     private static void assertBreached(GameTestHelper helper, ServerLevel lunar) {

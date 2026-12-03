@@ -1,11 +1,13 @@
 package com.mercuriusxeno.goo;
 
 import com.mercuriusxeno.goo.ability.program.Step;
+import com.mercuriusxeno.goo.block.alientech.ElevatorColumn;
 import com.mercuriusxeno.goo.entity.BlockHunk;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -86,6 +88,18 @@ public interface ISidedProxy {
      * @param cell the Updraft cell
      */
     default void seeUpdraftCell(BlockPos cell) {
+    }
+
+    /**
+     * Streams an alien elevator's mote along its column on its tick. Server:
+     * does nothing, since only the client draws particles.
+     * decision alien-elevator-streams-its-own-motes-along-its-push
+     *
+     * @param level    the client level
+     * @param elevator where the elevator stands
+     * @param column   the column it pushes along
+     */
+    default void streamElevatorMotes(Level level, BlockPos elevator, ElevatorColumn column) {
     }
 
     /**

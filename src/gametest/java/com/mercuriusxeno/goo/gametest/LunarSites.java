@@ -19,6 +19,10 @@ final class LunarSites {
     static final int GRAVITY_BOUNCE_X = 2312;
     /** LunarAirGeyserTests' geyser that refills a player's air. */
     static final int GEYSER_REFILLS_X = 2376;
+    /** AlienElevatorTests' three up shafts, each standing an elevator at its own signal. */
+    static final int ELEVATOR_LIFT_X = 2504;
+    /** AlienElevatorTests' down shaft and the open shaft beside it a pig falls down unaided. */
+    static final int ELEVATOR_DESCENT_X = 2568;
 
     private LunarSites() {
     }

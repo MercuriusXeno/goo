@@ -42,6 +42,7 @@
     [],
     [
       "goo:ore_meteoric_iron",
+      "goo:ore_lunar_redstone",
       "goo:meteoric_iron_nuggets",
       "goo:ore_native_iron",
       "goo:astral_crystal_cluster"

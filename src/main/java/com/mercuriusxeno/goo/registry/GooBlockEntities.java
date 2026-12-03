@@ -3,6 +3,7 @@ package com.mercuriusxeno.goo.registry;
 import com.mercuriusxeno.goo.Goo;
 import com.mercuriusxeno.goo.block.ability.WispBlockEntity;
 import com.mercuriusxeno.goo.block.alienstructure.AlienCacheBlockEntity;
+import com.mercuriusxeno.goo.block.alientech.AlienElevatorBlockEntity;
 import com.mercuriusxeno.goo.block.alientech.LightBeaconBlockEntity;
 import com.mercuriusxeno.goo.block.alientech.OculusBlockEntity;
 import com.mercuriusxeno.goo.block.alientech.ReflectorBlockEntity;
@@ -90,6 +91,11 @@ public class GooBlockEntities {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RelayBlockEntity>> RELAY =
             BLOCK_ENTITIES.register("relay",
                     () -> new BlockEntityType<>(RelayBlockEntity::new, GooBlocks.RELAY.get()));
+
+    /** The alien elevator's ticks, which push what stands in its column (decision alien-elevator-pushes-up-or-down-its-column). */
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<AlienElevatorBlockEntity>> ALIEN_ELEVATOR =
+            BLOCK_ENTITIES.register("alien_elevator",
+                    () -> new BlockEntityType<>(AlienElevatorBlockEntity::new, GooBlocks.ALIEN_ELEVATOR.get()));
 
     /** The alien cache's contents (decision lunar-loot-sits-in-a-new-alien-cache-block). */
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<AlienCacheBlockEntity>> ALIEN_CACHE =

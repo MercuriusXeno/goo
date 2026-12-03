@@ -38,6 +38,10 @@ public final class EldritchTowers {
     private static final int TWIN_REACH = 1;
     public static final int TWIN_TOP = 12;
     public static final int BRIDGE_COURSE = 9;
+    /** Each twin's down shaft stands behind its south door, its up shaft north of it, its back wall north of both. */
+    public static final int DOWN_SHAFT_SOUTH = 0;
+    public static final int UP_SHAFT_SOUTH = -1;
+    private static final int TWIN_NORTH = UP_SHAFT_SOUTH - 1;
     /** Each tower's front, where its path starts, south of its origin. */
     private static final int SQUARE_FRONT = TOWER_REACH + 1;
     private static final int RUIN_FRONT = TOWER_REACH + 3;
@@ -222,8 +226,9 @@ public final class EldritchTowers {
     }
 
     /**
-     * Twin towers: two shafts of plain stone three by three east and west of the origin, each laddered inside from a
-     * door in its south face, joined by a tile bridge between their upper floors.
+     * Twin towers: two towers of plain stone three blocks across and four deep east and west of the origin, each
+     * holding two shafts side by side from a door in its south face, joined by a tile bridge two blocks wide between
+     * their upper floors.
      *
      * @return every block it lays
      */
@@ -232,14 +237,18 @@ public final class EldritchTowers {
         addTwin(blocks, -TWIN_OUT);
         addTwin(blocks, TWIN_OUT);
         for (int dx = -TWIN_OUT + TWIN_REACH + 1; dx < TWIN_OUT - TWIN_REACH; dx++) {
-            blocks.add(new Block(dx, BRIDGE_COURSE, 0, Part.FLOOR));
+            blocks.add(new Block(dx, BRIDGE_COURSE, DOWN_SHAFT_SOUTH, Part.FLOOR));
+            blocks.add(new Block(dx, BRIDGE_COURSE, UP_SHAFT_SOUTH, Part.FLOOR));
         }
         return blocks;
     }
 
     /**
-     * Adds one twin: three by three of plain stone, its room a block across laddered up to a doorway onto the bridge, a
-     * door south.
+     * Adds one twin: three blocks across and four deep of plain stone, a door south. Inside stand two shafts side by
+     * side, each open from the floor to the roof and onto the bridge through a doorway over it. The down shaft, behind
+     * the door, hangs its elevator in the roof; the up shaft, north of it, lays its elevator in the floor, lifting a
+     * rider to the roof beside the bridge's doorway. Both run unpowered at full strength.
+     * decision tall-eldritch-buildings-climb-by-elevator-shafts
      *
      * @param blocks the towers' blocks so far
      * @param east   the twin's centre's offset east of the origin
@@ -247,10 +256,12 @@ public final class EldritchTowers {
     private static void addTwin(List<Block> blocks, int east) {
         int towardBridge = east - Integer.signum(east) * TWIN_REACH;
         for (int dx = east - TWIN_REACH; dx <= east + TWIN_REACH; dx++) {
-            for (int dz = -TWIN_REACH; dz <= TWIN_REACH; dz++) {
+            for (int dz = TWIN_NORTH; dz <= TWIN_REACH; dz++) {
                 addTwinColumn(blocks, dx, dz, east, towardBridge);
             }
         }
+        blocks.add(new Block(east, 0, UP_SHAFT_SOUTH, Part.ELEVATOR_UP));
+        blocks.add(new Block(east, TWIN_TOP, DOWN_SHAFT_SOUTH, Part.ELEVATOR_DOWN));
     }
 
     private static void addTwinColumn(List<Block> blocks, int dx, int dz, int east, int towardBridge) {
@@ -262,15 +273,19 @@ public final class EldritchTowers {
     }
 
     private static Part twinPart(int dx, int dy, int dz, int east, int towardBridge) {
-        if (dx == east && dz == 0) {
-            return dy <= BRIDGE_COURSE + 1 ? Part.LADDER : Part.AIR;
+        if (dx == east && isShaft(dz)) {
+            return Part.AIR;
         }
         boolean door = isSouthDoor(dx - east, dy, dz, TWIN_REACH);
         return door || isBridgeDoor(dx, dy, dz, towardBridge) ? Part.AIR : Part.WALL;
     }
 
+    private static boolean isShaft(int dz) {
+        return dz == DOWN_SHAFT_SOUTH || dz == UP_SHAFT_SOUTH;
+    }
+
     private static boolean isBridgeDoor(int dx, int dy, int dz, int towardBridge) {
         boolean overTheBridge = dy > BRIDGE_COURSE && dy <= BRIDGE_COURSE + DOOR_HEIGHT;
-        return dx == towardBridge && dz == 0 && overTheBridge;
+        return dx == towardBridge && isShaft(dz) && overTheBridge;
     }
 }
