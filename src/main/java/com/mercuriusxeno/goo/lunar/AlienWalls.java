@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -17,11 +18,13 @@ import java.util.Set;
  * style's cap, a tile course, a worked facing course, a pillar lying along the wall, or glyphs alternating with facing
  * along a wall's line; every raised floor open to the sky laid as a roof; every door opening framed by an end column at
  * each side and a pillar lying across its head; every wall run ending at each vertical edge on its style's end, an
- * upright pillar or a stacked column of facing, and every end column finished by its style's capstone; one seam line run
+ * upright pillar or a stacked column of facing, and every end column finished by its style's capstone; every joint where
+ * a pillar's end meets another pillar's side laid as its style's capstone; one seam line run
  * on one course through every wall three or more high; no glyph or tile stacked on another; and, for a building, one
  * glyph marked in a wall beside its door. Every building, gateway, city wall and ruin stub passes through it, so each
  * structure's walls follow one rule set however its design draws them.
  * decision alien-walls-are-capped-filler-stone
+ * decision pillar-joints-take-a-capstone
  */
 final class AlienWalls {
 
@@ -116,6 +119,7 @@ final class AlienWalls {
         endWallRuns(parts, end);
         carryEndsDown(parts);
         finishEndColumns(parts, style.capstone());
+        capPillarJoints(parts, style.capstone());
         runSeamLines(parts);
         return parts;
     }
@@ -372,6 +376,91 @@ final class AlienWalls {
         parts.putAll(finished);
     }
 
+    /**
+     * Lays its style's capstone in every joint, where a pillar's end touches a pillar standing on another axis: the
+     * lying pillar whose side the end touches, or, against an upright pillar's side, the lying pillar ending there, so
+     * two lying runs meeting at a corner meet on a capstone and upright columns stay whole.
+     * decision pillar-joints-take-a-capstone
+     *
+     * @param parts    the design's parts, shaped in place
+     * @param capstone how the joints are finished
+     */
+    private static void capPillarJoints(Map<Spot, Part> parts, WallStyle.Capstone capstone) {
+        Set<Spot> joints = new HashSet<>();
+        parts.forEach((spot, part) -> {
+            Axis axis = axisOf(part);
+            if (axis == null) {
+                return;
+            }
+            for (Spot end : axis.ends(spot)) {
+                Axis met = axisOf(parts.get(end));
+                if (met != null && met != axis) {
+                    joints.add(met == Axis.UPRIGHT ? spot : end);
+                }
+            }
+        });
+        joints.forEach(joint -> parts.put(joint, jointCapstone(parts, joint, capstone)));
+    }
+
+    /**
+     * The capstone a joint takes: its style's, laid as the facing of the same family where a tile would stack on or
+     * under a glyph or tile.
+     * decision alien-walls-are-capped-filler-stone
+     *
+     * @param parts    the design's parts
+     * @param joint    the joint's spot
+     * @param capstone the style's capstone
+     * @return the joint's part
+     */
+    private static Part jointCapstone(Map<Spot, Part> parts, Spot joint, WallStyle.Capstone capstone) {
+        Part part = capstonePart(capstone);
+        boolean stacksOnTile = isGlyphOrTile(parts, joint.above()) || isGlyphOrTile(parts, joint.below());
+        if (part.alienBlock() != AlienBlock.TILE || !stacksOnTile) {
+            return part;
+        }
+        return part == Part.FLOOR_CAPSTONE_TILE ? Part.FLOOR_CAPSTONE_FACING : Part.INLAID_CAPSTONE_FACING;
+    }
+
+    /** The axis a pillar stands on, each of its two ends a step along it. */
+    private enum Axis {
+        UPRIGHT(0, 1, 0),
+        ALONG_X(1, 0, 0),
+        ALONG_Z(0, 0, 1);
+
+        private final int east;
+        private final int up;
+        private final int south;
+
+        Axis(int east, int up, int south) {
+            this.east = east;
+            this.up = up;
+            this.south = south;
+        }
+
+        List<Spot> ends(Spot spot) {
+            return List.of(spot.moved(east, up, south), spot.moved(-east, -up, -south));
+        }
+    }
+
+    private static Axis axisOf(Part part) {
+        if (part == null) {
+            return null;
+        }
+        return switch (part) {
+            case PILLAR, END_PILLAR -> Axis.UPRIGHT;
+            case PILLAR_ALONG_X, LINTEL_ALONG_X -> Axis.ALONG_X;
+            case PILLAR_ALONG_Z, LINTEL_ALONG_Z -> Axis.ALONG_Z;
+            default -> null;
+        };
+    }
+
+    /**
+     * The part a style's capstone lays: a risen style, whose end columns carry on through the cap line, lays an Inlaid
+     * facing where a capstone must stand.
+     *
+     * @param capstone the style's capstone
+     * @return the part
+     */
     private static Part capstonePart(WallStyle.Capstone capstone) {
         return switch (capstone) {
             case FLOOR_TILE -> Part.FLOOR_CAPSTONE_TILE;
