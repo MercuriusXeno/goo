@@ -119,7 +119,6 @@ public final class WindLines {
     private static final double MOTE_NEAREST_SHARE = 0.01;
     /** An updraft column's wind: lines rising out of the floor in the wind's colors, no snowflakes. */
     private static final WindStep RISING_WIND = new WindStep(false);
-    private static final Vec3 UP = new Vec3(0, 1, 0);
     private static final double TWO_PI = 2 * Math.PI;
     private static final double HALF = 0.5;
     /** How far a twisting line carries on past its straight run, as a share of that run. */
@@ -558,23 +557,7 @@ public final class WindLines {
      * @param now    the game time
      */
     public void rise(RandomSource random, Vec3 base, double radius, double height, long now) {
-        blowAlong(random, base, UP, radius, height, now);
-    }
-
-    /**
-     * Blows one line along a column on a blowing tick, as an updraft's rises: it leaves the column's end somewhere
-     * inside its width and rushes straight along it, up or down, before curling out, no snowflakes on it.
-     * decision alien-elevator-blows-updraft-wind-along-its-push
-     *
-     * @param random the random source
-     * @param base   the middle of the column's end the line leaves
-     * @param axis   the unit direction the column runs from that end
-     * @param radius the column's half width
-     * @param length the column's length
-     * @param now    the game time
-     */
-    public void blowAlong(RandomSource random, Vec3 base, Vec3 axis, double radius, double length, long now) {
-        add(random, gust(base, axis, radius, length, bothSides(random.nextDouble()), bothSides(random.nextDouble())),
+        add(random, riseGust(base, radius, height, bothSides(random.nextDouble()), bothSides(random.nextDouble())),
                 RISING_WIND, now);
     }
 
@@ -595,26 +578,9 @@ public final class WindLines {
      * @return the gust
      */
     static SprayCone riseGust(Vec3 base, double radius, double height, double alongX, double alongZ) {
-        return gust(base, UP, radius, height, alongX, alongZ);
-    }
-
-    /**
-     * A column's gust, as an updraft's: from a point of the column's end, straight along it through a narrow cone the
-     * column's length long.
-     * decision alien-elevator-blows-updraft-wind-along-its-push
-     *
-     * @param base   the middle of the column's end
-     * @param axis   the unit direction the column runs from that end, up or down
-     * @param radius the column's half width
-     * @param length the column's length
-     * @param alongX where across the end it leaves on x, -1 to 1 of the width inside the edge
-     * @param alongZ where across the end it leaves on z, -1 to 1 of the width inside the edge
-     * @return the gust
-     */
-    static SprayCone gust(Vec3 base, Vec3 axis, double radius, double length, double alongX, double alongZ) {
         double reach = radius * RISE_INSET;
         Vec3 origin = base.add(alongX * reach, 0, alongZ * reach);
-        return new SprayCone(origin, axis, ConeShape.round(RISE_CONE), length);
+        return new SprayCone(origin, new Vec3(0, 1, 0), ConeShape.round(RISE_CONE), height);
     }
 
     /**

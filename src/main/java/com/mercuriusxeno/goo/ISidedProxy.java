@@ -91,15 +91,15 @@ public interface ISidedProxy {
     }
 
     /**
-     * Blows an alien elevator's wind line along its column on its tick of
-     * Updraft's cadence. Server: does nothing, since only the client draws wind.
-     * decision alien-elevator-blows-updraft-wind-along-its-push
+     * Streams an alien elevator's mote along its column on its tick. Server:
+     * does nothing, since only the client draws particles.
+     * decision alien-elevator-streams-its-own-motes-along-its-push
      *
      * @param level    the client level
      * @param elevator where the elevator stands
      * @param column   the column it pushes along
      */
-    default void blowElevatorWind(Level level, BlockPos elevator, ElevatorColumn column) {
+    default void streamElevatorMotes(Level level, BlockPos elevator, ElevatorColumn column) {
     }
 
     /**

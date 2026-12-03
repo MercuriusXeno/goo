@@ -3,7 +3,7 @@ package com.mercuriusxeno.goo.client;
 import com.mercuriusxeno.goo.ISidedProxy;
 import com.mercuriusxeno.goo.ability.program.Step;
 import com.mercuriusxeno.goo.block.alientech.ElevatorColumn;
-import com.mercuriusxeno.goo.client.ability.ElevatorWind;
+import com.mercuriusxeno.goo.client.ability.ElevatorMotes;
 import com.mercuriusxeno.goo.client.ability.HunkCrumbles;
 import com.mercuriusxeno.goo.client.ability.UpdraftWind;
 import com.mercuriusxeno.goo.client.knownitems.KnownItemsOverlay;
@@ -50,8 +50,8 @@ public final class ClientProxy implements ISidedProxy {
     }
 
     @Override
-    public void blowElevatorWind(Level level, BlockPos elevator, ElevatorColumn column) {
-        ElevatorWind.blow(level, elevator, column);
+    public void streamElevatorMotes(Level level, BlockPos elevator, ElevatorColumn column) {
+        ElevatorMotes.stream(level, elevator, column);
     }
 
     @Override

@@ -15,7 +15,7 @@ import java.util.Optional;
  * The alien elevator's ticks. Each server tick the elevator takes up the signal reaching it, so one a structure laid
  * without neighbor updates powers all the same, then pushes every entity standing in its column but a player and
  * clears every one's fall. A player's own client moves it, so each client tick pushes the local player standing in
- * the column, and blows the elevator's wind along it.
+ * the column, and streams the elevator's motes along it.
  * decision alien-elevator-pushes-up-or-down-its-column
  * decision alien-elevator-reaches-four-blocks-per-redstone-level
  */
@@ -60,9 +60,9 @@ public class AlienElevatorBlockEntity extends BlockEntity {
     }
 
     /**
-     * Blows the elevator's wind along its column, and pushes the local player where it stands in the column and
+     * Streams the elevator's motes along its column, and pushes the local player where it stands in the column and
      * moves on its own, out of creative flight, water, lava, a mount and elytra flight.
-     * decision alien-elevator-blows-updraft-wind-along-its-push
+     * decision alien-elevator-streams-its-own-motes-along-its-push
      *
      * @param level    the client level
      * @param pos      where the elevator stands
@@ -71,7 +71,7 @@ public class AlienElevatorBlockEntity extends BlockEntity {
      */
     public static void clientTick(Level level, BlockPos pos, BlockState state, AlienElevatorBlockEntity elevator) {
         ElevatorColumn column = AlienElevatorBlock.columnOf(pos, state);
-        ISidedProxy.get().blowElevatorWind(level, pos, column);
+        ISidedProxy.get().streamElevatorMotes(level, pos, column);
         for (Player player : level.getEntitiesOfClass(Player.class, column.box(), Player::isLocalPlayer)) {
             if (movesOnItsOwn(player)) {
                 Optional<Vec3> pushed = column.pushed(player.getDeltaMovement(), player.position(),
