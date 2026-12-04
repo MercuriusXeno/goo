@@ -8,38 +8,81 @@ import java.util.List;
 /**
  * The designs of eldritch ground's three cathedrals, the rarest and biggest buildings of its city, each laid out facing
  * south with its floor on the ground's top, at offsets from the cathedral's origin over its four lots: a ruined nave, a
- * domed hall and a twisted cathedral.
+ * domed hall and a twisted cathedral. Each stands as a gothic cathedral, its shapes drawn by the helpers here: a cross
+ * plan, a pointed arch, a flying buttress, a spire, a rose window and a pointed doorway.
+ * decision eldritch-cathedrals-are-grand-gothic-cathedrals
  * decision eldritch-cathedrals-come-as-nave-dome-and-twisted
  * decision eldritch-buildings-hold-loot-and-alien-tech-in-place
  */
 public final class EldritchCathedrals {
 
-    /** The nave's west wall, and its long walls' offsets north and south: fifteen blocks across. */
-    public static final int NAVE_WEST = -5;
-    public static final int NAVE_NORTH = -5;
-    public static final int NAVE_SOUTH = 9;
-    /** The nave's walls of capped stone stand eighteen courses, its ribbed vault rising six more to its ridge. */
-    public static final int NAVE_WALL_TOP = 18;
-    public static final int NAVE_RIDGE = 24;
-    /** The vault rises a course for every block in from a long wall, to the ridge. */
-    private static final int VAULT_RISE = NAVE_RIDGE - NAVE_WALL_TOP - 1;
-    /** A rib of alien pillars stands every four blocks along the nave, a block in from each long wall. */
-    private static final int RIB_EVERY = 4;
-    private static final int RIB_OFFSET = 2;
-    /** The nave's east half, from midway along it, lies caved in. */
+    /** The nave's middle line, east of its origin: its plan stands mirrored about it. */
+    public static final int NAVE_AXIS = 7;
+    /** The long walls and the choir's walls stand this far either side of the middle line. */
+    public static final int NAVE_HALF = 4;
+    /** The long walls stand 22 courses, the pointed vault rising four more to its one-block ridge. */
+    public static final int NAVE_WALL_TOP = 22;
+    /** The plan's rows, north to south: the apse's far end, the transepts' walls and the front wall. */
+    public static final int APSE_END = -5;
+    public static final int TRANSEPT_NORTH = 0;
+    public static final int TRANSEPT_SOUTH = 6;
+    public static final int FRONT_WALL = 16;
+    /** The porch's two rows in front of the front wall, the doorway cut through them. */
+    private static final int PORCH_BACK = 17;
+    public static final int PORCH_FRONT = 18;
+    /** The transepts reach this far either side of the middle line, past the buttresses and the towers. */
+    public static final int TRANSEPT_REACH = 12;
+    /** A bay every three rows of the nave from its first rib: a rib over it and a flying buttress each side. */
+    private static final int FIRST_BAY = 8;
+    private static final int BAY = 3;
+    /** The caved roof leaves every other bay's rib standing; a fallen rib's shafts stand broken this high. */
+    private static final int STANDING_RIB_EVERY = 6;
+    private static final int BROKEN_SHAFT = 12;
+    /** A buttress's pier stands this far out from its long wall, its arm crossing to the wall on this course. */
+    private static final int BUTTRESS_OUT = 3;
+    private static final int BUTTRESS_ARM = 15;
+    private static final int PIER_TOP = 19;
+    /** The roofs left standing: the transepts' vault this far out from the crossing's lantern, east alone. */
+    private static final int TRANSEPT_ROOF_PAST_THE_NAVE = 3;
+    /** The towers flanking the front, centred this far either side of the middle line, each under its spire. */
+    private static final int TOWER_OUT = 6;
+    private static final int TOWER_SOUTH = 17;
+    /** A spire's square reaches a block round its middle. */
+    private static final int SPIRE_REACH = 1;
+    private static final SpireCourses TOWER_SPIRE = new SpireCourses(1, 34, 44, 54);
+    /** The lantern over the crossing: its centre row and reach, and its walls' top under its slab. */
+    private static final int LANTERN_SOUTH = 3;
+    private static final int LANTERN_REACH = 2;
+    private static final int LANTERN_TOP = 35;
+    /** The crossing's spire, standing on the lantern's slab: the tallest of the cathedral's. */
+    private static final SpireCourses CROSSING_SPIRE = new SpireCourses(LANTERN_TOP + 2, 46, 52, 60);
+    /** A plan's row holding none of the plan answers this reach. */
+    private static final int NO_ROW = -1;
+    /** The ways out from the middle line, west and east. */
+    private static final int WEST_OUT = -1;
+    private static final int EAST_OUT = 1;
+    /** A pointed opening's head steps down by triangle numbers toward its jambs, a product halved. */
     private static final int HALVES = 2;
-    /** The nave's door, three high and two wide in its south wall at the origin. */
-    private static final int NAVE_DOOR_TOP = 3;
-    /** The altar chamber: its west wall six blocks in from the nave's east end, its ceiling, altar and loot. */
-    public static final int CHAMBER_DEPTH = 6;
-    private static final int CHAMBER_CEILING = 9;
-    public static final int ALTAR_IN = 3;
-    public static final int ALTAR_SOUTH = 4;
+    /** The porch's top: its eaves at its edges, rising to a point over the doorway. */
+    private static final int PORCH_EAVES = 9;
+    private static final int PORCH_RISE = 2;
+    /** The doorway: its outer row's reach either side of the middle line and its head, then its inner rows'. */
+    private static final int OUTER_DOOR_REACH = 2;
+    public static final int OUTER_DOOR_HEAD = 8;
+    private static final int INNER_DOOR_REACH = 1;
+    private static final int INNER_DOOR_HEAD = 7;
+    /** The rose window in the front wall: its hub's course, its reach and its spokes' reach from the hub. */
+    public static final int ROSE_HUB = 15;
+    public static final int ROSE_REACH = 3;
+    private static final int ROSE_SPOKE_REACH = 2;
+    private static final double ROSE_RADIUS_SQUARED = 12.25;
+    /** The altar in the apse, holding the tech, and the large cache beside it in the choir. */
+    public static final int ALTAR_SOUTH = -3;
     public static final int ON_THE_ALTAR = 2;
-    public static final int CACHE_IN = 2;
-    public static final int CACHE_SOUTH = 2;
-    /** Every fifth block of the caved half's floor, counted across it, holds a lump of its fallen roof. */
-    private static final int RUBBLE_EVERY = 5;
+    public static final int CACHE_SOUTH = -2;
+    public static final int CACHE_WEST = 2;
+    /** Every seventh floor block of the caved roof's floor, counted across it, lies broken under a lump of it. */
+    private static final int RUBBLE_EVERY = 7;
     private static final int RUBBLE_SKEW = 3;
     /** The domed hall's centre, its dome's radius and the course its shell rises from over its pillar ring. */
     public static final int DOME_CENTRE = 7;
@@ -63,6 +106,8 @@ public final class EldritchCathedrals {
     private static final int TWIST_SOUTH = 10;
     private static final int TWIST_TOP = 16;
     private static final int TWIST_TRIM_OVER = 8;
+    /** Its door, three high in its south wall at the origin. */
+    private static final int TWIST_DOOR_TOP = 3;
     /** How many courses each of its walls rises before it leans a block: each wall its own. */
     private static final int NORTH_LEAN = 5;
     private static final int SOUTH_LEAN = 4;
@@ -78,7 +123,7 @@ public final class EldritchCathedrals {
     private static final int[] TWIST_CACHE = {3, 5};
     private static final int[] TWIST_MACHINE = {5, 3};
     /** Each cathedral's front, where its path starts, south of its origin. */
-    private static final int NAVE_FRONT = NAVE_SOUTH + 1;
+    private static final int NAVE_FRONT = PORCH_FRONT + 1;
     private static final int DOMED_FRONT = DOME_CENTRE + CHAPEL_OUT + CHAPEL_REACH + 1;
     private static final int TWIST_FRONT = TWIST_SOUTH + 1;
     private static final int EAST = 0;
@@ -97,7 +142,7 @@ public final class EldritchCathedrals {
      */
     static List<Block> design(BuildingVarietal varietal, int span) {
         return switch (varietal) {
-            case NAVE -> nave(span);
+            case NAVE -> nave();
             case DOMED -> domed();
             default -> twisted();
         };
@@ -118,143 +163,448 @@ public final class EldritchCathedrals {
     }
 
     /**
-     * A ruined nave: long walls of capped stone under a vault of alien pillar ribs and a stone roof, the roof's east half caved
-     * in and its rubble on the floor, a door in its south wall, and at its east end an altar chamber under its own
-     * ceiling holding a large cache and switched-on alien tech on an altar.
+     * Lays one part at a spot across a row or a column of a design, so one shape helper draws along x or along z.
+     */
+    /**
+     * The courses a spire stands over: its square's foot and top, its cross's top and its needle's tip.
      *
-     * @param span how far east of its origin its east wall stands
+     * @param foot      the square's lowest course, one where it rests on the ground
+     * @param squareTop the square's top course
+     * @param crossTop  the cross's top course
+     * @param needleTop the needle's tip
+     */
+    record SpireCourses(int foot, int squareTop, int crossTop, int needleTop) {
+    }
+
+    @FunctionalInterface
+    interface Lay {
+        /**
+         * @param across the spot's offset across the row or column
+         * @param dy     its course
+         * @param part   the part it lays
+         */
+        void at(int across, int dy, Part part);
+    }
+
+    /**
+     * A ruined nave, a gothic cathedral on a cross plan facing south: a long nave crossed by transepts reaching past it
+     * each side, an apse narrowing to its far end, a lantern and spire over the crossing, flying buttresses down its
+     * long walls, two towers and spires flanking its front, and a rose window over a deep, stepped doorway. Its roof lies
+     * caved in over the nave and the transepts' ends, the ribs of every other bay standing over rubble, and its apse
+     * holds an altar with switched-on alien tech and a large cache.
+     * decision eldritch-cathedrals-are-grand-gothic-cathedrals
+     * decision eldritch-cathedrals-come-as-nave-dome-and-twisted
+     *
      * @return every block it lays
      */
-    private static List<Block> nave(int span) {
+    private static List<Block> nave() {
         List<Block> blocks = new ArrayList<>();
-        int caved = (NAVE_WEST + span) / HALVES;
-        for (int dx = NAVE_WEST; dx <= span; dx++) {
-            for (int dz = NAVE_NORTH; dz <= NAVE_SOUTH; dz++) {
-                addNaveColumn(blocks, dx, dz, span, dx >= caved);
+        for (int dx = NAVE_AXIS - TRANSEPT_REACH; dx <= NAVE_AXIS + TRANSEPT_REACH; dx++) {
+            for (int dz = APSE_END; dz <= FRONT_WALL; dz++) {
+                addPlanColumn(blocks, dx, dz);
             }
         }
-        addAltarChamber(blocks, span);
+        addApseRoof(blocks);
+        addNaveBays(blocks);
+        addTranseptVault(blocks);
+        addGables(blocks);
+        addPorch(blocks);
+        addDoorway(blocks);
+        addRoseWindow(blocks, NAVE_AXIS, ROSE_HUB, FRONT_WALL);
+        addSpire(blocks, NAVE_AXIS - TOWER_OUT, TOWER_SOUTH, TOWER_SPIRE);
+        addSpire(blocks, NAVE_AXIS + TOWER_OUT, TOWER_SOUTH, TOWER_SPIRE);
+        addLantern(blocks);
+        addSpire(blocks, NAVE_AXIS, LANTERN_SOUTH, CROSSING_SPIRE);
+        addRubble(blocks);
+        blocks.add(new Block(NAVE_AXIS, 1, ALTAR_SOUTH, Part.WALL));
+        blocks.add(new Block(NAVE_AXIS, ON_THE_ALTAR, ALTAR_SOUTH, Part.TECH));
+        blocks.add(new Block(NAVE_AXIS - CACHE_WEST, 1, CACHE_SOUTH, Part.LARGE_CACHE));
         return blocks;
     }
 
     /**
-     * Adds one column of the nave: its floor, its walls or ribs, its vault, and its roof over the west half.
+     * How far either side of the middle line the nave's plan reaches on a row: the apse narrowing a block a row to its
+     * far end, the choir, the transepts and the nave.
+     *
+     * @param dz the row's offset south
+     * @return the reach, or -1 where the plan holds no row
+     */
+    static int planReach(int dz) {
+        if (dz < APSE_END || dz > FRONT_WALL) {
+            return NO_ROW;
+        }
+        if (dz < TRANSEPT_NORTH) {
+            return Math.min(NAVE_HALF, dz - APSE_END + 1);
+        }
+        return dz <= TRANSEPT_SOUTH ? TRANSEPT_REACH : NAVE_HALF;
+    }
+
+    private static boolean inPlan(int dx, int dz) {
+        return Math.abs(dx - NAVE_AXIS) <= planReach(dz);
+    }
+
+    private static boolean onPlanEdge(int dx, int dz) {
+        if (!inPlan(dx, dz)) {
+            return false;
+        }
+        for (int[] face : FACES) {
+            if (!inPlan(dx + face[EAST], dz + face[SOUTH])) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Adds one column of the plan: its floor, and on the plan's edge a wall up to the walls' top.
      *
      * @param blocks the nave's blocks so far
      * @param dx     the column's offset east
      * @param dz     the column's offset south
-     * @param span   the nave's east wall
-     * @param caved  whether the column lies under the caved half
      */
-    private static void addNaveColumn(List<Block> blocks, int dx, int dz, int span, boolean caved) {
+    private static void addPlanColumn(List<Block> blocks, int dx, int dz) {
+        if (!inPlan(dx, dz)) {
+            return;
+        }
         blocks.add(new Block(dx, 0, dz, Part.FLOOR));
-        int roof = vaultHeight(dz);
-        boolean wall = addNaveFrame(blocks, dx, dz, span, roof);
-        addNaveCover(blocks, dx, dz, roof, caved && !wall);
-        if (!caved) {
-            blocks.add(new Block(dx, roof + 1, dz, Part.WALL));
+        if (onPlanEdge(dx, dz)) {
+            addUpright(blocks, dx, dz, NAVE_WALL_TOP, Part.WALL);
         }
     }
 
     /**
-     * Adds a column's frame of the nave: its wall, up to the walls' top or, at an end wall, the vault; or its rib.
+     * Adds the apse's and the choir's roof, standing whole: stone stepped up a course for every block in from the walls,
+     * to the vault's ridge.
      *
      * @param blocks the nave's blocks so far
-     * @param dx     the column's offset east
-     * @param dz     the column's offset south
-     * @param span   the nave's east wall
-     * @param roof   the vault's course over the column
-     * @return whether the column is a wall
      */
-    private static boolean addNaveFrame(List<Block> blocks, int dx, int dz, int span, int roof) {
-        boolean endWall = dx == NAVE_WEST || dx == span;
-        boolean wall = endWall || isLongWall(dz);
-        if (wall) {
-            addNaveWall(blocks, dx, dz, endWall ? roof : NAVE_WALL_TOP);
-        } else if (isRib(dx, dz)) {
-            addUpright(blocks, dx, dz, roof, Part.PILLAR);
+    private static void addApseRoof(List<Block> blocks) {
+        for (int dz = APSE_END; dz < TRANSEPT_NORTH; dz++) {
+            int reach = planReach(dz);
+            for (int dx = NAVE_AXIS - reach; dx <= NAVE_AXIS + reach; dx++) {
+                int in = Math.min(Math.min(reach - Math.abs(dx - NAVE_AXIS), dz - APSE_END), NAVE_HALF);
+                for (int dy = NAVE_WALL_TOP; dy <= NAVE_WALL_TOP + in; dy++) {
+                    blocks.add(new Block(dx, dy, dz, Part.WALL));
+                }
+            }
         }
-        return wall;
     }
 
     /**
-     * Adds the fallen roof's rubble under the caved half: a lump of regolith or anorthosite on every fifth block of its
-     * floor.
+     * Adds a pointed arch between two walls springing from their top: each side steps a block in and a course up to a
+     * one-block ridge midway, each step laid two courses deep so it meets the next face to face, as a stair does.
+     * decision eldritch-cathedrals-are-grand-gothic-cathedrals
+     *
+     * @param lay     lays a part across the arch's row or column
+     * @param low     the first wall's offset across
+     * @param high    the second wall's offset across, an even count of blocks from the first
+     * @param springs the walls' top, where the arch springs
+     * @param part    the part the arch is laid in
+     */
+    static void addPointedArch(Lay lay, int low, int high, int springs, Part part) {
+        for (int in = 1; low + in <= high - in; in++) {
+            int course = springs + in - 1;
+            lay.at(low + in, course, part);
+            lay.at(low + in, course + 1, part);
+            lay.at(high - in, course, part);
+            lay.at(high - in, course + 1, part);
+        }
+    }
+
+    /**
+     * Adds the nave's bays: in each, a rib of alien pillars, its shafts standing against the long walls and its pointed
+     * arch over the nave, every other bay's rib fallen to broken shafts; and a flying buttress off each long wall.
      *
      * @param blocks the nave's blocks so far
-     * @param dx     the column's offset east
-     * @param dz     the column's offset south
-     * @param roof   the vault's course over the column
-     * @param rubble whether the column lies inside the walls under the caved half
      */
-    private static void addNaveCover(List<Block> blocks, int dx, int dz, int roof, boolean rubble) {
-        if (rubble && Math.floorMod(dx * RUBBLE_SKEW + dz + roof, RUBBLE_EVERY) == 0) {
-            blocks.add(new Block(dx, 1, dz, (dx & 1) == 0 ? Part.REGOLITH : Part.ANORTHOSITE));
+    private static void addNaveBays(List<Block> blocks) {
+        int west = NAVE_AXIS - NAVE_HALF;
+        int east = NAVE_AXIS + NAVE_HALF;
+        for (int dz = FIRST_BAY; dz < FRONT_WALL; dz += BAY) {
+            int bay = dz;
+            boolean standing = (bay - FIRST_BAY) % STANDING_RIB_EVERY == 0;
+            int shaft = standing ? NAVE_WALL_TOP - 1 : BROKEN_SHAFT;
+            addUpright(blocks, west + 1, bay, shaft, Part.PILLAR);
+            addUpright(blocks, east - 1, bay, shaft, Part.PILLAR);
+            if (standing) {
+                addPointedArch((across, dy, part) -> blocks.add(new Block(across, dy, bay, part)), west, east,
+                        NAVE_WALL_TOP, Part.PILLAR);
+            }
+            addFlyingButtress(blocks, west, WEST_OUT, bay);
+            addFlyingButtress(blocks, east, EAST_OUT, bay);
         }
     }
 
-    private static boolean isLongWall(int dz) {
-        return dz == NAVE_NORTH || dz == NAVE_SOUTH;
+    /**
+     * Adds a flying buttress: a pier standing out from a long wall, and an arm over open air joining it to the wall high
+     * up.
+     * decision eldritch-cathedrals-are-grand-gothic-cathedrals
+     *
+     * @param blocks the cathedral's blocks so far
+     * @param wall   the long wall's offset east
+     * @param out    the way out from the wall, -1 west or 1 east
+     * @param dz     the buttress's row
+     */
+    static void addFlyingButtress(List<Block> blocks, int wall, int out, int dz) {
+        int pier = wall + out * BUTTRESS_OUT;
+        blocks.add(new Block(pier, 0, dz, Part.FLOOR));
+        addUpright(blocks, pier, dz, PIER_TOP, Part.WALL);
+        for (int dx = wall + out; dx != pier; dx += out) {
+            blocks.add(new Block(dx, BUTTRESS_ARM, dz, Part.WALL));
+        }
     }
 
-    private static void addNaveWall(List<Block> blocks, int dx, int dz, int top) {
-        for (int dy = 1; dy <= top; dy++) {
-            blocks.add(new Block(dx, dy, dz, isNaveDoor(dx, dy, dz) ? Part.AIR : Part.TRIM));
+    /**
+     * Adds the transepts' vault where it still stands: a pointed arch of stone across each column from the crossing's
+     * lantern out past the nave's east wall; the rest lies caved in.
+     *
+     * @param blocks the nave's blocks so far
+     */
+    private static void addTranseptVault(List<Block> blocks) {
+        int westOfLantern = NAVE_AXIS - LANTERN_REACH - 1;
+        int eastEnd = NAVE_AXIS + NAVE_HALF + TRANSEPT_ROOF_PAST_THE_NAVE;
+        for (int dx = NAVE_AXIS - NAVE_HALF; dx <= eastEnd; dx++) {
+            int column = dx;
+            if (dx <= westOfLantern || dx > NAVE_AXIS + LANTERN_REACH) {
+                addPointedArch((across, dy, part) -> blocks.add(new Block(column, dy, across, part)), TRANSEPT_NORTH,
+                        TRANSEPT_SOUTH, NAVE_WALL_TOP, Part.WALL);
+            }
         }
+    }
+
+    /**
+     * Adds the pointed gables over the front wall and the transepts' end walls, stepped up to the vault's ridge.
+     *
+     * @param blocks the nave's blocks so far
+     */
+    private static void addGables(List<Block> blocks) {
+        addGable((across, dy, part) -> blocks.add(new Block(across, dy, FRONT_WALL, part)), NAVE_AXIS - NAVE_HALF,
+                NAVE_AXIS + NAVE_HALF);
+        for (int end : new int[] {NAVE_AXIS - TRANSEPT_REACH, NAVE_AXIS + TRANSEPT_REACH}) {
+            addGable((across, dy, part) -> blocks.add(new Block(end, dy, across, part)), TRANSEPT_NORTH,
+                    TRANSEPT_SOUTH);
+        }
+    }
+
+    /**
+     * Adds a pointed gable over a wall's top between its two ends, a course higher for every block in.
+     *
+     * @param lay  lays a part along the wall
+     * @param low  the wall's first end
+     * @param high the wall's second end
+     */
+    static void addGable(Lay lay, int low, int high) {
+        for (int across = low + 1; across < high; across++) {
+            int in = Math.min(across - low, high - across);
+            for (int dy = NAVE_WALL_TOP + 1; dy <= NAVE_WALL_TOP + in; dy++) {
+                lay.at(across, dy, Part.WALL);
+            }
+        }
+    }
+
+    /**
+     * Adds the porch before the front wall, its top rising from its eaves to a point over the doorway.
+     *
+     * @param blocks the nave's blocks so far
+     */
+    private static void addPorch(List<Block> blocks) {
+        for (int dz = PORCH_BACK; dz <= PORCH_FRONT; dz++) {
+            for (int dx = NAVE_AXIS - NAVE_HALF; dx <= NAVE_AXIS + NAVE_HALF; dx++) {
+                int in = NAVE_HALF - Math.abs(dx - NAVE_AXIS);
+                blocks.add(new Block(dx, 0, dz, Part.FLOOR));
+                addUpright(blocks, dx, dz, PORCH_EAVES + Math.min(in, PORCH_RISE), Part.WALL);
+            }
+        }
+    }
+
+    /**
+     * Adds the deep doorway through the porch and the front wall: each row's opening pointed, the outer one wider and
+     * higher than the two inside it, so its jambs step in.
+     * decision eldritch-cathedrals-are-grand-gothic-cathedrals
+     *
+     * @param blocks the nave's blocks so far
+     */
+    private static void addDoorway(List<Block> blocks) {
+        addPointedOpening(blocks, NAVE_AXIS, PORCH_FRONT, OUTER_DOOR_REACH, OUTER_DOOR_HEAD);
+        addPointedOpening(blocks, NAVE_AXIS, PORCH_BACK, INNER_DOOR_REACH, INNER_DOOR_HEAD);
+        addPointedOpening(blocks, NAVE_AXIS, FRONT_WALL, INNER_DOOR_REACH, INNER_DOOR_HEAD);
+    }
+
+    /**
+     * Cuts a pointed opening through a wall along x: open air from the floor up, its head at its middle and stepping
+     * lower toward its jambs.
+     *
+     * @param blocks the cathedral's blocks so far
+     * @param middle the opening's middle, its offset east
+     * @param dz     the wall's row
+     * @param reach  how far either side of its middle it opens
+     * @param head   its head's course at its middle
+     */
+    static void addPointedOpening(List<Block> blocks, int middle, int dz, int reach, int head) {
+        for (int out = -reach; out <= reach; out++) {
+            int side = Math.abs(out);
+            for (int dy = 1; dy <= head - side * (side + 1) / HALVES; dy++) {
+                blocks.add(new Block(middle + out, dy, dz, Part.AIR));
+            }
+        }
+    }
+
+    /**
+     * Adds a rose window in a wall along x: a round opening seven across, its rim and a cross of four spokes through its
+     * hub of alien pillars, laid as tile where they stand on the wall's stone, so no tile stacks on another, and open air
+     * between them.
+     * decision eldritch-cathedrals-are-grand-gothic-cathedrals
+     *
+     * @param blocks the cathedral's blocks so far
+     * @param middle the hub's offset east
+     * @param hub    the hub's course
+     * @param dz     the wall's row
+     */
+    static void addRoseWindow(List<Block> blocks, int middle, int hub, int dz) {
+        for (int across = -ROSE_REACH; across <= ROSE_REACH; across++) {
+            for (int up = -ROSE_REACH; up <= ROSE_REACH; up++) {
+                if (inRose(across, up)) {
+                    blocks.add(new Block(middle + across, hub + up, dz, rosePart(across, up)));
+                }
+            }
+        }
+    }
+
+    /**
+     * The part a cell of the rose window lays: open air, or a worked rim or spoke cell. A worked cell standing on the
+     * wall's stone caps it with tile, on the window's lowest course or under another worked cell; a shoulder, standing
+     * on stone with open air over it, is a pillar, since the stone under it ends a wall run and a risen end would carry
+     * on through a tile cap into the window.
+     * decision eldritch-cathedrals-are-grand-gothic-cathedrals
+     *
+     * @param across the cell's offset across from the hub
+     * @param up     its offset up from the hub
+     * @return the part
+     */
+    private static Part rosePart(int across, int up) {
+        if (!isRoseWorked(across, up)) {
+            return Part.AIR;
+        }
+        boolean onStone = !inRose(across, up - 1);
+        boolean lowest = !inRose(0, up - 1);
+        boolean underWork = isRoseWorked(across, up + 1);
+        return onStone && (lowest || underWork) ? Part.TRIM : Part.PILLAR;
+    }
+
+    private static boolean isRoseWorked(int across, int up) {
+        boolean spoke = (across == 0 || up == 0) && Math.abs(across + up) <= ROSE_SPOKE_REACH;
+        return inRose(across, up) && (spoke || onRoseRim(across, up));
+    }
+
+    private static boolean inRose(int across, int up) {
+        return across * across + up * up <= ROSE_RADIUS_SQUARED;
+    }
+
+    private static boolean onRoseRim(int across, int up) {
+        for (int[] face : FACES) {
+            if (!inRose(across + face[EAST], up + face[SOUTH])) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Adds a spire: three by three of stone from its foot to its square's top, narrowing to a cross and then to a
+     * one-block needle tipped with tile. A spire resting on the ground lays its floor under it.
+     * decision eldritch-cathedrals-are-grand-gothic-cathedrals
+     *
+     * @param blocks  the cathedral's blocks so far
+     * @param dx      the spire's middle, its offset east
+     * @param dz      the spire's middle, its offset south
+     * @param courses the courses it stands over
+     */
+    static void addSpire(List<Block> blocks, int dx, int dz, SpireCourses courses) {
+        for (int east = -SPIRE_REACH; east <= SPIRE_REACH; east++) {
+            for (int south = -SPIRE_REACH; south <= SPIRE_REACH; south++) {
+                if (courses.foot() == 1) {
+                    blocks.add(new Block(dx + east, 0, dz + south, Part.FLOOR));
+                }
+                addCourses(blocks, dx + east, dz + south, courses.foot(), courses.squareTop(), Part.WALL);
+                if (east == 0 || south == 0) {
+                    addCourses(blocks, dx + east, dz + south, courses.squareTop() + 1, courses.crossTop(), Part.WALL);
+                }
+            }
+        }
+        addCourses(blocks, dx, dz, courses.crossTop() + 1, courses.needleTop() - 1, Part.WALL);
+        blocks.add(new Block(dx, courses.needleTop(), dz, Part.TRIM));
+    }
+
+    private static void addCourses(List<Block> blocks, int dx, int dz, int from, int to, Part part) {
+        for (int dy = from; dy <= to; dy++) {
+            blocks.add(new Block(dx, dy, dz, part));
+        }
+    }
+
+    /**
+     * Adds the lantern over the crossing: four pillar piers at its corners up to the walls' top, and its walls rising
+     * round the crossing over them under a stone slab, where the crossing's spire stands.
+     *
+     * @param blocks the nave's blocks so far
+     */
+    private static void addLantern(List<Block> blocks) {
+        for (int east = -LANTERN_REACH; east <= LANTERN_REACH; east++) {
+            for (int south = -LANTERN_REACH; south <= LANTERN_REACH; south++) {
+                int dx = NAVE_AXIS + east;
+                int dz = LANTERN_SOUTH + south;
+                boolean eastOrWest = Math.abs(east) == LANTERN_REACH;
+                boolean northOrSouth = Math.abs(south) == LANTERN_REACH;
+                if (eastOrWest && northOrSouth) {
+                    addUpright(blocks, dx, dz, NAVE_WALL_TOP, Part.PILLAR);
+                }
+                int from = eastOrWest || northOrSouth ? NAVE_WALL_TOP + 1 : LANTERN_TOP + 1;
+                addCourses(blocks, dx, dz, from, LANTERN_TOP + 1, Part.WALL);
+            }
+        }
+    }
+
+    /**
+     * Adds the fallen roof's rubble where the roof lies caved in, over the nave and the transepts' ends: every seventh
+     * block of the floor there, counted across it, broken into a lump of regolith or anorthosite.
+     *
+     * @param blocks the nave's blocks so far
+     */
+    private static void addRubble(List<Block> blocks) {
+        for (int dx = NAVE_AXIS - TRANSEPT_REACH + 1; dx < NAVE_AXIS + TRANSEPT_REACH; dx++) {
+            for (int dz = TRANSEPT_NORTH + 1; dz < FRONT_WALL; dz++) {
+                if (isCavedIn(dx, dz) && Math.floorMod(dx * RUBBLE_SKEW + dz, RUBBLE_EVERY) == 0) {
+                    Part rubble = (dx & 1) == 0 ? Part.REGOLITH : Part.ANORTHOSITE;
+                    blocks.add(new Block(dx, 0, dz, rubble));
+                    blocks.add(new Block(dx, 1, dz, rubble));
+                }
+            }
+        }
+    }
+
+    /**
+     * Whether the roof lies caved in over a column inside the walls: over the nave between its bays' ribs, and over the
+     * transepts west of the crossing and at their far east end.
+     *
+     * @param dx the column's offset east
+     * @param dz the column's offset south
+     * @return true where the roof lies caved in
+     */
+    private static boolean isCavedIn(int dx, int dz) {
+        if (!inPlan(dx, dz) || onPlanEdge(dx, dz)) {
+            return false;
+        }
+        if (dz > TRANSEPT_SOUTH) {
+            return Math.abs(dx - NAVE_AXIS) < NAVE_HALF - 1 && (dz - FIRST_BAY) % BAY != 0;
+        }
+        boolean west = dx < NAVE_AXIS - NAVE_HALF;
+        boolean farEast = dx > NAVE_AXIS + NAVE_HALF + TRANSEPT_ROOF_PAST_THE_NAVE;
+        return west || farEast;
     }
 
     private static void addUpright(List<Block> blocks, int dx, int dz, int top, Part part) {
         for (int dy = 1; dy <= top; dy++) {
             blocks.add(new Block(dx, dy, dz, part));
         }
-    }
-
-    /**
-     * The vault's height over a column across the nave: the walls' top at the long walls, a course higher for every
-     * block in, to the ridge.
-     *
-     * @param dz the column's offset south
-     * @return the vault's course
-     */
-    static int vaultHeight(int dz) {
-        int in = Math.min(dz - NAVE_NORTH, NAVE_SOUTH - dz);
-        return NAVE_WALL_TOP + Math.min(in, VAULT_RISE);
-    }
-
-    private static boolean isRib(int dx, int dz) {
-        boolean ribRow = Math.floorMod(dx - NAVE_WEST, RIB_EVERY) == RIB_OFFSET;
-        boolean besideWall = dz == NAVE_NORTH + 1 || dz == NAVE_SOUTH - 1;
-        return ribRow && besideWall;
-    }
-
-    private static boolean isNaveDoor(int dx, int dy, int dz) {
-        return dz == NAVE_SOUTH && dx >= 0 && dx <= 1 && dy <= NAVE_DOOR_TOP;
-    }
-
-    /**
-     * Adds the altar chamber at the nave's east end: a wall of capped stone across the nave with a doorway, a ceiling, an
-     * altar of plain stone holding switched-on alien tech, and a large cache.
-     *
-     * @param blocks the nave's blocks so far
-     * @param span   the nave's east wall
-     */
-    private static void addAltarChamber(List<Block> blocks, int span) {
-        int wall = span - CHAMBER_DEPTH;
-        for (int dz = NAVE_NORTH + 1; dz < NAVE_SOUTH; dz++) {
-            for (int dy = 1; dy < CHAMBER_CEILING; dy++) {
-                blocks.add(new Block(wall, dy, dz, isChamberDoorway(dy, dz) ? Part.AIR : Part.TRIM));
-            }
-            for (int dx = wall; dx < span; dx++) {
-                blocks.add(new Block(dx, CHAMBER_CEILING, dz, Part.WALL));
-            }
-        }
-        blocks.add(new Block(span - ALTAR_IN, 1, ALTAR_SOUTH, Part.WALL));
-        blocks.add(new Block(span - ALTAR_IN, ON_THE_ALTAR, ALTAR_SOUTH, Part.TECH));
-        blocks.add(new Block(span - CACHE_IN, 1, CACHE_SOUTH, Part.LARGE_CACHE));
-    }
-
-    private static boolean isChamberDoorway(int dy, int dz) {
-        return dz >= 1 && dz <= NAVE_DOOR_TOP && dy <= NAVE_DOOR_TOP;
     }
 
     /**
@@ -462,7 +812,7 @@ public final class EldritchCathedrals {
         int west = TWIST_WEST + dy / WEST_LEAN;
         for (int dx = west; dx <= TWIST_EAST; dx++) {
             blocks.add(new Block(dx, dy, north, part));
-            boolean door = Math.abs(dx) <= 1 && dy <= NAVE_DOOR_TOP;
+            boolean door = Math.abs(dx) <= 1 && dy <= TWIST_DOOR_TOP;
             blocks.add(new Block(dx, dy, south, door ? Part.AIR : part));
         }
         for (int dz = north; dz <= south; dz++) {
