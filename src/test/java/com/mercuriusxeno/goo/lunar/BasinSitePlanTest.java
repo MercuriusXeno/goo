@@ -17,10 +17,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * The shadowed basins' sites stand 30 to 50 blocks apart, in the basins alone: the site plan is read for a fixed seed
  * over 256 block areas of lunar's biome source, built from the shipped dimension and noises. Over an area lying wholly
  * in the basins, each site's nearest neighbour stands 30 to 50 blocks off; over an area across the basins' edge, no
- * site falls in another biome; every ice cavern varietal and crashed craft stand among the sites, the escape pod the
- * craft's heaviest weight; and the sites' structure names the basins alone as its biomes.
+ * site falls in another biome; every ice cavern varietal, crashed craft and eldritch nests stand among the sites, the
+ * escape pod the craft's heaviest weight; and the sites' structure names the basins alone as its biomes.
  * decision shadowed-basins-hold-void-ruins-ice-caverns-crashed-craft-and-nests
  * decision basin-craft-come-as-nose-down-skid-broken-and-pod
+ * decision eldritch-nests-come-as-burrow-building-hive-and-pit
  */
 class BasinSitePlanTest {
 
@@ -104,6 +105,13 @@ class BasinSitePlanTest {
         long craft = sitesFrom(WHOLLY_BASINS_X, WHOLLY_BASINS_Z).stream()
                 .filter(site -> site.feature() instanceof CrashedCraft.Varietal).count();
         assertTrue(craft > 0, "the area's sites should hold crashed craft, hold " + craft);
+    }
+
+    @Test
+    void eldritchNestsStandAmongTheSites() {
+        long nests = sitesFrom(WHOLLY_BASINS_X, WHOLLY_BASINS_Z).stream()
+                .filter(site -> site.feature() instanceof BasinNests.Varietal).count();
+        assertTrue(nests > 0, "the area's sites should hold eldritch nests, hold " + nests);
     }
 
     @Test

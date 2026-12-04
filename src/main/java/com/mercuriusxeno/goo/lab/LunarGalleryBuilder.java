@@ -1,6 +1,7 @@
 package com.mercuriusxeno.goo.lab;
 
 import com.mercuriusxeno.goo.block.alienstructure.AlienMaterial;
+import com.mercuriusxeno.goo.lab.GalleryExhibit.BasinNest;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.BasinRuin;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.CityBuilding;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.Craft;
@@ -218,8 +219,8 @@ public final class LunarGalleryBuilder {
     }
 
     /**
-     * Answers the box one of eldritch ground's exhibits is placed in: a city building's piece, a ruin field's blocks, or
-     * a gateway over its road.
+     * Answers the box one of eldritch ground's exhibits is placed in: a city building's piece, a basin nest's piece, a
+     * ruin field's blocks, or a gateway over its road.
      *
      * @param exhibit the exhibit
      * @param centre  the pad-top block it centres over
@@ -228,6 +229,7 @@ public final class LunarGalleryBuilder {
     private static BoundingBox eldritchBox(GalleryExhibit exhibit, BlockPos centre) {
         return switch (exhibit) {
             case CityBuilding building -> cityPiece(building, centre).getBoundingBox();
+            case BasinNest nest -> nestPiece(nest, centre).getBoundingBox();
             case RuinField field -> ruinFieldBox(field, centre);
             default -> new BoundingBox(centre.getX() - EldritchGateways.LEG_OUT, centre.getY(),
                     centre.getZ() - LunarGallery.GATEWAY_ROAD_REACH, centre.getX() + EldritchGateways.LEG_OUT,
@@ -258,8 +260,8 @@ public final class LunarGalleryBuilder {
     }
 
     /**
-     * Places one of eldritch ground's exhibits centred over the pad: a city building's piece, a ruin field, or a gateway
-     * over its road.
+     * Places one of eldritch ground's exhibits centred over the pad: a city building's piece, a basin nest's piece, a
+     * ruin field, or a gateway over its road.
      *
      * @param lunar   goo:lunar
      * @param exhibit the exhibit
@@ -270,6 +272,7 @@ public final class LunarGalleryBuilder {
         switch (exhibit) {
             case CityBuilding building -> placePiece(lunar, CityBuilding.STRUCTURE, cityPiece(building, centre),
                     random);
+            case BasinNest nest -> placePiece(lunar, IceCavern.STRUCTURE, nestPiece(nest, centre), random);
             case RuinField field -> EldritchRuinFieldFeature.lay(lunar, centre, RuinFields.laid(field.varietal(), false),
                     random, Heightmap.Types.WORLD_SURFACE);
             case Gateway gateway -> placeGateway(lunar, gateway, centre);
@@ -330,6 +333,21 @@ public final class LunarGalleryBuilder {
     private static StructurePiece cityPiece(CityBuilding building, BlockPos centre) {
         return new EldritchBuildingPiece(building.varietal(), centre.west(LunarGallery.originWestOfCentre(building)),
                 Direction.SOUTH, building.seed(), building.span());
+    }
+
+    /**
+     * A basin nest's piece stood on the pad in the basins' palette, its door facing south and its design centred over
+     * the pad's centre.
+     * decision eldritch-nests-come-as-burrow-building-hive-and-pit
+     *
+     * @param nest   the nest
+     * @param centre the pad-top block it centres over
+     * @return the piece
+     */
+    private static StructurePiece nestPiece(BasinNest nest, BlockPos centre) {
+        CityBuilding building = nest.building();
+        return new EldritchBuildingPiece(building.varietal(), centre.west(LunarGallery.originWestOfCentre(building)),
+                Direction.SOUTH, building.seed(), building.span(), true);
     }
 
     /**

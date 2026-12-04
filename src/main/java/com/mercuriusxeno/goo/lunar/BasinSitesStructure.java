@@ -7,6 +7,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureType;
 import java.util.List;
 import java.util.Optional;
@@ -18,11 +19,14 @@ import java.util.Optional;
  * decision shadowed-basins-hold-void-ruins-ice-caverns-crashed-craft-and-nests
  * decision basin-ice-caverns-come-as-lake-vault-fissure-and-frozen-creature
  * decision basin-craft-come-as-nose-down-skid-broken-and-pod
+ * decision eldritch-nests-come-as-burrow-building-hive-and-pit
  */
 public final class BasinSitesStructure extends Structure {
 
     /** The data codec, which takes only the shared settings. */
     public static final MapCodec<BasinSitesStructure> CODEC = simpleCodec(BasinSitesStructure::new);
+    /** Salts a nest's seed, which dresses it, from its site. */
+    private static final long NEST_SEED = 0x2F6B1D93C5A8E417L;
 
     private BasinSitesStructure(Structure.StructureSettings settings) {
         super(settings);
@@ -45,17 +49,21 @@ public final class BasinSitesStructure extends Structure {
     }
 
     /**
-     * The piece a site's feature builds on its ground, a crashed craft lying wrecked.
+     * The piece a site's feature builds on its ground: a crashed craft lying wrecked, a nest in the basins' palette
+     * with its door to the site's heading.
      *
      * @param site    the site
      * @param groundY the top of its centre's ground
      * @return the piece
      */
-    static LandmarkPiece pieceAt(Site site, int groundY) {
+    static StructurePiece pieceAt(Site site, int groundY) {
         return switch (site.feature()) {
             case IceCaverns.Varietal cavern -> new IceCavernPiece(cavern, site.x(), groundY, site.z());
             case CrashedCraft.Varietal craft -> new CraftPiece(craft, site.heading(), true, site.x(), groundY,
                     site.z());
+            case BasinNests.Varietal nest -> new EldritchBuildingPiece(nest.building(),
+                    new BlockPos(site.x(), groundY, site.z()), site.heading(),
+                    EldritchCityPlan.mix(NEST_SEED, site.x(), site.z()), 1, true);
         };
     }
 

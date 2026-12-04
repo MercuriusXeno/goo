@@ -2,6 +2,7 @@ package com.mercuriusxeno.goo.lab;
 
 import com.mercuriusxeno.goo.block.alienstructure.AlienMaterial;
 import com.mercuriusxeno.goo.block.alienstructure.PillarStyle;
+import com.mercuriusxeno.goo.lunar.BasinNests;
 import com.mercuriusxeno.goo.lunar.BuildingVarietal;
 import com.mercuriusxeno.goo.lunar.CrashedCraft;
 import com.mercuriusxeno.goo.lunar.EldritchGateways;
@@ -66,6 +67,29 @@ public sealed interface GalleryExhibit {
         @Override
         public String shows() {
             return IceCavern.STRUCTURE;
+        }
+    }
+
+    /**
+     * One eldritch nest of the shadowed basins' sites, built in the basins' breccia, impact glass and crater ice, its
+     * door facing south and its design centred on the plot's ground.
+     * decision eldritch-nests-come-as-burrow-building-hive-and-pit
+     *
+     * @param varietal the nest
+     */
+    record BasinNest(BasinNests.Varietal varietal) implements GalleryExhibit {
+        @Override
+        public String shows() {
+            return IceCavern.STRUCTURE;
+        }
+
+        /**
+         * The nest as eldritch ground builds it, whose design the basins' nest lays.
+         *
+         * @return the nest's eldritch building
+         */
+        CityBuilding building() {
+            return new CityBuilding(varietal.building(), 0L, 1);
         }
     }
 

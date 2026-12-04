@@ -45,6 +45,7 @@ import java.util.Set;
  * decision eldritch-huts-come-as-dome-stilt-ruined-and-row
  * decision eldritch-buildings-are-built-from-alien-structure-blocks
  * decision eldritch-buildings-hold-loot-and-alien-tech-in-place
+ * decision eldritch-nests-come-as-burrow-building-hive-and-pit
  */
 public final class EldritchBuildingPiece extends StructurePiece {
 
@@ -65,6 +66,7 @@ public final class EldritchBuildingPiece extends StructurePiece {
     private static final String DOOR = "Door";
     private static final String SEED = "Seed";
     private static final String SPAN = "Span";
+    private static final String BASINS = "Basins";
 
     private final BuildingVarietal varietal;
     private final int originX;
@@ -73,6 +75,7 @@ public final class EldritchBuildingPiece extends StructurePiece {
     private final Direction door;
     private final long seed;
     private final int span;
+    private final boolean basins;
 
     /**
      * A hut on the ground at its origin.
@@ -84,6 +87,22 @@ public final class EldritchBuildingPiece extends StructurePiece {
      * @param span     a row's hut count, or how far east of its origin a cathedral reaches; one for every other building
      */
     public EldritchBuildingPiece(BuildingVarietal varietal, BlockPos origin, Direction door, long seed, int span) {
+        this(varietal, origin, door, seed, span, false);
+    }
+
+    /**
+     * A building on the ground at its origin, laid in eldritch ground's palette or, for a nest in the shadowed basins,
+     * in the basins' breccia, impact glass and crater ice.
+     *
+     * @param varietal the building's varietal
+     * @param origin   its origin on the ground's top, where its floor lies
+     * @param door     the way its door faces
+     * @param seed     the building's seed, which sizes and dresses it
+     * @param span     a row's hut count, or how far east of its origin a cathedral reaches; one for every other building
+     * @param basins   whether it stands in the shadowed basins
+     */
+    public EldritchBuildingPiece(BuildingVarietal varietal, BlockPos origin, Direction door, long seed, int span,
+            boolean basins) {
         super(GooStructures.ELDRITCH_BUILDING_PIECE.get(), 0, box(EldritchBuildings.turned(varietal, door, seed, span), origin));
         this.varietal = varietal;
         this.originX = origin.getX();
@@ -92,6 +111,7 @@ public final class EldritchBuildingPiece extends StructurePiece {
         this.door = door;
         this.seed = seed;
         this.span = span;
+        this.basins = basins;
     }
 
     /**
@@ -108,6 +128,7 @@ public final class EldritchBuildingPiece extends StructurePiece {
         this.door = Direction.from2DDataValue(tag.getIntOr(DOOR, 0));
         this.seed = tag.getLongOr(SEED, 0L);
         this.span = tag.getIntOr(SPAN, 1);
+        this.basins = tag.getBooleanOr(BASINS, false);
     }
 
     @Override
@@ -119,6 +140,7 @@ public final class EldritchBuildingPiece extends StructurePiece {
         tag.putInt(DOOR, door.get2DDataValue());
         tag.putLong(SEED, seed);
         tag.putInt(SPAN, span);
+        tag.putBoolean(BASINS, basins);
     }
 
     /**
@@ -144,10 +166,11 @@ public final class EldritchBuildingPiece extends StructurePiece {
     @Override
     public void postProcess(WorldGenLevel level, StructureManager structureManager, ChunkGenerator generator,
             RandomSource random, BoundingBox chunkBox, ChunkPos chunkPos, BlockPos referencePos) {
-        List<EldritchBuildings.Block> blocks = EldritchBuildings.turned(varietal, door, seed, span);
+        List<EldritchBuildings.Block> turned = EldritchBuildings.turned(varietal, door, seed, span);
+        List<EldritchBuildings.Block> blocks = basins ? BasinNests.inTheBasins(turned) : turned;
         BuildingLook look = BuildingLook.of(seed);
         clearOver(level, chunkBox, blocks);
-        fillUnder(level, chunkBox, blocks, stateOf(varietal.footing(), look));
+        fillUnder(level, chunkBox, blocks, stateOf(footing(), look));
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         for (EldritchBuildings.Block block : blocks) {
             at.set(originX + block.dx(), groundY + block.dy(), originZ + block.dz());
@@ -155,6 +178,10 @@ public final class EldritchBuildingPiece extends StructurePiece {
                 place(level, at, block.part(), look, random);
             }
         }
+    }
+
+    private Part footing() {
+        return basins ? BasinNests.inTheBasins(varietal.footing(), 0) : varietal.footing();
     }
 
     /**
@@ -340,6 +367,8 @@ public final class EldritchBuildingPiece extends StructurePiece {
             case BRECCIA -> GooBlocks.BRECCIA.get().defaultBlockState();
             case REGOLITH -> GooBlocks.REGOLITH.get().defaultBlockState();
             case ANORTHOSITE -> GooBlocks.ANORTHOSITE.get().defaultBlockState();
+            case CRATER_ICE -> GooBlocks.CRATER_ICE.get().defaultBlockState();
+            case IMPACT_GLASS -> GooBlocks.IMPACT_GLASS.get().defaultBlockState();
             default -> Blocks.AIR.defaultBlockState();
         };
     }

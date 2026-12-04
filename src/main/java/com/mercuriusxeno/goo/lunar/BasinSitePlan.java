@@ -8,11 +8,12 @@ import java.util.List;
  * Where the shadowed basins' sites stand: one in each 40 block cell of a grid over the world, shifted up to 4 blocks
  * each way from the cell's centre by the world's seed, so every site stands 32 to 49 blocks from its nearest
  * neighbour, and kept only where the basins lie. Each site holds one of the basins' features: its family rolled from
- * the seed at even odds, an ice cavern or a crashed craft, then its varietal by the varietals' weights, and the way it
+ * the seed at even odds, an ice cavern, a crashed craft or an eldritch nest, then its varietal by the varietals' weights, and the way it
  * faces.
  * decision shadowed-basins-hold-void-ruins-ice-caverns-crashed-craft-and-nests
  * decision basin-ice-caverns-come-as-lake-vault-fissure-and-frozen-creature
  * decision basin-craft-come-as-nose-down-skid-broken-and-pod
+ * decision eldritch-nests-come-as-burrow-building-hive-and-pit
  */
 public final class BasinSitePlan {
 
@@ -30,7 +31,8 @@ public final class BasinSitePlan {
     /** Each family of the basins' features, its varietals. */
     private static final List<List<Feature>> FAMILIES = List.of(
             List.<Feature>of(IceCaverns.Varietal.values()),
-            List.<Feature>of(CrashedCraft.Varietal.values()));
+            List.<Feature>of(CrashedCraft.Varietal.values()),
+            List.<Feature>of(BasinNests.Varietal.values()));
     private static final Direction[] HEADINGS = {Direction.EAST, Direction.SOUTH, Direction.WEST, Direction.NORTH};
 
     private BasinSitePlan() {
@@ -52,7 +54,7 @@ public final class BasinSitePlan {
     /**
      * One varietal of a feature the basins' sites hold.
      */
-    public sealed interface Feature permits IceCaverns.Varietal, CrashedCraft.Varietal {
+    public sealed interface Feature permits IceCaverns.Varietal, CrashedCraft.Varietal, BasinNests.Varietal {
         /**
          * The varietal's weight among its family's.
          *
