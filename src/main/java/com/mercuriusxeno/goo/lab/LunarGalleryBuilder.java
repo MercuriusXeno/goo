@@ -3,12 +3,14 @@ package com.mercuriusxeno.goo.lab;
 import com.mercuriusxeno.goo.block.alienstructure.AlienMaterial;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.BasinRuin;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.CityBuilding;
+import com.mercuriusxeno.goo.lab.GalleryExhibit.Craft;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.Gateway;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.IceCavern;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.Landmark;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.RuinField;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.WarrenRuin;
 import com.mercuriusxeno.goo.lunar.BuildingLook;
+import com.mercuriusxeno.goo.lunar.CraftPiece;
 import com.mercuriusxeno.goo.lunar.EldritchBuildingPiece;
 import com.mercuriusxeno.goo.lunar.EldritchBuildings;
 import com.mercuriusxeno.goo.lunar.EldritchGateways;
@@ -209,6 +211,7 @@ public final class LunarGalleryBuilder {
             }
             case Landmark landmark -> landmarkPiece(lunar, landmark, centre).getBoundingBox();
             case IceCavern cavern -> icePiece(cavern, centre).getBoundingBox();
+            case Craft craft -> craftPiece(craft, centre).getBoundingBox();
             case WarrenRuin warren -> warrenBox(warren, centre.above());
             default -> eldritchBox(plot.entry().exhibit(), centre);
         };
@@ -247,6 +250,7 @@ public final class LunarGalleryBuilder {
             case Landmark landmark -> placePiece(lunar, landmark.structure(), landmarkPiece(lunar, landmark, centre),
                     random);
             case IceCavern cavern -> placePiece(lunar, IceCavern.STRUCTURE, icePiece(cavern, centre), random);
+            case Craft craft -> placePiece(lunar, IceCavern.STRUCTURE, craftPiece(craft, centre), random);
             case WarrenRuin warren -> WarrenRuinFeature.lay(lunar, centre.above(), warren.shape(), lookOf(warren),
                     random);
             default -> placeEldritch(lunar, plot.entry().exhibit(), centre, random);
@@ -366,6 +370,10 @@ public final class LunarGalleryBuilder {
 
     private static StructurePiece icePiece(IceCavern cavern, BlockPos centre) {
         return new IceCavernPiece(cavern.varietal(), centre.getX(), centre.getY(), centre.getZ());
+    }
+
+    private static StructurePiece craftPiece(Craft craft, BlockPos centre) {
+        return new CraftPiece(craft.varietal(), Direction.EAST, true, centre.getX(), centre.getY(), centre.getZ());
     }
 
     private static StructurePiece landmarkPiece(ServerLevel lunar, Landmark landmark, BlockPos centre) {

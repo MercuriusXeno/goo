@@ -64,7 +64,7 @@ public final class IceCaverns {
     /**
      * The ice caverns' varietals.
      */
-    public enum Varietal {
+    public enum Varietal implements BasinSitePlan.Feature {
         /** A crater ice sheet over a cavern with crystal and iron frozen in its walls. */
         FROZEN_LAKE,
         /** An alien vault entombed in crater ice with an alien cache inside. */
@@ -72,11 +72,12 @@ public final class IceCaverns {
         /** A long crack dropping into a narrow ice canyon with ledges down its sides. */
         ICE_FISSURE;
 
-        /**
-         * The varietal's name as a sign reads it.
-         *
-         * @return the name, such as {@code frozen lake}
-         */
+        @Override
+        public int weight() {
+            return 1;
+        }
+
+        @Override
         public String spoken() {
             return name().toLowerCase(Locale.ROOT).replace('_', ' ');
         }

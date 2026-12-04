@@ -5,6 +5,7 @@ import com.mercuriusxeno.goo.block.alienstructure.AlienMaterialBlock;
 import com.mercuriusxeno.goo.block.alienstructure.AlienPillarBlock;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.BasinRuin;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.CityBuilding;
+import com.mercuriusxeno.goo.lab.GalleryExhibit.Craft;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.Gateway;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.IceCavern;
 import com.mercuriusxeno.goo.lunar.IceCaverns;
@@ -109,6 +110,8 @@ public final class LunarGalleryTests {
     private static final String RUIN_FIELD_MARK = "The %s ruin field should lay its mark in its box %s";
     private static final String CAVERN_ICE = "The %s ice cavern should lay crater ice in its box %s";
     private static final String VAULT_CACHE = "The ice-sealed vault should hold its cache in its box %s";
+    private static final String CRAFT_BUILT = "The %s crashed craft should lay its alien stone hull and a cache in its "
+            + "box %s";
     private static final String NEST_CACHE ="The eldritch nest at %s should hold its cache in its box %s";
     private static final String WARREN_BLOCK = "The warren ruin %s at %s should lay %s, lays %s";
     private static final String WARREN_LOOK = "The warren ruin %s at %s should lay every alien block in %s %s, lays %s";
@@ -346,6 +349,7 @@ public final class LunarGalleryTests {
             case BasinRuin ruin -> assertHoldsTheTemplate(helper, lunar, ruin, box);
             case Landmark landmark -> assertHoldsTheMark(helper, lunar, landmark, box);
             case IceCavern cavern -> assertFreezesTheCavern(helper, lunar, cavern, box);
+            case Craft craft -> assertBuildsTheCraft(helper, lunar, craft, box);
             case CityBuilding building -> assertBuildsTheHut(helper, lunar, building, box);
             case RuinField field -> assertLaysTheRuinField(helper, lunar, field, box);
             case Gateway gateway -> helper.assertTrue(lunar.getBlockState(new BlockPos(box.minX(), box.minY() + 1,
@@ -421,6 +425,17 @@ public final class LunarGalleryTests {
         if (cavern.varietal() == IceCaverns.Varietal.SEALED_VAULT) {
             helper.assertTrue(cache, String.format(VAULT_CACHE, box));
         }
+    }
+
+    /** Asserts a crashed craft's box holds its alien stone hull and a cache. */
+    private static void assertBuildsTheCraft(GameTestHelper helper, ServerLevel lunar, Craft craft, BoundingBox box) {
+        boolean hull = false;
+        boolean cache = false;
+        for (BlockPos at : LunarRuinTests.blocksIn(box)) {
+            hull |= lunar.getBlockState(at).is(GooBlocks.ALIEN_STONE.get());
+            cache |= lunar.getBlockState(at).is(GooBlocks.ALIEN_CACHE.get());
+        }
+        helper.assertTrue(hull && cache, String.format(CRAFT_BUILT, craft.varietal().spoken(), box));
     }
 
     /** Asserts a landmark's box holds its mark, and a nest's its cache. */

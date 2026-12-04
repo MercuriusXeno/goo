@@ -17,6 +17,7 @@ import java.util.Optional;
  * the plan, not the chunk grid, spaces the sites 30 to 50 blocks apart.
  * decision shadowed-basins-hold-void-ruins-ice-caverns-crashed-craft-and-nests
  * decision basin-ice-caverns-come-as-lake-vault-fissure-and-frozen-creature
+ * decision basin-craft-come-as-nose-down-skid-broken-and-pod
  */
 public final class BasinSitesStructure extends Structure {
 
@@ -40,8 +41,22 @@ public final class BasinSitesStructure extends Structure {
         Site first = sites.getFirst();
         BlockPos stub = new BlockPos(first.x(), groundAt(context, first.x(), first.z()), first.z());
         return Optional.of(new Structure.GenerationStub(stub, builder -> sites.forEach(site ->
-                builder.addPiece(new IceCavernPiece(site.cavern(), site.x(), groundAt(context, site.x(), site.z()),
-                        site.z())))));
+                builder.addPiece(pieceAt(site, groundAt(context, site.x(), site.z()))))));
+    }
+
+    /**
+     * The piece a site's feature builds on its ground, a crashed craft lying wrecked.
+     *
+     * @param site    the site
+     * @param groundY the top of its centre's ground
+     * @return the piece
+     */
+    static LandmarkPiece pieceAt(Site site, int groundY) {
+        return switch (site.feature()) {
+            case IceCaverns.Varietal cavern -> new IceCavernPiece(cavern, site.x(), groundY, site.z());
+            case CrashedCraft.Varietal craft -> new CraftPiece(craft, site.heading(), true, site.x(), groundY,
+                    site.z());
+        };
     }
 
     private static int groundAt(Structure.GenerationContext context, int x, int z) {

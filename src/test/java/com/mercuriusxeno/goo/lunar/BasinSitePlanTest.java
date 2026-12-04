@@ -17,8 +17,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * The shadowed basins' sites stand 30 to 50 blocks apart, in the basins alone: the site plan is read for a fixed seed
  * over 256 block areas of lunar's biome source, built from the shipped dimension and noises. Over an area lying wholly
  * in the basins, each site's nearest neighbour stands 30 to 50 blocks off; over an area across the basins' edge, no
- * site falls in another biome; and the sites' structure names the basins alone as its biomes.
+ * site falls in another biome; every ice cavern varietal and crashed craft stand among the sites, the escape pod the
+ * craft's heaviest weight; and the sites' structure names the basins alone as its biomes.
  * decision shadowed-basins-hold-void-ruins-ice-caverns-crashed-craft-and-nests
+ * decision basin-craft-come-as-nose-down-skid-broken-and-pod
  */
 class BasinSitePlanTest {
 
@@ -83,17 +85,33 @@ class BasinSitePlanTest {
             double nearest = sites.stream().filter(other -> other != site)
                     .mapToDouble(other -> Math.hypot(other.x() - site.x(), other.z() - site.z())).min()
                     .orElse(Double.MAX_VALUE);
-            assertTrue(nearest >= NEAREST_LEAST && nearest <= NEAREST_MOST, "the " + site.cavern() + " at "
+            assertTrue(nearest >= NEAREST_LEAST && nearest <= NEAREST_MOST, "the " + site.feature() + " at "
                     + site.x() + ", " + site.z() + " stands " + nearest + " blocks from its nearest neighbour");
         }
     }
 
     @Test
     void everyIceCavernVarietalStandsAmongTheSites() {
-        List<IceCaverns.Varietal> held = sitesFrom(WHOLLY_BASINS_X, WHOLLY_BASINS_Z).stream().map(Site::cavern)
+        List<BasinSitePlan.Feature> held = sitesFrom(WHOLLY_BASINS_X, WHOLLY_BASINS_Z).stream().map(Site::feature)
                 .distinct().toList();
         for (IceCaverns.Varietal varietal : IceCaverns.Varietal.values()) {
             assertTrue(held.contains(varietal), "the area's sites should hold a " + varietal.spoken());
+        }
+    }
+
+    @Test
+    void crashedCraftStandAmongTheSites() {
+        long craft = sitesFrom(WHOLLY_BASINS_X, WHOLLY_BASINS_Z).stream()
+                .filter(site -> site.feature() instanceof CrashedCraft.Varietal).count();
+        assertTrue(craft > 0, "the area's sites should hold crashed craft, hold " + craft);
+    }
+
+    @Test
+    void theEscapePodIsTheCraftsHeaviestWeight() {
+        for (CrashedCraft.Varietal craft : CrashedCraft.Varietal.values()) {
+            assertTrue(craft == CrashedCraft.Varietal.POD || craft.weight() < CrashedCraft.Varietal.POD.weight(),
+                    "the escape pod should outweigh the " + craft.spoken() + ", weighs "
+                            + CrashedCraft.Varietal.POD.weight() + " to its " + craft.weight());
         }
     }
 
@@ -106,7 +124,7 @@ class BasinSitePlanTest {
         assertTrue(sites.size() > 1, "the area should hold sites, holds " + sites.size());
         for (Site site : sites) {
             String biome = surfaceBiome(site.x(), site.z());
-            assertEquals(BASINS, biome, "the " + site.cavern() + " at " + site.x() + ", " + site.z() + " stands in "
+            assertEquals(BASINS, biome, "the " + site.feature() + " at " + site.x() + ", " + site.z() + " stands in "
                     + biome);
         }
     }

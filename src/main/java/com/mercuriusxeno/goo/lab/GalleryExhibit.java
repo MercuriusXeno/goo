@@ -3,6 +3,7 @@ package com.mercuriusxeno.goo.lab;
 import com.mercuriusxeno.goo.block.alienstructure.AlienMaterial;
 import com.mercuriusxeno.goo.block.alienstructure.PillarStyle;
 import com.mercuriusxeno.goo.lunar.BuildingVarietal;
+import com.mercuriusxeno.goo.lunar.CrashedCraft;
 import com.mercuriusxeno.goo.lunar.EldritchGateways;
 import com.mercuriusxeno.goo.lunar.IceCaverns;
 import com.mercuriusxeno.goo.lunar.RuinFields;
@@ -51,6 +52,20 @@ public sealed interface GalleryExhibit {
         @Override
         public String shows() {
             return STRUCTURE;
+        }
+    }
+
+    /**
+     * One crashed craft of the shadowed basins' sites, lying wrecked with its front facing east, its piece centred on
+     * the plot's ground.
+     * decision basin-craft-come-as-nose-down-skid-broken-and-pod
+     *
+     * @param varietal the craft
+     */
+    record Craft(CrashedCraft.Varietal varietal) implements GalleryExhibit {
+        @Override
+        public String shows() {
+            return IceCavern.STRUCTURE;
         }
     }
 

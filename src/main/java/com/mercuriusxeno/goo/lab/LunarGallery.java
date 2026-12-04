@@ -4,12 +4,14 @@ import com.mercuriusxeno.goo.block.alienstructure.AlienMaterial;
 import com.mercuriusxeno.goo.block.alienstructure.PillarStyle;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.BasinRuin;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.CityBuilding;
+import com.mercuriusxeno.goo.lab.GalleryExhibit.Craft;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.Gateway;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.IceCavern;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.Landmark;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.RuinField;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.WarrenRuin;
 import com.mercuriusxeno.goo.lunar.BuildingVarietal;
+import com.mercuriusxeno.goo.lunar.CrashedCraft;
 import com.mercuriusxeno.goo.lunar.EldritchBuildings;
 import com.mercuriusxeno.goo.lunar.EldritchGateways;
 import com.mercuriusxeno.goo.lunar.IceCaverns;
@@ -53,6 +55,8 @@ public final class LunarGallery {
     private static final String BASIN_RUINS_ROW = "basin ruins";
     private static final String ICE_CAVERN = "Ice cavern";
     private static final String ICE_CAVERNS_ROW = "basin ice caverns";
+    private static final String CRASHED_CRAFT = "Crashed craft";
+    private static final String CRASHED_CRAFT_ROW = "basin crashed craft";
     private static final String LANDMARKS_ROW = "landmarks";
     /** A vault or a split ruin, 17 blocks across. */
     private static final int SMALL_RUIN_REACH = 8;
@@ -99,6 +103,10 @@ public final class LunarGallery {
             iceCavern(IceCaverns.Varietal.FROZEN_LAKE),
             iceCavern(IceCaverns.Varietal.SEALED_VAULT),
             iceCavern(IceCaverns.Varietal.ICE_FISSURE),
+            craft(CrashedCraft.Varietal.NOSE_DOWN),
+            craft(CrashedCraft.Varietal.SKID),
+            craft(CrashedCraft.Varietal.BROKEN),
+            craft(CrashedCraft.Varietal.POD),
             landmark("Meteorite", "goo:meteorite", GalleryGround.MARIA, METEORITE_REACH),
             landmark("Eldritch nest", "goo:eldritch_nest", GalleryGround.ELDRITCH_GROUND, NEST_REACH),
             landmark("Monolith", "goo:monolith", GalleryGround.ELDRITCH_GROUND, MONOLITH_REACH),
@@ -153,7 +161,7 @@ public final class LunarGallery {
 
     /**
      * Answers every entry the gallery shows, in the order it lays them: the basin ruins, the basin ice caverns, the
-     * landmarks, the eldritch
+     * basin crashed craft, the landmarks, the eldritch
      * huts, eldritch ground's ruin fields, then the warrens ruins as one row per shape and pillar style across every
      * material.
      *
@@ -239,6 +247,21 @@ public final class LunarGallery {
     private static GalleryEntry iceCavern(IceCaverns.Varietal varietal) {
         return new GalleryEntry(List.of(ICE_CAVERN, varietal.spoken()), GalleryGround.SHADOWED_BASINS,
                 new IceCavern(varietal), IceCaverns.reach(varietal), ICE_CAVERNS_ROW);
+    }
+
+    /**
+     * A crashed craft's entry in the shadowed basins, lying wrecked and facing east, reaching as far as its parts do
+     * round the plot's centre.
+     * decision basin-craft-come-as-nose-down-skid-broken-and-pod
+     *
+     * @param varietal the craft
+     * @return the entry
+     */
+    private static GalleryEntry craft(CrashedCraft.Varietal varietal) {
+        int reach = CrashedCraft.design(varietal, true).keySet().stream()
+                .mapToInt(spot -> Math.max(Math.abs(spot.dx()), Math.abs(spot.dz()))).max().orElse(0);
+        return new GalleryEntry(List.of(CRASHED_CRAFT, varietal.spoken()), GalleryGround.SHADOWED_BASINS,
+                new Craft(varietal), reach, CRASHED_CRAFT_ROW);
     }
 
     private static GalleryEntry landmark(String name, String structure, GalleryGround ground, int reach) {

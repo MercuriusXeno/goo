@@ -3,6 +3,7 @@ package com.mercuriusxeno.goo.registry;
 import com.mercuriusxeno.goo.Goo;
 import com.mercuriusxeno.goo.lunar.AnorthositeUnderRegolithProcessor;
 import com.mercuriusxeno.goo.lunar.BasinSitesStructure;
+import com.mercuriusxeno.goo.lunar.CraftPiece;
 import com.mercuriusxeno.goo.lunar.DarkSideSpread;
 import com.mercuriusxeno.goo.lunar.EldritchBuildingPiece;
 import com.mercuriusxeno.goo.lunar.EldritchCityStructure;
@@ -93,6 +94,12 @@ public final class GooStructures {
      */
     public static final DeferredHolder<StructurePieceType, StructurePieceType> ICE_CAVERN_PIECE =
             PIECE_TYPES.register("ice_cavern", () -> (StructurePieceType.ContextlessType) IceCavernPiece::new);
+    /**
+     * A crashed alien craft, a basin site's or a hangar's.
+     * decision basin-craft-come-as-nose-down-skid-broken-and-pod
+     */
+    public static final DeferredHolder<StructurePieceType, StructurePieceType> CRAFT_PIECE =
+            PIECE_TYPES.register("crashed_craft", () -> (StructurePieceType.ContextlessType) CraftPiece::new);
 
     /**
      * Deferred register for structure placement types.
