@@ -4,6 +4,7 @@ import com.mercuriusxeno.goo.block.alienstructure.AlienMaterial;
 import com.mercuriusxeno.goo.block.alienstructure.PillarStyle;
 import com.mercuriusxeno.goo.lunar.BuildingVarietal;
 import com.mercuriusxeno.goo.lunar.EldritchGateways;
+import com.mercuriusxeno.goo.lunar.IceCaverns;
 import com.mercuriusxeno.goo.lunar.RuinFields;
 import com.mercuriusxeno.goo.lunar.WarrenRuinShapes.Shape;
 
@@ -30,6 +31,22 @@ public sealed interface GalleryExhibit {
     record BasinRuin(String template) implements GalleryExhibit {
         /** The basin ruins' structure. */
         static final String STRUCTURE = "goo:lunar_ruin";
+
+        @Override
+        public String shows() {
+            return STRUCTURE;
+        }
+    }
+
+    /**
+     * One ice cavern of the shadowed basins' sites, its piece centred on the plot's ground.
+     * decision basin-ice-caverns-come-as-lake-vault-fissure-and-frozen-creature
+     *
+     * @param varietal the ice cavern
+     */
+    record IceCavern(IceCaverns.Varietal varietal) implements GalleryExhibit {
+        /** The basins' sites' structure. */
+        static final String STRUCTURE = "goo:basin_sites";
 
         @Override
         public String shows() {

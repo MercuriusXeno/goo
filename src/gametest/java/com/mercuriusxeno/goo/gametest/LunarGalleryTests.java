@@ -6,6 +6,8 @@ import com.mercuriusxeno.goo.block.alienstructure.AlienPillarBlock;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.BasinRuin;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.CityBuilding;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.Gateway;
+import com.mercuriusxeno.goo.lab.GalleryExhibit.IceCavern;
+import com.mercuriusxeno.goo.lunar.IceCaverns;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.Landmark;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.RuinField;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.WarrenRuin;
@@ -105,7 +107,9 @@ public final class LunarGalleryTests {
     private static final String HUT_CACHE = "The eldritch dome hut should hold its cache in its box %s";
     private static final String GATEWAY_LEG = "The %s gateway should stand its west leg in its box %s";
     private static final String RUIN_FIELD_MARK = "The %s ruin field should lay its mark in its box %s";
-    private static final String NEST_CACHE = "The eldritch nest at %s should hold its cache in its box %s";
+    private static final String CAVERN_ICE = "The %s ice cavern should lay crater ice in its box %s";
+    private static final String VAULT_CACHE = "The ice-sealed vault should hold its cache in its box %s";
+    private static final String NEST_CACHE ="The eldritch nest at %s should hold its cache in its box %s";
     private static final String WARREN_BLOCK = "The warren ruin %s at %s should lay %s, lays %s";
     private static final String WARREN_LOOK = "The warren ruin %s at %s should lay every alien block in %s %s, lays %s";
     private static final String FLOOR = "The plot of %s at %s should be floored with %s, is floored with %s";
@@ -341,6 +345,7 @@ public final class LunarGalleryTests {
         switch (exhibit) {
             case BasinRuin ruin -> assertHoldsTheTemplate(helper, lunar, ruin, box);
             case Landmark landmark -> assertHoldsTheMark(helper, lunar, landmark, box);
+            case IceCavern cavern -> assertFreezesTheCavern(helper, lunar, cavern, box);
             case CityBuilding building -> assertBuildsTheHut(helper, lunar, building, box);
             case RuinField field -> assertLaysTheRuinField(helper, lunar, field, box);
             case Gateway gateway -> helper.assertTrue(lunar.getBlockState(new BlockPos(box.minX(), box.minY() + 1,
@@ -400,6 +405,21 @@ public final class LunarGalleryTests {
             BlockState stands = lunar.getBlockState(at);
             helper.assertTrue(stands.is(expected.getBlock()), String.format(RUIN_BLOCK, ruin.template(), at,
                     expected.getBlock(), stands));
+        }
+    }
+
+    /** Asserts an ice cavern's box holds crater ice, and the vault's its cache. */
+    private static void assertFreezesTheCavern(GameTestHelper helper, ServerLevel lunar, IceCavern cavern,
+            BoundingBox box) {
+        boolean ice = false;
+        boolean cache = false;
+        for (BlockPos at : LunarRuinTests.blocksIn(box)) {
+            ice |= lunar.getBlockState(at).is(GooBlocks.CRATER_ICE.get());
+            cache |= lunar.getBlockEntity(at) instanceof RandomizableContainerBlockEntity;
+        }
+        helper.assertTrue(ice, String.format(CAVERN_ICE, cavern.varietal().spoken(), box));
+        if (cavern.varietal() == IceCaverns.Varietal.SEALED_VAULT) {
+            helper.assertTrue(cache, String.format(VAULT_CACHE, box));
         }
     }
 

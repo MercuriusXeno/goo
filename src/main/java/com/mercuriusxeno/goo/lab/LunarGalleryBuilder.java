@@ -4,6 +4,7 @@ import com.mercuriusxeno.goo.block.alienstructure.AlienMaterial;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.BasinRuin;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.CityBuilding;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.Gateway;
+import com.mercuriusxeno.goo.lab.GalleryExhibit.IceCavern;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.Landmark;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.RuinField;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.WarrenRuin;
@@ -13,6 +14,7 @@ import com.mercuriusxeno.goo.lunar.EldritchBuildings;
 import com.mercuriusxeno.goo.lunar.EldritchGateways;
 import com.mercuriusxeno.goo.lunar.EldritchLotPiece;
 import com.mercuriusxeno.goo.lunar.EldritchRuinFieldFeature;
+import com.mercuriusxeno.goo.lunar.IceCavernPiece;
 import com.mercuriusxeno.goo.lunar.LandmarkStructure;
 import com.mercuriusxeno.goo.lunar.RuinFields;
 import com.mercuriusxeno.goo.lunar.RuinLook;
@@ -206,6 +208,7 @@ public final class LunarGalleryBuilder {
                 yield element.getBoundingBox(templates(lunar), ruinCorner(lunar, element, centre), Rotation.NONE);
             }
             case Landmark landmark -> landmarkPiece(lunar, landmark, centre).getBoundingBox();
+            case IceCavern cavern -> icePiece(cavern, centre).getBoundingBox();
             case WarrenRuin warren -> warrenBox(warren, centre.above());
             default -> eldritchBox(plot.entry().exhibit(), centre);
         };
@@ -243,6 +246,7 @@ public final class LunarGalleryBuilder {
             case BasinRuin ruin -> placeRuin(lunar, ruin, centre, random);
             case Landmark landmark -> placePiece(lunar, landmark.structure(), landmarkPiece(lunar, landmark, centre),
                     random);
+            case IceCavern cavern -> placePiece(lunar, IceCavern.STRUCTURE, icePiece(cavern, centre), random);
             case WarrenRuin warren -> WarrenRuinFeature.lay(lunar, centre.above(), warren.shape(), lookOf(warren),
                     random);
             default -> placeEldritch(lunar, plot.entry().exhibit(), centre, random);
@@ -358,6 +362,10 @@ public final class LunarGalleryBuilder {
         }
         BoundingBox everywhere = BoundingBox.infinite();
         EldritchLotPiece.layGateway(lunar, everywhere, centre, gateway.kind(), true, 0L);
+    }
+
+    private static StructurePiece icePiece(IceCavern cavern, BlockPos centre) {
+        return new IceCavernPiece(cavern.varietal(), centre.getX(), centre.getY(), centre.getZ());
     }
 
     private static StructurePiece landmarkPiece(ServerLevel lunar, Landmark landmark, BlockPos centre) {
