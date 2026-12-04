@@ -11,8 +11,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.neoforged.neoforge.registries.RegisterEvent;
-import java.util.HashSet;
-import java.util.Set;
 import java.util.function.Consumer;
 
 /**
@@ -54,7 +52,11 @@ public final class EldritchCathedralTests {
             + "over open air at %s, its lowest course at %s on a pillar at %s, holds %s, %s, %s and %s";
     private static final String CHAPELS = "The domed cathedral's chapels should hold a cache at %s and switched-on tech at "
             + "%s, hold %s and %s";
-    private static final String SYMMETRIC = "The twisted cathedral at %s should differ from its own mirror %s";
+    private static final String SYMMETRIC = "The twisted cathedral at %s should land fewer than two thirds of its solid "
+            + "blocks on solid blocks mirrored across its nave's long axis, lands %d of %d";
+    /** Fewer than two thirds of the twisted cathedral's solid blocks land on solid blocks in its mirror. */
+    private static final int THIRDS = 3;
+    private static final int MIRRORED_THIRDS = 2;
 
     private EldritchCathedralTests() {
     }
@@ -73,8 +75,8 @@ public final class EldritchCathedralTests {
      * Lays a flat floor in goo:lunar and builds each cathedral's piece on it, facing south: the nave and the domed
      * cathedral each stand as a gothic cathedral, on a cross plan under spires over the hollow spire's tallest with a rose
      * window in its front; the nave's apse holds a large cache and switched-on tech; the domed cathedral's dome stands
-     * over its crossing on alien pillars and its chapels hold a cache and switched-on tech; the twisted cathedral differs
-     * from its own mirror east to west and north to south.
+     * over its crossing on alien pillars and its chapels hold a cache and switched-on tech; the twisted cathedral lands
+     * fewer than two thirds of its solid blocks on solid blocks mirrored across its nave's long axis.
      *
      * @param helper the gametest helper
      */
@@ -157,21 +159,25 @@ public final class EldritchCathedralTests {
                 lunar.getBlockState(cache), lunar.getBlockState(tech)));
     }
 
-    /** Asserts a piece's solid blocks differ from their own mirror east to west and north to south within its box. */
+    /**
+     * Asserts the twisted cathedral stands out of human symmetry: fewer than two thirds of its solid blocks over the
+     * ground land on solid blocks mirrored east to west across its nave's long axis.
+     * decision eldritch-cathedrals-come-as-nave-dome-and-twisted
+     */
     private static void assertAsymmetric(GameTestHelper helper, ServerLevel lunar, BoundingBox box) {
-        Set<BlockPos> solid = new HashSet<>();
+        int mirror = 2 * (TWISTED.getX() + EldritchCathedrals.TWIST_AXIS);
+        int solid = 0;
+        int landing = 0;
         for (BlockPos at : LunarRuinTests.blocksIn(box)) {
             if (at.getY() > TWISTED.getY() && !lunar.getBlockState(at).isAir()) {
-                solid.add(at.immutable());
+                solid++;
+                BlockPos mirrored = new BlockPos(mirror - at.getX(), at.getY(), at.getZ());
+                if (!lunar.getBlockState(mirrored).isAir()) {
+                    landing++;
+                }
             }
         }
-        Set<BlockPos> eastWest = new HashSet<>();
-        Set<BlockPos> northSouth = new HashSet<>();
-        for (BlockPos at : solid) {
-            eastWest.add(new BlockPos(box.minX() + box.maxX() - at.getX(), at.getY(), at.getZ()));
-            northSouth.add(new BlockPos(at.getX(), at.getY(), box.minZ() + box.maxZ() - at.getZ()));
-        }
-        helper.assertFalse(solid.equals(eastWest), String.format(SYMMETRIC, TWISTED, "east to west"));
-        helper.assertFalse(solid.equals(northSouth), String.format(SYMMETRIC, TWISTED, "north to south"));
+        helper.assertTrue(landing * THIRDS < solid * MIRRORED_THIRDS, String.format(SYMMETRIC, TWISTED, landing,
+                solid));
     }
 }

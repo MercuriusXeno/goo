@@ -4,6 +4,7 @@ import com.mercuriusxeno.goo.lunar.EldritchBuildings.Block;
 import com.mercuriusxeno.goo.lunar.EldritchBuildings.Part;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.IntUnaryOperator;
 
 /**
  * The designs of eldritch ground's three cathedrals, the rarest and biggest buildings of its city, each laid out facing
@@ -120,34 +121,54 @@ public final class EldritchCathedrals {
     private static final int CHAPEL_DOOR_HEAD = 4;
     /** The row a chapel's cache or its altar's tech stands in, before its back wall. */
     public static final int CHAPEL_HOLDS_SOUTH = 9;
-    /** The twisted cathedral's base: west, east and south wall offsets, its walls' height. */
-    private static final int TWIST_WEST = -4;
-    private static final int TWIST_EAST = 10;
-    private static final int TWIST_SOUTH = 10;
-    private static final int TWIST_TOP = 16;
-    private static final int TWIST_TRIM_OVER = 8;
-    /** Its door, three high in its south wall at the origin. */
-    private static final int TWIST_DOOR_TOP = 3;
-    /** How many courses each of its walls rises before it leans a block: each wall its own. */
-    private static final int NORTH_LEAN = 5;
-    private static final int SOUTH_LEAN = 4;
-    private static final int WEST_LEAN = 6;
-    /** Its uneven spires: east, south and height of each. */
-    private static final int[][] TWIST_SPIRES = {{-2, 2, 22}, {8, 8, 13}, {1, 9, 18}};
-    /** Its curved rib: the quarter circle's reach east and up, and the steps it is drawn in. */
-    private static final int RIB_REACH = 10;
-    private static final int RIB_RISE = 12;
-    private static final int RIB_STEPS = 24;
-    private static final int RIB_SOUTH = 5;
-    /** Its cache and its machine. */
-    private static final int[] TWIST_CACHE = {3, 5};
-    private static final int[] TWIST_MACHINE = {5, 3};
-    /** Each cathedral's front, where its path starts, south of its origin. */
-    private static final int NAVE_FRONT = PORCH_FRONT + 1;
-    private static final int TWIST_FRONT = TWIST_SOUTH + 1;
+    /**
+     * The twisted cathedral's middle line, east of its origin, and its nave's long walls this far either side of it on
+     * the ground: its plan stands bent out of symmetry about it.
+     */
+    public static final int TWIST_AXIS = 5;
+    public static final int TWIST_HALF = 5;
+    /**
+     * Its apse narrows from its west side alone, two blocks a row to its far end, its east wall running straight on.
+     * decision eldritch-cathedrals-come-as-nave-dome-and-twisted
+     */
+    private static final int TWIST_APSE_FAR_WEST = 7;
+    private static final int TWIST_APSE_STEP = 2;
+    /**
+     * Its long walls lean east as they rise over the buttresses' arms, a block over from this course and a block more
+     * every three courses after, to two blocks over; each step is laid two blocks wide so it meets the course under it
+     * face to face.
+     */
+    private static final int LEAN_FIRST = BUTTRESS_ARM + 1;
+    private static final int LEAN_EVERY = 3;
+    private static final int LEAN_MOST = 2;
+    /**
+     * Its curved ribs, one in each bay: course by course up from the walls' top, how far in from its west foot the rib's
+     * west side stands, the east side closing a block on each course the west side holds still, so the rib climbs
+     * steeply from one foot and shallowly from the other to a one-block ridge.
+     * decision eldritch-cathedrals-come-as-nave-dome-and-twisted
+     */
+    private static final int[] RIB_WEST_SIDE = {0, 1, 2, 2, 3, 3, 3, 4, 4};
+    /** Its front: the doorway's and the rose window's middle, east of the middle line. */
+    public static final int TWIST_DOOR = 6;
+    /**
+     * Its three spires, each at its own height: one flanking its front at its west corner, the tallest; one in its long
+     * east transept; one at its short west transept's north-west corner.
+     */
+    private static final int TWIST_FRONT_TOWER = 0;
+    private static final SpireCourses TWIST_FRONT_SPIRE = new SpireCourses(1, 36, 46, 58);
+    private static final int TWIST_EAST_TOWER = 17;
+    private static final int TWIST_EAST_TOWER_SOUTH = 3;
+    private static final SpireCourses TWIST_EAST_SPIRE = new SpireCourses(1, 30, 38, 47);
+    private static final int TWIST_WEST_TOWER = -4;
+    private static final int TWIST_WEST_TOWER_SOUTH = 1;
+    private static final SpireCourses TWIST_WEST_SPIRE = new SpireCourses(1, 26, 32, 40);
+    /** Its altar in the apse, holding the tech, and its cache in the choir. */
+    private static final int TWIST_ALTAR = 7;
+    private static final int TWIST_CACHE = 4;
+    /** Every cathedral's front, where its path starts, south of its origin. */
+    private static final int CATHEDRAL_FRONT = PORCH_FRONT + 1;
     private static final int EAST = 0;
     private static final int SOUTH = 1;
-    private static final int HEIGHT = 2;
 
     private EldritchCathedrals() {
     }
@@ -168,16 +189,14 @@ public final class EldritchCathedrals {
     }
 
     /**
-     * How far south of a cathedral's origin the cell in front of its door lies, where its path starts.
+     * How far south of a cathedral's origin the cell in front of its door lies, where its path starts: every cathedral's
+     * porch fronts the same row.
      *
      * @param varietal the cathedral's varietal
      * @return the distance south, facing south
      */
     static int front(BuildingVarietal varietal) {
-        return switch (varietal) {
-            case NAVE, DOMED -> NAVE_FRONT;
-            default -> TWIST_FRONT;
-        };
+        return CATHEDRAL_FRONT;
     }
 
     /**
@@ -189,6 +208,17 @@ public final class EldritchCathedrals {
      * @param needleTop the needle's tip
      */
     record SpireCourses(int foot, int squareTop, int crossTop, int needleTop) {
+    }
+
+    /** Whether a cathedral's plan holds a column. */
+    @FunctionalInterface
+    interface Plan {
+        /**
+         * @param dx the column's offset east
+         * @param dz the column's offset south
+         * @return true where the plan holds it
+         */
+        boolean holds(int dx, int dz);
     }
 
     /**
@@ -243,7 +273,7 @@ public final class EldritchCathedrals {
                 addPlanColumn(blocks, dx, dz);
             }
         }
-        addApseRoof(blocks);
+        addApseRoof(blocks, dz -> NAVE_AXIS - planReach(dz), dz -> NAVE_AXIS + planReach(dz));
     }
 
     /**
@@ -253,9 +283,9 @@ public final class EldritchCathedrals {
      * @param blocks the cathedral's blocks so far
      */
     private static void addFront(List<Block> blocks) {
-        addGables(blocks);
-        addPorch(blocks);
-        addDoorway(blocks);
+        addGables(blocks, NAVE_AXIS - NAVE_HALF, NAVE_AXIS + NAVE_HALF);
+        addPorch(blocks, NAVE_AXIS);
+        addDoorway(blocks, NAVE_AXIS);
         addRoseWindow(blocks, NAVE_AXIS, ROSE_HUB, FRONT_WALL);
         addSpire(blocks, NAVE_AXIS - TOWER_OUT, TOWER_SOUTH, TOWER_SPIRE);
         addSpire(blocks, NAVE_AXIS + TOWER_OUT, TOWER_SOUTH, TOWER_SPIRE);
@@ -283,11 +313,23 @@ public final class EldritchCathedrals {
     }
 
     private static boolean onPlanEdge(int dx, int dz) {
-        if (!inPlan(dx, dz)) {
+        return onEdge(EldritchCathedrals::inPlan, dx, dz);
+    }
+
+    /**
+     * Whether a column stands on a plan's edge: inside it, beside a column outside it.
+     *
+     * @param plan whether a column stands inside the plan
+     * @param dx   the column's offset east
+     * @param dz   the column's offset south
+     * @return true on the edge
+     */
+    private static boolean onEdge(Plan plan, int dx, int dz) {
+        if (!plan.holds(dx, dz)) {
             return false;
         }
         for (int[] face : FACES) {
-            if (!inPlan(dx + face[EAST], dz + face[SOUTH])) {
+            if (!plan.holds(dx + face[EAST], dz + face[SOUTH])) {
                 return true;
             }
         }
@@ -315,13 +357,16 @@ public final class EldritchCathedrals {
      * Adds the apse's and the choir's roof, standing whole: stone stepped up a course for every block in from the walls,
      * to the vault's ridge.
      *
-     * @param blocks the nave's blocks so far
+     * @param blocks the cathedral's blocks so far
+     * @param west   the west wall's column on a row
+     * @param east   the east wall's column on a row
      */
-    private static void addApseRoof(List<Block> blocks) {
+    private static void addApseRoof(List<Block> blocks, IntUnaryOperator west, IntUnaryOperator east) {
         for (int dz = APSE_END; dz < TRANSEPT_NORTH; dz++) {
-            int reach = planReach(dz);
-            for (int dx = NAVE_AXIS - reach; dx <= NAVE_AXIS + reach; dx++) {
-                int in = Math.min(Math.min(reach - Math.abs(dx - NAVE_AXIS), dz - APSE_END), NAVE_HALF);
+            int westWall = west.applyAsInt(dz);
+            int eastWall = east.applyAsInt(dz);
+            for (int dx = westWall; dx <= eastWall; dx++) {
+                int in = Math.min(Math.min(Math.min(dx - westWall, eastWall - dx), dz - APSE_END), NAVE_HALF);
                 for (int dy = NAVE_WALL_TOP; dy <= NAVE_WALL_TOP + in; dy++) {
                     blocks.add(new Block(dx, dy, dz, Part.WALL));
                 }
@@ -413,11 +458,12 @@ public final class EldritchCathedrals {
     /**
      * Adds the pointed gables over the front wall and the transepts' end walls, stepped up to the vault's ridge.
      *
-     * @param blocks the nave's blocks so far
+     * @param blocks the cathedral's blocks so far
+     * @param west   the front wall's west end
+     * @param east   the front wall's east end
      */
-    private static void addGables(List<Block> blocks) {
-        addGable((across, dy, part) -> blocks.add(new Block(across, dy, FRONT_WALL, part)), NAVE_AXIS - NAVE_HALF,
-                NAVE_AXIS + NAVE_HALF);
+    private static void addGables(List<Block> blocks, int west, int east) {
+        addGable((across, dy, part) -> blocks.add(new Block(across, dy, FRONT_WALL, part)), west, east);
         for (int end : new int[] {NAVE_AXIS - TRANSEPT_REACH, NAVE_AXIS + TRANSEPT_REACH}) {
             addGable((across, dy, part) -> blocks.add(new Block(end, dy, across, part)), TRANSEPT_NORTH,
                     TRANSEPT_SOUTH);
@@ -443,12 +489,13 @@ public final class EldritchCathedrals {
     /**
      * Adds the porch before the front wall, its top rising from its eaves to a point over the doorway.
      *
-     * @param blocks the nave's blocks so far
+     * @param blocks the cathedral's blocks so far
+     * @param middle the doorway's middle, its offset east
      */
-    private static void addPorch(List<Block> blocks) {
+    private static void addPorch(List<Block> blocks, int middle) {
         for (int dz = PORCH_BACK; dz <= PORCH_FRONT; dz++) {
-            for (int dx = NAVE_AXIS - NAVE_HALF; dx <= NAVE_AXIS + NAVE_HALF; dx++) {
-                int in = NAVE_HALF - Math.abs(dx - NAVE_AXIS);
+            for (int dx = middle - NAVE_HALF; dx <= middle + NAVE_HALF; dx++) {
+                int in = NAVE_HALF - Math.abs(dx - middle);
                 blocks.add(new Block(dx, 0, dz, Part.FLOOR));
                 addUpright(blocks, dx, dz, PORCH_EAVES + Math.min(in, PORCH_RISE), Part.WALL);
             }
@@ -460,12 +507,13 @@ public final class EldritchCathedrals {
      * higher than the two inside it, so its jambs step in.
      * decision eldritch-cathedrals-are-grand-gothic-cathedrals
      *
-     * @param blocks the nave's blocks so far
+     * @param blocks the cathedral's blocks so far
+     * @param middle the doorway's middle, its offset east
      */
-    private static void addDoorway(List<Block> blocks) {
-        addPointedOpening(blocks, NAVE_AXIS, PORCH_FRONT, OUTER_DOOR_REACH, OUTER_DOOR_HEAD);
-        addPointedOpening(blocks, NAVE_AXIS, PORCH_BACK, INNER_DOOR_REACH, INNER_DOOR_HEAD);
-        addPointedOpening(blocks, NAVE_AXIS, FRONT_WALL, INNER_DOOR_REACH, INNER_DOOR_HEAD);
+    private static void addDoorway(List<Block> blocks, int middle) {
+        addPointedOpening(blocks, middle, PORCH_FRONT, OUTER_DOOR_REACH, OUTER_DOOR_HEAD);
+        addPointedOpening(blocks, middle, PORCH_BACK, INNER_DOOR_REACH, INNER_DOOR_HEAD);
+        addPointedOpening(blocks, middle, FRONT_WALL, INNER_DOOR_REACH, INNER_DOOR_HEAD);
     }
 
     /**
@@ -742,77 +790,133 @@ public final class EldritchCathedrals {
     }
 
     /**
-     * A twisted cathedral: walls of plain stone and tile trim each leaning its own way as they rise, three spires of uneven
-     * height, a rib of alien pillars curving over it, a door in its south wall, a cache and a switched-on machine inside,
-     * built by something with no sense of symmetry.
+     * A twisted cathedral, a gothic cathedral bent out of human symmetry: a cross plan whose west transept reaches a
+     * little way past its nave and its east transept far, an apse narrowing from one side alone, long walls leaning
+     * east as they rise, a curved rib of alien pillars arcing over each bay from a steep foot to a shallow one, flying
+     * buttresses, three spires at three heights, and a rose window over a deep doorway east of its middle line.
+     * decision eldritch-cathedrals-are-grand-gothic-cathedrals
+     * decision eldritch-cathedrals-come-as-nave-dome-and-twisted
      *
      * @return every block it lays
      */
     private static List<Block> twisted() {
         List<Block> blocks = new ArrayList<>();
-        for (int dx = TWIST_WEST; dx <= TWIST_EAST; dx++) {
-            for (int dz = 0; dz <= TWIST_SOUTH; dz++) {
-                blocks.add(new Block(dx, 0, dz, Part.FLOOR));
+        for (int dx = NAVE_AXIS - TRANSEPT_REACH; dx <= NAVE_AXIS + TRANSEPT_REACH; dx++) {
+            for (int dz = APSE_END; dz <= FRONT_WALL; dz++) {
+                addTwistedColumn(blocks, dx, dz);
             }
         }
-        for (int dy = 1; dy <= TWIST_TOP; dy++) {
-            addTwistedCourse(blocks, dy);
+        addApseRoof(blocks, EldritchCathedrals::twistedWest, EldritchCathedrals::twistedEast);
+        int west = TWIST_AXIS - TWIST_HALF;
+        int east = TWIST_AXIS + TWIST_HALF;
+        for (int bay = FIRST_BAY; bay < FRONT_WALL; bay += BAY) {
+            addCurvedRib(blocks, bay);
+            addFlyingButtress(blocks, west, WEST_OUT, bay);
+            addFlyingButtress(blocks, east, EAST_OUT, bay);
         }
-        for (int[] spire : TWIST_SPIRES) {
-            addUpright(blocks, spire[EAST], spire[SOUTH], spire[HEIGHT] - 1, Part.PILLAR);
-            blocks.add(new Block(spire[EAST], spire[HEIGHT], spire[SOUTH], Part.TRIM));
-        }
-        addCurvedRib(blocks);
-        blocks.add(new Block(TWIST_CACHE[EAST], 1, TWIST_CACHE[SOUTH], Part.CACHE));
-        blocks.add(new Block(TWIST_MACHINE[EAST], 1, TWIST_MACHINE[SOUTH], Part.TECH));
+        addTranseptVault(blocks, NAVE_AXIS - TRANSEPT_REACH + 1, NAVE_AXIS + TRANSEPT_REACH - 1);
+        addGables(blocks, west, east);
+        addPorch(blocks, TWIST_DOOR);
+        addDoorway(blocks, TWIST_DOOR);
+        addRoseWindow(blocks, TWIST_DOOR, ROSE_HUB, FRONT_WALL);
+        addSpire(blocks, TWIST_FRONT_TOWER, TOWER_SOUTH, TWIST_FRONT_SPIRE);
+        addSpire(blocks, TWIST_EAST_TOWER, TWIST_EAST_TOWER_SOUTH, TWIST_EAST_SPIRE);
+        addSpire(blocks, TWIST_WEST_TOWER, TWIST_WEST_TOWER_SOUTH, TWIST_WEST_SPIRE);
+        blocks.add(new Block(TWIST_ALTAR, 1, ALTAR_SOUTH, Part.WALL));
+        blocks.add(new Block(TWIST_ALTAR, ON_THE_ALTAR, ALTAR_SOUTH, Part.TECH));
+        blocks.add(new Block(TWIST_CACHE, 1, CACHE_SOUTH, Part.CACHE));
         return blocks;
     }
 
     /**
-     * Adds the twisted cathedral's curved rib, a quarter circle of alien pillars rising east from its west wall. Where
-     * the curve moves both east and up from one step to the next, it lays a pillar at its new place a course lower, so
-     * each step meets the last face to face, as a stair does, never at an edge alone.
-     * decision eldritch-cathedrals-come-as-nave-dome-and-twisted
+     * The twisted plan's west wall on a row: the apse stepping out from its far end, the west transept's end, or the
+     * nave's west wall.
+     *
+     * @param dz the row's offset south
+     * @return the column
+     */
+    private static int twistedWest(int dz) {
+        if (dz < TRANSEPT_NORTH) {
+            return Math.max(TWIST_AXIS - TWIST_HALF, TWIST_APSE_FAR_WEST - TWIST_APSE_STEP * (dz - APSE_END));
+        }
+        return dz <= TRANSEPT_SOUTH ? NAVE_AXIS - TRANSEPT_REACH : TWIST_AXIS - TWIST_HALF;
+    }
+
+    /**
+     * The twisted plan's east wall on a row: the east transept's end, or the apse's and the nave's straight east wall.
+     *
+     * @param dz the row's offset south
+     * @return the column
+     */
+    private static int twistedEast(int dz) {
+        boolean transept = dz >= TRANSEPT_NORTH && dz <= TRANSEPT_SOUTH;
+        return transept ? NAVE_AXIS + TRANSEPT_REACH : TWIST_AXIS + TWIST_HALF;
+    }
+
+    private static boolean inTwistedPlan(int dx, int dz) {
+        return dz >= APSE_END && dz <= FRONT_WALL && dx >= twistedWest(dz) && dx <= twistedEast(dz);
+    }
+
+    /**
+     * Adds one column of the twisted plan: its floor, and on the plan's edge a wall up to the walls' top, leaning east
+     * where it is one of the nave's long walls.
      *
      * @param blocks the cathedral's blocks so far
+     * @param dx     the column's offset east
+     * @param dz     the column's offset south
      */
-    private static void addCurvedRib(List<Block> blocks) {
-        int lastDx = TWIST_WEST + 1;
-        int lastDy = 1;
-        for (int step = 0; step <= RIB_STEPS; step++) {
-            double angle = Math.PI * HALF * step / RIB_STEPS;
-            int dx = TWIST_WEST + 1 + (int) Math.round(RIB_REACH * (1 - Math.cos(angle)));
-            int dy = 1 + (int) Math.round(RIB_RISE * Math.sin(angle));
-            if (dx != lastDx && dy != lastDy) {
-                blocks.add(new Block(dx, lastDy, RIB_SOUTH, Part.PILLAR));
+    private static void addTwistedColumn(List<Block> blocks, int dx, int dz) {
+        if (!inTwistedPlan(dx, dz)) {
+            return;
+        }
+        blocks.add(new Block(dx, 0, dz, Part.FLOOR));
+        if (!onEdge(EldritchCathedrals::inTwistedPlan, dx, dz)) {
+            return;
+        }
+        boolean longWall = dz > TRANSEPT_SOUTH && dz < FRONT_WALL;
+        for (int dy = 1; dy <= NAVE_WALL_TOP; dy++) {
+            int lean = longWall ? lean(dy) : 0;
+            blocks.add(new Block(dx + lean, dy, dz, Part.WALL));
+            if (lean > lean(dy - 1)) {
+                blocks.add(new Block(dx + lean - 1, dy, dz, Part.WALL));
             }
-            blocks.add(new Block(dx, dy, RIB_SOUTH, Part.PILLAR));
-            lastDx = dx;
-            lastDy = dy;
         }
     }
 
     /**
-     * Adds one course of the twisted cathedral's walls: its north and south walls leaning north at their own paces,
-     * its west wall leaning east and its east wall standing straight, tile trim over the eighth course, the south door
-     * open over its lowest three.
+     * How far east a long wall of the twisted cathedral stands on a course.
+     *
+     * @param dy the course
+     * @return the blocks east of its foot
+     */
+    private static int lean(int dy) {
+        return dy < LEAN_FIRST ? 0 : Math.min(LEAN_MOST, (dy - LEAN_FIRST) / LEAN_EVERY + 1);
+    }
+
+    /**
+     * Adds a curved rib of alien pillars over a bay of the twisted nave, springing beside its leaning walls' tops: each
+     * course runs from its side's place on that course to its place on the next, so each step meets the next face to
+     * face, as a stair does, the ridge a single pillar.
+     * decision eldritch-cathedrals-come-as-nave-dome-and-twisted
      *
      * @param blocks the cathedral's blocks so far
-     * @param dy     the course
+     * @param dz     the bay's row
      */
-    private static void addTwistedCourse(List<Block> blocks, int dy) {
-        Part part = dy > TWIST_TRIM_OVER ? Part.TRIM : Part.WALL;
-        int north = -dy / NORTH_LEAN;
-        int south = TWIST_SOUTH - dy / SOUTH_LEAN;
-        int west = TWIST_WEST + dy / WEST_LEAN;
-        for (int dx = west; dx <= TWIST_EAST; dx++) {
-            blocks.add(new Block(dx, dy, north, part));
-            boolean door = Math.abs(dx) <= 1 && dy <= TWIST_DOOR_TOP;
-            blocks.add(new Block(dx, dy, south, door ? Part.AIR : part));
-        }
-        for (int dz = north; dz <= south; dz++) {
-            blocks.add(new Block(west, dy, dz, part));
-            blocks.add(new Block(TWIST_EAST, dy, dz, part));
+    private static void addCurvedRib(List<Block> blocks, int dz) {
+        int foot = TWIST_AXIS - TWIST_HALF + LEAN_MOST + 1;
+        int ridge = RIB_WEST_SIDE.length - 1;
+        for (int course = 0; course <= ridge; course++) {
+            int next = Math.min(course + 1, ridge);
+            int westSide = foot + RIB_WEST_SIDE[course];
+            int westNext = foot + RIB_WEST_SIDE[next];
+            int eastSide = westSide + ridge - course;
+            int eastNext = westNext + ridge - next;
+            for (int dx = westSide; dx <= westNext; dx++) {
+                blocks.add(new Block(dx, NAVE_WALL_TOP + course, dz, Part.PILLAR));
+            }
+            for (int dx = eastNext; dx <= eastSide; dx++) {
+                blocks.add(new Block(dx, NAVE_WALL_TOP + course, dz, Part.PILLAR));
+            }
         }
     }
 }

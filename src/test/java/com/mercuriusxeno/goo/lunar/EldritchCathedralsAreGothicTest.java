@@ -8,6 +8,7 @@ import com.mercuriusxeno.goo.lunar.EldritchBuildings.AlienBlock;
 import com.mercuriusxeno.goo.lunar.EldritchBuildings.Part;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -68,7 +69,8 @@ class EldritchCathedralsAreGothicTest {
 
     static Stream<Gothic> gothics() {
         return Stream.of(new Gothic(BuildingVarietal.NAVE, 4, EldritchCathedrals.NAVE_WALL_TOP),
-                new Gothic(BuildingVarietal.DOMED, 4, EldritchCathedrals.NAVE_WALL_TOP));
+                new Gothic(BuildingVarietal.DOMED, 4, EldritchCathedrals.NAVE_WALL_TOP),
+                new Gothic(BuildingVarietal.TWISTED, 2, EldritchCathedrals.NAVE_WALL_TOP));
     }
 
     static Stream<BuildingVarietal> ruins() {
@@ -122,6 +124,31 @@ class EldritchCathedralsAreGothicTest {
         return row[1] - row[0] + 1;
     }
 
+    /**
+     * A cathedral's cross plan as its ground course reads: the transepts' west and east ends, from its widest rows, and
+     * the nave's ground rows south of them.
+     */
+    private record Cross(int transeptWest, int transeptEast, Map<Integer, int[]> nave) {
+
+        int naveWest() {
+            return nave.values().stream().mapToInt(row -> row[0]).min().orElseThrow();
+        }
+
+        int naveEast() {
+            return nave.values().stream().mapToInt(row -> row[1]).max().orElseThrow();
+        }
+    }
+
+    private static Cross cross(Laid laid) {
+        TreeMap<Integer, int[]> rows = groundRows(laid);
+        int widest = rows.values().stream().mapToInt(EldritchCathedralsAreGothicTest::width).max().orElse(0);
+        List<Integer> transept = rows.entrySet().stream().filter(row -> width(row.getValue()) == widest)
+                .map(Map.Entry::getKey).toList();
+        int transeptWest = transept.stream().mapToInt(z -> rows.get(z)[0]).min().orElseThrow();
+        int transeptEast = transept.stream().mapToInt(z -> rows.get(z)[1]).max().orElseThrow();
+        return new Cross(transeptWest, transeptEast, rows.tailMap(transept.get(transept.size() - 1), false));
+    }
+
     @Nested
     class CrossPlan {
 
@@ -129,19 +156,12 @@ class EldritchCathedralsAreGothicTest {
         @MethodSource("com.mercuriusxeno.goo.lunar.EldritchCathedralsAreGothicTest#gothics")
         void transeptsReachPastTheNaveOnBothSides(Gothic gothic) {
             for (Laid laid : laid(gothic.varietal())) {
-                TreeMap<Integer, int[]> rows = groundRows(laid);
-                int widest = rows.values().stream().mapToInt(EldritchCathedralsAreGothicTest::width).max().orElse(0);
-                List<Integer> transept = rows.entrySet().stream().filter(row -> width(row.getValue()) == widest)
-                        .map(Map.Entry::getKey).toList();
-                int transeptWest = transept.stream().mapToInt(z -> rows.get(z)[0]).min().orElseThrow();
-                int transeptEast = transept.stream().mapToInt(z -> rows.get(z)[1]).max().orElseThrow();
-                Map<Integer, int[]> nave = rows.tailMap(transept.get(transept.size() - 1), false);
-                assertFalse(nave.isEmpty(), laid.name() + " stands no nave south of its transepts");
-                int naveWest = nave.values().stream().mapToInt(row -> row[0]).min().orElseThrow();
-                int naveEast = nave.values().stream().mapToInt(row -> row[1]).max().orElseThrow();
-                assertTrue(transeptWest <= naveWest - gothic.transeptReach()
-                        && transeptEast >= naveEast + gothic.transeptReach(), laid.name() + " transepts reach "
-                        + transeptWest + " to " + transeptEast + " past a nave of " + naveWest + " to " + naveEast);
+                Cross cross = cross(laid);
+                assertFalse(cross.nave().isEmpty(), laid.name() + " stands no nave south of its transepts");
+                assertTrue(cross.transeptWest() <= cross.naveWest() - gothic.transeptReach()
+                        && cross.transeptEast() >= cross.naveEast() + gothic.transeptReach(), laid.name()
+                        + " transepts reach " + cross.transeptWest() + " to " + cross.transeptEast() + " past a nave of "
+                        + cross.naveWest() + " to " + cross.naveEast());
             }
         }
 
@@ -496,6 +516,117 @@ class EldritchCathedralsAreGothicTest {
                 assertTrue(held.size() >= FEWEST_CHAPELS, laid.name() + " holds caches or tech outside the cross's "
                         + "arms at " + held);
             }
+        }
+    }
+
+    @Nested
+    class Twist {
+
+        /** A spire's tip stands this many courses or more over the walls' top, over every roof, gable and rib. */
+        private static final int SPIRE_OVER_THE_WALLS = 12;
+        private static final int FEWEST_SPIRES = 3;
+        /** The transepts reach out from the nave by lengths at least this far apart. */
+        private static final int UNEVEN_REACH = 3;
+        /** A curved rib climbs across at least this many courses. */
+        private static final int FEWEST_RIB_COURSES = 8;
+        /** Fewer than two thirds of its solid cells land on solid cells mirrored across the nave's long axis. */
+        private static final int MIRRORED_THIRDS = 2;
+        private static final int WALL_TOP = EldritchCathedrals.NAVE_WALL_TOP;
+        private static final Set<Part> RIB = Set.of(Part.TRIM, Part.PILLAR);
+        private static final int[][] AROUND = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
+
+        static Stream<BuildingVarietal> twists() {
+            return Stream.of(BuildingVarietal.TWISTED);
+        }
+
+        @ParameterizedTest
+        @MethodSource("com.mercuriusxeno.goo.lunar.EldritchCathedralsAreGothicTest$Twist#twists")
+        void transeptsReachOutUnevenly(BuildingVarietal varietal) {
+            for (Laid laid : laid(varietal)) {
+                Cross cross = cross(laid);
+                int west = cross.naveWest() - cross.transeptWest();
+                int east = cross.transeptEast() - cross.naveEast();
+                assertTrue(Math.abs(west - east) >= UNEVEN_REACH, laid.name() + " transepts reach " + west + " west and "
+                        + east + " east of the nave");
+            }
+        }
+
+        @ParameterizedTest
+        @MethodSource("com.mercuriusxeno.goo.lunar.EldritchCathedralsAreGothicTest$Twist#twists")
+        void mirrorAcrossTheNavesAxisMissesAThirdOfIt(BuildingVarietal varietal) {
+            for (Laid laid : laid(varietal)) {
+                List<Integer> sums = cross(laid).nave().values().stream().map(row -> row[0] + row[1]).sorted().toList();
+                int mirror = sums.get(sums.size() / 2);
+                List<Cell> solid = laid.solidCells().toList();
+                long landing = solid.stream().filter(cell -> laid.solid(mirror - cell.dx(), cell.dy(), cell.dz()))
+                        .count();
+                assertTrue(landing * THIRDS < solid.size() * MIRRORED_THIRDS, laid.name() + " lands " + landing + " of "
+                        + solid.size() + " solid cells on solid cells mirrored across " + mirror / 2.0);
+            }
+        }
+
+        @ParameterizedTest
+        @MethodSource("com.mercuriusxeno.goo.lunar.EldritchCathedralsAreGothicTest$Twist#twists")
+        void spiresTopOutAtUnevenHeights(BuildingVarietal varietal) {
+            for (Laid laid : laid(varietal)) {
+                List<Integer> tips = laid.solidCells().filter(cell -> cell.dy() >= WALL_TOP + SPIRE_OVER_THE_WALLS)
+                        .filter(cell -> isTip(laid, cell)).map(Cell::dy).sorted().toList();
+                assertTrue(tips.size() >= FEWEST_SPIRES && new HashSet<>(tips).size() == tips.size(), laid.name()
+                        + " tops its spires out at " + tips);
+            }
+        }
+
+        /** A spire's tip: open air over it and on every side of it, beside and between its sides. */
+        private static boolean isTip(Laid laid, Cell cell) {
+            if (laid.solid(cell.dx(), cell.dy() + 1, cell.dz())) {
+                return false;
+            }
+            for (int[] side : AROUND) {
+                if (laid.solid(cell.dx() + side[0], cell.dy(), cell.dz() + side[1])) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        @ParameterizedTest
+        @MethodSource("com.mercuriusxeno.goo.lunar.EldritchCathedralsAreGothicTest$Twist#twists")
+        void ribCurvesAsItClimbs(BuildingVarietal varietal) {
+            for (Laid laid : laid(varietal)) {
+                Map<Integer, TreeMap<Integer, Integer>> rows = new HashMap<>();
+                Map<Integer, TreeMap<Integer, Integer>> columns = new HashMap<>();
+                laid.parts().forEach((cell, part) -> {
+                    if (RIB.contains(part)) {
+                        rows.computeIfAbsent(cell.dz(), row -> new TreeMap<>()).merge(cell.dx(), cell.dy(), Math::max);
+                        columns.computeIfAbsent(cell.dx(), column -> new TreeMap<>()).merge(cell.dz(), cell.dy(),
+                                Math::max);
+                    }
+                });
+                boolean curved = Stream.concat(rows.values().stream(), columns.values().stream())
+                        .anyMatch(Twist::climbsAlongACurve);
+                assertTrue(curved, laid.name() + " arcs no curved rib over " + FEWEST_RIB_COURSES + " courses");
+            }
+        }
+
+        /**
+         * Whether a rib's tops along a row or a column climb a course or more at every step out, by steps of more than
+         * one size, across enough courses.
+         */
+        private static boolean climbsAlongACurve(TreeMap<Integer, Integer> tops) {
+            for (int out : new int[] {1, -1}) {
+                for (int foot : tops.keySet()) {
+                    List<Integer> climb = new ArrayList<>(List.of(tops.get(foot)));
+                    Set<Integer> steps = new HashSet<>();
+                    for (int at = foot + out; tops.containsKey(at) && tops.get(at) > climb.getLast(); at += out) {
+                        steps.add(tops.get(at) - climb.getLast());
+                        climb.add(tops.get(at));
+                    }
+                    if (climb.getLast() - climb.getFirst() + 1 >= FEWEST_RIB_COURSES && steps.size() > 1) {
+                        return true;
+                    }
+                }
+            }
+            return false;
         }
     }
 }
