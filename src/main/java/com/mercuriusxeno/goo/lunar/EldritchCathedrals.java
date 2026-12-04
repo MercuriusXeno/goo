@@ -8,7 +8,7 @@ import java.util.List;
 /**
  * The designs of eldritch ground's three cathedrals, the rarest and biggest buildings of its city, each laid out facing
  * south with its floor on the ground's top, at offsets from the cathedral's origin over its four lots: a ruined nave, a
- * domed hall and a twisted cathedral. Each stands as a gothic cathedral, its shapes drawn by the helpers here: a cross
+ * domed cathedral and a twisted cathedral. Each stands as a gothic cathedral, its shapes drawn by the helpers here: a cross
  * plan, a pointed arch, a flying buttress, a spire, a rose window and a pointed doorway.
  * decision eldritch-cathedrals-are-grand-gothic-cathedrals
  * decision eldritch-cathedrals-come-as-nave-dome-and-twisted
@@ -51,7 +51,7 @@ public final class EldritchCathedrals {
     private static final int SPIRE_REACH = 1;
     private static final SpireCourses TOWER_SPIRE = new SpireCourses(1, 34, 44, 54);
     /** The lantern over the crossing: its centre row and reach, and its walls' top under its slab. */
-    private static final int LANTERN_SOUTH = 3;
+    private static final int LANTERN_SOUTH = (TRANSEPT_NORTH + TRANSEPT_SOUTH) / 2;
     private static final int LANTERN_REACH = 2;
     private static final int LANTERN_TOP = 35;
     /** The crossing's spire, standing on the lantern's slab: the tallest of the cathedral's. */
@@ -84,22 +84,42 @@ public final class EldritchCathedrals {
     /** Every seventh floor block of the caved roof's floor, counted across it, lies broken under a lump of it. */
     private static final int RUBBLE_EVERY = 7;
     private static final int RUBBLE_SKEW = 3;
-    /** The domed hall's centre, its dome's radius and the course its shell rises from over its pillar ring. */
-    public static final int DOME_CENTRE = 7;
-    private static final int DOME_RADIUS = 6;
+    /** The crossing's middle row, between the transepts' walls. */
+    public static final int CROSSING_MIDDLE = (TRANSEPT_NORTH + TRANSEPT_SOUTH) / 2;
     /**
-     * The pillar ring stands at the dome's radius, under its shell's lowest ring, so the dome rests on its pillars.
+     * The domed cathedral's dome over the crossing: its lowest course, over the choir's, the nave's and the transepts'
+     * roofs, and its reach there east and west, a block in for every course up to its one-block apex. North to south
+     * it reaches no further than the crossing's middle row does from the transepts' walls, so it hangs over the open
+     * crossing and its pillars alone, a block's gap over a roof under it leaving a wall's end capped twice.
+     */
+    public static final int DOME_SPRING = 27;
+    public static final int DOME_RADIUS = 5;
+    private static final double DOME_SQUASH = (double) DOME_RADIUS / (CROSSING_MIDDLE - TRANSEPT_NORTH);
+    /** Each course of the dome's shell is a band this deep in from its edge, so it meets the next course face to face. */
+    private static final double SHELL_DEPTH = 1.5;
+    private static final double HALF = 0.5;
+    /**
+     * The ring of alien pillars the dome rests on stands at the crossing's corners, this far from its middle.
      * decision eldritch-cathedrals-come-as-nave-dome-and-twisted
      */
-    private static final int PILLAR_RING = DOME_RADIUS;
-    private static final int DOME_SPRING = 6;
-    private static final double HALF = 0.5;
+    public static final int DOME_PILLAR_EAST = 4;
+    public static final int DOME_PILLAR_SOUTH = 2;
     /** The four columns beside a column, east, west, south and north. */
     private static final int[][] FACES = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-    /** The domed hall's four chapels stand this far from its centre, five blocks across, their roofs over three courses. */
-    public static final int CHAPEL_OUT = 9;
+    /**
+     * The domed cathedral's two chapels, in the angles south of the transepts beside the nave: centred this far either
+     * side of the middle line, five across, their rows from the transepts' south wall to their back wall, and the
+     * course their walls stand to under a pointed roof.
+     */
+    public static final int CHAPEL_OUT = 10;
     private static final int CHAPEL_REACH = 2;
-    private static final int CHAPEL_ROOF = 4;
+    private static final int CHAPEL_BACK = 10;
+    private static final int CHAPEL_WALL_TOP = 6;
+    /** A chapel's pointed doorway through the transepts' south wall, a block either side of its middle. */
+    private static final int CHAPEL_DOOR_REACH = 1;
+    private static final int CHAPEL_DOOR_HEAD = 4;
+    /** The row a chapel's cache or its altar's tech stands in, before its back wall. */
+    public static final int CHAPEL_HOLDS_SOUTH = 9;
     /** The twisted cathedral's base: west, east and south wall offsets, its walls' height. */
     private static final int TWIST_WEST = -4;
     private static final int TWIST_EAST = 10;
@@ -124,7 +144,6 @@ public final class EldritchCathedrals {
     private static final int[] TWIST_MACHINE = {5, 3};
     /** Each cathedral's front, where its path starts, south of its origin. */
     private static final int NAVE_FRONT = PORCH_FRONT + 1;
-    private static final int DOMED_FRONT = DOME_CENTRE + CHAPEL_OUT + CHAPEL_REACH + 1;
     private static final int TWIST_FRONT = TWIST_SOUTH + 1;
     private static final int EAST = 0;
     private static final int SOUTH = 1;
@@ -156,15 +175,11 @@ public final class EldritchCathedrals {
      */
     static int front(BuildingVarietal varietal) {
         return switch (varietal) {
-            case NAVE -> NAVE_FRONT;
-            case DOMED -> DOMED_FRONT;
+            case NAVE, DOMED -> NAVE_FRONT;
             default -> TWIST_FRONT;
         };
     }
 
-    /**
-     * Lays one part at a spot across a row or a column of a design, so one shape helper draws along x or along z.
-     */
     /**
      * The courses a spire stands over: its square's foot and top, its cross's top and its needle's tip.
      *
@@ -176,6 +191,9 @@ public final class EldritchCathedrals {
     record SpireCourses(int foot, int squareTop, int crossTop, int needleTop) {
     }
 
+    /**
+     * Lays one part at a spot across a row or a column of a design, so one shape helper draws along x or along z.
+     */
     @FunctionalInterface
     interface Lay {
         /**
@@ -199,20 +217,11 @@ public final class EldritchCathedrals {
      */
     private static List<Block> nave() {
         List<Block> blocks = new ArrayList<>();
-        for (int dx = NAVE_AXIS - TRANSEPT_REACH; dx <= NAVE_AXIS + TRANSEPT_REACH; dx++) {
-            for (int dz = APSE_END; dz <= FRONT_WALL; dz++) {
-                addPlanColumn(blocks, dx, dz);
-            }
-        }
-        addApseRoof(blocks);
-        addNaveBays(blocks);
-        addTranseptVault(blocks);
-        addGables(blocks);
-        addPorch(blocks);
-        addDoorway(blocks);
-        addRoseWindow(blocks, NAVE_AXIS, ROSE_HUB, FRONT_WALL);
-        addSpire(blocks, NAVE_AXIS - TOWER_OUT, TOWER_SOUTH, TOWER_SPIRE);
-        addSpire(blocks, NAVE_AXIS + TOWER_OUT, TOWER_SOUTH, TOWER_SPIRE);
+        addCrossPlan(blocks);
+        addNaveBays(blocks, STANDING_RIB_EVERY);
+        addTranseptVault(blocks, NAVE_AXIS - NAVE_HALF, NAVE_AXIS - LANTERN_REACH - 1);
+        addTranseptVault(blocks, NAVE_AXIS + LANTERN_REACH + 1, NAVE_AXIS + NAVE_HALF + TRANSEPT_ROOF_PAST_THE_NAVE);
+        addFront(blocks);
         addLantern(blocks);
         addSpire(blocks, NAVE_AXIS, LANTERN_SOUTH, CROSSING_SPIRE);
         addRubble(blocks);
@@ -220,6 +229,36 @@ public final class EldritchCathedrals {
         blocks.add(new Block(NAVE_AXIS, ON_THE_ALTAR, ALTAR_SOUTH, Part.TECH));
         blocks.add(new Block(NAVE_AXIS - CACHE_WEST, 1, CACHE_SOUTH, Part.LARGE_CACHE));
         return blocks;
+    }
+
+    /**
+     * Adds a cathedral's cross plan: its floor, its walls up to their top round the plan's edge, and the apse's and the
+     * choir's roof.
+     *
+     * @param blocks the cathedral's blocks so far
+     */
+    private static void addCrossPlan(List<Block> blocks) {
+        for (int dx = NAVE_AXIS - TRANSEPT_REACH; dx <= NAVE_AXIS + TRANSEPT_REACH; dx++) {
+            for (int dz = APSE_END; dz <= FRONT_WALL; dz++) {
+                addPlanColumn(blocks, dx, dz);
+            }
+        }
+        addApseRoof(blocks);
+    }
+
+    /**
+     * Adds a cathedral's front and its gables: the pointed gables, the porch, the deep doorway, the rose window over it
+     * and the two towers flanking it under their spires.
+     *
+     * @param blocks the cathedral's blocks so far
+     */
+    private static void addFront(List<Block> blocks) {
+        addGables(blocks);
+        addPorch(blocks);
+        addDoorway(blocks);
+        addRoseWindow(blocks, NAVE_AXIS, ROSE_HUB, FRONT_WALL);
+        addSpire(blocks, NAVE_AXIS - TOWER_OUT, TOWER_SOUTH, TOWER_SPIRE);
+        addSpire(blocks, NAVE_AXIS + TOWER_OUT, TOWER_SOUTH, TOWER_SPIRE);
     }
 
     /**
@@ -313,16 +352,17 @@ public final class EldritchCathedrals {
 
     /**
      * Adds the nave's bays: in each, a rib of alien pillars, its shafts standing against the long walls and its pointed
-     * arch over the nave, every other bay's rib fallen to broken shafts; and a flying buttress off each long wall.
+     * arch over the nave, a fallen rib standing as broken shafts; and a flying buttress off each long wall.
      *
-     * @param blocks the nave's blocks so far
+     * @param blocks        the cathedral's blocks so far
+     * @param standingEvery how many rows apart the standing ribs are, a bay's rows where every rib stands
      */
-    private static void addNaveBays(List<Block> blocks) {
+    private static void addNaveBays(List<Block> blocks, int standingEvery) {
         int west = NAVE_AXIS - NAVE_HALF;
         int east = NAVE_AXIS + NAVE_HALF;
         for (int dz = FIRST_BAY; dz < FRONT_WALL; dz += BAY) {
             int bay = dz;
-            boolean standing = (bay - FIRST_BAY) % STANDING_RIB_EVERY == 0;
+            boolean standing = (bay - FIRST_BAY) % standingEvery == 0;
             int shaft = standing ? NAVE_WALL_TOP - 1 : BROKEN_SHAFT;
             addUpright(blocks, west + 1, bay, shaft, Part.PILLAR);
             addUpright(blocks, east - 1, bay, shaft, Part.PILLAR);
@@ -355,20 +395,18 @@ public final class EldritchCathedrals {
     }
 
     /**
-     * Adds the transepts' vault where it still stands: a pointed arch of stone across each column from the crossing's
-     * lantern out past the nave's east wall; the rest lies caved in.
+     * Adds the transepts' vault over a run of columns: a pointed arch of stone across each, between the transepts'
+     * walls.
      *
-     * @param blocks the nave's blocks so far
+     * @param blocks the cathedral's blocks so far
+     * @param west   the run's west column
+     * @param east   the run's east column
      */
-    private static void addTranseptVault(List<Block> blocks) {
-        int westOfLantern = NAVE_AXIS - LANTERN_REACH - 1;
-        int eastEnd = NAVE_AXIS + NAVE_HALF + TRANSEPT_ROOF_PAST_THE_NAVE;
-        for (int dx = NAVE_AXIS - NAVE_HALF; dx <= eastEnd; dx++) {
+    private static void addTranseptVault(List<Block> blocks, int west, int east) {
+        for (int dx = west; dx <= east; dx++) {
             int column = dx;
-            if (dx <= westOfLantern || dx > NAVE_AXIS + LANTERN_REACH) {
-                addPointedArch((across, dy, part) -> blocks.add(new Block(column, dy, across, part)), TRANSEPT_NORTH,
-                        TRANSEPT_SOUTH, NAVE_WALL_TOP, Part.WALL);
-            }
+            addPointedArch((across, dy, part) -> blocks.add(new Block(column, dy, across, part)), TRANSEPT_NORTH,
+                    TRANSEPT_SOUTH, NAVE_WALL_TOP, Part.WALL);
         }
     }
 
@@ -608,142 +646,99 @@ public final class EldritchCathedrals {
     }
 
     /**
-     * A domed hall: a round tile floor under a dome of plain stone on a ring of alien pillars, and four chapels off its
-     * sides, the north and south ones each holding a cache, the east and west ones switched-on alien tech.
+     * A domed cathedral, a gothic cathedral on the nave's cross plan standing whole: its nave roofed by a pointed vault
+     * with a rib of alien pillars in every bay, the transepts vaulted out from the crossing, and a great dome over the
+     * crossing resting on a ring of alien pillars. Two chapels open off the transepts into the angles beside the nave,
+     * the west one holding a cache and the east one switched-on alien tech on its altar.
+     * decision eldritch-cathedrals-are-grand-gothic-cathedrals
+     * decision eldritch-cathedrals-come-as-nave-dome-and-twisted
      *
      * @return every block it lays
      */
     private static List<Block> domed() {
         List<Block> blocks = new ArrayList<>();
-        for (int dx = -DOME_RADIUS; dx <= DOME_RADIUS; dx++) {
-            for (int dz = -DOME_RADIUS; dz <= DOME_RADIUS; dz++) {
-                addDomeColumn(blocks, dx, dz);
-            }
+        addCrossPlan(blocks);
+        for (int dz = TRANSEPT_SOUTH + 1; dz < FRONT_WALL; dz++) {
+            int row = dz;
+            addPointedArch((across, dy, part) -> blocks.add(new Block(across, dy, row, part)), NAVE_AXIS - NAVE_HALF,
+                    NAVE_AXIS + NAVE_HALF, NAVE_WALL_TOP, Part.WALL);
         }
-        addChapel(blocks, CHAPEL_OUT, 0, Part.TECH);
-        addChapel(blocks, -CHAPEL_OUT, 0, Part.TECH);
-        addChapel(blocks, 0, CHAPEL_OUT, Part.CACHE);
-        addChapel(blocks, 0, -CHAPEL_OUT, Part.CACHE);
+        addNaveBays(blocks, BAY);
+        addTranseptVault(blocks, NAVE_AXIS - TRANSEPT_REACH + 1, NAVE_AXIS - DOME_RADIUS - 1);
+        addTranseptVault(blocks, NAVE_AXIS + DOME_RADIUS + 1, NAVE_AXIS + TRANSEPT_REACH - 1);
+        addFront(blocks);
+        addDome(blocks);
+        addChapel(blocks, NAVE_AXIS - CHAPEL_OUT, Part.CACHE);
+        addChapel(blocks, NAVE_AXIS + CHAPEL_OUT, Part.TECH);
         return blocks;
     }
 
     /**
-     * Adds one column of the dome: its floor, a pillar where the ring stands, and the shell over it. The shell reaches
-     * down each column to the top of the lowest column beside it, so where the dome climbs steeply each course meets the
-     * next face to face, never at an edge alone.
+     * Adds the dome over the crossing: four alien pillars at the crossing's corners rising to its lowest course, and its
+     * shell over them, each course a band a block narrower than the one under it, up to a tile apex.
      * decision eldritch-cathedrals-come-as-nave-dome-and-twisted
      *
-     * @param blocks the hall's blocks so far
-     * @param dx     the column's offset east of the dome's centre
-     * @param dz     the column's offset south of the dome's centre
+     * @param blocks the cathedral's blocks so far
      */
-    private static void addDomeColumn(List<Block> blocks, int dx, int dz) {
-        double across = Math.sqrt(dx * dx + dz * dz);
-        int x = DOME_CENTRE + dx;
-        int z = DOME_CENTRE + dz;
-        if (across <= DOME_RADIUS + HALF) {
-            blocks.add(new Block(x, 0, z, Part.FLOOR));
+    private static void addDome(List<Block> blocks) {
+        for (int east : new int[] {-DOME_PILLAR_EAST, DOME_PILLAR_EAST}) {
+            for (int south : new int[] {-DOME_PILLAR_SOUTH, DOME_PILLAR_SOUTH}) {
+                addUpright(blocks, NAVE_AXIS + east, CROSSING_MIDDLE + south, DOME_SPRING - 1, Part.PILLAR);
+            }
         }
-        if (Math.abs(across - PILLAR_RING) < HALF) {
-            addUpright(blocks, x, z, DOME_SPRING, Part.PILLAR);
-        }
-        int top = shellTop(dx, dz);
-        for (int rise = shellReachesDown(dx, dz); top > 0 && rise <= top; rise++) {
-            blocks.add(new Block(x, DOME_SPRING + rise, z, rise == 1 ? Part.TRIM : Part.WALL));
+        for (int rise = 0; rise <= DOME_RADIUS; rise++) {
+            addShellCourse(blocks, DOME_RADIUS - rise, DOME_SPRING + rise);
         }
     }
 
     /**
-     * The lowest course the dome's shell lays over a column: its own lowest, or the top of the lowest column beside it
-     * where that lies lower, so the column meets that one face to face.
+     * Adds one course of the dome's shell: an oval band round the crossing's middle out to its reach east and west on
+     * that course, the apex a single tile.
+     *
+     * @param blocks the cathedral's blocks so far
+     * @param reach  how far from the crossing's middle the course reaches
+     * @param dy     its course
+     */
+    private static void addShellCourse(List<Block> blocks, int reach, int dy) {
+        Part part = reach == 0 ? Part.TRIM : Part.WALL;
+        for (int east = -reach; east <= reach; east++) {
+            for (int south = -reach; south <= reach; south++) {
+                double out = Math.hypot(east, south * DOME_SQUASH);
+                if (out > reach - SHELL_DEPTH && out <= reach + HALF) {
+                    blocks.add(new Block(NAVE_AXIS + east, dy, CROSSING_MIDDLE + south, part));
+                }
+            }
+        }
+    }
+
+    /**
+     * Adds a chapel in an angle south of the transepts: five across, walled on its sides and its back under a pointed
+     * roof, opening into the transept through a pointed doorway, holding a cache, or switched-on tech on an altar.
      * decision eldritch-cathedrals-come-as-nave-dome-and-twisted
      *
-     * @param dx the column's offset east of the dome's centre
-     * @param dz the column's offset south of the dome's centre
-     * @return the course, counted from the dome's spring
+     * @param blocks the cathedral's blocks so far
+     * @param middle the chapel's middle, its offset east
+     * @param holds  what it holds, a cache or tech
      */
-    private static int shellReachesDown(int dx, int dz) {
-        int bottom = shellBottom(dx, dz);
-        for (int[] face : FACES) {
-            int beside = shellTop(dx + face[EAST], dz + face[SOUTH]);
-            if (beside > 0) {
-                bottom = Math.min(bottom, beside);
+    private static void addChapel(List<Block> blocks, int middle, Part holds) {
+        for (int dz = TRANSEPT_SOUTH + 1; dz <= CHAPEL_BACK; dz++) {
+            int row = dz;
+            for (int dx = middle - CHAPEL_REACH; dx <= middle + CHAPEL_REACH; dx++) {
+                blocks.add(new Block(dx, 0, dz, Part.FLOOR));
+                if (Math.abs(dx - middle) == CHAPEL_REACH || dz == CHAPEL_BACK) {
+                    addUpright(blocks, dx, dz, CHAPEL_WALL_TOP, Part.WALL);
+                }
             }
+            addPointedArch((across, dy, part) -> blocks.add(new Block(across, dy, row, part)), middle - CHAPEL_REACH,
+                    middle + CHAPEL_REACH, CHAPEL_WALL_TOP, Part.WALL);
         }
-        return bottom;
-    }
-
-    /**
-     * The highest course of the dome's shell over a column, counted from its spring, or zero where the shell passes over
-     * none of it.
-     *
-     * @param dx the column's offset east of the dome's centre
-     * @param dz the column's offset south of the dome's centre
-     * @return the course
-     */
-    private static int shellTop(int dx, int dz) {
-        for (int rise = DOME_RADIUS; rise >= 1; rise--) {
-            if (inShell(Math.sqrt(dx * dx + dz * dz + rise * rise))) {
-                return rise;
-            }
+        addPointedOpening(blocks, middle, TRANSEPT_SOUTH, CHAPEL_DOOR_REACH, CHAPEL_DOOR_HEAD);
+        if (holds == Part.TECH) {
+            blocks.add(new Block(middle, 1, CHAPEL_HOLDS_SOUTH, Part.WALL));
+            blocks.add(new Block(middle, ON_THE_ALTAR, CHAPEL_HOLDS_SOUTH, Part.TECH));
+        } else {
+            blocks.add(new Block(middle, 1, CHAPEL_HOLDS_SOUTH, holds));
         }
-        return 0;
-    }
-
-    /**
-     * The lowest course of the dome's shell over a column, counted from its spring; a column the shell passes over.
-     *
-     * @param dx the column's offset east of the dome's centre
-     * @param dz the column's offset south of the dome's centre
-     * @return the course
-     */
-    private static int shellBottom(int dx, int dz) {
-        for (int rise = 1; rise <= DOME_RADIUS; rise++) {
-            if (inShell(Math.sqrt(dx * dx + dz * dz + rise * rise))) {
-                return rise;
-            }
-        }
-        return DOME_RADIUS;
-    }
-
-    private static boolean inShell(double reach) {
-        return reach > DOME_RADIUS - HALF && reach <= DOME_RADIUS + HALF;
-    }
-
-    /**
-     * Adds one chapel off the dome: five by five of plain stone under a tile roof, its doorway toward the dome, holding
-     * one thing at its heart.
-     *
-     * @param blocks the hall's blocks so far
-     * @param east   the chapel's offset east of the dome's centre
-     * @param south  the chapel's offset south of the dome's centre
-     * @param holds  what its heart holds
-     */
-    private static void addChapel(List<Block> blocks, int east, int south, Part holds) {
-        int cx = DOME_CENTRE + east;
-        int cz = DOME_CENTRE + south;
-        for (int dx = -CHAPEL_REACH; dx <= CHAPEL_REACH; dx++) {
-            for (int dz = -CHAPEL_REACH; dz <= CHAPEL_REACH; dz++) {
-                boolean rim = Math.abs(dx) == CHAPEL_REACH || Math.abs(dz) == CHAPEL_REACH;
-                Part side = rim && !isTowardTheDome(dx, dz, east, south) ? Part.WALL : Part.AIR;
-                addChapelColumn(blocks, cx + dx, cz + dz, side);
-            }
-        }
-        blocks.add(new Block(cx, 1, cz, holds));
-    }
-
-    private static void addChapelColumn(List<Block> blocks, int x, int z, Part side) {
-        blocks.add(new Block(x, 0, z, Part.FLOOR));
-        for (int dy = 1; dy < CHAPEL_ROOF; dy++) {
-            blocks.add(new Block(x, dy, z, side));
-        }
-        blocks.add(new Block(x, CHAPEL_ROOF, z, Part.FLOOR));
-    }
-
-    private static boolean isTowardTheDome(int dx, int dz, int east, int south) {
-        boolean facingEastWest = dz == 0 && dx == -Integer.signum(east) * CHAPEL_REACH;
-        boolean facingNorthSouth = dx == 0 && dz == -Integer.signum(south) * CHAPEL_REACH;
-        return east != 0 ? facingEastWest : facingNorthSouth;
     }
 
     /**

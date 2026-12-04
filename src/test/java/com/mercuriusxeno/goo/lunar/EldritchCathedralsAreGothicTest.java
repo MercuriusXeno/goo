@@ -67,7 +67,8 @@ class EldritchCathedralsAreGothicTest {
     }
 
     static Stream<Gothic> gothics() {
-        return Stream.of(new Gothic(BuildingVarietal.NAVE, 4, EldritchCathedrals.NAVE_WALL_TOP));
+        return Stream.of(new Gothic(BuildingVarietal.NAVE, 4, EldritchCathedrals.NAVE_WALL_TOP),
+                new Gothic(BuildingVarietal.DOMED, 4, EldritchCathedrals.NAVE_WALL_TOP));
     }
 
     static Stream<BuildingVarietal> ruins() {
@@ -235,12 +236,23 @@ class EldritchCathedralsAreGothicTest {
             for (Laid laid : laid(gothic.varietal())) {
                 List<Integer> ribs = laid.parts().entrySet().stream()
                         .filter(entry -> entry.getValue() == Part.PILLAR && entry.getKey().dy() > gothic.wallTop())
-                        .map(entry -> entry.getKey().dz()).distinct().sorted().toList();
+                        .map(entry -> entry.getKey().dz()).distinct()
+                        .filter(dz -> isRibRow(laid, dz, gothic.wallTop())).sorted().toList();
                 assertFalse(ribs.isEmpty(), laid.name() + " stands no rib over its walls");
                 for (int rib : ribs) {
                     assertPointed(laid, rib, gothic.wallTop());
                 }
             }
+        }
+
+        /**
+         * Whether a row's cross-section holds a rib: the highest cell over its walls is a pillar, the rib's ridge, where
+         * a pillar holding up something over it, a dome or a roof, tops out under that.
+         */
+        private static boolean isRibRow(Laid laid, int dz, int wallTop) {
+            return laid.solidCells().filter(cell -> cell.dz() == dz && cell.dy() > wallTop)
+                    .max(java.util.Comparator.comparingInt(Cell::dy))
+                    .map(top -> laid.at(top.dx(), top.dy(), dz) == Part.PILLAR).orElse(false);
         }
 
         private static void assertPointed(Laid laid, int rib, int wallTop) {
@@ -420,6 +432,69 @@ class EldritchCathedralsAreGothicTest {
                     cells.forEach(cell -> assertTrue(cell.dz() < farThird, laid.name() + " holds its " + held
                             + " at " + cell + ", outside the third of its plan furthest from its front"));
                 }
+            }
+        }
+    }
+
+    @Nested
+    class Dome {
+
+        private static final int FEWEST_DOME_COURSES = 6;
+        private static final int FEWEST_RING_PILLARS = 4;
+        private static final int FEWEST_CHAPELS = 2;
+        private static final int MIDDLE = EldritchCathedrals.NAVE_AXIS;
+        private static final int CROSSING = (EldritchCathedrals.TRANSEPT_NORTH + EldritchCathedrals.TRANSEPT_SOUTH) / 2;
+        private static final Set<Part> HELD = Set.of(Part.CACHE, Part.LARGE_CACHE, Part.TECH);
+
+        static Stream<BuildingVarietal> domes() {
+            return Stream.of(BuildingVarietal.DOMED);
+        }
+
+        /** The ends of a course's solid cells along the row through the crossing, or none. */
+        private static int[] across(Laid laid, int dy) {
+            int[] span = laid.solidCells().filter(cell -> cell.dy() == dy && cell.dz() == CROSSING)
+                    .map(cell -> new int[] {cell.dx(), cell.dx()}).reduce((one, other) -> new int[] {
+                            Math.min(one[0], other[0]), Math.max(one[1], other[1])}).orElse(null);
+            return span;
+        }
+
+        @ParameterizedTest
+        @MethodSource("com.mercuriusxeno.goo.lunar.EldritchCathedralsAreGothicTest$Dome#domes")
+        void domeNarrowsCourseByCourseOverTheCrossingOnARingOfPillars(BuildingVarietal varietal) {
+            for (Laid laid : laid(varietal)) {
+                int apex = laid.solidCells().filter(cell -> cell.dx() == MIDDLE && cell.dz() == CROSSING)
+                        .mapToInt(Cell::dy).max().orElse(0);
+                int lowest = apex;
+                while (across(laid, lowest - 1) != null && width(across(laid, lowest - 1)) > width(across(laid,
+                        lowest))) {
+                    lowest--;
+                }
+                assertEquals(1, width(across(laid, apex)), laid.name() + " dome's apex");
+                assertTrue(apex - lowest + 1 >= FEWEST_DOME_COURSES, laid.name() + " dome narrows over "
+                        + (apex - lowest + 1) + " courses, from " + lowest + " to " + apex);
+                int spring = lowest;
+                List<Cell> pillars = laid.solidCells().filter(cell -> cell.dy() == spring)
+                        .filter(cell -> laid.at(cell.dx(), spring - 1, cell.dz()) == Part.PILLAR).toList();
+                boolean ringed = pillars.stream().anyMatch(cell -> cell.dx() < MIDDLE)
+                        && pillars.stream().anyMatch(cell -> cell.dx() > MIDDLE)
+                        && pillars.stream().anyMatch(cell -> cell.dz() < CROSSING)
+                        && pillars.stream().anyMatch(cell -> cell.dz() > CROSSING);
+                assertTrue(pillars.size() >= FEWEST_RING_PILLARS && ringed, laid.name() + " dome rests on pillars "
+                        + pillars);
+            }
+        }
+
+        @ParameterizedTest
+        @MethodSource("com.mercuriusxeno.goo.lunar.EldritchCathedralsAreGothicTest$Dome#domes")
+        void chapelsOutsideTheCrossHoldACacheOrTech(BuildingVarietal varietal) {
+            for (Laid laid : laid(varietal)) {
+                List<Cell> held = laid.parts().entrySet().stream().filter(entry -> HELD.contains(entry.getValue()))
+                        .map(Map.Entry::getKey)
+                        .filter(cell -> Math.abs(cell.dx() - MIDDLE) > EldritchCathedrals.NAVE_HALF)
+                        .filter(cell -> cell.dz() < EldritchCathedrals.TRANSEPT_NORTH
+                                || cell.dz() > EldritchCathedrals.TRANSEPT_SOUTH).toList();
+                assertTrue(held.size() >= FEWEST_CHAPELS, laid.name() + " holds caches or tech outside the cross's "
+                        + "arms at " + held);
             }
         }
     }
