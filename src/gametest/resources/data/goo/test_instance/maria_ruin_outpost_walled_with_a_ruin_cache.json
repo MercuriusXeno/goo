@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:function",
+  "function": "goo:maria_ruin_outpost_walled_with_a_ruin_cache",
+  "environment": "minecraft:default",
+  "structure": "goo:test_bay",
+  "max_ticks": 400,
+  "setup_ticks": 0,
+  "required": true
+}

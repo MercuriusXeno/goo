@@ -238,7 +238,7 @@ public final class EldritchBuildings {
         return design(varietal, seed, span).stream().map(block -> turn(block, door)).toList();
     }
 
-    private static Block turn(Block block, Direction door) {
+    static Block turn(Block block, Direction door) {
         int dx = block.dx();
         int dz = block.dz();
         return switch (door) {

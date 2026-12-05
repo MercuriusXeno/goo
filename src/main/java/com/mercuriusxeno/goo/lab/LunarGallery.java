@@ -298,8 +298,7 @@ public final class LunarGallery {
      * @return the entry
      */
     private static GalleryEntry onMaria(MariaSite site) {
-        int reach = MariaSites.design(site, MARIA_SEED).stream()
-                .mapToInt(block -> Math.max(Math.abs(block.along()), Math.abs(block.across()))).max().orElse(0);
+        int reach = MariaSites.reach(site, MARIA_SEED);
         String family = site.family().spoken();
         return new GalleryEntry(List.of(family, site.spoken()), GalleryGround.MARIA, new OnMaria(site, MARIA_SEED),
                 reach, MARIA_ROW + family.toLowerCase(Locale.ROOT) + ROW_PLURAL);

@@ -14,6 +14,9 @@ import java.util.Map;
  */
 public final class MariaSites {
 
+    /** A ruin lays eldritch ground's building parts, through MariaRuins, rather than a site design. */
+    private static final String RUINS_LAY_APART = "A ruin lays its blocks through MariaRuins, not as a site design: ";
+
     private MariaSites() {
     }
 
@@ -65,7 +68,23 @@ public final class MariaSites {
         return switch (kind.family()) {
             case SKYLIGHT -> Skylights.design(kind, seed);
             case IMPACT -> ImpactSites.design(kind, seed);
+            case RUIN -> throw new IllegalArgumentException(RUINS_LAY_APART + kind);
         };
+    }
+
+    /**
+     * How far a site's blocks reach from its origin, along either axis, however it turns.
+     *
+     * @param kind the site
+     * @param seed its seed
+     * @return the reach
+     */
+    public static int reach(MariaSite kind, long seed) {
+        if (kind.family() == MariaSite.Family.RUIN) {
+            return MariaRuins.reach(kind, seed);
+        }
+        return design(kind, seed).stream().mapToInt(block -> Math.max(Math.abs(block.along()),
+                Math.abs(block.across()))).max().orElse(0);
     }
 
     /**

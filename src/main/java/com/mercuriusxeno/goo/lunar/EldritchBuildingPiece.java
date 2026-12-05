@@ -144,38 +144,79 @@ public final class EldritchBuildingPiece extends StructurePiece {
     @Override
     public void postProcess(WorldGenLevel level, StructureManager structureManager, ChunkGenerator generator,
             RandomSource random, BoundingBox chunkBox, ChunkPos chunkPos, BlockPos referencePos) {
-        List<EldritchBuildings.Block> blocks = EldritchBuildings.turned(varietal, door, seed, span);
         BuildingLook look = BuildingLook.of(seed);
-        clearOver(level, chunkBox, blocks);
-        fillUnder(level, chunkBox, blocks, stateOf(varietal.footing(), look));
+        lay(level, chunkBox, new BlockPos(originX, groundY, originZ),
+                EldritchBuildings.turned(varietal, door, seed, span), new Dressing(look,
+                        stateOf(varietal.footing(), look), CACHE_LOOT), random);
+    }
+
+    /**
+     * How a laid structure is dressed: its look, the footing it fills under its floor in, and the table its small cache
+     * rolls.
+     *
+     * @param look      the look its parts are cut in
+     * @param footing   the block it fills under its floor in
+     * @param cacheLoot the table a small cache rolls
+     */
+    record Dressing(BuildingLook look, BlockState footing, ResourceKey<LootTable> cacheLoot) {
+    }
+
+    /**
+     * Lays a design of the buildings' parts round an origin on the ground's top: clears the ground over its footprint,
+     * fills under its floor down to the ground, and lays every block, stood switched on where it is tech and set to
+     * roll its table where it is a cache.
+     *
+     * @param level    the level being built in
+     * @param chunkBox the chunk being built
+     * @param origin   the origin, on the ground's top
+     * @param blocks   the design, turned
+     * @param dressing its look, footing and cache table
+     * @param random   the caches' loot seed
+     */
+    static void lay(WorldGenLevel level, BoundingBox chunkBox, BlockPos origin, List<EldritchBuildings.Block> blocks,
+            Dressing dressing, RandomSource random) {
+        clearOver(level, chunkBox, origin, blocks);
+        fillUnder(level, chunkBox, origin, blocks, dressing.footing());
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         for (EldritchBuildings.Block block : blocks) {
-            at.set(originX + block.dx(), groundY + block.dy(), originZ + block.dz());
+            at.set(origin.getX() + block.dx(), origin.getY() + block.dy(), origin.getZ() + block.dz());
             if (chunkBox.isInside(at)) {
-                place(level, at, block.part(), look, random);
+                place(level, at, block.part(), dressing, random);
             }
         }
     }
 
     /**
-     * Places one block of the building: alien tech stood switched on, a cache set to roll the small eldritch cache
-     * table, and every other block as its look cuts it.
+     * The box a design of the buildings' parts fills round an origin, down to its footing's reach and up to the
+     * course it clears to.
      *
-     * @param level  the level being built in
-     * @param at     where the block goes
-     * @param part   the part it plays
-     * @param look   the building's look
-     * @param random the cache's loot seed
+     * @param blocks the design, turned
+     * @param origin the origin, on the ground's top
+     * @return the box
      */
-    private void place(WorldGenLevel level, BlockPos at, Part part, BuildingLook look, RandomSource random) {
-        BlockState state = stateOf(part, look);
+    static BoundingBox boxOf(List<EldritchBuildings.Block> blocks, BlockPos origin) {
+        return box(blocks, origin);
+    }
+
+    /**
+     * Places one block of the building: alien tech stood switched on, a cache set to roll its table, and every other
+     * block as its look cuts it.
+     *
+     * @param level    the level being built in
+     * @param at       where the block goes
+     * @param part     the part it plays
+     * @param dressing the building's look and cache table
+     * @param random   the cache's loot seed
+     */
+    private static void place(WorldGenLevel level, BlockPos at, Part part, Dressing dressing, RandomSource random) {
+        BlockState state = stateOf(part, dressing.look());
         if (isTech(part)) {
             AlienTech.stand(level, at, state, PLACE_FLAGS);
             return;
         }
         level.setBlock(at, state, PLACE_FLAGS);
         if (level.getBlockEntity(at) instanceof RandomizableContainerBlockEntity cache) {
-            rollLoot(cache, part, random);
+            rollLoot(cache, part, dressing.cacheLoot(), random);
         }
     }
 
@@ -189,9 +230,10 @@ public final class EldritchBuildingPiece extends StructurePiece {
         return part == Part.TECH || part == Part.BEACON || part == Part.HUNG_BEACON;
     }
 
-    private static void rollLoot(RandomizableContainerBlockEntity cache, Part part, RandomSource random) {
+    private static void rollLoot(RandomizableContainerBlockEntity cache, Part part, ResourceKey<LootTable> cacheLoot,
+            RandomSource random) {
         if (part == Part.CACHE || part == Part.LARGE_CACHE) {
-            cache.setLootTable(part == Part.LARGE_CACHE ? LARGE_CACHE_LOOT : CACHE_LOOT, random.nextLong());
+            cache.setLootTable(part == Part.LARGE_CACHE ? LARGE_CACHE_LOOT : cacheLoot, random.nextLong());
         }
     }
 
@@ -200,9 +242,11 @@ public final class EldritchBuildingPiece extends StructurePiece {
      *
      * @param level    the level being built in
      * @param chunkBox the chunk being built
+     * @param origin   the building's origin
      * @param blocks   the building's blocks, turned
      */
-    private void clearOver(WorldGenLevel level, BoundingBox chunkBox, List<EldritchBuildings.Block> blocks) {
+    private static void clearOver(WorldGenLevel level, BoundingBox chunkBox, BlockPos origin,
+            List<EldritchBuildings.Block> blocks) {
         Set<BlockPos> designed = new HashSet<>();
         blocks.forEach(block -> designed.add(new BlockPos(block.dx(), block.dy(), block.dz())));
         Set<BlockPos> columns = new HashSet<>();
@@ -211,7 +255,7 @@ public final class EldritchBuildingPiece extends StructurePiece {
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         for (BlockPos column : columns) {
             for (int dy = 1; dy <= top; dy++) {
-                at.set(originX + column.getX(), groundY + dy, originZ + column.getZ());
+                at.set(origin.getX() + column.getX(), origin.getY() + dy, origin.getZ() + column.getZ());
                 if (chunkBox.isInside(at) && !designed.contains(column.atY(dy))) {
                     level.setBlock(at, Blocks.AIR.defaultBlockState(), PLACE_FLAGS);
                 }
@@ -224,15 +268,17 @@ public final class EldritchBuildingPiece extends StructurePiece {
      *
      * @param level    the level being built in
      * @param chunkBox the chunk being built
+     * @param origin   the building's origin
      * @param blocks   the building's blocks, turned
      * @param footing  the varietal's footing block
      */
-    private void fillUnder(WorldGenLevel level, BoundingBox chunkBox, List<EldritchBuildings.Block> blocks,
-            BlockState footing) {
+    private static void fillUnder(WorldGenLevel level, BoundingBox chunkBox, BlockPos origin,
+            List<EldritchBuildings.Block> blocks, BlockState footing) {
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         for (EldritchBuildings.Block block : blocks) {
             if (block.dy() == 0 && block.part() != Part.AIR) {
-                fillColumnUnder(level, chunkBox, at.set(originX + block.dx(), groundY, originZ + block.dz()), footing);
+                fillColumnUnder(level, chunkBox, at.set(origin.getX() + block.dx(), origin.getY(),
+                        origin.getZ() + block.dz()), footing);
             }
         }
     }

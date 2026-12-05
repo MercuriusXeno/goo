@@ -112,6 +112,7 @@ public final class LunarGalleryTests {
     private static final String MARIA_TUBE = "The %s skylight's tube should run open under the pad at %s, holds %s";
     private static final String MARIA_METEORITE = "The %s impact site should hold its meteorite's meteoric iron in "
             + "its box %s";
+    private static final String MARIA_RUIN = "The %s ruin should stand in alien structure blocks in its box %s";
     private static final String MARIA_LODE = "The %s skylight's tube floor should hold native iron in its box %s";
     private static final String RUIN_FIELD_MARK ="The %s ruin field should lay its mark in its box %s";
     private static final String NEST_CACHE = "The eldritch nest at %s should hold its cache in its box %s";
@@ -366,8 +367,10 @@ public final class LunarGalleryTests {
     }
 
     /**
-     * Asserts a maria site's box holds its family's mark: a skylight's tube, or an impact site's meteoric iron.
+     * Asserts a maria site's box holds its family's mark: a skylight's tube, an impact site's meteoric iron, or a
+     * ruin's alien structure blocks.
      * decision maria-impact-sites-come-as-fresh-buried-shattered-and-crystal
+     * decision maria-ruins-come-as-outpost-lone-building-buried-and-road-marker
      */
     private static void assertHoldsItsMariaSite(GameTestHelper helper, ServerLevel lunar, OnMaria maria,
             BoundingBox box) {
@@ -379,6 +382,13 @@ public final class LunarGalleryTests {
                     meteorite |= lunar.getBlockState(at).is(GooBlocks.METEORIC_IRON.get());
                 }
                 helper.assertTrue(meteorite, String.format(MARIA_METEORITE, maria.site().spoken(), box));
+            }
+            case RUIN -> {
+                boolean alien = false;
+                for (BlockPos at : LunarRuinTests.blocksIn(box)) {
+                    alien |= MariaRuinTests.isAlien(lunar.getBlockState(at));
+                }
+                helper.assertTrue(alien, String.format(MARIA_RUIN, maria.site().spoken(), box));
             }
         }
     }

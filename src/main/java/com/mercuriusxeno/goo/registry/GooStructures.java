@@ -7,6 +7,7 @@ import com.mercuriusxeno.goo.lunar.EldritchBuildingPiece;
 import com.mercuriusxeno.goo.lunar.EldritchCityStructure;
 import com.mercuriusxeno.goo.lunar.EldritchLotPiece;
 import com.mercuriusxeno.goo.lunar.LandmarkStructure;
+import com.mercuriusxeno.goo.lunar.MariaRuinPiece;
 import com.mercuriusxeno.goo.lunar.MariaSitePiece;
 import com.mercuriusxeno.goo.lunar.MariaSiteStructure;
 import com.mercuriusxeno.goo.lunar.MeteoritePiece;
@@ -90,6 +91,9 @@ public final class GooStructures {
     /** One site of maria. */
     public static final DeferredHolder<StructurePieceType, StructurePieceType> MARIA_SITE_PIECE =
             PIECE_TYPES.register("maria_site", () -> (StructurePieceType.ContextlessType) MariaSitePiece::new);
+    /** One eldritch ruin of maria. */
+    public static final DeferredHolder<StructurePieceType, StructurePieceType> MARIA_RUIN_PIECE =
+            PIECE_TYPES.register("maria_ruin", () -> (StructurePieceType.ContextlessType) MariaRuinPiece::new);
 
     /**
      * Deferred register for structure placement types.

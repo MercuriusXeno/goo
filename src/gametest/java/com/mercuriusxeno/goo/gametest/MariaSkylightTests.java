@@ -39,8 +39,8 @@ public final class MariaSkylightTests {
     /** The pad reaches past every skylight's blocks, and runs this deep under its top. */
     private static final int PAD_REACH = 16;
     private static final int PAD_DEPTH = 14;
-    /** The air over the pad is cleared this high. */
-    private static final int AIR_HEIGHT = 6;
+    /** The air over the pad is cleared this high, over the tallest hut. */
+    private static final int AIR_HEIGHT = 8;
     private static final long SEED = 7L;
     private static final int LEAST_ACROSS = 5;
     private static final int MOST_ACROSS = 12;
@@ -174,6 +174,21 @@ public final class MariaSkylightTests {
      * @return the skylight's origin, the pad's top block at its centre
      */
     static BlockPos build(ServerLevel lunar, MariaSite kind) {
+        BlockPos origin = pad(lunar, kind);
+        MariaSitePiece piece = new MariaSitePiece(kind, origin, true, SEED);
+        piece.postProcess(lunar, lunar.structureManager(), lunar.getChunkSource().getGenerator(),
+                RandomSource.create(SEED), piece.getBoundingBox(), ChunkPos.containing(origin), origin);
+        return origin;
+    }
+
+    /**
+     * Lays a flat basalt pad at a varietal's spot along the row and clears the air over it.
+     *
+     * @param lunar goo:lunar
+     * @param kind  the varietal
+     * @return the pad's top block at its centre
+     */
+    static BlockPos pad(ServerLevel lunar, MariaSite kind) {
         BlockPos origin = new BlockPos(ROW_X + kind.ordinal() * PAD_PITCH, GROUND_Y, ROW_Z);
         ChunkPos.rangeClosed(ChunkPos.containing(origin.offset(-PAD_REACH, 0, -PAD_REACH)),
                 ChunkPos.containing(origin.offset(PAD_REACH, 0, PAD_REACH))).forEach(chunk ->
@@ -184,9 +199,6 @@ public final class MariaSkylightTests {
             lunar.setBlock(at, at.getY() <= origin.getY() ? basalt : Blocks.AIR.defaultBlockState(),
                     Block.UPDATE_CLIENTS);
         }
-        MariaSitePiece piece = new MariaSitePiece(kind, origin, true, SEED);
-        piece.postProcess(lunar, lunar.structureManager(), lunar.getChunkSource().getGenerator(),
-                RandomSource.create(SEED), piece.getBoundingBox(), ChunkPos.containing(origin), origin);
         return origin;
     }
 

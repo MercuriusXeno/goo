@@ -69,6 +69,8 @@ public final class LunarGalleryBuilder {
 
     /** Pad and sign flags: tell clients, wake no neighbour. */
     private static final int PLACE_FLAGS = Block.UPDATE_CLIENTS;
+    /** A maria ruin in the gallery faces south, a road marker's road running down its plot. */
+    private static final Direction GALLERY_FRONT = Direction.SOUTH;
     /** The sign, its text facing the walkway south of its plot. */
     private static final String SIGN_BLOCK = "minecraft:oak_sign[rotation=0]";
     /** How far the basin ruin's jigsaw start sinks its piece under the surface: lunar_ruin.json's start_height. */
@@ -378,7 +380,7 @@ public final class LunarGalleryBuilder {
      */
     private static StructurePiece mariaPiece(OnMaria maria, BlockPos centre) {
         return MariaSiteStructure.pieceOf(new MariaSitePlan.Site(maria.site(), centre.getX(), centre.getZ(), true,
-                maria.seed()), centre.getY());
+                maria.seed()), centre.getY(), GALLERY_FRONT);
     }
 
     private static StructurePiece landmarkPiece(ServerLevel lunar, Landmark landmark, BlockPos centre) {

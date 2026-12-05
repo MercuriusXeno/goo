@@ -21,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * decision maria-hold-skylights-impact-sites-ruins-and-basalt-formations
  * decision maria-skylights-come-as-pit-chain-sinkhole-and-lit
  * decision maria-impact-sites-come-as-fresh-buried-shattered-and-crystal
+ * decision maria-ruins-come-as-outpost-lone-building-buried-and-road-marker
  */
 class MariaSitePlanTest {
 
@@ -92,6 +93,13 @@ class MariaSitePlanTest {
         Set<MariaSite> drawn = EnumSet.noneOf(MariaSite.class);
         sitesFrom(0, 0, MARIA_THROUGHOUT).forEach(site -> drawn.add(site.kind()));
         assertEquals(EnumSet.allOf(MariaSite.class), drawn, "the area's sites should draw every maria site");
+    }
+
+    @Test
+    void ruinsStandAmongTheOrigins() {
+        long ruins = sitesFrom(0, 0, MARIA_THROUGHOUT).stream()
+                .filter(site -> site.kind().family() == MariaSite.Family.RUIN).count();
+        assertTrue(ruins > 0, "the area's sites should hold ruins, hold " + ruins);
     }
 
     @Test
