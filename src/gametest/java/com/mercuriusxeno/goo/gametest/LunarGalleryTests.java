@@ -7,6 +7,7 @@ import com.mercuriusxeno.goo.lab.GalleryExhibit.BasinRuin;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.CityBuilding;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.Gateway;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.Landmark;
+import com.mercuriusxeno.goo.lab.GalleryExhibit.MariaFormation;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.OnMaria;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.RuinField;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.WarrenRuin;
@@ -20,6 +21,7 @@ import com.mercuriusxeno.goo.lab.LabPlan;
 import com.mercuriusxeno.goo.lab.LunarGallery;
 import com.mercuriusxeno.goo.lab.LunarGalleryBuilder;
 import com.mercuriusxeno.goo.lunar.BuildingVarietal;
+import com.mercuriusxeno.goo.lunar.MariaFormations;
 import com.mercuriusxeno.goo.lunar.RuinLook.LaidBlock;
 import com.mercuriusxeno.goo.lunar.Skylights;
 import com.mercuriusxeno.goo.lunar.WarrenRuinShapes.Part;
@@ -112,6 +114,7 @@ public final class LunarGalleryTests {
     private static final String MARIA_TUBE = "The %s skylight's tube should run open under the pad at %s, holds %s";
     private static final String MARIA_METEORITE = "The %s impact site should hold its meteorite's meteoric iron in "
             + "its box %s";
+    private static final String MARIA_FORMATION = "The %s should raise basalt %d high to %s, holds %s";
     private static final String MARIA_RUIN = "The %s ruin should stand in alien structure blocks in its box %s";
     private static final String MARIA_LODE = "The %s skylight's tube floor should hold native iron in its box %s";
     private static final String RUIN_FIELD_MARK ="The %s ruin field should lay its mark in its box %s";
@@ -357,6 +360,7 @@ public final class LunarGalleryTests {
             case BasinRuin ruin -> assertHoldsTheTemplate(helper, lunar, ruin, box);
             case Landmark landmark -> assertHoldsTheMark(helper, lunar, landmark, box);
             case OnMaria maria -> assertHoldsItsMariaSite(helper, lunar, maria, box);
+            case MariaFormation formation -> assertRaisesItsFormation(helper, lunar, formation, box);
             case CityBuilding building -> assertBuildsTheHut(helper, lunar, building, box);
             case RuinField field -> assertLaysTheRuinField(helper, lunar, field, box);
             case Gateway gateway -> helper.assertTrue(lunar.getBlockState(new BlockPos(box.minX(), box.minY() + 1,
@@ -364,6 +368,30 @@ public final class LunarGalleryTests {
                     gateway.kind().spoken(), box));
             case WarrenRuin warren -> assertLaysTheRuin(helper, lunar, origin, plot, warren, box);
         }
+    }
+
+    /**
+     * Asserts a maria formation's box holds basalt over the pad at its tallest column, as high as its design raises
+     * it.
+     * decision maria-basalt-forms-ridges-columns-flow-fronts-and-domes
+     */
+    private static void assertRaisesItsFormation(GameTestHelper helper, ServerLevel lunar, MariaFormation formation,
+            BoundingBox box) {
+        BlockPos centre = new BlockPos(box.getCenter().getX(), box.minY() - 1, box.getCenter().getZ());
+        MariaFormations.Anchor anchor = LunarGalleryBuilder.formationAt(formation, centre);
+        BlockPos tallest = centre;
+        int most = 0;
+        for (int x = box.minX(); x <= box.maxX(); x++) {
+            for (int z = box.minZ(); z <= box.maxZ(); z++) {
+                int raise = MariaFormations.raise(anchor, x, z);
+                if (raise > most) {
+                    most = raise;
+                    tallest = new BlockPos(x, centre.getY() + raise, z);
+                }
+            }
+        }
+        helper.assertTrue(most > 0 && lunar.getBlockState(tallest).is(Blocks.BASALT), String.format(MARIA_FORMATION,
+                formation.kind().spoken(), most, tallest, lunar.getBlockState(tallest)));
     }
 
     /**

@@ -8,6 +8,7 @@ import com.mercuriusxeno.goo.lunar.CrystalClusters;
 import com.mercuriusxeno.goo.lunar.DepositGooPocketFeature;
 import com.mercuriusxeno.goo.lunar.EldritchRuinFieldFeature;
 import com.mercuriusxeno.goo.lunar.GooPocketFeature;
+import com.mercuriusxeno.goo.lunar.MariaFormationFeature;
 import com.mercuriusxeno.goo.lunar.MonolithMarkerFeature;
 import com.mercuriusxeno.goo.lunar.NativeIronLodeFeature;
 import com.mercuriusxeno.goo.lunar.VolatileCrystalClusterFeature;
@@ -111,6 +112,14 @@ public final class GooFeatures {
      */
     public static final DeferredHolder<MapCodec<? extends Feature>, MapCodec<EldritchRuinFieldFeature>>
             ELDRITCH_RUIN_FIELD = FEATURES.register("eldritch_ruin_field", () -> EldritchRuinFieldFeature.CODEC);
+
+    /**
+     * {@code goo:maria_formation}, one kind of maria's basalt formations: wrinkle ridges, basalt column clusters, lava
+     * domes or lava flow fronts, laid off maria's sites.
+     * decision maria-basalt-forms-ridges-columns-flow-fronts-and-domes
+     */
+    public static final DeferredHolder<MapCodec<? extends Feature>, MapCodec<MariaFormationFeature>>
+            MARIA_FORMATION = FEATURES.register("maria_formation", () -> MariaFormationFeature.CODEC);
 
     /**
      * {@code goo:air_geyser}, a hole in lunar's ground holding Updraft goo, with trace Updraft around it.

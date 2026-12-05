@@ -36,7 +36,12 @@
   "features": [
     [],
     [],
-    [],
+    [
+      "goo:maria_wrinkle_ridge",
+      "goo:maria_flow_front",
+      "goo:maria_lava_dome",
+      "goo:maria_basalt_columns"
+    ],
     [],
     [],
     [],

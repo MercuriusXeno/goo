@@ -6,12 +6,15 @@ import com.mercuriusxeno.goo.lab.GalleryExhibit.BasinRuin;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.CityBuilding;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.Gateway;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.Landmark;
+import com.mercuriusxeno.goo.lab.GalleryExhibit.MariaFormation;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.OnMaria;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.RuinField;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.WarrenRuin;
 import com.mercuriusxeno.goo.lunar.BuildingVarietal;
 import com.mercuriusxeno.goo.lunar.EldritchBuildings;
 import com.mercuriusxeno.goo.lunar.EldritchGateways;
+import com.mercuriusxeno.goo.lunar.MariaFormations;
+import com.mercuriusxeno.goo.lunar.MariaFormations.Formation;
 import com.mercuriusxeno.goo.lunar.MariaSite;
 import com.mercuriusxeno.goo.lunar.MariaSites;
 import com.mercuriusxeno.goo.lunar.RuinFields;
@@ -93,6 +96,9 @@ public final class LunarGallery {
     public static final int GATEWAY_ROAD_REACH = 3;
     private static final String RUIN_FIELDS_ROW = "eldritch ruin fields";
     private static final String MARIA_ROW = "maria ";
+    /** Maria's basalt formations stand in one row, each signed as a formation. */
+    private static final String FORMATION = "Formation";
+    private static final String FORMATIONS_ROW = "formations";
     /** The seed every maria site in the gallery is sized and dressed by. */
     private static final long MARIA_SEED = 0L;
 
@@ -165,6 +171,9 @@ public final class LunarGallery {
         List<GalleryEntry> entries = new ArrayList<>(STRUCTURES);
         for (MariaSite site : MariaSite.values()) {
             entries.add(onMaria(site));
+        }
+        for (Formation formation : Formation.values()) {
+            entries.add(mariaFormation(formation));
         }
         for (RuinFields.Varietal varietal : RuinFields.Varietal.values()) {
             entries.add(ruinField(varietal));
@@ -302,6 +311,19 @@ public final class LunarGallery {
         String family = site.family().spoken();
         return new GalleryEntry(List.of(family, site.spoken()), GalleryGround.MARIA, new OnMaria(site, MARIA_SEED),
                 reach, MARIA_ROW + family.toLowerCase(Locale.ROOT) + ROW_PLURAL);
+    }
+
+    /**
+     * A maria basalt formation's entry on maria, signed with its formation and set in the formations' row, reaching as
+     * far as its basalt does from the plot's centre.
+     * decision maria-basalt-forms-ridges-columns-flow-fronts-and-domes
+     *
+     * @param formation the formation
+     * @return the entry
+     */
+    private static GalleryEntry mariaFormation(Formation formation) {
+        return new GalleryEntry(List.of(FORMATION, formation.spoken()), GalleryGround.MARIA,
+                new MariaFormation(formation, MARIA_SEED), MariaFormations.reach(formation), MARIA_ROW + FORMATIONS_ROW);
     }
 
     /**

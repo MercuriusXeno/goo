@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:function",
+  "function": "goo:maria_formations_rise_on_maria_off_the_sites",
+  "environment": "minecraft:default",
+  "structure": "goo:test_bay",
+  "max_ticks": 400,
+  "setup_ticks": 0,
+  "required": true
+}

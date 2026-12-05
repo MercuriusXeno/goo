@@ -4,6 +4,7 @@ import com.mercuriusxeno.goo.block.alienstructure.AlienMaterial;
 import com.mercuriusxeno.goo.block.alienstructure.PillarStyle;
 import com.mercuriusxeno.goo.lunar.BuildingVarietal;
 import com.mercuriusxeno.goo.lunar.EldritchGateways;
+import com.mercuriusxeno.goo.lunar.MariaFormations.Formation;
 import com.mercuriusxeno.goo.lunar.MariaSite;
 import com.mercuriusxeno.goo.lunar.RuinFields;
 import com.mercuriusxeno.goo.lunar.WarrenRuinShapes.Shape;
@@ -82,6 +83,23 @@ public sealed interface GalleryExhibit {
         @Override
         public String shows() {
             return STRUCTURE;
+        }
+    }
+
+    /**
+     * One of maria's basalt formations, laid round the plot's centre on its ground.
+     * decision maria-basalt-forms-ridges-columns-flow-fronts-and-domes
+     *
+     * @param kind the formation
+     * @param seed its seed, which shapes it
+     */
+    record MariaFormation(Formation kind, long seed) implements GalleryExhibit {
+        /** Maria's formations' feature type. */
+        static final String FEATURE = "goo:maria_formation";
+
+        @Override
+        public String shows() {
+            return FEATURE;
         }
     }
 

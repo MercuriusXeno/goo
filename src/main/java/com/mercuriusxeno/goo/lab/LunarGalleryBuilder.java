@@ -5,6 +5,7 @@ import com.mercuriusxeno.goo.lab.GalleryExhibit.BasinRuin;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.CityBuilding;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.Gateway;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.Landmark;
+import com.mercuriusxeno.goo.lab.GalleryExhibit.MariaFormation;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.OnMaria;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.RuinField;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.WarrenRuin;
@@ -15,6 +16,8 @@ import com.mercuriusxeno.goo.lunar.EldritchGateways;
 import com.mercuriusxeno.goo.lunar.EldritchLotPiece;
 import com.mercuriusxeno.goo.lunar.EldritchRuinFieldFeature;
 import com.mercuriusxeno.goo.lunar.LandmarkStructure;
+import com.mercuriusxeno.goo.lunar.MariaFormationFeature;
+import com.mercuriusxeno.goo.lunar.MariaFormations;
 import com.mercuriusxeno.goo.lunar.MariaSitePlan;
 import com.mercuriusxeno.goo.lunar.MariaSiteStructure;
 import com.mercuriusxeno.goo.lunar.RuinFields;
@@ -215,6 +218,7 @@ public final class LunarGalleryBuilder {
             }
             case Landmark landmark -> landmarkPiece(lunar, landmark, centre).getBoundingBox();
             case OnMaria maria -> mariaPiece(maria, centre).getBoundingBox();
+            case MariaFormation formation -> formationBox(formation, centre);
             case WarrenRuin warren -> warrenBox(warren, centre.above());
             default -> eldritchBox(plot.entry().exhibit(), centre);
         };
@@ -253,6 +257,8 @@ public final class LunarGalleryBuilder {
             case Landmark landmark -> placePiece(lunar, landmark.structure(), landmarkPiece(lunar, landmark, centre),
                     random);
             case OnMaria maria -> placePiece(lunar, OnMaria.STRUCTURE, mariaPiece(maria, centre), random);
+            case MariaFormation formation -> MariaFormationFeature.lay(lunar, List.of(formationAt(formation, centre)),
+                    List.of(), (x, z) -> true, areaOf(formationBox(formation, centre)), Heightmap.Types.WORLD_SURFACE);
             case WarrenRuin warren -> WarrenRuinFeature.lay(lunar, centre.above(), warren.shape(), lookOf(warren),
                     random);
             default -> placeEldritch(lunar, plot.entry().exhibit(), centre, random);
@@ -381,6 +387,28 @@ public final class LunarGalleryBuilder {
     private static StructurePiece mariaPiece(OnMaria maria, BlockPos centre) {
         return MariaSiteStructure.pieceOf(new MariaSitePlan.Site(maria.site(), centre.getX(), centre.getZ(), true,
                 maria.seed()), centre.getY(), GALLERY_FRONT);
+    }
+
+    /**
+     * The formation an exhibit lays, anchored at the plot's centre.
+     * decision maria-basalt-forms-ridges-columns-flow-fronts-and-domes
+     *
+     * @param formation the exhibit
+     * @param centre    the pad-top block it centres on
+     * @return the formation's anchor
+     */
+    public static MariaFormations.Anchor formationAt(MariaFormation formation, BlockPos centre) {
+        return new MariaFormations.Anchor(formation.kind(), centre.getX(), centre.getZ(), formation.seed());
+    }
+
+    private static BoundingBox formationBox(MariaFormation formation, BlockPos centre) {
+        int reach = MariaFormations.reach(formation.kind());
+        return new BoundingBox(centre.getX() - reach, centre.getY() + 1, centre.getZ() - reach, centre.getX() + reach,
+                centre.getY() + MariaFormations.MOST_RAISE, centre.getZ() + reach);
+    }
+
+    private static MariaFormationFeature.Area areaOf(BoundingBox box) {
+        return new MariaFormationFeature.Area(box.minX(), box.minZ(), box.maxX(), box.maxZ());
     }
 
     private static StructurePiece landmarkPiece(ServerLevel lunar, Landmark landmark, BlockPos centre) {
