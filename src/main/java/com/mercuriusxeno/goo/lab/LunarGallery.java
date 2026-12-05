@@ -30,12 +30,16 @@ import java.util.Locale;
  */
 public final class LunarGallery {
 
-    /** The world position of the gallery's origin in goo:lunar: its pad's top, far from the lunar gametests' spots. */
-    public static final LabOffset WORLD_ORIGIN = new LabOffset(-3072, 112, 3072);
+    /**
+     * The world position of the gallery's origin in goo:lunar: its pad's top, far from the lunar gametests' spots, low
+     * enough that its cleared air ends under the lunar world's top at y 159.
+     * decision eldritch-cathedrals-are-grand-gothic-cathedrals
+     */
+    public static final LabOffset WORLD_ORIGIN = new LabOffset(-3072, 90, 3072);
     /** How deep the pad stands under its top, deep enough for the deepest exhibit's footing. */
     static final int PAD_DEPTH = 12;
-    /** How high over the pad's top the gallery clears the air, over the tallest exhibit. */
-    static final int AIR_HEIGHT = 32;
+    /** How high over the pad's top the gallery clears the air, over the tallest exhibit, a cathedral's spire. */
+    static final int AIR_HEIGHT = 66;
     /** The floored ring each plot keeps round its exhibit's reach. */
     static final int RIM = 1;
     /** The walkway between two plots side by side. */

@@ -3,17 +3,14 @@ package com.mercuriusxeno.goo.gametest;
 import com.mercuriusxeno.goo.lunar.BuildingVarietal;
 import com.mercuriusxeno.goo.lunar.EldritchBuildingPiece;
 import com.mercuriusxeno.goo.lunar.EldritchCathedrals;
+import com.mercuriusxeno.goo.lunar.EldritchSpires;
 import com.mercuriusxeno.goo.registry.GooBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.neoforged.neoforge.registries.RegisterEvent;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
 import java.util.function.Consumer;
 
 /**
@@ -25,37 +22,41 @@ import java.util.function.Consumer;
 public final class EldritchCathedralTests {
 
     private static final String ELDRITCH_CATHEDRALS_BUILD_THEIR_VARIETALS = "eldritch_cathedrals_build_their_varietals";
-    /** The cathedrals' flat floor, far from every other lunar test's ground and low enough for the nave's ridge. */
-    private static final BlockPos FLOOR_CORNER = new BlockPos(6900, 100, 6000);
+    /** The cathedrals' flat floor, far from every other lunar test's ground and low enough for the nave's spires. */
+    private static final BlockPos FLOOR_CORNER = new BlockPos(6900, 90, 6000);
     private static final int FLOOR_LENGTH = 112;
     private static final int FLOOR_DEPTH = 40;
     private static final int FLOOR_THICKNESS = 4;
+    /** The air cleared over the floor, over the nave's tallest spire. */
+    private static final int AIR_HEIGHT = 66;
     private static final BlockPos NAVE = FLOOR_CORNER.offset(8, 0, 10);
     private static final BlockPos DOMED = FLOOR_CORNER.offset(52, 0, 10);
     private static final BlockPos TWISTED = FLOOR_CORNER.offset(88, 0, 10);
-    /** The nave reaches 24 blocks east of its origin, as a cathedral on wide lots does: 30 long. */
+    /** The nave reaches 24 blocks east of its origin, as a cathedral on wide lots does. */
     private static final int NAVE_SPAN = 24;
     private static final int CATHEDRAL_SPAN = 19;
-    /** A nave stands roughly 30 long, 15 wide and 25 high. */
-    private static final int NAVE_SHORTEST = 25;
-    private static final int NAVE_LONGEST = 35;
-    private static final int NAVE_WIDTH = 15;
-    private static final int NAVE_LOWEST = 24;
-    private static final int NAVE_HIGHEST = 27;
-    /** Half its roof lies caved in: between a third and two thirds of the columns under its vault stand open. */
-    private static final double LEAST_OPEN = 1.0 / 3;
-    private static final double MOST_OPEN = 2.0 / 3;
-    private static final int CHAPELS = 4;
+    /** A cathedral's spires top out no higher than 64 blocks over the ground. */
+    private static final int HIGHEST_SPIRE = 64;
+    /** A row of the nave between its bays, clear of its buttresses. */
+    private static final int BETWEEN_BAYS = EldritchCathedrals.TRANSEPT_SOUTH + 3;
 
-    private static final String NAVE_BOUNDS = "The nave at %s should stand %d to %d long, %d wide and %d to %d high, "
-            + "stands %d by %d by %d";
-    private static final String NAVE_ROOF = "The nave at %s should stand with half its roof caved in, %f of its columns "
-            + "open";
-    private static final String ALTAR = "The nave's altar chamber should hold a large cache at %s and switched-on tech at"
-            + " %s, holds %s and %s";
-    private static final String CHAPEL = "The domed hall's chapel at %s should hold a cache or switched-on tech, holds %s";
-    private static final String CHAPEL_COUNT = "The domed hall at %s should hold %d chapels, holds %d";
-    private static final String SYMMETRIC = "The twisted cathedral at %s should differ from its own mirror %s";
+    private static final String SPIRES = "The cathedral at %s should top out over the hollow spire's tallest, at most %d over "
+            + "the ground, tops out %d";
+    private static final String CROSS = "The cathedral at %s should stand on a cross plan, its transept's end at %s and its "
+            + "nave's wall at %s standing, the ground past the wall at %s open";
+    private static final String ROSE = "The cathedral's front at %s should hold a rose window, its hub at %s and its rim at %s "
+            + "standing round open air at %s";
+    private static final String ALTAR = "The nave's apse should hold a large cache at %s and switched-on tech at %s, holds "
+            + "%s and %s";
+    private static final String DOME = "The domed cathedral at %s should stand a dome over its crossing, its apex at %s "
+            + "over open air at %s, its lowest course at %s on a pillar at %s, holds %s, %s, %s and %s";
+    private static final String CHAPELS = "The domed cathedral's chapels should hold a cache at %s and switched-on tech at "
+            + "%s, hold %s and %s";
+    private static final String SYMMETRIC = "The twisted cathedral at %s should land fewer than two thirds of its solid "
+            + "blocks on solid blocks mirrored across its nave's long axis, lands %d of %d";
+    /** Fewer than two thirds of the twisted cathedral's solid blocks land on solid blocks in its mirror. */
+    private static final int THIRDS = 3;
+    private static final int MIRRORED_THIRDS = 2;
 
     private EldritchCathedralTests() {
     }
@@ -71,104 +72,112 @@ public final class EldritchCathedralTests {
     }
 
     /**
-     * Lays a flat floor in goo:lunar and builds each cathedral's piece on it, facing south: the nave stands roughly 30
-     * by 15 by 25 with half its roof caved in and its altar chamber holding a large cache and switched-on tech; the
-     * domed hall's four chapels each hold a cache or switched-on tech; the twisted cathedral differs from its own mirror
-     * east to west and north to south.
+     * Lays a flat floor in goo:lunar and builds each cathedral's piece on it, facing south: the nave and the domed
+     * cathedral each stand as a gothic cathedral, on a cross plan under spires over the hollow spire's tallest with a rose
+     * window in its front; the nave's apse holds a large cache and switched-on tech; the domed cathedral's dome stands
+     * over its crossing on alien pillars and its chapels hold a cache and switched-on tech; the twisted cathedral lands
+     * fewer than two thirds of its solid blocks on solid blocks mirrored across its nave's long axis.
      *
      * @param helper the gametest helper
      */
     public static void eldritchCathedralsBuildTheirVarietals(GameTestHelper helper) {
         ServerLevel lunar = LunarRuinTests.lunar(helper);
-        EldritchCityTests.layFloor(lunar, FLOOR_CORNER, FLOOR_LENGTH, FLOOR_DEPTH, FLOOR_THICKNESS);
+        EldritchCityTests.layFloor(lunar, FLOOR_CORNER, FLOOR_LENGTH, FLOOR_DEPTH, FLOOR_THICKNESS, AIR_HEIGHT);
         BoundingBox nave = EldritchCityTests.build(lunar, BuildingVarietal.NAVE, NAVE, 0L, NAVE_SPAN);
-        EldritchCityTests.build(lunar, BuildingVarietal.DOMED, DOMED, 0L, CATHEDRAL_SPAN);
+        BoundingBox domed = EldritchCityTests.build(lunar, BuildingVarietal.DOMED, DOMED, 0L, CATHEDRAL_SPAN);
         BoundingBox twisted = EldritchCityTests.build(lunar, BuildingVarietal.TWISTED, TWISTED, 0L, CATHEDRAL_SPAN);
-        assertNave(helper, lunar, nave);
-        int chapels = 0;
-        for (BlockPos chapel : List.of(DOMED.offset(EldritchCathedrals.DOME_CENTRE + EldritchCathedrals.CHAPEL_OUT, 1,
-                        EldritchCathedrals.DOME_CENTRE),
-                DOMED.offset(EldritchCathedrals.DOME_CENTRE - EldritchCathedrals.CHAPEL_OUT, 1,
-                        EldritchCathedrals.DOME_CENTRE),
-                DOMED.offset(EldritchCathedrals.DOME_CENTRE, 1,
-                        EldritchCathedrals.DOME_CENTRE + EldritchCathedrals.CHAPEL_OUT),
-                DOMED.offset(EldritchCathedrals.DOME_CENTRE, 1,
-                        EldritchCathedrals.DOME_CENTRE - EldritchCathedrals.CHAPEL_OUT))) {
-            BlockState holds = lunar.getBlockState(chapel);
-            boolean held = holds.is(GooBlocks.ALIEN_CACHE.get()) || EldritchRuinFieldTests.isTech(holds);
-            helper.assertTrue(held, String.format(CHAPEL, chapel, holds));
-            chapels++;
-        }
-        helper.assertTrue(chapels == CHAPELS, String.format(CHAPEL_COUNT, DOMED, CHAPELS, chapels));
-        assertAsymmetric(helper, lunar, twisted);
-        helper.succeed();
-    }
-
-    private static void assertNave(GameTestHelper helper, ServerLevel lunar, BoundingBox box) {
-        int west = Integer.MAX_VALUE;
-        int east = Integer.MIN_VALUE;
-        int north = Integer.MAX_VALUE;
-        int south = Integer.MIN_VALUE;
-        int top = Integer.MIN_VALUE;
-        for (BlockPos at : LunarRuinTests.blocksIn(box)) {
-            if (at.getY() > NAVE.getY() && !lunar.getBlockState(at).isAir()) {
-                west = Math.min(west, at.getX());
-                east = Math.max(east, at.getX());
-                north = Math.min(north, at.getZ());
-                south = Math.max(south, at.getZ());
-                top = Math.max(top, at.getY());
-            }
-        }
-        int length = east - west + 1;
-        int width = south - north + 1;
-        int height = top - NAVE.getY() + 1;
-        boolean bounded = length >= NAVE_SHORTEST && length <= NAVE_LONGEST && width == NAVE_WIDTH;
-        helper.assertTrue(bounded && height >= NAVE_LOWEST && height <= NAVE_HIGHEST, String.format(NAVE_BOUNDS, NAVE,
-                NAVE_SHORTEST, NAVE_LONGEST, NAVE_WIDTH, NAVE_LOWEST, NAVE_HIGHEST, length, width, height));
-        int open = 0;
-        int columns = 0;
-        for (int x = west + 1; x < east; x++) {
-            for (int z = north + 1; z < south; z++) {
-                columns++;
-                open += roofed(lunar, x, z, top) ? 0 : 1;
-            }
-        }
-        double share = (double) open / columns;
-        helper.assertTrue(share >= LEAST_OPEN && share <= MOST_OPEN, String.format(NAVE_ROOF, NAVE, share));
-        BlockPos cache = NAVE.offset(NAVE_SPAN - EldritchCathedrals.CACHE_IN, 1, EldritchCathedrals.CACHE_SOUTH);
-        BlockPos tech = NAVE.offset(NAVE_SPAN - EldritchCathedrals.ALTAR_IN, EldritchCathedrals.ON_THE_ALTAR,
+        assertGothic(helper, lunar, nave, NAVE);
+        BlockPos cache = NAVE.offset(EldritchCathedrals.NAVE_AXIS - EldritchCathedrals.CACHE_WEST, 1,
+                EldritchCathedrals.CACHE_SOUTH);
+        BlockPos tech = NAVE.offset(EldritchCathedrals.NAVE_AXIS, EldritchCathedrals.ON_THE_ALTAR,
                 EldritchCathedrals.ALTAR_SOUTH);
         boolean large = lunar.getBlockEntity(cache) instanceof RandomizableContainerBlockEntity container
                 && EldritchBuildingPiece.LARGE_CACHE_LOOT.equals(container.getLootTable());
         helper.assertTrue(large && EldritchRuinFieldTests.isTech(lunar.getBlockState(tech)), String.format(ALTAR, cache,
                 tech, lunar.getBlockState(cache), lunar.getBlockState(tech)));
+        assertGothic(helper, lunar, domed, DOMED);
+        assertDomed(helper, lunar);
+        assertAsymmetric(helper, lunar, twisted);
+        helper.succeed();
     }
 
-    /** Whether a column under the nave's vault holds roof over the walls' top. */
-    private static boolean roofed(ServerLevel lunar, int x, int z, int top) {
-        for (int y = NAVE.getY() + EldritchCathedrals.NAVE_WALL_TOP + 1; y <= top; y++) {
-            if (!lunar.getBlockState(new BlockPos(x, y, z)).isAir()) {
-                return true;
+    /**
+     * Asserts a cathedral stands as a gothic cathedral in the world: its spires topping out over the hollow spire's
+     * tallest, its transepts reaching past its nave's walls with open ground beside them, and a rose window in its front.
+     * decision eldritch-cathedrals-are-grand-gothic-cathedrals
+     */
+    private static void assertGothic(GameTestHelper helper, ServerLevel lunar, BoundingBox box, BlockPos origin) {
+        int top = Integer.MIN_VALUE;
+        for (BlockPos at : LunarRuinTests.blocksIn(box)) {
+            if (!lunar.getBlockState(at).isAir()) {
+                top = Math.max(top, at.getY());
             }
         }
-        return false;
+        int height = top - origin.getY();
+        helper.assertTrue(height > EldritchSpires.TALLEST_HOLLOW && height <= HIGHEST_SPIRE, String.format(SPIRES,
+                origin, HIGHEST_SPIRE, height));
+        int axis = EldritchCathedrals.NAVE_AXIS;
+        for (int side : new int[] {-1, 1}) {
+            BlockPos transeptEnd = origin.offset(axis + side * EldritchCathedrals.TRANSEPT_REACH, 1,
+                    EldritchCathedrals.TRANSEPT_NORTH + 1);
+            BlockPos naveWall = origin.offset(axis + side * EldritchCathedrals.NAVE_HALF, 1, BETWEEN_BAYS);
+            BlockPos pastTheWall = naveWall.offset(side, 0, 0);
+            boolean cross = !lunar.getBlockState(transeptEnd).isAir() && !lunar.getBlockState(naveWall).isAir()
+                    && lunar.getBlockState(pastTheWall).isAir();
+            helper.assertTrue(cross, String.format(CROSS, origin, transeptEnd, naveWall, pastTheWall));
+        }
+        BlockPos hub = origin.offset(axis, EldritchCathedrals.ROSE_HUB, EldritchCathedrals.FRONT_WALL);
+        BlockPos rim = hub.above(EldritchCathedrals.ROSE_REACH);
+        BlockPos open = hub.offset(1, 1, 0);
+        boolean rose = !lunar.getBlockState(hub).isAir() && !lunar.getBlockState(rim).isAir()
+                && lunar.getBlockState(open).isAir();
+        helper.assertTrue(rose, String.format(ROSE, origin, hub, rim, open));
     }
 
-    /** Asserts a piece's solid blocks differ from their own mirror east to west and north to south within its box. */
+    /**
+     * Asserts the domed cathedral's dome stands over its crossing on alien pillars, open under its apex, and its chapels
+     * hold a cache and switched-on tech.
+     * decision eldritch-cathedrals-come-as-nave-dome-and-twisted
+     */
+    private static void assertDomed(GameTestHelper helper, ServerLevel lunar) {
+        BlockPos middle = DOMED.offset(EldritchCathedrals.NAVE_AXIS, 0, EldritchCathedrals.CROSSING_MIDDLE);
+        BlockPos apex = middle.above(EldritchCathedrals.DOME_SPRING + EldritchCathedrals.DOME_RADIUS);
+        BlockPos under = middle.above(EldritchCathedrals.DOME_SPRING);
+        BlockPos pillar = middle.offset(EldritchCathedrals.DOME_PILLAR_EAST, EldritchCathedrals.DOME_SPRING - 1,
+                EldritchCathedrals.DOME_PILLAR_SOUTH);
+        BlockPos lowest = pillar.above();
+        boolean dome = !lunar.getBlockState(apex).isAir() && lunar.getBlockState(under).isAir()
+                && !lunar.getBlockState(lowest).isAir() && lunar.getBlockState(pillar).is(GooBlocks.ALIEN_PILLAR.get());
+        helper.assertTrue(dome, String.format(DOME, DOMED, apex, under, lowest, pillar, lunar.getBlockState(apex),
+                lunar.getBlockState(under), lunar.getBlockState(lowest), lunar.getBlockState(pillar)));
+        BlockPos cache = DOMED.offset(EldritchCathedrals.NAVE_AXIS - EldritchCathedrals.CHAPEL_OUT, 1,
+                EldritchCathedrals.CHAPEL_HOLDS_SOUTH);
+        BlockPos tech = DOMED.offset(EldritchCathedrals.NAVE_AXIS + EldritchCathedrals.CHAPEL_OUT,
+                EldritchCathedrals.ON_THE_ALTAR, EldritchCathedrals.CHAPEL_HOLDS_SOUTH);
+        helper.assertTrue(lunar.getBlockState(cache).is(GooBlocks.ALIEN_CACHE.get())
+                && EldritchRuinFieldTests.isTech(lunar.getBlockState(tech)), String.format(CHAPELS, cache, tech,
+                lunar.getBlockState(cache), lunar.getBlockState(tech)));
+    }
+
+    /**
+     * Asserts the twisted cathedral stands out of human symmetry: fewer than two thirds of its solid blocks over the
+     * ground land on solid blocks mirrored east to west across its nave's long axis.
+     * decision eldritch-cathedrals-come-as-nave-dome-and-twisted
+     */
     private static void assertAsymmetric(GameTestHelper helper, ServerLevel lunar, BoundingBox box) {
-        Set<BlockPos> solid = new HashSet<>();
+        int mirror = 2 * (TWISTED.getX() + EldritchCathedrals.TWIST_AXIS);
+        int solid = 0;
+        int landing = 0;
         for (BlockPos at : LunarRuinTests.blocksIn(box)) {
             if (at.getY() > TWISTED.getY() && !lunar.getBlockState(at).isAir()) {
-                solid.add(at.immutable());
+                solid++;
+                BlockPos mirrored = new BlockPos(mirror - at.getX(), at.getY(), at.getZ());
+                if (!lunar.getBlockState(mirrored).isAir()) {
+                    landing++;
+                }
             }
         }
-        Set<BlockPos> eastWest = new HashSet<>();
-        Set<BlockPos> northSouth = new HashSet<>();
-        for (BlockPos at : solid) {
-            eastWest.add(new BlockPos(box.minX() + box.maxX() - at.getX(), at.getY(), at.getZ()));
-            northSouth.add(new BlockPos(at.getX(), at.getY(), box.minZ() + box.maxZ() - at.getZ()));
-        }
-        helper.assertFalse(solid.equals(eastWest), String.format(SYMMETRIC, TWISTED, "east to west"));
-        helper.assertFalse(solid.equals(northSouth), String.format(SYMMETRIC, TWISTED, "north to south"));
+        helper.assertTrue(landing * THIRDS < solid * MIRRORED_THIRDS, String.format(SYMMETRIC, TWISTED, landing,
+                solid));
     }
 }
