@@ -53,6 +53,10 @@ public final class CrashedCraftTests {
     private static final String NOT_HULL = "The %s at %s should end before %s, stands %s there";
     private static final String CACHES = "The %s at %s should hold caches at %s holding loot to roll; holds caches at %s";
     private static final String DEBRIS = "The skid wreck at %s should strew debris along its trench";
+    private static final String TILT = "The nose-down wreck at %s should bury its nose under the floor's top and raise "
+            + "its tail over it, its nose lower than its tail; its hull tops out %d up at the nose and %d up at the tail";
+    /** The hull's columns are scanned this far up and down from the floor's top for their highest alien stone. */
+    private static final int TILT_SCAN = 12;
 
     private CrashedCraftTests() {
     }
@@ -121,10 +125,37 @@ public final class CrashedCraftTests {
             caches.add(noseSpot(cache[0], -1, cache[1]));
         }
         assertCaches(helper, lunar, craft, box, caches);
+        assertTilt(helper, lunar);
         assertStands(helper, lunar, craft, noseSpot(CrashedCraft.HOLD_BEACON[0], -1, CrashedCraft.HOLD_BEACON[1]),
                 AlienTech.LIGHT_BEACON.block());
         assertStands(helper, lunar, craft, noseSpot(CrashedCraft.HOLD_RELAY[0], -1, CrashedCraft.HOLD_RELAY[1]),
                 AlienTech.RELAY.block());
+    }
+
+    /**
+     * Asserts the nose-down wreck's tilt from the blocks it lays at fixed offsets from its centre, read apart from its
+     * design's courses: the hull's top at its nose column lies under the floor's top with the floor standing over it,
+     * its top at its tail column stands over the floor's top, and the nose lies lower than the tail.
+     *
+     * @param helper the gametest helper
+     * @param lunar  goo:lunar
+     */
+    private static void assertTilt(GameTestHelper helper, ServerLevel lunar) {
+        BlockPos noseColumn = NOSE.west(-CrashedCraft.NOSE_WEST);
+        BlockPos tailColumn = noseColumn.east(CrashedCraft.NOSE_LENGTH - 1);
+        int noseTop = hullTop(lunar, noseColumn);
+        int tailTop = hullTop(lunar, tailColumn);
+        boolean buried = noseTop < 0 && lunar.getBlockState(noseColumn).is(GooBlocks.ANORTHOSITE.get());
+        helper.assertTrue(buried && tailTop > 0 && noseTop < tailTop, String.format(TILT, NOSE, noseTop, tailTop));
+    }
+
+    private static int hullTop(ServerLevel lunar, BlockPos column) {
+        for (int dy = TILT_SCAN; dy >= -TILT_SCAN; dy--) {
+            if (lunar.getBlockState(column.above(dy)).is(GooBlocks.ALIEN_STONE.get())) {
+                return dy;
+            }
+        }
+        return -TILT_SCAN - 1;
     }
 
     private static void assertSkid(GameTestHelper helper, ServerLevel lunar, BoundingBox box) {
