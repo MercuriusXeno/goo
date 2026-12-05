@@ -161,7 +161,8 @@ public final class LunarGalleryBuilder {
     /**
      * Marks a gallery chunk whose relight has run unsaved, so its next save stores the light, sends that light to every
      * player who holds the chunk, who would otherwise keep it black until they left and came back, and drops the ticket
-     * that held it.
+     * that held it. A server stopping drops every ticket itself while it runs its queued tasks, and a ticket this
+     * release dropped in that loop broke the stop's walk over the tickets, so a stopping server keeps its tickets.
      *
      * @param lunar goo:lunar
      * @param chunk the chunk
@@ -174,7 +175,9 @@ public final class LunarGalleryBuilder {
                     null);
             lunar.getChunkSource().chunkMap.getPlayers(chunk, false).forEach(player -> player.connection.send(relit));
         }
-        lunar.getChunkSource().removeTicketWithRadius(TicketType.FORCED, chunk, 0);
+        if (lunar.getServer().isRunning()) {
+            lunar.getChunkSource().removeTicketWithRadius(TicketType.FORCED, chunk, 0);
+        }
     }
 
     /**

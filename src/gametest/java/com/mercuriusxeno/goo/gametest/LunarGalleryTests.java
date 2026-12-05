@@ -54,6 +54,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.concurrent.locks.LockSupport;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -86,6 +87,8 @@ public final class LunarGalleryTests {
     private static final int LIGHT_SECTION_BELOW_WORLD = 1;
     private static final String NO_RELIGHT_SENT = "The player at the gallery's entrance should be sent the sky light of "
             + "chunk %s's section %d once the rebuild relights it";
+    /** The server thread's wait each tick a gallery chunk stays loaded, so the light thread relights in real time. */
+    private static final long LIGHT_WAIT_PER_TICK_NANOS = 1_000_000L;
     private static final String STILL_LOADED ="Every gallery chunk should unload with no player in goo:lunar, these "
             + "stay loaded: %s";
 
@@ -240,7 +243,9 @@ public final class LunarGalleryTests {
     /**
      * Builds the gallery with no player in goo:lunar, waits until every chunk under a plot's centre has unloaded, as
      * such chunks do, and asserts each one saved sky light in the section the gallery fills, so the gallery loads lit
-     * rather than pitch black (operator UAT 2026-11-29: the gallery stood pitch black).
+     * rather than pitch black (operator UAT 2026-11-29: the gallery stood pitch black). The light engine relights on
+     * its own thread in wall-clock time while the game test server ticks without sleeping, so each tick a chunk stays
+     * loaded parks the server thread a millisecond, and the budget spans about a minute however fast ticks run.
      *
      * @param helper the gametest helper
      */
@@ -258,6 +263,9 @@ public final class LunarGalleryTests {
         helper.succeedWhen(() -> {
             List<ChunkPos> loaded = chunks.stream().filter(chunk -> lunar.getChunkSource().hasChunk(chunk.x(),
                     chunk.z())).toList();
+            if (!loaded.isEmpty()) {
+                LockSupport.parkNanos(LIGHT_WAIT_PER_TICK_NANOS);
+            }
             helper.assertTrue(loaded.isEmpty(), String.format(STILL_LOADED, loaded));
             List<ChunkPos> unlit = chunks.stream().filter(chunk -> !storesSkyLight(lunar, chunk, section)).toList();
             helper.assertTrue(unlit.isEmpty(), String.format(UNLIT, section, unlit));
