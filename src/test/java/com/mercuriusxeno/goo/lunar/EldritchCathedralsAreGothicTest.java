@@ -532,6 +532,10 @@ class EldritchCathedralsAreGothicTest {
         /** Fewer than two thirds of its solid cells land on solid cells mirrored across the nave's long axis. */
         private static final int MIRRORED_THIRDS = 2;
         private static final int WALL_TOP = EldritchCathedrals.NAVE_WALL_TOP;
+        /** Each long wall stands at least this many blocks further east at its top than on the ground. */
+        private static final int LEAN = 2;
+        /** A long wall stands no further than this from the nave's middle line. */
+        private static final int FURTHEST_WALL = 12;
         private static final Set<Part> RIB = Set.of(Part.TRIM, Part.PILLAR);
         private static final int[][] AROUND = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
 
@@ -563,6 +567,36 @@ class EldritchCathedralsAreGothicTest {
                 assertTrue(landing * THIRDS < solid.size() * MIRRORED_THIRDS, laid.name() + " lands " + landing + " of "
                         + solid.size() + " solid cells on solid cells mirrored across " + mirror / 2.0);
             }
+        }
+
+        @ParameterizedTest
+        @MethodSource("com.mercuriusxeno.goo.lunar.EldritchCathedralsAreGothicTest$Twist#twists")
+        void longWallsLeanEastAsTheyRise(BuildingVarietal varietal) {
+            for (Laid laid : laid(varietal)) {
+                for (int dz = EldritchCathedrals.TRANSEPT_SOUTH + 1; dz < EldritchCathedrals.FRONT_WALL; dz++) {
+                    for (int out : new int[] {-1, 1}) {
+                        int ground = wallOut(laid, 1, dz, out);
+                        int top = wallOut(laid, WALL_TOP, dz, out);
+                        assertTrue(top - ground >= LEAN, laid.name() + " row " + dz + " stands its "
+                                + (out < 0 ? "west" : "east") + " wall at " + ground + " on the ground and " + top
+                                + " at its top");
+                    }
+                }
+            }
+        }
+
+        /**
+         * The first wall cell on a course of a row, walking out from the nave's middle line one way: a solid cell of the
+         * wall's shaped stone, past the rib's pillars springing inside it.
+         */
+        private static int wallOut(Laid laid, int dy, int dz, int out) {
+            for (int dx = EldritchCathedrals.TWIST_AXIS; Math.abs(dx - EldritchCathedrals.TWIST_AXIS) <= FURTHEST_WALL;
+                    dx += out) {
+                if (laid.solid(dx, dy, dz) && !RIB.contains(laid.at(dx, dy, dz))) {
+                    return dx;
+                }
+            }
+            throw new AssertionError(laid.name() + " stands no wall on course " + dy + " of row " + dz);
         }
 
         @ParameterizedTest
