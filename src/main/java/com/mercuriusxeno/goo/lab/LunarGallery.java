@@ -6,12 +6,15 @@ import com.mercuriusxeno.goo.lab.GalleryExhibit.BasinRuin;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.CityBuilding;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.Gateway;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.Landmark;
+import com.mercuriusxeno.goo.lab.GalleryExhibit.OnMaria;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.RuinField;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.WarrenRuin;
 import com.mercuriusxeno.goo.lunar.BuildingVarietal;
 import com.mercuriusxeno.goo.lunar.EldritchBuildings;
 import com.mercuriusxeno.goo.lunar.EldritchGateways;
+import com.mercuriusxeno.goo.lunar.MariaSite;
 import com.mercuriusxeno.goo.lunar.RuinFields;
+import com.mercuriusxeno.goo.lunar.Skylights;
 import com.mercuriusxeno.goo.lunar.WarrenRuinShapes;
 import com.mercuriusxeno.goo.lunar.WarrenRuinShapes.Shape;
 import java.util.ArrayList;
@@ -85,6 +88,9 @@ public final class LunarGallery {
     /** A gateway's road runs this far north and south of the plot's centre, past its arch's legs. */
     public static final int GATEWAY_ROAD_REACH = 3;
     private static final String RUIN_FIELDS_ROW = "eldritch ruin fields";
+    private static final String MARIA_ROW = "maria ";
+    /** The seed every maria site in the gallery is sized and dressed by. */
+    private static final long MARIA_SEED = 0L;
 
     /** Every structure the gallery shows one by one, a line each; the warrens ruins' grid follows them. */
     private static final List<GalleryEntry> STRUCTURES = List.of(
@@ -146,13 +152,16 @@ public final class LunarGallery {
 
     /**
      * Answers every entry the gallery shows, in the order it lays them: the basin ruins, the landmarks, the eldritch
-     * huts, eldritch ground's ruin fields, then the warrens ruins as one row per shape and pillar style across every
+     * huts, maria's sites, eldritch ground's ruin fields, then the warrens ruins as one row per shape and pillar style across every
      * material.
      *
      * @return the entries
      */
     public static List<GalleryEntry> entries() {
         List<GalleryEntry> entries = new ArrayList<>(STRUCTURES);
+        for (MariaSite site : MariaSite.values()) {
+            entries.add(onMaria(site));
+        }
         for (RuinFields.Varietal varietal : RuinFields.Varietal.values()) {
             entries.add(ruinField(varietal));
         }
@@ -274,6 +283,22 @@ public final class LunarGallery {
         return EldritchBuildings.design(building.varietal(), building.seed(), building.span()).stream()
                 .map(block -> new EldritchBuildings.Block(block.dx() - shift, block.dy(), block.dz(), block.part()))
                 .toList();
+    }
+
+    /**
+     * A maria site's entry on maria, signed with its family and varietal and set in its family's row, reaching as far
+     * as its blocks do from the plot's centre.
+     * decision maria-skylights-come-as-pit-chain-sinkhole-and-lit
+     *
+     * @param site the site
+     * @return the entry
+     */
+    private static GalleryEntry onMaria(MariaSite site) {
+        int reach = Skylights.design(site, MARIA_SEED).stream()
+                .mapToInt(block -> Math.max(Math.abs(block.along()), Math.abs(block.across()))).max().orElse(0);
+        String family = site.family().spoken();
+        return new GalleryEntry(List.of(family, site.spoken()), GalleryGround.MARIA, new OnMaria(site, MARIA_SEED),
+                reach, MARIA_ROW + family.toLowerCase(Locale.ROOT) + ROW_PLURAL);
     }
 
     /**

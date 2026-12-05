@@ -1,0 +1,7 @@
+{
+  "type": "goo:maria_site",
+  "biomes": "#goo:has_structure/maria_site",
+  "step": "surface_structures",
+  "spawn_overrides": {},
+  "terrain_adaptation": "none"
+}

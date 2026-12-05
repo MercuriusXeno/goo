@@ -4,6 +4,7 @@ import com.mercuriusxeno.goo.block.alienstructure.AlienMaterial;
 import com.mercuriusxeno.goo.block.alienstructure.PillarStyle;
 import com.mercuriusxeno.goo.lunar.BuildingVarietal;
 import com.mercuriusxeno.goo.lunar.EldritchGateways;
+import com.mercuriusxeno.goo.lunar.MariaSite;
 import com.mercuriusxeno.goo.lunar.RuinFields;
 import com.mercuriusxeno.goo.lunar.WarrenRuinShapes.Shape;
 
@@ -46,6 +47,23 @@ public sealed interface GalleryExhibit {
         @Override
         public String shows() {
             return structure;
+        }
+    }
+
+    /**
+     * One site of maria, its piece stood on the plot's ground, its tube running along x.
+     * decision maria-skylights-come-as-pit-chain-sinkhole-and-lit
+     *
+     * @param site the site it builds
+     * @param seed the site's seed, which sizes and dresses it
+     */
+    record OnMaria(MariaSite site, long seed) implements GalleryExhibit {
+        /** Maria's sites' structure. */
+        static final String STRUCTURE = "goo:maria_site";
+
+        @Override
+        public String shows() {
+            return STRUCTURE;
         }
     }
 

@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:function",
+  "function": "goo:maria_skylight_lit_glows_under_its_opening",
+  "environment": "minecraft:default",
+  "structure": "goo:test_bay",
+  "max_ticks": 400,
+  "setup_ticks": 0,
+  "required": true
+}

@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:function",
+  "function": "goo:maria_skylight_sinkhole_ramps_into_the_tube",
+  "environment": "minecraft:default",
+  "structure": "goo:test_bay",
+  "max_ticks": 400,
+  "setup_ticks": 0,
+  "required": true
+}

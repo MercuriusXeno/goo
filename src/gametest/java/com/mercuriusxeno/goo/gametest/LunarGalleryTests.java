@@ -7,6 +7,7 @@ import com.mercuriusxeno.goo.lab.GalleryExhibit.BasinRuin;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.CityBuilding;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.Gateway;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.Landmark;
+import com.mercuriusxeno.goo.lab.GalleryExhibit.OnMaria;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.RuinField;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.WarrenRuin;
 import com.mercuriusxeno.goo.lab.GalleryExhibit;
@@ -20,6 +21,7 @@ import com.mercuriusxeno.goo.lab.LunarGallery;
 import com.mercuriusxeno.goo.lab.LunarGalleryBuilder;
 import com.mercuriusxeno.goo.lunar.BuildingVarietal;
 import com.mercuriusxeno.goo.lunar.RuinLook.LaidBlock;
+import com.mercuriusxeno.goo.lunar.Skylights;
 import com.mercuriusxeno.goo.lunar.WarrenRuinShapes.Part;
 import com.mercuriusxeno.goo.registry.GooBlocks;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -104,7 +106,9 @@ public final class LunarGalleryTests {
     private static final String HUT_BUILT = "The eldritch %s hut should build alien structure blocks in its box %s";
     private static final String HUT_CACHE = "The eldritch dome hut should hold its cache in its box %s";
     private static final String GATEWAY_LEG = "The %s gateway should stand its west leg in its box %s";
-    private static final String RUIN_FIELD_MARK = "The %s ruin field should lay its mark in its box %s";
+    private static final String MARIA_TUBE = "The %s skylight's tube should run open under the pad at %s, holds %s";
+    private static final String MARIA_LODE = "The %s skylight's tube floor should hold native iron in its box %s";
+    private static final String RUIN_FIELD_MARK ="The %s ruin field should lay its mark in its box %s";
     private static final String NEST_CACHE = "The eldritch nest at %s should hold its cache in its box %s";
     private static final String WARREN_BLOCK = "The warren ruin %s at %s should lay %s, lays %s";
     private static final String WARREN_LOOK = "The warren ruin %s at %s should lay every alien block in %s %s, lays %s";
@@ -341,6 +345,7 @@ public final class LunarGalleryTests {
         switch (exhibit) {
             case BasinRuin ruin -> assertHoldsTheTemplate(helper, lunar, ruin, box);
             case Landmark landmark -> assertHoldsTheMark(helper, lunar, landmark, box);
+            case OnMaria maria -> assertCarvesItsTube(helper, lunar, maria, box);
             case CityBuilding building -> assertBuildsTheHut(helper, lunar, building, box);
             case RuinField field -> assertLaysTheRuinField(helper, lunar, field, box);
             case Gateway gateway -> helper.assertTrue(lunar.getBlockState(new BlockPos(box.minX(), box.minY() + 1,
@@ -348,6 +353,25 @@ public final class LunarGalleryTests {
                     gateway.kind().spoken(), box));
             case WarrenRuin warren -> assertLaysTheRuin(helper, lunar, origin, plot, warren, box);
         }
+    }
+
+    /**
+     * Asserts a maria skylight's box holds its tube's air along the axis's course under the pad and a native iron lode
+     * in its floor's course.
+     * decision maria-skylights-come-as-pit-chain-sinkhole-and-lit
+     */
+    private static void assertCarvesItsTube(GameTestHelper helper, ServerLevel lunar, OnMaria maria, BoundingBox box) {
+        int padTop = LunarGalleryBuilder.worldOrigin().getY();
+        BlockPos axisEnd = new BlockPos(box.getCenter().getX() + Skylights.TUBE_HALF_LENGTH,
+                padTop - Skylights.AXIS_DEPTH, box.getCenter().getZ());
+        helper.assertTrue(lunar.getBlockState(axisEnd).isAir(), String.format(MARIA_TUBE, maria.site().spoken(),
+                axisEnd, lunar.getBlockState(axisEnd)));
+        boolean lode = false;
+        for (BlockPos at : BlockPos.betweenClosed(box.minX(), padTop + Skylights.FLOOR, box.minZ(), box.maxX(),
+                padTop + Skylights.FLOOR, box.maxZ())) {
+            lode |= lunar.getBlockState(at).is(GooBlocks.NATIVE_IRON.get());
+        }
+        helper.assertTrue(lode, String.format(MARIA_LODE, maria.site().spoken(), box));
     }
 
     /** Asserts a ruin field's box holds the block that marks its shape. */

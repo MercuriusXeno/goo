@@ -5,6 +5,7 @@ import com.mercuriusxeno.goo.lab.GalleryExhibit.BasinRuin;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.CityBuilding;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.Gateway;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.Landmark;
+import com.mercuriusxeno.goo.lab.GalleryExhibit.OnMaria;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.RuinField;
 import com.mercuriusxeno.goo.lab.GalleryExhibit.WarrenRuin;
 import com.mercuriusxeno.goo.lunar.BuildingLook;
@@ -14,6 +15,8 @@ import com.mercuriusxeno.goo.lunar.EldritchGateways;
 import com.mercuriusxeno.goo.lunar.EldritchLotPiece;
 import com.mercuriusxeno.goo.lunar.EldritchRuinFieldFeature;
 import com.mercuriusxeno.goo.lunar.LandmarkStructure;
+import com.mercuriusxeno.goo.lunar.MariaSitePlan;
+import com.mercuriusxeno.goo.lunar.MariaSiteStructure;
 import com.mercuriusxeno.goo.lunar.RuinFields;
 import com.mercuriusxeno.goo.lunar.RuinLook;
 import com.mercuriusxeno.goo.lunar.WarrenRuinFeature;
@@ -206,6 +209,7 @@ public final class LunarGalleryBuilder {
                 yield element.getBoundingBox(templates(lunar), ruinCorner(lunar, element, centre), Rotation.NONE);
             }
             case Landmark landmark -> landmarkPiece(lunar, landmark, centre).getBoundingBox();
+            case OnMaria maria -> mariaPiece(maria, centre).getBoundingBox();
             case WarrenRuin warren -> warrenBox(warren, centre.above());
             default -> eldritchBox(plot.entry().exhibit(), centre);
         };
@@ -243,6 +247,7 @@ public final class LunarGalleryBuilder {
             case BasinRuin ruin -> placeRuin(lunar, ruin, centre, random);
             case Landmark landmark -> placePiece(lunar, landmark.structure(), landmarkPiece(lunar, landmark, centre),
                     random);
+            case OnMaria maria -> placePiece(lunar, OnMaria.STRUCTURE, mariaPiece(maria, centre), random);
             case WarrenRuin warren -> WarrenRuinFeature.lay(lunar, centre.above(), warren.shape(), lookOf(warren),
                     random);
             default -> placeEldritch(lunar, plot.entry().exhibit(), centre, random);
@@ -358,6 +363,19 @@ public final class LunarGalleryBuilder {
         }
         BoundingBox everywhere = BoundingBox.infinite();
         EldritchLotPiece.layGateway(lunar, everywhere, centre, gateway.kind(), true, 0L);
+    }
+
+    /**
+     * A maria site's piece stood on the pad, its tube running along x under the pad's centre.
+     * decision maria-skylights-come-as-pit-chain-sinkhole-and-lit
+     *
+     * @param maria  the site
+     * @param centre the pad-top block it centres on
+     * @return the piece
+     */
+    private static StructurePiece mariaPiece(OnMaria maria, BlockPos centre) {
+        return MariaSiteStructure.pieceOf(new MariaSitePlan.Site(maria.site(), centre.getX(), centre.getZ(), true,
+                maria.seed()), centre.getY());
     }
 
     private static StructurePiece landmarkPiece(ServerLevel lunar, Landmark landmark, BlockPos centre) {

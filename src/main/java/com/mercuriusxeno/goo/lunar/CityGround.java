@@ -14,8 +14,10 @@ import java.util.function.Predicate;
 /**
  * The ground eldritch ground's city plans on: a column holds the city where its surface biome, read from the
  * generator's biome source at a height over every underground band, passes the city's biome test. The city's structure
- * and the ruin fields between its buildings read the same ground, so they agree on every lot.
+ * and the ruin fields between its buildings read the same ground, so they agree on every lot. Maria's sites read their
+ * ground through it the same way, tested by their own structure's biomes.
  * decision eldritch-ground-is-a-massive-field-of-alien-buildings
+ * decision maria-hold-skylights-impact-sites-ruins-and-basalt-formations
  */
 public final class CityGround {
 
