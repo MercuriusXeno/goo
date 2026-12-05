@@ -243,11 +243,25 @@ public final class EldritchCityTests {
      * @param thickness how many courses deep it lies
      */
     static void layFloor(ServerLevel lunar, BlockPos corner, int length, int depth, int thickness) {
+        layFloor(lunar, corner, length, depth, thickness, AIR_HEIGHT);
+    }
+
+    /**
+     * Lays a flat floor of anorthosite in goo:lunar and clears the air over it to a height.
+     *
+     * @param lunar     goo:lunar
+     * @param corner    the floor's north-west corner, its top
+     * @param length    its length east
+     * @param depth     its depth south
+     * @param thickness how many courses it stands
+     * @param airHeight how many courses over it are cleared
+     */
+    static void layFloor(ServerLevel lunar, BlockPos corner, int length, int depth, int thickness, int airHeight) {
         ChunkPos.rangeClosed(ChunkPos.containing(corner), ChunkPos.containing(corner.offset(length, 0, depth)))
                 .forEach(chunk -> lunar.getChunk(chunk.x(), chunk.z()));
         for (int dx = 0; dx <= length; dx++) {
             for (int dz = 0; dz <= depth; dz++) {
-                for (int dy = 1 - thickness; dy <= AIR_HEIGHT; dy++) {
+                for (int dy = 1 - thickness; dy <= airHeight; dy++) {
                     lunar.setBlock(corner.offset(dx, dy, dz), dy <= 0 ? GooBlocks.ANORTHOSITE.get().defaultBlockState()
                             : Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
                 }
