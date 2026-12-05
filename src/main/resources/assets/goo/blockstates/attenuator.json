@@ -1,0 +1,612 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "south",
+        "powered": "false"
+      },
+      "apply": {
+        "model": "goo:block/attenuator",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "amount": "1",
+        "powered": "false"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_switch_1",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "amount": "2",
+        "powered": "false"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_switch_2",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "amount": "4",
+        "powered": "false"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_switch_4",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "amount": "8",
+        "powered": "false"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_switch_8",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "subtracting": "false",
+        "powered": "false"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_button_adding",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "subtracting": "true",
+        "powered": "false"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_button_subtracting",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "powered": "true"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_on",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "amount": "1",
+        "powered": "true"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_switch_1_on",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "amount": "2",
+        "powered": "true"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_switch_2_on",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "amount": "4",
+        "powered": "true"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_switch_4_on",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "amount": "8",
+        "powered": "true"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_switch_8_on",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "subtracting": "false",
+        "powered": "true"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_button_adding_on",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "subtracting": "true",
+        "powered": "true"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_button_subtracting_on",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "powered": "false"
+      },
+      "apply": {
+        "model": "goo:block/attenuator",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "amount": "1",
+        "powered": "false"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_switch_1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "amount": "2",
+        "powered": "false"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_switch_2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "amount": "4",
+        "powered": "false"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_switch_4",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "amount": "8",
+        "powered": "false"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_switch_8",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "subtracting": "false",
+        "powered": "false"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_button_adding",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "subtracting": "true",
+        "powered": "false"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_button_subtracting",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "powered": "true"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_on",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "amount": "1",
+        "powered": "true"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_switch_1_on",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "amount": "2",
+        "powered": "true"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_switch_2_on",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "amount": "4",
+        "powered": "true"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_switch_4_on",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "amount": "8",
+        "powered": "true"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_switch_8_on",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "subtracting": "false",
+        "powered": "true"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_button_adding_on",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "subtracting": "true",
+        "powered": "true"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_button_subtracting_on",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "powered": "false"
+      },
+      "apply": {
+        "model": "goo:block/attenuator",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "amount": "1",
+        "powered": "false"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_switch_1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "amount": "2",
+        "powered": "false"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_switch_2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "amount": "4",
+        "powered": "false"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_switch_4",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "amount": "8",
+        "powered": "false"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_switch_8",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "subtracting": "false",
+        "powered": "false"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_button_adding",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "subtracting": "true",
+        "powered": "false"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_button_subtracting",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "powered": "true"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_on",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "amount": "1",
+        "powered": "true"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_switch_1_on",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "amount": "2",
+        "powered": "true"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_switch_2_on",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "amount": "4",
+        "powered": "true"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_switch_4_on",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "amount": "8",
+        "powered": "true"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_switch_8_on",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "subtracting": "false",
+        "powered": "true"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_button_adding_on",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "subtracting": "true",
+        "powered": "true"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_button_subtracting_on",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "powered": "false"
+      },
+      "apply": {
+        "model": "goo:block/attenuator",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "amount": "1",
+        "powered": "false"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_switch_1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "amount": "2",
+        "powered": "false"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_switch_2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "amount": "4",
+        "powered": "false"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_switch_4",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "amount": "8",
+        "powered": "false"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_switch_8",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "subtracting": "false",
+        "powered": "false"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_button_adding",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "subtracting": "true",
+        "powered": "false"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_button_subtracting",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "powered": "true"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_on",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "amount": "1",
+        "powered": "true"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_switch_1_on",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "amount": "2",
+        "powered": "true"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_switch_2_on",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "amount": "4",
+        "powered": "true"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_switch_4_on",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "amount": "8",
+        "powered": "true"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_switch_8_on",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "subtracting": "false",
+        "powered": "true"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_button_adding_on",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "subtracting": "true",
+        "powered": "true"
+      },
+      "apply": {
+        "model": "goo:block/attenuator_button_subtracting_on",
+        "y": 270
+      }
+    }
+  ]
+}

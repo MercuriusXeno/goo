@@ -16,7 +16,6 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jspecify.annotations.NonNull;
@@ -123,9 +122,8 @@ public class MetronomeBlock extends DiodeBlock {
         if (!player.getAbilities().mayBuild) {
             return InteractionResult.PASS;
         }
-        Vec3 local = hitResult.getLocation().subtract(Vec3.atLowerCornerOf(pos));
-        MetronomePart part = MetronomePart.at(state.getValue(FACING), local.x, local.z);
-        BlockState dialed = part == MetronomePart.GAP_SWITCH ? state.cycle(CADENCE) : state.cycle(INVERTED);
+        BlockState dialed = PlatePart.hitBy(state.getValue(FACING), pos, hitResult.getLocation())
+                == PlatePart.SWITCH_TORCH ? state.cycle(CADENCE) : state.cycle(INVERTED);
         level.setBlockAndUpdate(pos, dialed);
         wake(level, pos, dialed);
         return InteractionResult.SUCCESS;

@@ -26,6 +26,7 @@ import com.mercuriusxeno.goo.block.alienstructure.AlienFacingBlock;
 import com.mercuriusxeno.goo.block.alienstructure.AlienMaterialBlock;
 import com.mercuriusxeno.goo.block.alienstructure.AlienPillarBlock;
 import com.mercuriusxeno.goo.block.alientech.AlienElevatorBlock;
+import com.mercuriusxeno.goo.block.alientech.AttenuatorBlock;
 import com.mercuriusxeno.goo.block.alientech.LightBeaconBlock;
 import com.mercuriusxeno.goo.block.alientech.MetronomeBlock;
 import com.mercuriusxeno.goo.block.alientech.OculusBlock;
@@ -1022,6 +1023,15 @@ public class GooBlocks {
     public static final DeferredBlock<AlienElevatorBlock> ALIEN_ELEVATOR = BLOCKS.registerBlock("alien_elevator",
             AlienElevatorBlock::new, () -> BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_CYAN)
                     .strength(REFLECTOR_HARDNESS).requiresCorrectToolForDrops().sound(SoundType.METAL));
+    /**
+     * Attenuator: a plate like a repeater outputting the signal at its back plus or minus the amount dialed on it,
+     * broken as fast as a repeater and dropping itself so a crucible can melt it.
+     * decision redstone-device-sets-an-exact-signal-strength
+     * decision attenuator-is-plexed-from-xeno-and-pulse
+     */
+    public static final DeferredBlock<AttenuatorBlock> ATTENUATOR = BLOCKS.registerBlock("attenuator",
+            AttenuatorBlock::new, () -> BlockBehaviour.Properties.of().mapColor(MapColor.METAL).instabreak()
+                    .sound(SoundType.METAL).pushReaction(PushReaction.POPPED));
 
     /** Molten iron's liquid block, glowing as lava does. */
     public static final DeferredBlock<LiquidBlock> MOLTEN_IRON = BLOCKS.registerBlock(GooFluids.MOLTEN_IRON_PATH,

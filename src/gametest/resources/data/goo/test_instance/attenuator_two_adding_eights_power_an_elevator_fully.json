@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:function",
+  "function": "goo:attenuator_two_adding_eights_power_an_elevator_fully",
+  "environment": "minecraft:default",
+  "structure": "goo:test_bay",
+  "max_ticks": 100,
+  "setup_ticks": 0,
+  "required": true
+}

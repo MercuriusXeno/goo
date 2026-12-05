@@ -5,11 +5,11 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * A click on the metronome lands on the gap switch or the button by where it hits the plate: the button stands on
- * the back half, toward the input, and a click on the switch torch's back face, on the plate's center line, steps
- * the cadence rather than pressing the button (operator rulings 2026-11-28).
+ * A click on an alien tech plate lands on the switch torch or the button by where it hits the plate: the button
+ * stands on the back half, toward the input, and a click on the switch torch's back face, on the plate's center line,
+ * steps the dial rather than pressing the button (operator rulings 2026-11-28).
  */
-class MetronomePartTest {
+class PlatePartTest {
 
     private static final double MIDDLE = 0.5;
     /** The switch torch's back face at its first step, on the center line, for a plate whose back faces south. */
@@ -18,12 +18,12 @@ class MetronomePartTest {
     private static final double BUTTON_TOP = 12.0 / 16;
 
     @Test
-    void aClickOnTheSwitchTorchsBackFaceStepsTheCadence() {
-        assertEquals(MetronomePart.GAP_SWITCH, MetronomePart.at(Direction.SOUTH, MIDDLE, TORCH_BACK_FACE));
+    void aClickOnTheSwitchTorchsBackFaceStepsTheDial() {
+        assertEquals(PlatePart.SWITCH_TORCH, PlatePart.at(Direction.SOUTH, MIDDLE, TORCH_BACK_FACE));
     }
 
     @Test
     void aClickOnTheButtonAtTheBackPressesIt() {
-        assertEquals(MetronomePart.BUTTON, MetronomePart.at(Direction.SOUTH, MIDDLE, BUTTON_TOP));
+        assertEquals(PlatePart.BUTTON, PlatePart.at(Direction.SOUTH, MIDDLE, BUTTON_TOP));
     }
 }

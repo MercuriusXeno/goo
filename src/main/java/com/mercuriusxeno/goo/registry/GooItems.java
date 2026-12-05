@@ -118,6 +118,8 @@ public class GooItems {
     public static final DeferredItem<BlockItem> RELAY = ITEMS.registerSimpleBlockItem("relay", GooBlocks.RELAY);
     public static final DeferredItem<BlockItem> ALIEN_ELEVATOR = ITEMS.registerSimpleBlockItem("alien_elevator",
             GooBlocks.ALIEN_ELEVATOR);
+    public static final DeferredItem<BlockItem> ATTENUATOR = ITEMS.registerSimpleBlockItem("attenuator",
+            GooBlocks.ATTENUATOR);
     public static final DeferredItem<BucketItem> MOLTEN_IRON_BUCKET = ITEMS.registerItem("molten_iron_bucket",
             props -> new BucketItem(GooFluids.MOLTEN_IRON_SOURCE.get(), props.craftRemainder(Items.BUCKET).stacksTo(1)));
     /**
