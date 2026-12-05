@@ -140,8 +140,10 @@ public final class EldritchBuildings {
         TECH(AlienBlock.NONE),
         /** A light beacon, standing switched on. */
         BEACON(AlienBlock.NONE),
-        /** An alien elevator pointing up, at an up shaft's foot. */
+        /** An alien elevator pointing up, at an up shaft's foot, held at its shaft's level by its wiring. */
         ELEVATOR_UP(AlienBlock.NONE),
+        /** An attenuator hidden under an up elevator's floor, its dial and output its wiring's. */
+        ATTENUATOR(AlienBlock.NONE),
         /** An alien elevator pointing down, at a down shaft's head. */
         ELEVATOR_DOWN(AlienBlock.NONE),
         /** A light beacon hung switched on under the block over it, shining down. */
@@ -204,9 +206,22 @@ public final class EldritchBuildings {
      * @param dx   the offset east
      * @param dy   the offset up from the floor, the ground's top
      * @param dz   the offset south
-     * @param part the part it plays
+     * @param part   the part it plays
+     * @param wiring the redstone it is laid with
      */
-    public record Block(int dx, int dy, int dz, Part part) {
+    public record Block(int dx, int dy, int dz, Part part, Wiring wiring) {
+
+        /**
+         * A block laid with no signal.
+         *
+         * @param dx   the offset east
+         * @param dy   the offset up from the floor, the ground's top
+         * @param dz   the offset south
+         * @param part the part it plays
+         */
+        public Block(int dx, int dy, int dz, Part part) {
+            this(dx, dy, dz, part, Wiring.NONE);
+        }
     }
 
     /**
@@ -221,8 +236,8 @@ public final class EldritchBuildings {
      * @return every block it lays, facing south
      */
     public static List<Block> design(BuildingVarietal varietal, long seed, int span) {
-        return AlienWalls.shape(DESIGNS.get(varietal.family()).design(varietal, seed, span), doorFront(varietal, seed),
-                WallStyle.of(seed));
+        return ElevatorWiring.wire(AlienWalls.shape(DESIGNS.get(varietal.family()).design(varietal, seed, span),
+                doorFront(varietal, seed), WallStyle.of(seed)));
     }
 
     /**
@@ -242,9 +257,11 @@ public final class EldritchBuildings {
         int dx = block.dx();
         int dz = block.dz();
         return switch (door) {
-            case WEST -> new Block(-dz, block.dy(), dx, quarterTurned(block.part()));
-            case NORTH -> new Block(-dx, block.dy(), -dz, block.part());
-            case EAST -> new Block(dz, block.dy(), -dx, quarterTurned(block.part()));
+            case WEST -> new Block(-dz, block.dy(), dx, quarterTurned(block.part()),
+                    block.wiring().turned(Direction::getClockWise));
+            case NORTH -> new Block(-dx, block.dy(), -dz, block.part(), block.wiring().turned(Direction::getOpposite));
+            case EAST -> new Block(dz, block.dy(), -dx, quarterTurned(block.part()),
+                    block.wiring().turned(Direction::getCounterClockWise));
             default -> block;
         };
     }

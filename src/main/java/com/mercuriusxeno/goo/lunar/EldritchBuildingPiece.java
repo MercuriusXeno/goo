@@ -9,6 +9,7 @@ import com.mercuriusxeno.goo.block.alienstructure.AlienMaterial;
 import com.mercuriusxeno.goo.block.alienstructure.AlienMaterialBlock;
 import com.mercuriusxeno.goo.block.alienstructure.AlienPillarBlock;
 import com.mercuriusxeno.goo.block.alientech.AlienElevatorBlock;
+import com.mercuriusxeno.goo.block.alientech.AttenuatorBlock;
 import com.mercuriusxeno.goo.block.alientech.FaceMountedBlock;
 import com.mercuriusxeno.goo.lunar.EldritchBuildings.Part;
 import com.mercuriusxeno.goo.registry.GooBlocks;
@@ -152,7 +153,7 @@ public final class EldritchBuildingPiece extends StructurePiece {
         for (EldritchBuildings.Block block : blocks) {
             at.set(originX + block.dx(), groundY + block.dy(), originZ + block.dz());
             if (chunkBox.isInside(at)) {
-                place(level, at, block.part(), look, random);
+                place(level, at, block, look, random);
             }
         }
     }
@@ -163,12 +164,14 @@ public final class EldritchBuildingPiece extends StructurePiece {
      *
      * @param level  the level being built in
      * @param at     where the block goes
-     * @param part   the part it plays
+     * @param block  the block, its part and wiring
      * @param look   the building's look
      * @param random the cache's loot seed
      */
-    private void place(WorldGenLevel level, BlockPos at, Part part, BuildingLook look, RandomSource random) {
-        BlockState state = stateOf(part, look);
+    private void place(WorldGenLevel level, BlockPos at, EldritchBuildings.Block block, BuildingLook look,
+            RandomSource random) {
+        Part part = block.part();
+        BlockState state = wired(stateOf(part, look), block);
         if (isTech(part)) {
             AlienTech.stand(level, at, state, PLACE_FLAGS);
             return;
@@ -266,12 +269,33 @@ public final class EldritchBuildingPiece extends StructurePiece {
                     VolumeCellBlock.MAX_LAYERS);
             case ELEVATOR_UP -> elevator(Direction.UP);
             case ELEVATOR_DOWN -> elevator(Direction.DOWN);
+            case ATTENUATOR -> GooBlocks.ATTENUATOR.get().defaultBlockState();
             default -> groundState(part);
         };
     }
 
     /**
-     * An alien elevator pointing up its shaft or down it, unpowered at full strength.
+     * A block's state set to the redstone it is laid with, since worldgen places with no neighbour update: an up
+     * elevator holds its level, and an attenuator its back, its dial and the output its chain gives.
+     * decision tall-eldritch-buildings-climb-by-elevator-shafts
+     *
+     * @param state the part's state
+     * @param block the block, its part and wiring
+     * @return the wired state
+     */
+    static BlockState wired(BlockState state, EldritchBuildings.Block block) {
+        Wiring wiring = block.wiring();
+        return switch (block.part()) {
+            case ELEVATOR_UP -> state.setValue(AlienElevatorBlock.POWER, wiring.signal());
+            case ATTENUATOR -> AttenuatorBlock.withOutput(state.setValue(AttenuatorBlock.FACING, wiring.back())
+                    .setValue(AttenuatorBlock.AMOUNT, wiring.amount())
+                    .setValue(AttenuatorBlock.SUBTRACTING, wiring.subtracting()), wiring.signal());
+            default -> state;
+        };
+    }
+
+    /**
+     * An alien elevator pointing up its shaft or down it, unpowered at full strength until its wiring sets its level.
      * decision tall-eldritch-buildings-climb-by-elevator-shafts
      *
      * @param facing the way it points

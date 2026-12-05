@@ -272,7 +272,8 @@ public final class LunarGallery {
     private static List<EldritchBuildings.Block> centredDesign(CityBuilding building) {
         int shift = originWestOfCentre(building);
         return EldritchBuildings.design(building.varietal(), building.seed(), building.span()).stream()
-                .map(block -> new EldritchBuildings.Block(block.dx() - shift, block.dy(), block.dz(), block.part()))
+                .map(block -> new EldritchBuildings.Block(block.dx() - shift, block.dy(), block.dz(), block.part(),
+                        block.wiring()))
                 .toList();
     }
 

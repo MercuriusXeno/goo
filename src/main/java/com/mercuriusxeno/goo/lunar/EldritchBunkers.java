@@ -207,8 +207,9 @@ public final class EldritchBunkers {
     /**
      * A bunker with shafts: a small hatch of plain stone standing on the ground over two shafts side by side down into
      * two rooms under it, a middle wall between them, a cache in each. The up shaft's elevator lies in the rooms' floor,
-     * lifting a rider to the hatch's roof, where its south side opens onto the ground; the down shaft's elevator hangs
-     * in the hatch's roof, pushing a rider down to the rooms' floor. Both run unpowered at full strength.
+     * lifting a rider eight blocks to the ground, where the hatch's south side opens, held at that rise's level by
+     * attenuators hidden under the rooms' floor (ElevatorWiring); the down shaft's elevator hangs in the hatch's roof,
+     * unpowered at full strength, pushing a rider down to the rooms' floor.
      * decision tall-eldritch-buildings-climb-by-elevator-shafts
      *
      * @return every block it lays

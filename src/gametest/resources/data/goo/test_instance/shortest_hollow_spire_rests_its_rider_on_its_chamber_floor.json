@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:function",
+  "function": "goo:shortest_hollow_spire_rests_its_rider_on_its_chamber_floor",
+  "environment": "minecraft:default",
+  "structure": "goo:test_bay",
+  "max_ticks": 900,
+  "setup_ticks": 0,
+  "required": true
+}

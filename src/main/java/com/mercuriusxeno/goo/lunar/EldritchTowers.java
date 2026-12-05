@@ -37,7 +37,11 @@ public final class EldritchTowers {
     public static final int TWIN_OUT = 3;
     private static final int TWIN_REACH = 1;
     public static final int TWIN_TOP = 12;
-    public static final int BRIDGE_COURSE = 9;
+    /**
+     * The bridge lies 8 courses up, so its rise over each up elevator's top face is a whole number of levels, two.
+     * decision building-shaft-heights-are-increments-of-four
+     */
+    public static final int BRIDGE_COURSE = 8;
     /** Each twin's down shaft stands behind its south door, its up shaft north of it, its back wall north of both. */
     public static final int DOWN_SHAFT_SOUTH = 0;
     public static final int UP_SHAFT_SOUTH = -1;
@@ -247,7 +251,8 @@ public final class EldritchTowers {
      * Adds one twin: three blocks across and four deep of plain stone, a door south. Inside stand two shafts side by
      * side, each open from the floor to the roof and onto the bridge through a doorway over it. The down shaft, behind
      * the door, hangs its elevator in the roof; the up shaft, north of it, lays its elevator in the floor, lifting a
-     * rider to the roof beside the bridge's doorway. Both run unpowered at full strength.
+     * rider to the bridge's doorway, held at that rise's level by attenuators hidden under the floor (ElevatorWiring);
+     * the down shaft's runs unpowered at full strength.
      * decision tall-eldritch-buildings-climb-by-elevator-shafts
      *
      * @param blocks the towers' blocks so far

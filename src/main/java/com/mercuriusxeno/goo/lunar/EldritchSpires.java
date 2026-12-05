@@ -1,5 +1,6 @@
 package com.mercuriusxeno.goo.lunar;
 
+import com.mercuriusxeno.goo.block.alientech.ElevatorColumn;
 import com.mercuriusxeno.goo.lunar.EldritchBuildings.Block;
 import com.mercuriusxeno.goo.lunar.EldritchBuildings.Part;
 import java.util.ArrayList;
@@ -16,6 +17,12 @@ public final class EldritchSpires {
     /** A hollow spire stands 30 to 50 blocks high, its seed setting where: the tallest thing in the biome. */
     public static final int SHORTEST_HOLLOW = 30;
     public static final int TALLEST_HOLLOW = 50;
+    /**
+     * Its heights step by the blocks an elevator's level reaches, so its chamber floor's rise over the up elevator is
+     * a whole number of levels.
+     * decision building-shaft-heights-are-increments-of-four
+     */
+    private static final int HEIGHT_STEP = ElevatorColumn.BLOCKS_PER_LEVEL;
     /** A hollow spire's walls reach this far round its centre, its open shaft a block less. */
     static final int HOLLOW_REACH = 2;
     private static final int SHAFT_REACH = HOLLOW_REACH - 1;
@@ -95,14 +102,19 @@ public final class EldritchSpires {
     }
 
     /**
-     * A hollow spire's height over the ground's top, its roof included: 30 to 50 blocks.
+     * A hollow spire's height over the ground's top, its roof included: within 30 to 50 blocks, at a height whose
+     * chamber floor rises a multiple of 4 over its up elevator's top face, so the elevator's reach meets that floor.
+     * decision building-shaft-heights-are-increments-of-four
      *
      * @param seed the building's seed
      * @return the height
      */
     public static int hollowHeight(long seed) {
-        int span = TALLEST_HOLLOW - SHORTEST_HOLLOW + 1;
-        return SHORTEST_HOLLOW + (int) Math.floorMod(EldritchCityPlan.mix(seed ^ HOLLOW_HEIGHT, 0, 0), (long) span);
+        int lowestRise = Math.ceilDiv(SHORTEST_HOLLOW - CHAMBER_DEPTH, HEIGHT_STEP);
+        int highestRise = Math.floorDiv(TALLEST_HOLLOW - CHAMBER_DEPTH, HEIGHT_STEP);
+        long rises = highestRise - lowestRise + 1L;
+        int rise = lowestRise + (int) Math.floorMod(EldritchCityPlan.mix(seed ^ HOLLOW_HEIGHT, 0, 0), rises);
+        return CHAMBER_DEPTH + rise * HEIGHT_STEP;
     }
 
     /**
@@ -118,9 +130,10 @@ public final class EldritchSpires {
     /**
      * A hollow spire: walls of plain stone five by five round an open shaft, a door in its south face, and two shafts
      * side by side along its north wall rising through a chamber floor four blocks under its roof, the chamber holding
-     * a cache on the large eldritch cache table. The up shaft's elevator lies in the floor, lifting a rider to the roof
-     * over the chamber; the down shaft's elevator hangs in the roof, pushing a rider down from the chamber to the floor.
-     * Both run unpowered at full strength.
+     * a cache on the large eldritch cache table. The up shaft's elevator lies in the floor, lifting a rider to the
+     * chamber floor's edge, held at that rise's level by attenuators hidden under the floor (ElevatorWiring); the down
+     * shaft's elevator hangs in the roof, unpowered at full strength, pushing a rider down from the chamber to the
+     * floor.
      * decision tall-eldritch-buildings-climb-by-elevator-shafts
      *
      * @param height the spire's height over the ground's top
