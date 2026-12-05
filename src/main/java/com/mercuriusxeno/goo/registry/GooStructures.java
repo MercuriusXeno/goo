@@ -7,11 +7,11 @@ import com.mercuriusxeno.goo.lunar.EldritchBuildingPiece;
 import com.mercuriusxeno.goo.lunar.EldritchCityStructure;
 import com.mercuriusxeno.goo.lunar.EldritchLotPiece;
 import com.mercuriusxeno.goo.lunar.LandmarkStructure;
+import com.mercuriusxeno.goo.lunar.MariaSitePiece;
 import com.mercuriusxeno.goo.lunar.MariaSiteStructure;
 import com.mercuriusxeno.goo.lunar.MeteoritePiece;
 import com.mercuriusxeno.goo.lunar.MonolithPiece;
 import com.mercuriusxeno.goo.lunar.NestPiece;
-import com.mercuriusxeno.goo.lunar.SkylightPiece;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.levelgen.structure.StructureType;
@@ -87,9 +87,9 @@ public final class GooStructures {
      */
     public static final DeferredHolder<StructureType<?>, StructureType<MariaSiteStructure>> MARIA_SITE =
             STRUCTURE_TYPES.register("maria_site", GooStructures::mariaSiteType);
-    /** One lava tube skylight of maria. */
-    public static final DeferredHolder<StructurePieceType, StructurePieceType> SKYLIGHT_PIECE =
-            PIECE_TYPES.register("skylight", () -> (StructurePieceType.ContextlessType) SkylightPiece::new);
+    /** One site of maria. */
+    public static final DeferredHolder<StructurePieceType, StructurePieceType> MARIA_SITE_PIECE =
+            PIECE_TYPES.register("maria_site", () -> (StructurePieceType.ContextlessType) MariaSitePiece::new);
 
     /**
      * Deferred register for structure placement types.

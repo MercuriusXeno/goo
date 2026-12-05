@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:function",
+  "function": "goo:maria_impact_buried_shows_its_top_over_its_core",
+  "environment": "minecraft:default",
+  "structure": "goo:test_bay",
+  "max_ticks": 400,
+  "setup_ticks": 0,
+  "required": true
+}

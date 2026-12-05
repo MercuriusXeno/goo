@@ -13,8 +13,8 @@ import com.mercuriusxeno.goo.lunar.BuildingVarietal;
 import com.mercuriusxeno.goo.lunar.EldritchBuildings;
 import com.mercuriusxeno.goo.lunar.EldritchGateways;
 import com.mercuriusxeno.goo.lunar.MariaSite;
+import com.mercuriusxeno.goo.lunar.MariaSites;
 import com.mercuriusxeno.goo.lunar.RuinFields;
-import com.mercuriusxeno.goo.lunar.Skylights;
 import com.mercuriusxeno.goo.lunar.WarrenRuinShapes;
 import com.mercuriusxeno.goo.lunar.WarrenRuinShapes.Shape;
 import java.util.ArrayList;
@@ -298,7 +298,7 @@ public final class LunarGallery {
      * @return the entry
      */
     private static GalleryEntry onMaria(MariaSite site) {
-        int reach = Skylights.design(site, MARIA_SEED).stream()
+        int reach = MariaSites.design(site, MARIA_SEED).stream()
                 .mapToInt(block -> Math.max(Math.abs(block.along()), Math.abs(block.across()))).max().orElse(0);
         String family = site.family().spoken();
         return new GalleryEntry(List.of(family, site.spoken()), GalleryGround.MARIA, new OnMaria(site, MARIA_SEED),

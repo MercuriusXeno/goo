@@ -1,7 +1,7 @@
 package com.mercuriusxeno.goo.gametest;
 
 import com.mercuriusxeno.goo.lunar.MariaSite;
-import com.mercuriusxeno.goo.lunar.SkylightPiece;
+import com.mercuriusxeno.goo.lunar.MariaSitePiece;
 import com.mercuriusxeno.goo.lunar.Skylights;
 import com.mercuriusxeno.goo.registry.GooBlocks;
 import net.minecraft.core.BlockPos;
@@ -184,14 +184,14 @@ public final class MariaSkylightTests {
             lunar.setBlock(at, at.getY() <= origin.getY() ? basalt : Blocks.AIR.defaultBlockState(),
                     Block.UPDATE_CLIENTS);
         }
-        SkylightPiece piece = new SkylightPiece(kind, origin, true, SEED);
+        MariaSitePiece piece = new MariaSitePiece(kind, origin, true, SEED);
         piece.postProcess(lunar, lunar.structureManager(), lunar.getChunkSource().getGenerator(),
                 RandomSource.create(SEED), piece.getBoundingBox(), ChunkPos.containing(origin), origin);
         return origin;
     }
 
     private static BoundingBox boxOf(MariaSite kind, BlockPos origin) {
-        return new SkylightPiece(kind, origin, true, SEED).getBoundingBox();
+        return new MariaSitePiece(kind, origin, true, SEED).getBoundingBox();
     }
 
     /**

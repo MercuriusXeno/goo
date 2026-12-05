@@ -1,9 +1,7 @@
 package com.mercuriusxeno.goo.lunar;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
+import com.mercuriusxeno.goo.lunar.MariaSites.Part;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Maria's lava tube skylights, as the blocks each lays round its origin on the ground's top: every skylight carves its
@@ -70,40 +68,9 @@ public final class Skylights {
     private static final int CHAIN_LINKS = 1;
     private static final double FULL_TURN = 2.0 * Math.PI;
     private static final int PER_MILLE = 1000;
+    private static final String NOT_A_SKYLIGHT = "Skylights design skylights alone, not ";
 
     private Skylights() {
-    }
-
-    /**
-     * What a skylight's block is.
-     */
-    public enum Part {
-        /** Open air: the tube, the hole, the bowl. */
-        AIR,
-        /** The tube's basalt floor, and the lining under a pool. */
-        FLOOR,
-        /** The pit's cone of fallen rubble. */
-        RUBBLE,
-        /** The sinkhole's ramp of broken basalt, its columns' axes jumbled. */
-        BROKEN_BASALT,
-        /** A native iron lode set in the tube's floor. */
-        NATIVE_IRON,
-        /** An astral crystal cluster grown up from the tube's floor. */
-        CRYSTAL,
-        /** A pool of molten iron in the tube's floor. */
-        MOLTEN_IRON
-    }
-
-    /**
-     * One block of a skylight.
-     *
-     * @param along  its offset along the tube
-     * @param dy     its offset up from the ground's top
-     * @param across its offset across the tube
-     * @param part   what it is
-     * @param roll   its roll, which jumbles a broken basalt column's axis
-     */
-    public record Block(int along, int dy, int across, Part part, long roll) {
     }
 
     /**
@@ -113,8 +80,8 @@ public final class Skylights {
      * @param seed its seed, which sizes and dresses it
      * @return the blocks
      */
-    public static List<Block> design(MariaSite kind, long seed) {
-        Map<Key, Block> blocks = new LinkedHashMap<>();
+    public static List<MariaSites.Block> design(MariaSite kind, long seed) {
+        MariaSites.Layout blocks = new MariaSites.Layout();
         carveTube(blocks);
         setDeposits(blocks, seed);
         switch (kind) {
@@ -122,8 +89,9 @@ public final class Skylights {
             case SKYLIGHT_CHAIN -> openChain(blocks);
             case SKYLIGHT_SINKHOLE -> sinkRamp(blocks, seed);
             case SKYLIGHT_LIT -> lightPool(blocks);
+            default -> throw new IllegalArgumentException(NOT_A_SKYLIGHT + kind);
         }
-        return new ArrayList<>(blocks.values());
+        return blocks.blocks();
     }
 
     /**
@@ -132,7 +100,7 @@ public final class Skylights {
      *
      * @param blocks the design so far
      */
-    private static void carveTube(Map<Key, Block> blocks) {
+    private static void carveTube(MariaSites.Layout blocks) {
         int reach = (int) Math.ceil(TUBE_RADIUS);
         for (int along = -TUBE_HALF_LENGTH - reach; along <= TUBE_HALF_LENGTH + reach; along++) {
             for (int across = -reach; across <= reach; across++) {
@@ -142,12 +110,12 @@ public final class Skylights {
                     double fromAxis = Math.sqrt(past * past + across * across
                             + (double) (dy + AXIS_DEPTH) * (dy + AXIS_DEPTH));
                     if (fromAxis <= TUBE_RADIUS) {
-                        put(blocks, along, dy, across, Part.AIR);
+                        blocks.put(along, dy, across, Part.AIR);
                         lowest = Math.min(lowest, dy);
                     }
                 }
                 if (lowest != Integer.MAX_VALUE) {
-                    put(blocks, along, lowest - 1, across, Part.FLOOR);
+                    blocks.put(along, lowest - 1, across, Part.FLOOR);
                 }
             }
         }
@@ -160,7 +128,7 @@ public final class Skylights {
      * @param blocks the design so far
      * @param seed   the skylight's seed
      */
-    private static void setDeposits(Map<Key, Block> blocks, long seed) {
+    private static void setDeposits(MariaSites.Layout blocks, long seed) {
         setLode(blocks, -DEPOSIT_REACH);
         growCrystal(blocks, DEPOSIT_REACH);
         for (int along : new int[] {-EXTRA_DEPOSIT_REACH, EXTRA_DEPOSIT_REACH}) {
@@ -173,13 +141,13 @@ public final class Skylights {
         }
     }
 
-    private static void setLode(Map<Key, Block> blocks, int along) {
-        put(blocks, along, FLOOR, 0, Part.NATIVE_IRON);
-        put(blocks, along, FLOOR - 1, 0, Part.NATIVE_IRON);
+    private static void setLode(MariaSites.Layout blocks, int along) {
+        blocks.put(along, FLOOR, 0, Part.NATIVE_IRON);
+        blocks.put(along, FLOOR - 1, 0, Part.NATIVE_IRON);
     }
 
-    private static void growCrystal(Map<Key, Block> blocks, int along) {
-        put(blocks, along, FLOOR + 1, 0, Part.CRYSTAL);
+    private static void growCrystal(MariaSites.Layout blocks, int along) {
+        blocks.put(along, FLOOR + 1, 0, Part.CRYSTAL);
     }
 
     /**
@@ -190,7 +158,7 @@ public final class Skylights {
      * @param blocks the design so far
      * @param seed   the skylight's seed
      */
-    private static void collapsePit(Map<Key, Block> blocks, long seed) {
+    private static void collapsePit(MariaSites.Layout blocks, long seed) {
         int radius = PIT_LEAST_RADIUS + (int) Math.floorMod(EldritchCityPlan.mix(seed ^ PIT_SIZE, 0, 0),
                 (long) (PIT_MOST_RADIUS - PIT_LEAST_RADIUS + 1));
         digPit(blocks, seed, radius);
@@ -204,14 +172,14 @@ public final class Skylights {
      * @param seed   the skylight's seed
      * @param radius the pit's radius before its ragged edge
      */
-    private static void digPit(Map<Key, Block> blocks, long seed, int radius) {
+    private static void digPit(MariaSites.Layout blocks, long seed, int radius) {
         for (int along = -radius; along <= radius; along++) {
             for (int across = -radius; across <= radius; across++) {
                 if (Math.hypot(along, across) <= raggedRadius(seed, radius, along, across)) {
                     for (int dy = FLOOR + 1; dy <= 0; dy++) {
-                        put(blocks, along, dy, across, Part.AIR);
+                        blocks.put(along, dy, across, Part.AIR);
                     }
-                    put(blocks, along, FLOOR, across, Part.FLOOR);
+                    blocks.put(along, FLOOR, across, Part.FLOOR);
                 }
             }
         }
@@ -222,13 +190,13 @@ public final class Skylights {
      *
      * @param blocks the design so far
      */
-    private static void heapCone(Map<Key, Block> blocks) {
+    private static void heapCone(MariaSites.Layout blocks) {
         int coneReach = (CONE_APEX - FLOOR) / CONE_FALL;
         for (int along = -coneReach; along <= coneReach; along++) {
             for (int across = -coneReach; across <= coneReach; across++) {
                 int top = CONE_APEX - (int) Math.round(CONE_FALL * Math.hypot(along, across));
                 for (int dy = FLOOR + 1; dy <= top; dy++) {
-                    fillAir(blocks, along, dy, across, Part.RUBBLE, 0L);
+                    blocks.fillAir(along, dy, across, Part.RUBBLE);
                 }
             }
         }
@@ -256,7 +224,7 @@ public final class Skylights {
      *
      * @param blocks the design so far
      */
-    private static void openChain(Map<Key, Block> blocks) {
+    private static void openChain(MariaSites.Layout blocks) {
         for (int link = -CHAIN_LINKS; link <= CHAIN_LINKS; link++) {
             openHole(blocks, link * CHAIN_PITCH, CHAIN_RADIUS);
         }
@@ -269,7 +237,7 @@ public final class Skylights {
      * @param blocks the design so far
      * @param seed   the skylight's seed
      */
-    private static void sinkRamp(Map<Key, Block> blocks, long seed) {
+    private static void sinkRamp(MariaSites.Layout blocks, long seed) {
         sinkBowl(blocks);
         layRamp(blocks, seed);
     }
@@ -279,13 +247,13 @@ public final class Skylights {
      *
      * @param blocks the design so far
      */
-    private static void sinkBowl(Map<Key, Block> blocks) {
+    private static void sinkBowl(MariaSites.Layout blocks) {
         for (int along = -SINK_RADIUS; along <= SINK_RADIUS; along++) {
             for (int across = -SINK_RADIUS; across <= SINK_RADIUS; across++) {
                 double reach = Math.hypot(along, across) / SINK_RADIUS;
                 int depth = (int) Math.round(SINK_DEPTH * (1.0 - reach * reach));
                 for (int dy = 1 - depth; dy <= 0; dy++) {
-                    put(blocks, along, dy, across, Part.AIR);
+                    blocks.put(along, dy, across, Part.AIR);
                 }
             }
         }
@@ -297,16 +265,16 @@ public final class Skylights {
      * @param blocks the design so far
      * @param seed   the skylight's seed, which jumbles the broken basalt
      */
-    private static void layRamp(Map<Key, Block> blocks, long seed) {
+    private static void layRamp(MariaSites.Layout blocks, long seed) {
         for (int along = RAMP_START; along <= rampEnd(); along++) {
             int top = rampTop(along);
             for (int across = -RAMP_HALF_WIDTH; across <= RAMP_HALF_WIDTH; across++) {
                 for (int dy = FLOOR + 1; dy <= top; dy++) {
-                    put(blocks, along, dy, across, Part.BROKEN_BASALT,
+                    blocks.put(along, dy, across, Part.BROKEN_BASALT,
                             EldritchCityPlan.mix(seed ^ BROKEN, along, dy * SECTORS + across));
                 }
                 for (int dy = top + 1; dy <= 0; dy++) {
-                    put(blocks, along, dy, across, Part.AIR);
+                    blocks.put(along, dy, across, Part.AIR);
                 }
             }
         }
@@ -337,11 +305,11 @@ public final class Skylights {
      *
      * @param blocks the design so far
      */
-    private static void lightPool(Map<Key, Block> blocks) {
+    private static void lightPool(MariaSites.Layout blocks) {
         openHole(blocks, 0, LIT_RADIUS);
         for (int along = -POOL_REACH; along <= POOL_REACH; along++) {
-            put(blocks, along, FLOOR, 0, Part.MOLTEN_IRON);
-            put(blocks, along, FLOOR - 1, 0, Part.FLOOR);
+            blocks.put(along, FLOOR, 0, Part.MOLTEN_IRON);
+            blocks.put(along, FLOOR - 1, 0, Part.FLOOR);
         }
         growCrystal(blocks, -LIT_CRYSTAL_REACH);
         growCrystal(blocks, LIT_CRYSTAL_REACH);
@@ -354,35 +322,16 @@ public final class Skylights {
      * @param centre the hole's centre along the tube
      * @param radius its radius
      */
-    private static void openHole(Map<Key, Block> blocks, int centre, double radius) {
+    private static void openHole(MariaSites.Layout blocks, int centre, double radius) {
         int reach = (int) Math.ceil(radius);
         for (int along = -reach; along <= reach; along++) {
             for (int across = -reach; across <= reach; across++) {
                 if (Math.hypot(along, across) <= radius) {
                     for (int dy = CEILING + 1; dy <= 0; dy++) {
-                        put(blocks, centre + along, dy, across, Part.AIR);
+                        blocks.put(centre + along, dy, across, Part.AIR);
                     }
                 }
             }
         }
-    }
-
-    private static void put(Map<Key, Block> blocks, int along, int dy, int across, Part part) {
-        put(blocks, along, dy, across, part, 0L);
-    }
-
-    private static void put(Map<Key, Block> blocks, int along, int dy, int across, Part part, long roll) {
-        blocks.put(new Key(along, dy, across), new Block(along, dy, across, part, roll));
-    }
-
-    private static void fillAir(Map<Key, Block> blocks, int along, int dy, int across, Part part, long roll) {
-        Block standing = blocks.get(new Key(along, dy, across));
-        if (standing != null && standing.part() == Part.AIR) {
-            put(blocks, along, dy, across, part, roll);
-        }
-    }
-
-    /** A block's place, the map key the design's later parts overwrite earlier ones by. */
-    private record Key(int along, int dy, int across) {
     }
 }

@@ -4,9 +4,10 @@ import java.util.Arrays;
 
 /**
  * The weighted set maria's sites are drawn from: every site the maria plan places is one of these, drawn by weight from
- * its roll. Lava tube skylights are the set's first members; later maria sites join it here.
+ * its roll: lava tube skylights and meteorite impact sites; later maria sites join it here.
  * decision maria-hold-skylights-impact-sites-ruins-and-basalt-formations
  * decision maria-skylights-come-as-pit-chain-sinkhole-and-lit
+ * decision maria-impact-sites-come-as-fresh-buried-shattered-and-crystal
  */
 public enum MariaSite {
     /** A collapsed pit: a ragged hole 5 to 12 across over its tube, a rubble cone below to climb down. */
@@ -16,7 +17,15 @@ public enum MariaSite {
     /** A sinkhole slope: a wide shallow sink, a walkable ramp of broken basalt into the tube mouth. */
     SKYLIGHT_SINKHOLE(Family.SKYLIGHT, "sinkhole slope", 1),
     /** A lit skylight, its tube floor glowing from molten iron and crystal under the opening. */
-    SKYLIGHT_LIT(Family.SKYLIGHT, "lit", 1);
+    SKYLIGHT_LIT(Family.SKYLIGHT, "lit", 1),
+    /** A fresh impact: a meteorite in a shallow scorched blast, impact glass and meteoric iron ejecta round it. */
+    IMPACT_FRESH(Family.IMPACT, "fresh", 1),
+    /** A buried meteorite, only its top showing, dug down to its core. */
+    IMPACT_BURIED(Family.IMPACT, "buried", 1),
+    /** A shattered meteorite, broken into chunks strewn along a skid trench. */
+    IMPACT_SHATTERED(Family.IMPACT, "shattered", 1),
+    /** A crystal meteorite, astral crystal growing out of its cracks. */
+    IMPACT_CRYSTAL(Family.IMPACT, "crystal", 1);
 
     private static final String DRAW_MISSED = "A draw under the set's whole weight always lands on a site";
     private static final int TOTAL_WEIGHT = Arrays.stream(values()).mapToInt(MariaSite::weight).sum();
@@ -36,7 +45,9 @@ public enum MariaSite {
      */
     public enum Family {
         /** A lava tube skylight. */
-        SKYLIGHT("Skylight");
+        SKYLIGHT("Skylight"),
+        /** A meteorite's impact site. */
+        IMPACT("Impact site");
 
         private final String spoken;
 

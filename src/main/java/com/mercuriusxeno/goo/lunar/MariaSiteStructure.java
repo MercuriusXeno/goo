@@ -53,7 +53,7 @@ public final class MariaSiteStructure extends Structure {
      * @return the piece
      */
     public static StructurePiece pieceOf(Site site, int groundY) {
-        return new SkylightPiece(site.kind(), new BlockPos(site.originX(), groundY, site.originZ()), site.alongX(),
+        return new MariaSitePiece(site.kind(), new BlockPos(site.originX(), groundY, site.originZ()), site.alongX(),
                 site.seed());
     }
 

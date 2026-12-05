@@ -110,6 +110,8 @@ public final class LunarGalleryTests {
     private static final String HUT_CACHE = "The eldritch dome hut should hold its cache in its box %s";
     private static final String GATEWAY_LEG = "The %s gateway should stand its west leg in its box %s";
     private static final String MARIA_TUBE = "The %s skylight's tube should run open under the pad at %s, holds %s";
+    private static final String MARIA_METEORITE = "The %s impact site should hold its meteorite's meteoric iron in "
+            + "its box %s";
     private static final String MARIA_LODE = "The %s skylight's tube floor should hold native iron in its box %s";
     private static final String RUIN_FIELD_MARK ="The %s ruin field should lay its mark in its box %s";
     private static final String NEST_CACHE = "The eldritch nest at %s should hold its cache in its box %s";
@@ -353,13 +355,31 @@ public final class LunarGalleryTests {
         switch (exhibit) {
             case BasinRuin ruin -> assertHoldsTheTemplate(helper, lunar, ruin, box);
             case Landmark landmark -> assertHoldsTheMark(helper, lunar, landmark, box);
-            case OnMaria maria -> assertCarvesItsTube(helper, lunar, maria, box);
+            case OnMaria maria -> assertHoldsItsMariaSite(helper, lunar, maria, box);
             case CityBuilding building -> assertBuildsTheHut(helper, lunar, building, box);
             case RuinField field -> assertLaysTheRuinField(helper, lunar, field, box);
             case Gateway gateway -> helper.assertTrue(lunar.getBlockState(new BlockPos(box.minX(), box.minY() + 1,
                     box.getCenter().getZ())).is(GooBlocks.ALIEN_STONE.get()), String.format(GATEWAY_LEG,
                     gateway.kind().spoken(), box));
             case WarrenRuin warren -> assertLaysTheRuin(helper, lunar, origin, plot, warren, box);
+        }
+    }
+
+    /**
+     * Asserts a maria site's box holds its family's mark: a skylight's tube, or an impact site's meteoric iron.
+     * decision maria-impact-sites-come-as-fresh-buried-shattered-and-crystal
+     */
+    private static void assertHoldsItsMariaSite(GameTestHelper helper, ServerLevel lunar, OnMaria maria,
+            BoundingBox box) {
+        switch (maria.site().family()) {
+            case SKYLIGHT -> assertCarvesItsTube(helper, lunar, maria, box);
+            case IMPACT -> {
+                boolean meteorite = false;
+                for (BlockPos at : LunarRuinTests.blocksIn(box)) {
+                    meteorite |= lunar.getBlockState(at).is(GooBlocks.METEORIC_IRON.get());
+                }
+                helper.assertTrue(meteorite, String.format(MARIA_METEORITE, maria.site().spoken(), box));
+            }
         }
     }
 

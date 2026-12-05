@@ -91,10 +91,18 @@ class LunarBiomeHomesTest {
                 + "basins alone");
     }
 
+    /**
+     * Meteorites fall everywhere but eldritch ground: the lone meteorite in the highlands and shadowed basins, and on
+     * maria as the impact sites of maria's site set.
+     * decision meteorites-fall-on-every-lunar-biome-but-eldritch-ground
+     * decision maria-impact-sites-come-as-fresh-buried-shattered-and-crystal
+     */
     @Test
     void theMeteoriteFallsEverywhereButEldritchGround() throws IOException {
-        assertEquals(Set.of(MARIA, HIGHLANDS, BASINS), structureBiomes("goo:meteorite"),
-                "the meteorite should generate in maria, highlands and shadowed basins");
+        assertEquals(Set.of(HIGHLANDS, BASINS), structureBiomes("goo:meteorite"),
+                "the lone meteorite should generate in the highlands and shadowed basins");
+        assertEquals(Set.of(MARIA), structureBiomes("goo:maria_site"),
+                "maria's sites, its impact sites among them, should generate on maria");
     }
 
     /**

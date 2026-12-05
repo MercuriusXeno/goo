@@ -20,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * origin falls in another biome. No 1,024 block area of the shipped biome source lies wholly on maria for the seed.
  * decision maria-hold-skylights-impact-sites-ruins-and-basalt-formations
  * decision maria-skylights-come-as-pit-chain-sinkhole-and-lit
+ * decision maria-impact-sites-come-as-fresh-buried-shattered-and-crystal
  */
 class MariaSitePlanTest {
 
@@ -87,10 +88,17 @@ class MariaSitePlanTest {
     }
 
     @Test
-    void sitesDrawEverySkylight() {
+    void sitesDrawEveryMariaSite() {
         Set<MariaSite> drawn = EnumSet.noneOf(MariaSite.class);
         sitesFrom(0, 0, MARIA_THROUGHOUT).forEach(site -> drawn.add(site.kind()));
         assertEquals(EnumSet.allOf(MariaSite.class), drawn, "the area's sites should draw every maria site");
+    }
+
+    @Test
+    void impactSitesStandAmongTheOrigins() {
+        long impacts = sitesFrom(0, 0, MARIA_THROUGHOUT).stream()
+                .filter(site -> site.kind().family() == MariaSite.Family.IMPACT).count();
+        assertTrue(impacts > 0, "the area's sites should hold impact sites, hold " + impacts);
     }
 
     @Test
