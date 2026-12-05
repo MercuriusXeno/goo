@@ -21,10 +21,12 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The attenuator's blockstate draws a red button bearing a + while adding and a blue one bearing a - while
+ * The attenuator's blockstate draws a red button bearing a pink + while adding and a blue one bearing a cyan - while
  * subtracting, lit or not: the button model it applies per mode names its own texture, and the button's top, read
- * from that texture where the model maps it, holds a field of the mode's hue and a sign of pixels outside that hue.
+ * from that texture where the model maps it, holds a field of the mode's hue and a sign in the sign's colour. Its
+ * item sprite's button bears the pink + too.
  * decision attenuator-works-like-the-metronome
+ * operator ruling 2026-12-05: the signs are pink on the red button and cyan on the blue one, not white
  */
 class AttenuatorButtonArtTest {
 
@@ -35,13 +37,22 @@ class AttenuatorButtonArtTest {
     private static final IntPredicate RED = argb -> red(argb) > green(argb) + HUE_LEAD
             && red(argb) > blue(argb) + HUE_LEAD;
     private static final IntPredicate BLUE = argb -> blue(argb) > red(argb) + HUE_LEAD;
+    /** Pink: red strongest, blue well over green, and bright. */
+    private static final IntPredicate PINK = argb -> red(argb) > blue(argb) && blue(argb) > green(argb) + HUE_LEAD / 2
+            && green(argb) > HUE_LEAD * 2;
+    /** Cyan: green and blue both bright, red well under them. */
+    private static final IntPredicate CYAN = argb -> green(argb) > red(argb) + HUE_LEAD
+            && blue(argb) > red(argb) + HUE_LEAD && green(argb) > HUE_LEAD * 4;
+    private static final String ITEM_SPRITE = "/assets/goo/textures/item/attenuator.png";
+    /** The fewest pink pixels a + on the sprite's button draws. */
+    private static final int SPRITE_PLUS = 5;
 
     @Test
     void addingButtonsAreRedBearingAPlus() {
         for (boolean powered : new boolean[] {false, true}) {
             Top top = buttonTop(false, powered);
             assertTrue(top.fieldIs(RED), top.texture() + " should be a red field");
-            assertTrue(top.bearsAPlus(RED), top.texture() + " should bear a + across its top");
+            assertTrue(top.bearsAPlus(PINK), top.texture() + " should bear a pink + across its top");
         }
     }
 
@@ -50,8 +61,20 @@ class AttenuatorButtonArtTest {
         for (boolean powered : new boolean[] {false, true}) {
             Top top = buttonTop(true, powered);
             assertTrue(top.fieldIs(BLUE), top.texture() + " should be a blue field");
-            assertTrue(top.bearsAMinus(BLUE), top.texture() + " should bear a - across its middle alone");
+            assertTrue(top.bearsAMinus(CYAN), top.texture() + " should bear a cyan - across its middle alone");
         }
+    }
+
+    @Test
+    void itemSpritesButtonBearsAPinkPlus() {
+        BufferedImage sprite = image(ITEM_SPRITE);
+        int pink = 0;
+        for (int y = 0; y < sprite.getHeight(); y++) {
+            for (int x = 0; x < sprite.getWidth(); x++) {
+                pink += PINK.test(sprite.getRGB(x, y)) ? 1 : 0;
+            }
+        }
+        assertTrue(pink >= SPRITE_PLUS, ITEM_SPRITE + " should draw a pink + on its button, drew " + pink + " pink");
     }
 
     @Test
@@ -151,12 +174,12 @@ class AttenuatorButtonArtTest {
             return wearing * 2 > drawn;
         }
 
-        /** The rows of the top holding a sign pixel, one outside the field's hue. */
-        Set<Integer> signRows(IntPredicate field) {
+        /** The rows of the top holding a sign pixel, one in the sign's colour. */
+        Set<Integer> signRows(IntPredicate sign) {
             Set<Integer> rows = new HashSet<>();
             for (int y = 0; y < height(); y++) {
                 for (int x = 0; x < width(); x++) {
-                    if (!field.test(image.getRGB(left() + x, upper() + y))) {
+                    if (sign.test(image.getRGB(left() + x, upper() + y))) {
                         rows.add(y);
                     }
                 }
@@ -165,11 +188,11 @@ class AttenuatorButtonArtTest {
         }
 
         /** The columns of the top holding a sign pixel. */
-        Set<Integer> signColumns(IntPredicate field) {
+        Set<Integer> signColumns(IntPredicate sign) {
             Set<Integer> columns = new HashSet<>();
             for (int y = 0; y < height(); y++) {
                 for (int x = 0; x < width(); x++) {
-                    if (!field.test(image.getRGB(left() + x, upper() + y))) {
+                    if (sign.test(image.getRGB(left() + x, upper() + y))) {
                         columns.add(x);
                     }
                 }
@@ -178,17 +201,17 @@ class AttenuatorButtonArtTest {
         }
 
         /** A + spans the top from edge to edge both ways and leaves its corners to the field. */
-        boolean bearsAPlus(IntPredicate field) {
+        boolean bearsAPlus(IntPredicate sign) {
             int last = width() - 1;
-            boolean cornersClear = field.test(image.getRGB(left(), upper()))
-                    && field.test(image.getRGB(left() + last, upper() + height() - 1));
-            return signRows(field).size() == height() && signColumns(field).size() == width() && cornersClear;
+            boolean cornersClear = !sign.test(image.getRGB(left(), upper()))
+                    && !sign.test(image.getRGB(left() + last, upper() + height() - 1));
+            return signRows(sign).size() == height() && signColumns(sign).size() == width() && cornersClear;
         }
 
         /** A - spans the top from side to side and leaves its first and last rows to the field. */
-        boolean bearsAMinus(IntPredicate field) {
-            Set<Integer> rows = signRows(field);
-            return signColumns(field).size() == width() && !rows.isEmpty() && !rows.contains(0)
+        boolean bearsAMinus(IntPredicate sign) {
+            Set<Integer> rows = signRows(sign);
+            return signColumns(sign).size() == width() && !rows.isEmpty() && !rows.contains(0)
                     && !rows.contains(height() - 1);
         }
     }
