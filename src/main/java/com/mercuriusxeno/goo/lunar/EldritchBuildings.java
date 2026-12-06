@@ -130,6 +130,10 @@ public final class EldritchBuildings {
         ANORTHOSITE(AlienBlock.NONE),
         /** Breccia rubble, footing, plinth or lining, the moon's dark rock. */
         BRECCIA(AlienBlock.NONE),
+        /** Crater ice, a basin nest's lining or footing. */
+        CRATER_ICE(AlienBlock.NONE),
+        /** Impact glass, a basin nest's lining. */
+        IMPACT_GLASS(AlienBlock.NONE),
         /** Regolith rubble or footing, the moon's dust. */
         REGOLITH(AlienBlock.NONE),
         /** Gloam alien stone, a monolith's black slab. */

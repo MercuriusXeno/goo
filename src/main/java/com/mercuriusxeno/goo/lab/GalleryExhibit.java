@@ -2,8 +2,11 @@ package com.mercuriusxeno.goo.lab;
 
 import com.mercuriusxeno.goo.block.alienstructure.AlienMaterial;
 import com.mercuriusxeno.goo.block.alienstructure.PillarStyle;
+import com.mercuriusxeno.goo.lunar.BasinNests;
 import com.mercuriusxeno.goo.lunar.BuildingVarietal;
+import com.mercuriusxeno.goo.lunar.CrashedCraft;
 import com.mercuriusxeno.goo.lunar.EldritchGateways;
+import com.mercuriusxeno.goo.lunar.IceCaverns;
 import com.mercuriusxeno.goo.lunar.RuinFields;
 import com.mercuriusxeno.goo.lunar.WarrenRuinShapes.Shape;
 
@@ -34,6 +37,59 @@ public sealed interface GalleryExhibit {
         @Override
         public String shows() {
             return STRUCTURE;
+        }
+    }
+
+    /**
+     * One ice cavern of the shadowed basins' sites, its piece centred on the plot's ground.
+     * decision basin-ice-caverns-come-as-lake-vault-fissure-and-frozen-creature
+     *
+     * @param varietal the ice cavern
+     */
+    record IceCavern(IceCaverns.Varietal varietal) implements GalleryExhibit {
+        /** The basins' sites' structure. */
+        static final String STRUCTURE = "goo:basin_sites";
+
+        @Override
+        public String shows() {
+            return STRUCTURE;
+        }
+    }
+
+    /**
+     * One crashed craft of the shadowed basins' sites, lying wrecked with its front facing east, its piece centred on
+     * the plot's ground.
+     * decision basin-craft-come-as-nose-down-skid-broken-and-pod
+     *
+     * @param varietal the craft
+     */
+    record Craft(CrashedCraft.Varietal varietal) implements GalleryExhibit {
+        @Override
+        public String shows() {
+            return IceCavern.STRUCTURE;
+        }
+    }
+
+    /**
+     * One eldritch nest of the shadowed basins' sites, built in the basins' breccia, impact glass and crater ice, its
+     * door facing south and its design centred on the plot's ground.
+     * decision eldritch-nests-come-as-burrow-building-hive-and-pit
+     *
+     * @param varietal the nest
+     */
+    record BasinNest(BasinNests.Varietal varietal) implements GalleryExhibit {
+        @Override
+        public String shows() {
+            return IceCavern.STRUCTURE;
+        }
+
+        /**
+         * The nest as eldritch ground builds it, whose design the basins' nest lays.
+         *
+         * @return the nest's eldritch building
+         */
+        CityBuilding building() {
+            return new CityBuilding(varietal.building(), 0L, 1);
         }
     }
 

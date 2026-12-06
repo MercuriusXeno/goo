@@ -14,7 +14,10 @@ import java.util.List;
  */
 public final class EldritchSpires {
 
-    /** A hollow spire stands 30 to 50 blocks high, its seed setting where: the tallest thing in the biome. */
+    /**
+     * A hollow spire stands 30 to 50 blocks high, its seed setting where: the tallest of the spires, only the cathedrals'
+     * spires rising over it.
+     */
     public static final int SHORTEST_HOLLOW = 30;
     public static final int TALLEST_HOLLOW = 50;
     /**
