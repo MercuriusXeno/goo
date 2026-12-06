@@ -22,7 +22,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Under each up elevator of the hollow spire, the twin towers and the shaft bunker runs a hidden chain of attenuators
  * into the block beneath it: read back to front through the attenuator's output function, the chain outputs the
  * elevator's level, each attenuator holds the output it gives, the chain is as short as a brute-force search over
- * 1, 2, 4 and 8, adding and subtracting, finds for that level, and no building lays a redstone block.
+ * 1, 2, 4 and 8, adding and subtracting, finds for that level, and a part stands over every attenuator, hiding it.
+ * The laid states, no redstone block among them, are read in world by EldritchElevatorChainTests.
  * decision tall-eldritch-buildings-climb-by-elevator-shafts
  */
 class EldritchElevatorChainsTest {
@@ -43,8 +44,6 @@ class EldritchElevatorChainsTest {
             for (Block up : design.stream().filter(block -> block.part() == Part.ELEVATOR_UP).toList()) {
                 assertChainHolds(varietal + " seed " + seed, blocks, up);
             }
-            assertTrue(design.stream().noneMatch(block -> block.part().name().contains("REDSTONE")),
-                    varietal + " seed " + seed + " lays a redstone block");
         }
     }
 
@@ -58,6 +57,9 @@ class EldritchElevatorChainsTest {
         List<Block> chain = chainInto(blocks, beneath);
         int output = 0;
         for (Block attenuator : chain) {
+            Block over = blocks.get(spot(attenuator.dx(), attenuator.dy() + 1, attenuator.dz()));
+            assertTrue(over != null && over.part() != Part.AIR, elevator + " attenuator at " + spot(attenuator.dx(),
+                    attenuator.dy(), attenuator.dz()) + " should be hidden under a part, stands under " + over);
             output = AttenuatorSignal.outputOf(output, attenuator.wiring().amount().levels(),
                     attenuator.wiring().subtracting());
             assertEquals(output, attenuator.wiring().signal(), elevator + " attenuator at " + spot(attenuator.dx(),
