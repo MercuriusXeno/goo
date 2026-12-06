@@ -2,10 +2,13 @@ package com.mercuriusxeno.goo.registry;
 
 import com.mercuriusxeno.goo.Goo;
 import com.mercuriusxeno.goo.lunar.AnorthositeUnderRegolithProcessor;
+import com.mercuriusxeno.goo.lunar.BasinSitesStructure;
+import com.mercuriusxeno.goo.lunar.CraftPiece;
 import com.mercuriusxeno.goo.lunar.DarkSideSpread;
 import com.mercuriusxeno.goo.lunar.EldritchBuildingPiece;
 import com.mercuriusxeno.goo.lunar.EldritchCityStructure;
 import com.mercuriusxeno.goo.lunar.EldritchLotPiece;
+import com.mercuriusxeno.goo.lunar.IceCavernPiece;
 import com.mercuriusxeno.goo.lunar.LandmarkStructure;
 import com.mercuriusxeno.goo.lunar.MeteoritePiece;
 import com.mercuriusxeno.goo.lunar.MonolithPiece;
@@ -80,6 +83,25 @@ public final class GooStructures {
             PIECE_TYPES.register("eldritch_lot", () -> (StructurePieceType.ContextlessType) EldritchLotPiece::new);
 
     /**
+     * {@code goo:basin_sites}, the shadowed basins' sites, 30 to 50 blocks apart.
+     * decision shadowed-basins-hold-void-ruins-ice-caverns-crashed-craft-and-nests
+     */
+    public static final DeferredHolder<StructureType<?>, StructureType<BasinSitesStructure>> BASIN_SITES =
+            STRUCTURE_TYPES.register("basin_sites", GooStructures::basinSitesType);
+    /**
+     * A basin site's ice cavern.
+     * decision basin-ice-caverns-come-as-lake-vault-fissure-and-frozen-creature
+     */
+    public static final DeferredHolder<StructurePieceType, StructurePieceType> ICE_CAVERN_PIECE =
+            PIECE_TYPES.register("ice_cavern", () -> (StructurePieceType.ContextlessType) IceCavernPiece::new);
+    /**
+     * A crashed alien craft, a basin site's or a hangar's.
+     * decision basin-craft-come-as-nose-down-skid-broken-and-pod
+     */
+    public static final DeferredHolder<StructurePieceType, StructurePieceType> CRAFT_PIECE =
+            PIECE_TYPES.register("crashed_craft", () -> (StructurePieceType.ContextlessType) CraftPiece::new);
+
+    /**
      * Deferred register for structure placement types.
      */
     public static final DeferredRegister<MapCodec<? extends StructurePlacement>> PLACEMENT_TYPES =
@@ -117,6 +139,10 @@ public final class GooStructures {
 
     private static StructureType<EldritchCityStructure> eldritchCityType() {
         return () -> EldritchCityStructure.CODEC;
+    }
+
+    private static StructureType<BasinSitesStructure> basinSitesType() {
+        return () -> BasinSitesStructure.CODEC;
     }
 
     private static StructureType<?> meteorite() {

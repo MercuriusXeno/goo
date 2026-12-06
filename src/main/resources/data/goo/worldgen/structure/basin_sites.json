@@ -1,0 +1,7 @@
+{
+  "type": "goo:basin_sites",
+  "biomes": "#goo:has_structure/basin_sites",
+  "step": "surface_structures",
+  "spawn_overrides": {},
+  "terrain_adaptation": "none"
+}
